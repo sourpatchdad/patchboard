@@ -83,6 +83,11 @@ function say(key: string, vars?: Record<string, string | number>): { title: stri
   return { title, say: vars ? { key, vars } : { key } };
 }
 
+/** Where the ids of alerts ignored by hand are kept. Only offline UniFi devices can be, so far. */
+export const IGNORED_ALERTS = 'ignored-alerts';
+/** The alert ids that take an Ignore. */
+export const IGNORABLE_ALERT = /^unifi-[\w.:-]{1,120}$/;
+
 export function computeAlerts(sources: Sources, catalog: Catalog, updates: Record<string, ImageUpdate> = {}, now = Date.now()): Alert[] {
   const alerts: Alert[] = [];
   const expectStopped = new Set(
@@ -335,8 +340,15 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // UniFi: a device that drops off. Tailscale: keys expiring or expired.
   const unifi = data<UnifiData>(sources, 'unifi');
+  // A device ignored by hand stays quiet while it is offline. Once it is back
+  // (or gone from the console) the ignore ends, so its next drop is reported.
+  const quiet = kvGet<string[]>(IGNORED_ALERTS) ?? [];
+  if (unifi) {
+    const kept = quiet.filter((id) => unifi.devices.some((d) => `unifi-${d.id}` === id && !d.online));
+    if (kept.length !== quiet.length) kvSet(IGNORED_ALERTS, kept);
+  }
   for (const d of unifi?.devices ?? []) {
-    if (!d.online) alerts.push({ id: `unifi-${d.id}`, level: 'warn', subject: d.name, ...say('{name} is offline', { name: d.name }), detail: [d.model, unifi!.sites > 1 ? d.site : undefined].filter(Boolean).join(', ') || undefined, href: unifi!.webUrl, source: 'unifi' });
+    if (!d.online && !quiet.includes(`unifi-${d.id}`)) alerts.push({ id: `unifi-${d.id}`, level: 'warn', subject: d.name, ...say('{name} is offline', { name: d.name }), detail: [d.model, unifi!.sites > 1 ? d.site : undefined].filter(Boolean).join(', ') || undefined, href: unifi!.webUrl, source: 'unifi' });
   }
   for (const d of data<TailnetData>(sources, 'tailscale')?.devices ?? []) {
     if (d.keyExpires == null) continue;

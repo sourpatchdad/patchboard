@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **The internet connection in the Network widget:** with a UniFi gateway,
+  the widget now shows whether the internet is up, its latency and uptime,
+  your provider and address, traffic right now and the gateway's last speed
+  test. It reads the first site with the API key you already entered; a
+  console that doesn't give it shows the widget as before.
+- **Ignore an offline UniFi device:** an access point or switch you unplugged
+  on purpose no longer sits in Needs attention. Press Ignore beside it and it
+  stays quiet until it is online again; a line under the list names what you
+  ignored, with Report again to take it back.
+
+Both came from [fir3drag0n's fork](https://github.com/fir3drag0n/patchboard),
+written again here.
+
 ## 1.22.2 (2026-12-03)
 
 - **Emby shows what you watched:** Emby 4.8 and later leave the date of a

@@ -332,7 +332,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'unifi',
     name: 'UniFi Network',
-    adds: 'A Network widget: how many clients are connected and every UniFi device, online or offline, across your sites. An offline access point, switch or gateway shows in Needs attention.',
+    adds: 'A Network widget: how many clients are connected and every UniFi device, online or offline, across your sites. An offline access point, switch or gateway shows in Needs attention, where Ignore keeps one you unplugged quiet until it is back. With a UniFi gateway the widget adds the internet connection: latency, uptime, provider and address, traffic now and the last speed test.',
     env: ['UNIFI_URL', 'UNIFI_KEY'],
     optional: ['UNIFI_VERIFY_TLS'],
     where: 'A UniFi OS console with UniFi Network 9.0 or newer: Control Plane (or Settings), Integrations, Create API Key. The address is the console, e.g. https://192.168.1.1.',

@@ -402,7 +402,7 @@
  "A feed reader with keyboard navigation; read state syncs back to Miniflux.": "Un lector de fuentes con navegación por teclado; lo leído se sincroniza con Miniflux.",
  "A Hosts widget for any machine that runs Glances, from a mini PC or a Pi to a rack server: CPU, memory, the fullest disk, network and the hottest sensor. List several addresses to watch every machine at once. A disk past your storage thresholds, or a host that stops answering, shows in Needs attention.": "Un widget de Hosts para cualquier máquina con Glances, desde un mini PC o una Pi hasta un servidor en rack: CPU, memoria, el disco más lleno, red y el sensor más caliente. Pon varias direcciones para vigilar todas las máquinas a la vez. Un disco que supera tus umbrales de almacenamiento, o un host que deja de responder, aparece en Requiere atención.",
  "A Miners widget for BitAxe and other AxeOS miners (NerdQAxe, Gamma, Supra): hashrate with its last day, the ASIC temperature, power and efficiency, the best difficulty and shares. A miner that runs hot or stops answering shows in Needs attention.": "Un widget de Mineros para BitAxe y otros mineros AxeOS (NerdQAxe, Gamma, Supra): tasa de hash de las últimas 24 horas, temperatura del ASIC, consumo, eficiencia, mejor dificultad y shares. Si un minero se sobrecalienta o deja de responder, aparece en Requiere atención.",
- "A Network widget: how many clients are connected and every UniFi device, online or offline, across your sites. An offline access point, switch or gateway shows in Needs attention.": "Un widget de Red: cuántos clientes hay conectados y cada dispositivo UniFi, conectado o no, en todos tus sitios. Un punto de acceso, switch o gateway sin conexión aparece en Requiere atención.",
+ "A Network widget: how many clients are connected and every UniFi device, online or offline, across your sites. An offline access point, switch or gateway shows in Needs attention, where Ignore keeps one you unplugged quiet until it is back. With a UniFi gateway the widget adds the internet connection: latency, uptime, provider and address, traffic now and the last speed test.": "Un widget de Red: cuántos clientes hay conectados y cada dispositivo UniFi, conectado o no, en todos tus sitios. Un punto de acceso, switch o gateway sin conexión aparece en Requiere atención; allí, Ignorar silencia uno que desconectaste hasta que vuelva. Con una puerta de enlace UniFi, el widget añade la conexión a internet: latencia, tiempo en línea, proveedor y dirección, tráfico actual y la última prueba de velocidad.",
  "A new link retires the old one. A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.": "Un enlace nuevo anula el anterior. Un panel sin navegador (TRMNL, Inky, ESP32) muestra una imagen desde su propia dirección.",
  "A newer copy is downloaded and this container still runs the old one.": "Ya se ha descargado una imagen más reciente, pero este contenedor sigue usando la anterior.",
  "A newer image is out.": "Hay una imagen más reciente disponible.",
@@ -1454,5 +1454,7 @@
  "released the version hold on": "quitó la retención de versión de",
  "Updates": "Actualizaciones",
  "Less": "Menos",
- "{name} reported a failure": "{name} ha informado de un fallo"
+ "{name} reported a failure": "{name} ha informado de un fallo",
+ "Ignored while offline:": "Ignorados mientras están desconectados:",
+ "Report again": "Volver a avisar"
 }

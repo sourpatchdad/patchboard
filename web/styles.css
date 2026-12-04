@@ -695,6 +695,17 @@ a.ident:hover,
   text-align: right;
 }
 
+/* A line with an Ignore: the button rides beside the link. */
+.head-alert:has(.alert-ignore) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.head-alert .alert-ignore {
+  padding-top: 0;
+}
+
 .head-alert.alert-info .head-alert-title {
   color: var(--ink-3);
   font-weight: 400;
@@ -6909,6 +6920,17 @@ a.vw:hover {
   padding-top: 2px;
 }
 
+/* Offline devices ignored by hand, under the alerts: quiet, each with its way back. */
+.alert-ignored {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.alert-ignored > span + span {
+  margin-left: 12px;
+}
+
 /* Server, storage on Unraid, Synology, QNAP or another host: a bar per volume. */
 .nas-vols {
   display: grid;
@@ -9431,6 +9453,11 @@ html[data-eink] .car-callout.is-soft .car-num {
 
 .nas-disks .drive-failed .nas-disk-temp {
   color: var(--crit);
+}
+
+/* Network: the gateway's line out, under the counts. */
+.net-health {
+  margin-top: 8px;
 }
 
 .net-block + .net-block {

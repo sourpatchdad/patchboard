@@ -642,6 +642,7 @@ export function NetworkWidget({ now }: { now: number }) {
   const state = unifi.state ?? ts.state;
   if (!state) return null;
   const off = unifi.data?.devices.filter((d) => !d.online) ?? [];
+  const quiet = useStore().snap?.ignoredAlerts ?? [];
   const soon = (d: TailnetData['devices'][number]) => d.keyExpires != null && d.keyExpires - now < 7 * 86_400_000;
   const machines = [...(ts.data?.devices ?? [])].sort((a, b) => Number(soon(b)) - Number(soon(a)) || Number(b.online) - Number(a.online));
   return (
@@ -656,13 +657,14 @@ export function NetworkWidget({ now }: { now: number }) {
             </span>
             <span className="speed-unit">devices online</span>
           </p>
+          {unifi.data.health && <UnifiHealthRows h={unifi.data.health} now={now} />}
           {off.length > 0 && (
             <ul className="drive-list">
               {off.slice(0, limit).map((d) => (
-                <li key={d.id} className="drive-warn">
-                  <span className="drive-dot" aria-hidden />
+                <li key={d.id} className={quiet.includes(`unifi-${d.id}`) ? 'drive-ok' : 'drive-warn'}>
+                  <span className="drive-dot" aria-hidden style={quiet.includes(`unifi-${d.id}`) ? { opacity: 0.35 } : undefined} />
                   <span className="drive-name">{d.name}</span>
-                  <span className="drive-model">Offline</span>
+                  <span className="drive-model">{quiet.includes(`unifi-${d.id}`) ? 'Offline, ignored' : 'Offline'}</span>
                   <span />
                   <span />
                 </li>
@@ -695,6 +697,56 @@ export function NetworkWidget({ now }: { now: number }) {
         </div>
       )}
     </Section>
+  );
+}
+
+/** The gateway's own view of the line out: is the internet up, how fast is it now, and its last speed test. */
+function UnifiHealthRows({ h, now }: { h: NonNullable<UnifiData['health']>; now: number }) {
+  const mbps = (bytesPerSec?: number) => {
+    if (bytesPerSec == null) return '?';
+    const m = (bytesPerSec * 8) / 1e6;
+    return m >= 10 ? String(Math.round(m)) : m.toFixed(1);
+  };
+  const PARTS: Record<string, string> = { www: 'Internet', wan: 'WAN', wlan: 'Wi-Fi', lan: 'LAN', vpn: 'VPN' };
+  const www = h.status.find((s) => s.part === 'www')?.status;
+  const bad = h.status.filter((s) => s.status !== 'ok' && s.part !== 'www');
+  return (
+    <dl className="ledger net-health">
+      <div className="ledger-row">
+        <dt>Internet</dt>
+        <dd className={www && www !== 'ok' ? 'crit-text' : undefined}>
+          {[www === 'ok' ? 'Online' : www === 'error' ? 'Down' : www === 'warning' ? 'Trouble' : null, h.latencyMs != null ? `${h.latencyMs} ms` : null, h.uptimeSec != null ? `up ${uptime(h.uptimeSec)}` : null].filter(Boolean).join(', ') || 'No reading'}
+        </dd>
+      </div>
+      {(h.isp || h.wanIp) && (
+        <div className="ledger-row">
+          <dt>{h.isp ?? 'Address'}</dt>
+          <dd className="mono">{h.wanIp ?? ''}</dd>
+        </div>
+      )}
+      {(h.downBps != null || h.upBps != null) && (
+        <div className="ledger-row">
+          <dt>Now</dt>
+          <dd>
+            {mbps(h.downBps)} down, {mbps(h.upBps)} up Mbps
+          </dd>
+        </div>
+      )}
+      {h.speedtest && (
+        <div className="ledger-row">
+          <dt>Speed test</dt>
+          <dd>
+            {Math.round(h.speedtest.down)} down, {Math.round(h.speedtest.up)} up Mbps{h.speedtest.at ? `, ${ago(h.speedtest.at, now)} ago` : ''}
+          </dd>
+        </div>
+      )}
+      {bad.length > 0 && (
+        <div className="ledger-row">
+          <dt>Check</dt>
+          <dd className="warn-text">{bad.map((s) => `${PARTS[s.part] ?? s.part}: ${s.status}`).join(', ')}</dd>
+        </div>
+      )}
+    </dl>
   );
 }
 

@@ -1307,6 +1307,25 @@ export interface UnifiData {
   devices: UnifiDevice[];
   sites: number;
   webUrl: string;
+  /** The first site's internet and WAN, when the console gives it. */
+  health?: UnifiHealth;
+}
+
+export interface UnifiHealth {
+  /** ok, warning or error for each part: wan, www (the internet), wlan, lan, vpn. */
+  status: { part: string; status: string }[];
+  wanIp?: string;
+  isp?: string;
+  latencyMs?: number;
+  /** Seconds the internet connection has been up. */
+  uptimeSec?: number;
+  /** Bytes a second through the WAN port right now. */
+  downBps?: number;
+  upBps?: number;
+  wlanClients?: number;
+  lanClients?: number;
+  /** The gateway's last speed test in Mbit/s, and when it ran (ms). */
+  speedtest?: { down: number; up: number; at?: number };
 }
 
 export interface TailnetDevice {
@@ -1682,6 +1701,8 @@ export interface Snapshot {
   readOnly: boolean;
   /** Stopped containers left out of Needs attention until they run again. */
   ignored?: string[];
+  /** Ids of alerts left out the same way: offline UniFi devices, until each is online again. */
+  ignoredAlerts?: string[];
   /** This browser is a household device: it views, and may switch pinned lights and scenes when `lights` is true. */
   household?: { id: string; name: string; lights: boolean } & DeviceView;
   /** Settings, Alerts thresholds, so meters turn amber and red where alerts do. */
@@ -1707,7 +1728,7 @@ export interface Snapshot {
 export type ServerEvent =
   | { type: 'source'; state: SourceState }
   | { type: 'sources'; sources: Snapshot['sources'] }
-  | { type: 'alerts'; alerts: Alert[]; ignored?: string[] }
+  | { type: 'alerts'; alerts: Alert[]; ignored?: string[]; ignoredAlerts?: string[] }
   | { type: 'changes'; changes: ChangeEvent[] }
   | { type: 'updates'; updates: Record<string, ImageUpdate>; held?: string[] }
   | { type: 'catalog'; catalog: Catalog }

@@ -47,6 +47,8 @@ Patchboard"), and the tab icon gets a dot.
   status line then links to Home's list.
 
 **Ignore** sits beside a container you stopped on purpose, and on its page.
+An offline UniFi device has one too: it stays quiet until it is online again,
+and a line under the list names what you ignored, with **Report again**.
 It stays out of Needs attention until it runs again, so a later crash
 shows.
 

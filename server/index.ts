@@ -92,6 +92,7 @@ import { sealOrder } from './sealwidgets.ts';
 import { PRESETS } from '../shared/presets.ts';
 import { type Pages, validatePages } from '../shared/pages.ts';
 import { demoAppStat, demoJson } from './demo-ops.ts';
+import { IGNORABLE_ALERT, IGNORED_ALERTS } from './alerts.ts';
 import { kvGet, kvSet } from './db.ts';
 import { type DiunNotice, recordDiunNotice } from './updates.ts';
 import { listAudit, recordAudit, recordEvent } from './db.ts';
@@ -814,6 +815,24 @@ app.post('/api/containers/:name/ignore', async (c) => {
   else list.delete(name);
   kvSet('ignored', [...list]);
   recordAudit(who(c), ignore ? 'container.ignore' : 'container.unignore', name);
+  hub.refreshAlerts(true);
+  return c.json({ ok: true });
+});
+
+// The same for an alert that isn't a container: an offline UniFi device stays
+// out of Needs attention until it is online again.
+app.post('/api/alerts/:id/ignore', async (c) => {
+  const id = c.req.param('id');
+  if (!IGNORABLE_ALERT.test(id)) return c.json({ error: "This alert can't be ignored" }, 400);
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
+  const { ignore } = await c.req.json<{ ignore?: boolean }>().catch(() => ({ ignore: undefined }));
+  if (typeof ignore !== 'boolean') return c.json({ error: 'Say ignore: true or false' }, 400);
+  const list = new Set(kvGet<string[]>(IGNORED_ALERTS) ?? []);
+  if (ignore) list.add(id);
+  else list.delete(id);
+  kvSet(IGNORED_ALERTS, [...list]);
+  recordAudit(who(c), ignore ? 'alert.ignore' : 'alert.unignore', id);
   hub.refreshAlerts(true);
   return c.json({ ok: true });
 });
