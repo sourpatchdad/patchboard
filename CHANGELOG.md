@@ -11,6 +11,11 @@
   widget, with the certificates they use. A host nginx could not load, or a
   certificate within a week of running out, shows in Needs attention. Sign
   in with a view-only user you add for Patchboard. Tested against 2.17.
+- **Proxmox Backup Server:** each datastore joins the Uptime widget, with one
+  line for its jobs. A datastore that is nearly full or unreadable, or a
+  backup, sync, verify or prune whose last run failed, shows in Needs
+  attention until a later run puts it right. Connect it with an API token
+  that has the Audit role. Tested against 4.2.
 
 ## 1.24.0 (2026-12-04)
 

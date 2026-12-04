@@ -60,6 +60,7 @@ const MONITORS = [
   ['mailcow', 'Mailcow'],
   ['traefik', 'Traefik'],
   ['npm', 'Nginx Proxy Manager'],
+  ['pbs', 'Proxmox Backup Server'],
 ] as const;
 
 /** An integration's own web page, with an optional path, or nothing when it isn't set up. */

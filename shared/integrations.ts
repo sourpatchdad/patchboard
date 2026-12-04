@@ -501,6 +501,15 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'pbs',
+    name: 'Proxmox Backup Server',
+    adds: 'Each datastore joins the Uptime widget, with one line for its jobs. A datastore that is nearly full or unreadable, or a backup, sync, verify or prune whose last run failed, shows in Needs attention.',
+    env: ['PBS_URL', 'PBS_TOKEN_ID', 'PBS_SECRET'],
+    optional: ['PBS_VERIFY_TLS'],
+    where: 'Configuration, Access Control, API Token: add a token, then under Permissions give it the Audit role on /. The ID looks like patchboard@pbs!dash.',
+    source: true,
+  },
+  {
     id: 'immich',
     name: 'Immich',
     adds: "A Photos widget: how many photos and videos, how much space they take, and what Immich is working on, such as thumbnails or face detection. The Immich tile shows the photo count, or what it's processing.",
@@ -661,7 +670,7 @@ export const INTEGRATIONS: Integration[] = [
 export const CATEGORIES: [name: string, ids: string[]][] = [
   ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'navidrome']],
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
-  ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
+  ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'pbs', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'diun', 'updates', 'runbook', 'dozzle']],
   ['Network', ['unifi', 'tailscale', 'traefik', 'npm', 'pihole', 'adguard', 'wake']],
   ['Home and life', ['homeassistant', 'frigate', 'tessie', 'bitaxe', 'weather', 'calendar', 'fastmail', 'miniflux', 'hardcover', 'goodreads', 'paperless', 'nextcloud', 'gitea']],

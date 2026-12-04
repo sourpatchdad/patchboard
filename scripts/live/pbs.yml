@@ -1,0 +1,14 @@
+# A throwaway Proxmox Backup Server for `node scripts/check-live.mjs pbs`. It
+# answers on this machine only, with its own self-signed certificate, and
+# holds nothing: the check adds a datastore and a backup of a few files.
+# Proxmox publishes no container image; this is the community build most
+# people run it from in Docker.
+services:
+  latest:
+    restart: "no"
+    image: docker.io/ayufan/proxmox-backup-server:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38311:8007"]
+    tmpfs:
+      - /run
+    stop_signal: SIGHUP

@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (14) · [Monitoring](#monitoring) (14) · [Network](#network) (7) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (14) · [Network](#network) (7) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -129,6 +129,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | **NUT (UPS)** | A Power widget for every UPS your NUT server knows: on mains or on battery, charge, runtime left and load. | `NUT_HOST` | The machine your UPS plugs into over USB runs the NUT server, port 3493: TrueNAS (Services, UPS), Unraid (UPS settings, NUT plugin), Synology (Hardware & Power, UPS, Enable network UPS server, and allow Patchboard's address), Proxmox or any Linux box with nut-server. Reading needs no login. |
 | **Other Docker hosts** | Containers on your other machines join Stacks, alerts, history and logs, named like pihole@pi, with start, stop and restart. | `DOCKER_HOSTS` | On each machine, run a Docker socket proxy such as tecnativa/docker-socket-proxy (CONTAINERS=1, and POST=1 for start, stop and restart), then name it here: pi=tcp://192.168.1.20:2375. |
 | **Portainer** | A Docker hosts widget for every environment Portainer manages: up or down, with running, stopped and unhealthy containers and stacks. | `PORTAINER_URL`, `PORTAINER_KEY` | In Portainer: your account (top right), Access tokens, Add access token. |
+| **Proxmox Backup Server** | Each datastore joins the Uptime widget, with one line for its jobs. | `PBS_URL`, `PBS_TOKEN_ID`, `PBS_SECRET`; optional `PBS_VERIFY_TLS` | Configuration, Access Control, API Token: add a token, then under Permissions give it the Audit role on /. The ID looks like patchboard@pbs!dash. |
 | **Proxmox VE** | A Proxmox widget: each node with its CPU and memory, and every VM and LXC container, running or stopped. | `PROXMOX_URL`, `PROXMOX_TOKEN_ID`, `PROXMOX_SECRET`; optional `PROXMOX_VERIFY_TLS` | Datacenter, Permissions, API Tokens: add a token and give it the PVEAuditor role on / to read. To start, shut down and reboot guests from Patchboard, give it PVEVMUser too. The ID looks like patchboard@pve!dash. |
 | **QNAP QTS** | Every volume and drive in the Storage widget, with how full each volume is and each drive's health and temperature. | `QNAP_URL`, `QNAP_USERNAME`, `QNAP_PASSWORD`; optional `QNAP_VERIFY_TLS` | In Control Panel, Users, create a user for Patchboard without two-step verification. QuTS hero works the same way. |
 | **Scrutiny** | A Drives widget: every drive's SMART verdict, temperature and age. | `SCRUTINY_URL` | Scrutiny's web address. It has no API key, so keep it on a private address. |

@@ -27,6 +27,7 @@ export type SourceId =
   | 'mailcow'
   | 'traefik'
   | 'npm'
+  | 'pbs'
   | 'beszel'
   | 'syncthing'
   | 'tracearr'

@@ -34,7 +34,7 @@ import { speedtestAdapter } from './adapters/speedtest.ts';
 import { immichAdapter } from './adapters/immich.ts';
 import { type GuestAction, proxmoxAdapter, proxmoxControl } from './adapters/proxmox.ts';
 import { scrutinyAdapter } from './adapters/scrutiny.ts';
-import { gatusAdapter, healthchecksAdapter, mailcowAdapter, npmAdapter, traefikAdapter } from './adapters/monitors.ts';
+import { gatusAdapter, healthchecksAdapter, mailcowAdapter, npmAdapter, pbsAdapter, traefikAdapter } from './adapters/monitors.ts';
 import { beszelAdapter, beszelHostDetail } from './adapters/beszel.ts';
 import { syncthingAdapter } from './adapters/syncthing.ts';
 import { tracearrAdapter } from './adapters/tracearr.ts';
@@ -184,6 +184,7 @@ const FACTORIES: Record<string, () => Made | null> = {
   mailcow: () => (config.mailcow ? { adapter: mailcowAdapter() } : null),
   traefik: () => (config.traefik ? { adapter: traefikAdapter() } : null),
   npm: () => (config.npm ? { adapter: npmAdapter() } : null),
+  pbs: () => (config.pbs ? { adapter: pbsAdapter() } : null),
   beszel: () => (config.beszel ? { adapter: beszelAdapter() } : null),
   syncthing: () => (config.syncthing ? { adapter: syncthingAdapter() } : null),
   tracearr: () => (config.tracearr ? { adapter: tracearrAdapter() } : null),

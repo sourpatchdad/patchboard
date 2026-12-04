@@ -6,7 +6,7 @@
 
 import type { KumaMonitor, KumaState, UptimeKumaData } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { getJson, HttpError, request } from '../http.ts';
+import { fetchText, getJson, HttpError, request } from '../http.ts';
 import { type Adapter, SECOND } from './adapter.ts';
 
 export interface GatusEndpoint {
@@ -335,6 +335,76 @@ export function npmAdapter(): Adapter<UptimeKumaData> {
         return all();
       });
       return { link: url, monitors: fromNpm({ proxy, redirection, dead, stream }, certificates, Date.now()) };
+    },
+  };
+}
+
+// Proxmox Backup Server: GET /api2/json/status/datastore-usage and
+// /api2/json/nodes/localhost/tasks with an API token
+// (https://pbs.proxmox.com/docs/api-viewer/). Each datastore is a monitor,
+// down when it can't be read or is nearly full. One more stands for the
+// jobs: down while the last run of any backup, sync, verify or prune failed.
+
+export interface PbsDatastore {
+  store?: string;
+  total?: number;
+  used?: number;
+  error?: string;
+}
+
+export interface PbsTask {
+  worker_type?: string;
+  worker_id?: string | null;
+  starttime?: number;
+  endtime?: number;
+  status?: string;
+}
+
+/** How full a datastore gets before it counts as a problem. */
+const PBS_FULL = 0.9;
+
+export function fromPbs(stores: PbsDatastore[], tasks: PbsTask[]): KumaMonitor[] {
+  const out: KumaMonitor[] = stores
+    .filter((d) => d.store)
+    .map((d) => {
+      const full = d.total && d.used !== undefined ? d.used / d.total : undefined;
+      const msg = d.error ? d.error.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '(address)').slice(0, 200) : full !== undefined && full >= PBS_FULL ? `${Math.floor(full * 100)}% full` : undefined;
+      return { id: `pbs-store-${d.store}`, name: `Datastore ${d.store}`, group: 'Proxmox Backup Server', status: msg ? 'down' : 'up', msg, beats: [] } satisfies KumaMonitor;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  // The last finished run of each job decides: a failure that a later run put right is over.
+  const last = new Map<string, PbsTask>();
+  for (const t of tasks) {
+    if (!t.worker_type || !t.endtime || !t.status) continue;
+    const key = `${t.worker_type} ${t.worker_id ?? ''}`.trim();
+    if ((last.get(key)?.endtime ?? 0) <= t.endtime) last.set(key, t);
+  }
+  const failed = [...last.entries()].filter(([, t]) => t.status !== 'OK' && !t.status!.startsWith('WARNINGS')).sort((a, b) => b[1].endtime! - a[1].endtime!);
+  const say = ([key, t]: [string, PbsTask]) => `${key.replace(/_/g, ' ')}: ${t.status!.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '(address)').slice(0, 160)}`;
+  out.push({
+    id: 'pbs-tasks',
+    name: 'Backup jobs',
+    group: 'Proxmox Backup Server',
+    status: failed.length ? 'down' : 'up',
+    since: failed.length ? failed[0][1].endtime! * 1000 : undefined,
+    msg: !failed.length ? undefined : failed.length === 1 ? `Failed, ${say(failed[0])}` : `${failed.length} failed, the latest ${say(failed[0])}`,
+    beats: [],
+  });
+  return out;
+}
+
+export function pbsAdapter(): Adapter<UptimeKumaData> {
+  const { url, tokenId, secret, verifyTls } = config.pbs!;
+  const get = async <T>(path: string): Promise<T> => (JSON.parse(await fetchText(`${url}/api2/json${path}`, { verifyTls, headers: { Authorization: `PBSAPIToken=${tokenId}:${secret}`, Accept: 'application/json' } })) as { data: T }).data;
+  return {
+    id: 'pbs',
+    label: 'Proxmox Backup Server',
+    intervalMs: 5 * 60 * SECOND,
+    async fetch() {
+      // Two days of jobs: enough to hold last night's run and the one before it.
+      const since = Math.floor(Date.now() / 1000) - 2 * 86_400;
+      const [stores, tasks] = await Promise.all([get<PbsDatastore[]>('/status/datastore-usage'), get<PbsTask[]>(`/nodes/localhost/tasks?since=${since}&limit=500`)]);
+      return { link: url, monitors: fromPbs(Array.isArray(stores) ? stores : [], Array.isArray(tasks) ? tasks : []) };
     },
   };
 }

@@ -318,6 +318,10 @@ function build(str: Lookup) {
       str('NPM_URL') && str('NPM_USERNAME') && str('NPM_PASSWORD')
         ? { url: trimSlash(str('NPM_URL')!), username: str('NPM_USERNAME')!, password: str('NPM_PASSWORD')! }
         : undefined,
+    pbs:
+      str('PBS_URL') && str('PBS_TOKEN_ID') && str('PBS_SECRET')
+        ? { url: trimSlash(str('PBS_URL')!), tokenId: str('PBS_TOKEN_ID')!, secret: str('PBS_SECRET')!, verifyTls: str('PBS_VERIFY_TLS') === '1' }
+        : undefined,
     mailcow: pair('MAILCOW_URL', 'MAILCOW_KEY') ? { ...pair('MAILCOW_URL', 'MAILCOW_KEY')!, queueMax: Number(str('MAILCOW_QUEUE_MAX') ?? 20) || 20 } : undefined,
     beszel:
       str('BESZEL_URL') && str('BESZEL_USERNAME') && str('BESZEL_PASSWORD')

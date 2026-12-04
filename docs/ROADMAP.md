@@ -12,7 +12,6 @@ What comes next. CHANGELOG.md has what has shipped.
 - [ ] Kavita, Komga
 - [ ] Authentik
 - [ ] OPNsense and pfSense
-- [ ] Proxmox Backup Server
 - [ ] A widget that shows any web page in a frame
 
 ### The car as a live engineering drawing
