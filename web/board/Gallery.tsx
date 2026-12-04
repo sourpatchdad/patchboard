@@ -30,7 +30,7 @@ const PEEK_BOARD = 'peek';
 
 /** Gallery sections, so 57 widgets read as five short rows. */
 export const KINDS: [string, WidgetType[]][] = [
-  [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets']],
+  [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets', 'frame']],
   [msg('Media'), ['now', 'upcoming', 'recent', 'nextup', 'watched', 'listening', 'requests', 'downloads', 'managers', 'books', 'photos']],
   [msg('Server'), ['vitals', 'storage', 'drives', 'container', 'changes', 'uptime', 'monitoring', 'proxmox', 'dockerhosts', 'hosts', 'power', 'sync', 'releases', 'json']],
   [msg('Files and work'), ['documents', 'nextcloud', 'git']],

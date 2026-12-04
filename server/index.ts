@@ -26,7 +26,7 @@ import { frigateAdapter, frigateImage, frigateLive, LIVE_MAX } from './adapters/
 import { listEntries, markAllRead, markRead, minifluxAdapter } from './adapters/miniflux.ts';
 import { qbitClient } from './adapters/qbit.ts';
 import { haCall, haEntity, haEntityList, haHistory, haPrinterCover, haTodoChange, haTodoItems, homeAssistantAdapter, pinnedAnywhere } from './adapters/homeassistant.ts';
-import { boardList, exportExtras, getBoard, importExtras, putBoard, removeBoard, saveExtras, saveHome, sealSavedBoards } from './boards.ts';
+import { boardList, exportExtras, frameSources, getBoard, importExtras, putBoard, removeBoard, saveExtras, saveHome, sealSavedBoards } from './boards.ts';
 import { tessieAdapter, tessieCommand } from './adapters/tessie.ts';
 import { checkLimit, isCarCommand, OPENS_CAR } from '../shared/car-commands.ts';
 import { uptimeKumaAdapter } from './adapters/uptimekuma.ts';
@@ -61,7 +61,7 @@ import { sendWake } from './wake.ts';
 import { adoptEnvironment, candidate, checkThresholds, describeThresholds, saveThresholds, savedThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration } from './setup.ts';
 import { authLocked, authProblem, envHas, withConfig } from './config.ts';
 import { type HaAction, haActionFor, haAllows, pinnedEntities } from '../shared/ha.ts';
-import { parseChores } from '../shared/fields.ts';
+import { frameUrl, framingAllowed, parseChores } from '../shared/fields.ts';
 import { systemAdapter } from './adapters/system.ts';
 import { tautulliAdapter, tautulliImage } from './adapters/tautulli.ts';
 import { plexAdapter, plexImage } from './adapters/plex.ts';
@@ -271,7 +271,7 @@ console.log(`patchboard: ${config.demo ? 'DEMO mode, ' : ''}${adapters.map((a) =
 
 const app = new Hono();
 const indexPathForCsp = join(config.staticDir, 'index.html');
-app.use('*', securityHeaders(existsSync(indexPathForCsp) ? readFileSync(indexPathForCsp, 'utf8') : null));
+app.use('*', securityHeaders(existsSync(indexPathForCsp) ? readFileSync(indexPathForCsp, 'utf8') : null, frameSources));
 
 // DNS rebinding: a hostile page can point its own hostname at this server's
 // address and then call the API from a visitor's browser as same-origin. The
@@ -581,6 +581,35 @@ app.get('/api/widgets/:board/:id', async (c) => {
   const v = validateJsonConfig(JSON.parse(w.config.json));
   if ('error' in v) return c.json({ error: v.error }, 400);
   return c.json(config.demo ? demoJson(v.config) : await cachedJsonWidget(`${board}/${w.id}`, v.config));
+});
+
+// Web page widgets: whether the site lets itself be shown in a frame, asked
+// here because a browser won't tell the page that framed it. As with API
+// numbers, the browser names a saved widget, never an address.
+const frameChecks = new Map<string, { at: number; allowed: boolean | null }>();
+app.get('/api/frames/:board/:id', async (c) => {
+  const w = getBoard(c.req.param('board'))?.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'frame');
+  const url = w?.config?.url ? frameUrl(w.config.url) : null;
+  if (!url) return c.json({ error: 'No such widget' }, 404);
+  let from: string | undefined;
+  try {
+    from = new URL(c.req.query('from') ?? '').origin;
+  } catch {
+    from = undefined;
+  }
+  const key = `${url} ${from ?? ''}`;
+  const known = frameChecks.get(key);
+  if (known && Date.now() - known.at < 10 * 60_000) return c.json({ allowed: known.allowed });
+  // A page that can't be reached from here may still open in the browser: say nothing either way.
+  const allowed = config.demo
+    ? true
+    : await request(url, { headers: { Accept: 'text/html,*/*' } }, 6000).then(
+        (res) => framingAllowed({ xfo: res.headers.get('x-frame-options'), csp: res.headers.get('content-security-policy') }, url, from),
+        () => null,
+      );
+  if (frameChecks.size > 200) frameChecks.clear();
+  frameChecks.set(key, { at: Date.now(), allowed });
+  return c.json({ allowed });
 });
 
 // Try a configuration before saving it. A change-level request: it needs the

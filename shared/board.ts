@@ -5,7 +5,7 @@
 // Runtime code is fine here: no Node or DOM use.
 
 import { HA_WIDGETS, parseEntities } from './ha.ts';
-import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, groupsField, reposField, searchUrlField, symbolsField, type WidgetField, zonesField } from './fields.ts';
+import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, type WidgetField, zonesField } from './fields.ts';
 import { validateJsonConfig } from './jsonwidget.ts';
 
 export type WidgetType =
@@ -54,6 +54,7 @@ export type WidgetType =
   | 'markets'
   | 'sky'
   | 'countdown'
+  | 'frame'
   | 'managers'
   | 'documents'
   | 'nextcloud'
@@ -423,6 +424,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   rooms: { name: 'Rooms', about: "Each room's temperature from Home Assistant, with a strip of its last day.", size: 'm', sizes: ANY, removable: true, multiple: true, options: {} },
   chores: { name: 'Chores', about: "Things done every so often, like watering the plants or changing a filter: the days since each was last done, and Done to start the count again, from any screen, wall tablets too.", size: 's', sizes: ANY, removable: true, multiple: true, options: { fields: [choresField] } },
   countdown: { name: 'Countdown', about: 'Days until the dates you name: a trip, a birthday, the holidays. A date without a year comes around every year.', size: 's', sizes: ANY, removable: true, multiple: true, options: { fields: [eventsField] } },
+  frame: { name: 'Web page', about: 'Any web page in a frame: a Grafana panel, a camera page, an app that has no integration. The site has to allow being shown inside another page.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { fields: [frameUrlField, frameHeightField] } },
   rss: { name: 'RSS feeds', about: 'The newest posts from any RSS or Atom feeds you list, no reader app needed. Patchboard fetches them every 15 minutes.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 2, 30], fields: [feedsField] } },
   releases: { name: 'Releases', about: "The newest release of the GitHub projects you follow, such as the apps you run, checked every hour.", size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 1, 20], fields: [reposField] } },
   cameras: { name: 'Cameras', about: "Frigate: each camera's newest frame, refreshed every 5 seconds while on screen (tap one to watch it live), and what the cameras that detect saw today. Anyone who can open this board sees the pictures.", size: 'w', sizes: ANY, removable: true, multiple: true, options: { limit: [6, 1, 20], styles: [['', 'Frames and today'], ['big', 'Large frames']], fields: [camerasField] } },

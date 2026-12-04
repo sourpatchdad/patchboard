@@ -128,8 +128,10 @@ key. Each try counts toward the same one-per-two-seconds limit as Test.
   cross-origin without a CORS preflight, and Patchboard grants none.
 - **Activity log:** Settings, Activity records every change and who made it.
 - **Content-Security-Policy:** scripts load only from Patchboard. The single
-  inline script runs by its SHA-256 hash. No frames, no plugins, no form
-  posts elsewhere, `nosniff`, no referrer.
+  inline script runs by its SHA-256 hash. Nothing may frame Patchboard, and
+  Patchboard frames only the sites a Web page widget on one of your boards
+  names; such a frame is sandboxed so it can't steer the tab. No plugins, no
+  form posts elsewhere, `nosniff`, no referrer.
 - **Connection details stay on your box.** Patchboard sends no telemetry.
   It talks to the apps you connect, plus the public services you turn on
   (weather from Open-Meteo and the US National Weather Service, Tessie,

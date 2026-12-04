@@ -233,3 +233,81 @@ export const eventsField: WidgetField = {
     return ok.length ? ok.join('\n') : null;
   },
 };
+
+/** A page a Web page widget may show: http or https, with no name and password in it. */
+export function frameUrl(raw: string): string | null {
+  const text = raw.trim();
+  if (text.length > 600) return null;
+  try {
+    const u = new URL(text);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export const frameUrlField: WidgetField = {
+  key: 'url',
+  label: 'Address',
+  hint: 'The page to show, starting with https:// or http://. Your own apps usually allow it; many public sites refuse to be shown inside another page.',
+  placeholder: 'https://grafana.example.com/d/home?kiosk',
+  check: frameUrl,
+};
+
+export const FRAME_HEIGHTS = ['short', 'medium', 'tall'] as const;
+
+export const frameHeightField: WidgetField = {
+  key: 'height',
+  label: 'Height',
+  choices: [
+    ['medium', 'Medium'],
+    ['short', 'Short'],
+    ['tall', 'Tall'],
+  ],
+  check: (raw) => ((FRAME_HEIGHTS as readonly string[]).includes(raw) ? raw : null),
+};
+
+/** Where the boards' Web page widgets load from: the only sites the page lets itself frame. */
+export function frameOrigins(widgets: { type: string; config?: Record<string, string> }[]): string[] {
+  const out = new Set<string>();
+  for (const w of widgets) {
+    const url = w.type === 'frame' && w.config?.url ? frameUrl(w.config.url) : null;
+    if (url) out.add(new URL(url).origin);
+  }
+  return [...out].sort();
+}
+
+/**
+ * Whether a site lets `dashboard` show `page` in a frame, from the two
+ * headers that decide it. A frame-ancestors rule wins over X-Frame-Options,
+ * as it does in a browser.
+ */
+export function framingAllowed(headers: { xfo?: string | null; csp?: string | null }, page: string, dashboard: string | undefined): boolean {
+  const same = !!dashboard && new URL(page).origin === dashboard;
+  // Several policies may arrive, joined by commas: every one that speaks has to agree.
+  const rules = (headers.csp ?? '')
+    .split(',')
+    .map((policy) => policy.split(';').map((d) => d.trim().split(/\s+/)).find((d) => d[0]?.toLowerCase() === 'frame-ancestors'))
+    .filter((d) => d !== undefined);
+  if (rules.length) {
+    const dash = dashboard ? new URL(dashboard) : undefined;
+    const allows = (source: string): boolean => {
+      const s = source.toLowerCase();
+      if (s === '*') return true;
+      if (s === "'self'") return same;
+      if (!dash) return false;
+      if (/^[a-z][a-z0-9+.-]*:$/.test(s)) return s === dash.protocol;
+      const m = /^(?:([a-z][a-z0-9+.-]*):\/\/)?([^/:]+)(?::(\d+|\*))?/.exec(s);
+      if (!m) return false;
+      const [, scheme, host, port] = m;
+      if (scheme && `${scheme}:` !== dash.protocol) return false;
+      if (port && port !== '*' && port !== (dash.port || (dash.protocol === 'https:' ? '443' : '80'))) return false;
+      return host.startsWith('*.') ? dash.hostname.endsWith(host.slice(1)) : host === dash.hostname;
+    };
+    return rules.every((d) => d.slice(1).some(allows));
+  }
+  const xfo = (headers.xfo ?? '').split(',')[0].trim().toLowerCase();
+  if (xfo === 'deny') return false;
+  if (xfo === 'sameorigin') return same;
+  return true;
+}

@@ -295,6 +295,9 @@ Audiobookshelf and Navidrome.
   line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`.
 - **Sun and moon:** sunrise, sunset, day length trend, tonight's moon.
   **Countdown:** days to your dates.
+- **Web page:** any page in a frame, such as a Grafana panel or an app with
+  no integration. The site has to allow being framed; one that doesn't says
+  so in the widget, with a link to open it instead.
 
 ![Links, Search, Clocks, RSS feeds and Releases on the board](screenshots/everyday.webp)
 

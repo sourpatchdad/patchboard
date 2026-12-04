@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **A Web page widget:** any page in a frame, such as a Grafana panel or an
+  app Patchboard has no integration for, at one of three heights. Patchboard
+  still refuses to frame anything else: only the sites your boards name are
+  let in, so a new one shows after a reload. A site that doesn't allow being
+  framed says so in the widget, with a link to open it instead.
+
 ## 1.25.0 (2026-12-04)
 
 - **Traefik:** every route you defined joins the Uptime widget. A route

@@ -11,7 +11,6 @@ What comes next. CHANGELOG.md has what has shipped.
 - [ ] Backrest
 - [ ] Kavita, Komga
 - [ ] OPNsense. It has no container to test against, so it waits for someone with one to try it
-- [ ] A widget that shows any web page in a frame
 
 ### The car as a live engineering drawing
 

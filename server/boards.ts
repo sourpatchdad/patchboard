@@ -3,6 +3,7 @@
 // in the order their tabs show.
 
 import { type Board, type BoardRef, BOARD_ID, DEFAULT_BOARD, HOME_ID, MAX_BOARDS, validateBoard, withAttention } from '../shared/board.ts';
+import { frameOrigins } from '../shared/fields.ts';
 import { kvGet, kvSet } from './db.ts';
 import { sealBoard } from './sealwidgets.ts';
 
@@ -128,4 +129,16 @@ export function saveExtras(boards: Stored[]): void {
 /** Home from a setup file, or back to the default with null. */
 export function saveHome(board: Board | null): void {
   kvSet('board', board ? sealBoard(HOME_ID, withAttention(board)) : null);
+}
+
+let framesAt = 0;
+let framesNow: string[] = [];
+
+/** The sites the boards' Web page widgets show, read again every few seconds: they go in every page's policy. */
+export function frameSources(): string[] {
+  if (Date.now() - framesAt > 5000) {
+    framesNow = frameOrigins(savedBoards().flatMap((b) => b.board.widgets));
+    framesAt = Date.now();
+  }
+  return framesNow;
 }

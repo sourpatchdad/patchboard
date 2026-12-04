@@ -89,9 +89,9 @@ export function attemptKey(ip: string): string {
  * painter in index.html) is allowed by its hash, computed at startup from the
  * built file, so no 'unsafe-inline' for scripts.
  */
-export function securityHeaders(indexHtml: string | null): MiddlewareHandler {
+export function securityHeaders(indexHtml: string | null, frames: () => string[] = () => []): MiddlewareHandler {
   const inline = indexHtml ? [...indexHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`) : [];
-  const csp = [
+  const base = [
     "default-src 'self'",
     `script-src 'self' ${inline.join(' ')}`.trim(),
     // React writes some style attributes; nothing executes from them.
@@ -107,10 +107,15 @@ export function securityHeaders(indexHtml: string | null): MiddlewareHandler {
     "form-action 'self'",
     "object-src 'none'",
   ].join('; ');
+  // Other sites can be framed only where a board's Web page widget names them.
+  const policy = () => {
+    const sites = frames();
+    return sites.length ? `${base}; frame-src 'self' ${sites.join(' ')}` : base;
+  };
   return async (c, next) => {
     await next();
     // A route may set a stricter policy of its own (uploaded icons do).
-    if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy', csp);
+    if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy', policy());
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('X-Frame-Options', 'DENY');
     // Links out to your apps shouldn't carry Patchboard's address with them.

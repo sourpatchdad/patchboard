@@ -17748,3 +17748,19 @@ html[data-eink] .wd-icon .wd-sun path {
 .wsh .wsh-alert.is-severe text {
   fill: var(--crit) !important;
 }
+
+/* Web page widget: the frame fills the card, at one of three heights. */
+.frame-page {
+  display: block;
+  width: 100%;
+  height: 22rem;
+  border: 0;
+  border-radius: var(--radius-s, 6px);
+  background: #fff;
+}
+.frame-short .frame-page {
+  height: 12rem;
+}
+.frame-tall .frame-page {
+  height: 38rem;
+}

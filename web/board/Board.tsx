@@ -42,6 +42,7 @@ import { DownloadsWidget } from './Downloads.tsx';
 import { ListeningWidget, WatchedWidget } from './Media.tsx';
 import { CamerasWidget } from './Cameras.tsx';
 import { BookmarksWidget, ClocksWidget, ReleasesWidget, RssWidget, SearchWidget } from './Outside.tsx';
+import { FrameWidget } from './FrameWidget.tsx';
 import { CountdownWidget, MarketsWidget, SkyWidget } from './Kiosk.tsx';
 import { t } from '../lib/i18n.ts';
 import { canTrimHeight } from './fit.ts';
@@ -1154,6 +1155,8 @@ function WidgetBody({ w, board, now, saved, editing, downloadsOnBoard }: { w: Wi
       return <ReleasesWidget board={board} id={w.id} config={w.config} now={now} />;
     case 'listening':
       return <ListeningWidget now={now} />;
+    case 'frame':
+      return <FrameWidget board={board} id={w.id} config={w.config} saved={saved} />;
     case 'container':
       return <ContainerWidget name={w.config?.container ?? ''} />;
     case 'json':
