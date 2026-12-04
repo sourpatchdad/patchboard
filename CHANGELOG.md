@@ -6,6 +6,13 @@
   Monitoring alerts widget, beside Netdata and Prometheus. Connect it with a
   Viewer service account token. Silenced alerts stay out. Tested against
   Grafana 9.5 and 13.
+- **Fewer scanner findings in the image:** the image now takes Alpine's
+  current package fixes at build time and no longer carries npm, which the
+  server never used. On Docker Scout that takes the slim image from 1
+  critical and 30 high findings to 2 high, both in Alpine packages with no
+  fix published yet. None were in Patchboard's own dependencies.
+- **On Docker Hub:** releases are also published as
+  `sourpatchdad/patchboard`, the same images as on GHCR.
 
 ## 1.23.0 (2026-12-04)
 

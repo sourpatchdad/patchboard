@@ -100,10 +100,17 @@ repository's Settings, Secrets and variables, Actions:
 - `DOCKERHUB_REPO`, as a variable or a secret: the Docker Hub repository,
   `sourpatchdad/patchboard`
 - a secret `DOCKERHUB_USERNAME`: the Docker Hub account
-- a secret `DOCKERHUB_TOKEN`: an access token for it with Read and Write
-  (Docker Hub, Account settings, Personal access tokens)
+- a secret `DOCKERHUB_TOKEN`: an access token for it with Read, Write and
+  Delete (Docker Hub, Account settings, Personal access tokens). Read and
+  Write is enough to copy images; Docker Hub asks for Delete as well before
+  it lets a token edit the repository's overview
 
 Without all three a release skips the copy. To copy a version released
 before the setup, run the Docker Hub workflow by hand (Actions, Docker Hub,
 Run workflow) with its tag. `1.2`, `1` and `latest` move only when the
 version is the current release.
+
+The current release's README becomes the overview on Docker Hub, with its
+relative links and pictures rewritten to full GitHub addresses at that tag
+(`node scripts/dockerhub-readme.mjs v1.2.0` prints it). If Docker Hub
+refuses it, the run warns and the images are still copied.

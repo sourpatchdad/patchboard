@@ -33,6 +33,10 @@ ENV NODE_ENV=production \
     CATALOG_PATH=/config/services.yaml \
     STATIC_DIR=/app/dist/web \
     NODE_OPTIONS=--disable-warning=ExperimentalWarning
+# The base image's packages brought up to today's fixes, and npm taken out:
+# the server never calls it, and its bundled dependencies are most of what a
+# scanner reports in a Node image.
+RUN apk upgrade --no-cache  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn*
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
