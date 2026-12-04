@@ -100,5 +100,3 @@ export function resetVaultForTests(): void {
   key = null;
   fileKey = undefined;
 }
-
-export const isSealed = (stored: string): boolean => stored.startsWith(PREFIX);

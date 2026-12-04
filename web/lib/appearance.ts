@@ -98,15 +98,6 @@ export const ACCENTS: { id: string; name: string; dark: string; light: string }[
   { id: 'mono', name: 'None (white)', dark: '#f2f2f2', light: '#111111' },
 ];
 
-export const HOME_SECTIONS: { id: HomeSection; label: string }[] = [
-  { id: 'inbox', label: 'Inbox' },
-  { id: 'feeds', label: 'Reading' },
-  { id: 'upcoming', label: 'This week' },
-  { id: 'now', label: 'Right now' },
-  { id: 'changes', label: 'Changes' },
-  { id: 'recent', label: 'Recently added' },
-];
-
 let hadSaved = false;
 
 /** A saved look over the defaults. The server card shows unless it was hidden. */

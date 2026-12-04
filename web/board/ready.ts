@@ -54,9 +54,6 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   miners: { label: 'BitAxe', setup: 'bitaxe' },
 };
 
-/** Where to set up what a widget needs. */
-export const setupHref = (t: WidgetType): string => `/settings?tab=connections&setup=${NEEDS[t]?.setup ?? ''}`;
-
 /** The widgets a layout would drop here, by name, for a note beside it. */
 export function leftOut(board: Board, snap: Snapshot | null | undefined): string[] {
   const ready = widgetReady(snap);

@@ -90,10 +90,6 @@ export function fromQbit(t: QbitFull): DownloadEntry {
   };
 }
 
-export function qbitAdapter(): Adapter<QbitData> {
-  return qbitClient().adapter;
-}
-
 interface QbitFile {
   index?: number;
   name: string;

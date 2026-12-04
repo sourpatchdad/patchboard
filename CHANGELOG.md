@@ -11,8 +11,12 @@
   on purpose no longer sits in Needs attention. Press Ignore beside it and it
   stays quiet until it is online again; a line under the list names what you
   ignored, with Report again to take it back.
+- **Docs:** the README's count of integrations (it said 71; there are 72)
+  now comes from the list itself, and CI fails when the two differ.
+- **Cleanup:** removed styles for 14 class names nothing uses any more and
+  four functions nothing calls. Nothing on screen changes.
 
-Both came from [fir3drag0n's fork](https://github.com/fir3drag0n/patchboard),
+The first two came from [fir3drag0n's fork](https://github.com/fir3drag0n/patchboard),
 written again here.
 
 ## 1.22.2 (2026-12-03)

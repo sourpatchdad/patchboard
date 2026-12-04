@@ -1,6 +1,7 @@
 // Writes the generated parts of the docs from the code they describe, so
 // they can't drift: the integrations and presets tables in
-// docs/INTEGRATIONS.md. `npm run docs` writes; `npm run docs:check` (CI)
+// docs/INTEGRATIONS.md, and the README's count of integrations.
+// `npm run docs` writes; `npm run docs:check` (CI)
 // fails if anything is out of date.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -77,13 +78,20 @@ if (dashes.length) {
   process.exit(1);
 }
 
+// The README says how many integrations there are, once.
+const readme = readFileSync('README.md', 'utf8');
+const counted = /\[\d+ integrations\]\(docs\/INTEGRATIONS\.md\)/;
+if (!counted.test(readme)) throw new Error('README.md: no "[N integrations](docs/INTEGRATIONS.md)" link to keep in step');
+const readmeAfter = readme.replace(counted, `[${INTEGRATIONS.length} integrations](docs/INTEGRATIONS.md)`);
+
 if (check) {
-  if (after !== before) {
-    console.error(`${path} is out of date with shared/integrations.ts or shared/presets.ts. Run: npm run docs`);
+  if (after !== before || readmeAfter !== readme) {
+    console.error(`${after !== before ? path : 'README.md'} is out of date with shared/integrations.ts or shared/presets.ts. Run: npm run docs`);
     process.exit(1);
   }
   console.log('docs up to date');
 } else {
   writeFileSync(path, after);
-  console.log(after === before ? 'docs already up to date' : `wrote ${path}`);
+  if (readmeAfter !== readme) writeFileSync('README.md', readmeAfter);
+  console.log(after === before && readmeAfter === readme ? 'docs already up to date' : `wrote ${[after !== before && path, readmeAfter !== readme && 'README.md'].filter(Boolean).join(' and ')}`);
 }

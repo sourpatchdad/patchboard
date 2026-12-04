@@ -1628,13 +1628,6 @@ a.jack:focus-visible {
   white-space: nowrap;
 }
 
-/* An action inside a sentence is underlined like a link, so it doesn't pass for plain text. */
-.text-button.in-sentence {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
-}
-
 .text-button:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -4819,48 +4812,6 @@ a.vitals {
 .drawer-head h2 {
   font: var(--display-weight) 20px/1.1 var(--f-display);
   color: var(--head);
-}
-
-/* Add a widget: the list, and beside it the widget it points at, live. */
-.drawer-wide {
-  width: min(1040px, calc(calc(100vw / var(--zoom)) - 32px));
-}
-
-.drawer-split {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 20px;
-}
-
-.drawer-split > .drawer-list {
-  min-height: 0;
-}
-
-.drawer-peek {
-  min-height: 0;
-  overflow: hidden;
-  margin-top: 6px;
-  padding-left: 20px;
-  border-left: 1px solid var(--line-soft);
-  /* A picture of the widget: its foot fades rather than cuts. */
-  mask-image: linear-gradient(to bottom, #000 82%, transparent);
-}
-
-.drawer-peek-body {
-  container-type: inline-size;
-  pointer-events: none;
-}
-
-@media (max-width: 760px) {
-  .drawer-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .drawer-peek {
-    display: none;
-  }
 }
 
 .drawer-list {
@@ -8348,12 +8299,11 @@ button.ha-act:hover {
   font-size: 24px;
 }
 
-.car-side :is(.car-pos, .car-unit) {
+.car-side .car-pos {
   font-size: 13px;
 }
 
-.car-pos,
-.car-unit {
+.car-pos {
   font: 400 10px var(--f-mono);
   fill: var(--ink-3);
   letter-spacing: 0.04em;
@@ -8634,11 +8584,6 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
   font-weight: 300 !important;
 }
 
-.bp-value {
-  font-size: 6px;
-  font-weight: 300 !important;
-}
-
 .bp-row {
   font-size: 4px;
   fill: var(--ink-2) !important;
@@ -8649,28 +8594,20 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
   fill: var(--ink-2) !important;
 }
 
-.bp-tag {
-  font-size: 4.6px;
-}
-
 .bp-cell {
   font-size: 4.6px;
   font-weight: 300 !important;
 }
 
 .bp-sheet text.is-soft,
-.bp-sheet tspan.is-soft,
-.bp-tire.is-soft .bp-tag {
+.bp-sheet tspan.is-soft {
   fill: var(--warn) !important;
 }
 
 .bp-frame,
 .bp-box,
 .bp-rule,
-.bp-lead,
-.bp-gauge,
-.bp-mark,
-.bp-charger {
+.bp-lead {
   fill: none;
   stroke: var(--ink-3);
   stroke-width: 0.9px;
@@ -8683,10 +8620,6 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
 
 .bp-box {
   stroke: var(--ink-3);
-}
-
-.bp-mark {
-  stroke: var(--ink-2);
 }
 
 .bp-rule {
@@ -9172,7 +9105,7 @@ html[data-eink] .bp-grid-major {
   stroke-dasharray: 0.5 4;
 }
 
-html[data-eink] :is(.bp-sheet text.is-soft, .bp-sheet tspan.is-soft, .bp-tire.is-soft .bp-tag) {
+html[data-eink] :is(.bp-sheet text.is-soft, .bp-sheet tspan.is-soft) {
   fill: #000 !important;
 }
 
@@ -9273,7 +9206,7 @@ html[data-eink] :is(.bp-sheet text.is-soft, .bp-sheet tspan.is-soft, .bp-tire.is
   font-weight: 400;
 }
 
-.car-photo :is(.car-pos, .car-unit) {
+.car-photo .car-pos {
   font-size: 3.3px;
 }
 
@@ -12855,12 +12788,6 @@ a.req-come:hover .req-title {
   overflow-wrap: anywhere;
 }
 
-.drawer-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
 .feeds-clear {
   align-self: center;
 }
@@ -13643,18 +13570,6 @@ a.req-title:hover {
   .detail-grid.is-trouble .detail-later {
     order: 2;
   }
-}
-
-/* Add widget: a heading over each kind, lined up with the widget names. */
-.drawer-kind {
-  padding: 0 12px;
-  margin-top: 14px;
-  font: 500 11.5px/1.4 var(--f-mono);
-  color: var(--ink-3);
-}
-
-.drawer-kind:first-child {
-  margin-top: 4px;
 }
 
 /* On the board, the gutter between cards is the only space under the apps. */
@@ -14467,10 +14382,6 @@ a.jack .jack-socket {
 /* No whole row fits: the block keeps its place but shows nothing. */
 .mon-fill.is-empty {
   visibility: hidden;
-}
-
-.mon-gap {
-  margin-top: 8px;
 }
 
 .mon-busy li {
