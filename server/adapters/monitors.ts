@@ -6,7 +6,7 @@
 
 import type { KumaMonitor, KumaState, UptimeKumaData } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { getJson } from '../http.ts';
+import { getJson, request } from '../http.ts';
 import { type Adapter, SECOND } from './adapter.ts';
 
 export interface GatusEndpoint {
@@ -167,6 +167,79 @@ export function mailcowAdapter(): Adapter<UptimeKumaData> {
         getJson<unknown[]>(`${url}/api/v1/get/mailq/all`, { headers }),
       ]);
       return { link: url, monitors: fromMailcow(containers ?? {}, Array.isArray(queue) ? queue : [], queueMax) };
+    },
+  };
+}
+
+// Traefik: GET /api/http/routers and /api/http/services, the API its own
+// dashboard reads (https://doc.traefik.io/traefik/operations/api/). No key:
+// it is open on the API port, or behind whatever login you put in front of
+// it, so a name and password are optional. Each router you defined is a
+// monitor, down when Traefik refused it or none of its servers is up.
+
+export interface TraefikRouter {
+  name?: string;
+  status?: string;
+  error?: string[];
+  service?: string;
+  provider?: string;
+}
+
+export interface TraefikService {
+  name?: string;
+  serverStatus?: Record<string, string>;
+}
+
+export function fromTraefik(routers: TraefikRouter[], services: TraefikService[]): KumaMonitor[] {
+  const byName = new Map(services.map((s) => [s.name ?? '', s]));
+  return routers
+    // Traefik's own routers (its API and dashboard) are not yours to fix.
+    .filter((r) => r.name && r.provider !== 'internal')
+    .map((r) => {
+      const name = r.name!;
+      // A router names its service without the provider when both come from the same one.
+      const service = r.service ? byName.get(r.service.includes('@') ? r.service : `${r.service}@${r.provider ?? ''}`) : undefined;
+      const servers = Object.values(service?.serverStatus ?? {});
+      const up = servers.filter((x) => x === 'UP').length;
+      // An error can quote a server's address: the reason stays, the address goes.
+      const refused = r.status === 'disabled' ? (r.error?.[0] ?? 'Traefik refused this router').replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '(address)').slice(0, 200) : undefined;
+      const dead = !refused && servers.length > 0 && up === 0 ? (servers.length === 1 ? 'Its server is down' : `All ${servers.length} servers are down`) : undefined;
+      return {
+        id: `traefik-${name}`,
+        name: name.replace(/@[^@]*$/, ''),
+        group: 'Traefik',
+        status: refused || dead ? 'down' : 'up',
+        msg: refused ?? dead,
+        beats: [],
+      } satisfies KumaMonitor;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function traefikAdapter(): Adapter<UptimeKumaData> {
+  const { url, username, password } = config.traefik!;
+  const headers: Record<string, string> = username || password ? { Authorization: `Basic ${Buffer.from(`${username ?? ''}:${password ?? ''}`).toString('base64')}` } : {};
+  // Traefik answers a hundred at a time and names the next page in a header.
+  const all = async <T>(path: string): Promise<T[]> => {
+    const out: T[] = [];
+    for (let page = 1; page <= 20; ) {
+      const res = await request(`${url}${path}?per_page=100&page=${page}`, { headers });
+      const rows = (await res.json()) as T[];
+      if (!Array.isArray(rows)) break;
+      out.push(...rows);
+      const next = Number(res.headers.get('x-next-page'));
+      if (!(next > page)) break;
+      page = next;
+    }
+    return out;
+  };
+  return {
+    id: 'traefik',
+    label: 'Traefik',
+    intervalMs: 60 * SECOND,
+    async fetch() {
+      const [routers, services] = await Promise.all([all<TraefikRouter>('/api/http/routers'), all<TraefikService>('/api/http/services')]);
+      return { link: `${url}/dashboard/`, monitors: fromTraefik(routers, services) };
     },
   };
 }

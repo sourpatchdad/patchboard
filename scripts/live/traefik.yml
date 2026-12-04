@@ -1,0 +1,72 @@
+# Throwaway Traefik proxies for `node scripts/check-live.mjs traefik`. They
+# answer on this machine only and route nothing real: three routers from a
+# file, one healthy, one naming a service that doesn't exist, one whose only
+# server fails its health check. The API answers on 8080 without a login,
+# and again on 80 behind a throwaway name and password.
+x-traefik: &traefik
+  restart: "no"
+  command:
+    - --api.insecure=true
+    - --entrypoints.web.address=:80
+    - --providers.file.filename=/routes.yml
+    - --global.checknewversion=false
+    - --global.sendanonymoususage=false
+  configs:
+    - source: routes
+      target: /routes.yml
+
+configs:
+  routes:
+    content: |
+      http:
+        routers:
+          good:
+            rule: Host(`good.test`)
+            service: good
+          broken:
+            rule: Host(`broken.test`)
+            service: missing
+          dead:
+            rule: Host(`dead.test`)
+            service: dead
+          api:
+            rule: PathPrefix(`/api`)
+            service: api@internal
+            middlewares: [login]
+        middlewares:
+          login:
+            basicAuth:
+              # check / patchboard-live-check
+              users: ["check:$$apr1$$aaMq7eUB$$JlUPxvfUvA/8BuH/S/ITf/"]
+        services:
+          good:
+            loadBalancer:
+              servers:
+                - url: http://whoami:80
+          dead:
+            loadBalancer:
+              healthCheck:
+                path: /
+                interval: 2s
+                timeout: 1s
+              servers:
+                - url: http://127.0.0.1:9
+
+services:
+  whoami:
+    restart: "no"
+    image: docker.io/traefik/whoami:latest
+
+  # Traefik 2, which many stacks still run.
+  two:
+    <<: *traefik
+    image: docker.io/library/traefik:v2.11
+    ports: ["127.0.0.1:38291:8080", "127.0.0.1:38293:80"]
+
+  # Whatever Traefik released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    <<: *traefik
+    image: docker.io/library/traefik:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38292:8080", "127.0.0.1:38294:80"]

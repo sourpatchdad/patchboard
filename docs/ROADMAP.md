@@ -10,7 +10,7 @@ What comes next. CHANGELOG.md has what has shipped.
 - [ ] TP-Link Omada
 - [ ] Backrest
 - [ ] Kavita, Komga
-- [ ] Traefik and Nginx Proxy Manager
+- [ ] Nginx Proxy Manager
 - [ ] Authentik
 - [ ] OPNsense and pfSense
 - [ ] Proxmox Backup Server

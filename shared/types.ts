@@ -25,6 +25,7 @@ export type SourceId =
   | 'gatus'
   | 'healthchecks'
   | 'mailcow'
+  | 'traefik'
   | 'beszel'
   | 'syncthing'
   | 'tracearr'

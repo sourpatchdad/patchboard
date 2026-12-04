@@ -569,6 +569,15 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'traefik',
+    name: 'Traefik',
+    adds: 'Every route you defined joins the Uptime widget. A route Traefik refused, or one with no server up, shows in Needs attention with the reason.',
+    env: ['TRAEFIK_URL'],
+    optional: ['TRAEFIK_USERNAME', 'TRAEFIK_PASSWORD'],
+    where: "The address Traefik's dashboard answers on, without /dashboard. The name and password only if you put a login in front of it. A server counts as down when the service has a health check that fails.",
+    source: true,
+  },
+  {
     id: 'healthchecks',
     name: 'Healthchecks.io',
     adds: 'Your cron jobs and backups join the Uptime widget. A job that misses its check-in shows in Needs attention.',
@@ -646,7 +655,7 @@ export const CATEGORIES: [name: string, ids: string[]][] = [
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'diun', 'updates', 'runbook', 'dozzle']],
-  ['Network', ['unifi', 'tailscale', 'pihole', 'adguard', 'wake']],
+  ['Network', ['unifi', 'tailscale', 'traefik', 'pihole', 'adguard', 'wake']],
   ['Home and life', ['homeassistant', 'frigate', 'tessie', 'bitaxe', 'weather', 'calendar', 'fastmail', 'miniflux', 'hardcover', 'goodreads', 'paperless', 'nextcloud', 'gitea']],
   ['Notifications', ['ntfy', 'gotify', 'pushover', 'discord', 'email', 'webhook']],
 ];

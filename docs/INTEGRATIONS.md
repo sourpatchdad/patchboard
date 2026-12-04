@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (14) · [Monitoring](#monitoring) (14) · [Network](#network) (5) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (14) · [Monitoring](#monitoring) (14) · [Network](#network) (6) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -164,6 +164,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | **AdGuard Home** | The Ad blocking widget and page for AdGuard Home: queries and blocks, Pause for 5, 30 or 60 minutes, the query log, and Allow or Block on any domain. | `ADGUARD_URL`; optional `ADGUARD_USERNAME`, `ADGUARD_PASSWORD` | The username and password you sign in to AdGuard Home with. |
 | **Pi-hole** | An Ad blocking widget and page: queries and blocks today, Pause for 5, 30 or 60 minutes, the query log, and Allow or Block on any domain. | `PIHOLE_URL`; optional `PIHOLE_PASSWORD` | Pi-hole 6 or newer: Settings, Web interface / API, Configure app password. Leave the password blank if the web interface has none. |
 | **Tailscale** | Your tailnet in the Network widget: which machines are online, and keys about to expire. | `TAILSCALE_KEY`; optional `TAILSCALE_TAILNET` | The Tailscale admin console: Settings, Keys, Generate access token. Access tokens last 90 days at most; Patchboard reminds you before this one runs out. |
+| **Traefik** | Every route you defined joins the Uptime widget. | `TRAEFIK_URL`; optional `TRAEFIK_USERNAME`, `TRAEFIK_PASSWORD` | The address Traefik's dashboard answers on, without /dashboard. The name and password only if you put a login in front of it. A server counts as down when the service has a health check that fails. |
 | **UniFi Network** | A Network widget: how many clients are connected and every UniFi device, online or offline, across your sites. | `UNIFI_URL`, `UNIFI_KEY`; optional `UNIFI_VERIFY_TLS` | A UniFi OS console with UniFi Network 9.0 or newer: Control Plane (or Settings), Integrations, Create API Key. The address is the console, e.g. https://192.168.1.1. |
 | **Wake-on-LAN** | A Wake widget with a button per machine. | `WOL_DEVICES`; optional `WOL_BROADCAST` | WOL_DEVICES=NAS=aa:bb:cc:dd:ee:ff,Desktop=00:11:22:33:44:55. Needs host networking: see CONFIGURATION.md, Host networking. |
 

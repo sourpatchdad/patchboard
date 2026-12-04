@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Traefik:** every route you defined joins the Uptime widget. A route
+  Traefik refused, or one whose servers all fail their health check, shows in
+  Needs attention with the reason. It needs only the address the dashboard
+  answers on, plus a name and password if you put a login in front of it.
+  Tested against Traefik 2.11 and 3.8.
+
 ## 1.24.0 (2026-12-04)
 
 - **Grafana:** alerts firing in Grafana now join Needs attention and the

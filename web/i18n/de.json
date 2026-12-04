@@ -884,6 +884,7 @@
  "Your background, text and accent.": "Dein Hintergrund, Text und Akzent.",
  "Your cron jobs and backups join the Uptime widget. A job that misses its check-in shows in Needs attention.": "Cronjobs und Sicherungen erscheinen im Verfügbarkeits-Widget. Meldet sich ein Job nicht rechtzeitig, erscheint er unter Handlungsbedarf.",
  "Every Mailcow container and the mail queue join the Uptime widget. A stopped container, or a queue longer than you allow, shows in Needs attention.": "Jeder Mailcow-Container und die Mail-Warteschlange erscheinen im Verfügbarkeits-Widget. Ein gestoppter Container oder eine Warteschlange über deinem Limit erscheint unter Handlungsbedarf.",
+ "Every route you defined joins the Uptime widget. A route Traefik refused, or one with no server up, shows in Needs attention with the reason.": "Jede Route, die du angelegt hast, erscheint im Verfügbarkeits-Widget. Eine Route, die Traefik abgelehnt hat oder für die kein Server erreichbar ist, erscheint mit dem Grund unter Handlungsbedarf.",
  "Your icon shows on every device.": "Dein Symbol erscheint auf jedem Gerät.",
  "Your own domains, comma-separated, e.g. example.com. Links on private and Tailscale addresses are always checked.": "Eigene Domains, durch Kommas getrennt, z. B. example.com. Links zu privaten und Tailscale-Adressen werden immer geprüft.",
  "Your reverse proxy signs people in and passes their name along.": "Dein Reverse Proxy meldet Leute an und gibt ihren Namen weiter.",

@@ -58,6 +58,7 @@ const MONITORS = [
   ['gatus', 'Gatus'],
   ['healthchecks', 'Healthchecks.io'],
   ['mailcow', 'Mailcow'],
+  ['traefik', 'Traefik'],
 ] as const;
 
 /** An integration's own web page, with an optional path, or nothing when it isn't set up. */
