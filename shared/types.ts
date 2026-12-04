@@ -43,6 +43,7 @@ export type SourceId =
   | 'netdata'
   | 'bitaxe'
   | 'prometheus'
+  | 'grafana'
   | 'unifi'
   | 'tailscale'
   | 'lidarr'
@@ -1279,7 +1280,7 @@ export interface PortainerData {
   webUrl: string;
 }
 
-/** A firing alert from Netdata or Prometheus. */
+/** A firing alert from Netdata, Prometheus or Grafana. */
 export interface MonitorAlert {
   id: string;
   name: string;

@@ -1456,5 +1456,6 @@
  "Less": "Menos",
  "{name} reported a failure": "{name} relatou uma falha",
  "Ignored while offline:": "Ignorados enquanto estão offline:",
- "Report again": "Avisar de novo"
+ "Report again": "Avisar de novo",
+ "Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. Silenced alerts stay out. The Monitoring alerts widget lists them. Patchboard leaves the dashboards to Grafana.": "Alertas disparados no Grafana entram em Precisa de atenção: severidade critical, page ou error como alarmes, o resto como avisos. Alertas silenciados ficam de fora. O widget Alertas de monitoramento lista todos. O Patchboard deixa os painéis para o Grafana."
 }

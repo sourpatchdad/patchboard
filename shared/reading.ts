@@ -294,7 +294,7 @@ export function readingOf(w: Widget, ctx: ReadingContext): Reading | null | unde
       return { value: hashrate(up.reduce((n, m) => n + m.hashGh, 0)), sub: up.length === 1 ? up[0].name : f.t('{n} miners', { n: up.length }), line: up.length === 1 && minerPast ? { data: minerPast, label: f.t('Hashrate, last 24 hours'), min: 0 } : undefined };
     }
     case 'monitoring': {
-      const lists = [data<MonitorData>('netdata'), data<MonitorData>('prometheus')].filter((x) => x !== undefined);
+      const lists = [data<MonitorData>('netdata'), data<MonitorData>('prometheus'), data<MonitorData>('grafana')].filter((x) => x !== undefined);
       if (!lists.length) return null;
       const firing = lists.flatMap((x) => x?.alerts ?? []);
       return { value: f.count(firing.length), sub: firing.length ? firing[0].name : f.t('Nothing firing'), tone: firing.some((a) => a.severity === 'critical') ? 'crit' : firing.length ? 'warn' : 'ok' };

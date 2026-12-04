@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (14) · [Monitoring](#monitoring) (13) · [Network](#network) (5) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (14) · [Monitoring](#monitoring) (14) · [Network](#network) (5) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -146,6 +146,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | **Diun** | Marks containers with a newer image; the mark clears once the container runs it. | nothing to set; optional `HOOK_TOKEN` | Point Diun’s webhook notifier at http://<patchboard>/api/hooks/diun. With a password on, Settings, Connections, Sign-in and keys shows the address with its token, and Home warns you when Diun calls without it. |
 | **Dozzle** | An “Open in Dozzle” hand-off from logs, for searching across containers. | `DOZZLE_URL` | Dozzle’s address. |
 | **Gatus** | Its endpoints join the Uptime widget, each with its recent results. | `GATUS_URL` | The address of Gatus itself. No key needed. |
+| **Grafana** | Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. | `GRAFANA_URL`, `GRAFANA_TOKEN` | In Grafana: Administration, Users and access, Service accounts. Add one with the Viewer role, then Add service account token. Grafana 9 or newer, with its own alerting. |
 | **Healthchecks.io** | Your cron jobs and backups join the Uptime widget. | `HEALTHCHECKS_KEY`; optional `HEALTHCHECKS_URL` | Healthchecks: a project, Settings, API Access, Create API key (the read-only one is enough). Leave the address empty for healthchecks.io. |
 | **Mailcow** | Every Mailcow container and the mail queue join the Uptime widget. | `MAILCOW_URL`, `MAILCOW_KEY`; optional `MAILCOW_QUEUE_MAX` | Mailcow: System, Configuration, Access, API, the read-only key, with the address Patchboard comes from as allowed IP. |
 | **Netdata** | Netdata's raised alarms join Needs attention, warnings and criticals alike, with a link back to Netdata. | `NETDATA_URL` | The Netdata agent's address, port 19999. One agent per address; a parent node covers its children. |

@@ -45,7 +45,7 @@ import { unraidAdapter } from './adapters/unraid.ts';
 import { synologyAdapter } from './adapters/synology.ts';
 import { qnapAdapter } from './adapters/qnap.ts';
 import { portainerAdapter } from './adapters/portainer.ts';
-import { netdataAdapter, prometheusAdapter } from './adapters/monitoring.ts';
+import { grafanaAdapter, netdataAdapter, prometheusAdapter } from './adapters/monitoring.ts';
 import { tailscaleAdapter, unifiAdapter } from './adapters/network.ts';
 import { bazarrAdapter, giteaAdapter, nextcloudAdapter, paperlessAdapter, starrAdapter } from './adapters/apps.ts';
 import { audiobookshelfAdapter, audiobookshelfCover, navidromeAdapter } from './adapters/listening.ts';
@@ -194,6 +194,7 @@ const FACTORIES: Record<string, () => Made | null> = {
   portainer: () => (config.portainer ? { adapter: portainerAdapter() } : null),
   netdata: () => (config.netdata ? { adapter: netdataAdapter() } : null),
   prometheus: () => (config.prometheus ? { adapter: prometheusAdapter() } : null),
+  grafana: () => (config.grafana ? { adapter: grafanaAdapter() } : null),
   unifi: () => (config.unifi ? { adapter: unifiAdapter() } : null),
   tailscale: () => (config.tailscale ? { adapter: tailscaleAdapter() } : null),
   lidarr: () => (config.lidarr ? { adapter: starrAdapter('lidarr', 'Lidarr') } : null),

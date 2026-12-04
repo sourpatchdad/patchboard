@@ -330,6 +330,14 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'grafana',
+    name: 'Grafana',
+    adds: "Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. Silenced alerts stay out. The Monitoring alerts widget lists them. Patchboard leaves the dashboards to Grafana.",
+    env: ['GRAFANA_URL', 'GRAFANA_TOKEN'],
+    where: 'In Grafana: Administration, Users and access, Service accounts. Add one with the Viewer role, then Add service account token. Grafana 9 or newer, with its own alerting.',
+    source: true,
+  },
+  {
     id: 'unifi',
     name: 'UniFi Network',
     adds: 'A Network widget: how many clients are connected and every UniFi device, online or offline, across your sites. An offline access point, switch or gateway shows in Needs attention, where Ignore keeps one you unplugged quiet until it is back. With a UniFi gateway the widget adds the internet connection: latency, uptime, provider and address, traffic now and the last speed test.',
@@ -637,7 +645,7 @@ export const CATEGORIES: [name: string, ids: string[]][] = [
   ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'navidrome']],
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
-  ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'speedtest', 'backups', 'diun', 'updates', 'runbook', 'dozzle']],
+  ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'diun', 'updates', 'runbook', 'dozzle']],
   ['Network', ['unifi', 'tailscale', 'pihole', 'adguard', 'wake']],
   ['Home and life', ['homeassistant', 'frigate', 'tessie', 'bitaxe', 'weather', 'calendar', 'fastmail', 'miniflux', 'hardcover', 'goodreads', 'paperless', 'nextcloud', 'gitea']],
   ['Notifications', ['ntfy', 'gotify', 'pushover', 'discord', 'email', 'webhook']],

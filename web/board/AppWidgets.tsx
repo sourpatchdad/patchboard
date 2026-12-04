@@ -1,6 +1,6 @@
 // Widgets for the apps that had only a number on their tile: the rest of the
 // *arr family with Bazarr, Paperless-ngx, Nextcloud, Gitea or Forgejo, and the
-// alerts firing in Netdata or Prometheus. Each reads the source its tile
+// alerts firing in Netdata, Prometheus or Grafana. Each reads the source its tile
 // already reads, so turning one on costs no extra requests.
 
 import type { ArrData, GiteaData, MinerData, MonitorAlert, MonitorData, NextcloudData, PaperlessData } from '../../shared/types.ts';
@@ -139,16 +139,17 @@ export function GitWidget() {
   );
 }
 
-/** Netdata and Prometheus: the alerts firing now, critical first, each linking back to where it fired. */
+/** Netdata, Prometheus and Grafana: the alerts firing now, critical first, each linking back to where it fired. */
 export function MonitoringWidget({ now }: { now: number }) {
   const nd = useSource<MonitorData>('netdata');
   const pr = useSource<MonitorData>('prometheus');
+  const gf = useSource<MonitorData>('grafana');
   const { limit = 6 } = useWidget();
-  const sources = [nd, pr].filter((s) => s.state);
+  const sources = [nd, pr, gf].filter((s) => s.state);
   if (!sources.length) return null;
   const all: (MonitorAlert & { href: string })[] = sources.flatMap((s) => (s.data?.alerts ?? []).map((a) => ({ ...a, href: s.data!.webUrl })));
   all.sort((a, b) => (a.severity === b.severity ? (b.since ?? 0) - (a.since ?? 0) : a.severity === 'critical' ? -1 : 1));
-  const names = [nd.state && 'Netdata', pr.state && 'Prometheus'].filter(Boolean).join(' and ');
+  const names = [nd.state && 'Netdata', pr.state && 'Prometheus', gf.state && 'Grafana'].filter(Boolean).join(', ');
   return (
     <Section title="Monitoring alerts" source={sources[0].state} className="monitoring" count={all.length ? `${all.length} firing` : undefined}>
       {all.length === 0 ? (

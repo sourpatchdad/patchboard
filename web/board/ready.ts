@@ -45,7 +45,7 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   documents: { label: 'Paperless-ngx', setup: 'paperless' },
   nextcloud: { label: 'Nextcloud', setup: 'nextcloud' },
   git: { label: 'Gitea or Forgejo', setup: 'gitea' },
-  monitoring: { label: 'Netdata or Prometheus', setup: 'netdata' },
+  monitoring: { label: 'Netdata, Prometheus or Grafana', setup: 'netdata' },
   halist: { label: 'Home Assistant', setup: 'homeassistant' },
   climate: { label: 'Home Assistant', setup: 'homeassistant' },
   shades: { label: 'Home Assistant', setup: 'homeassistant' },

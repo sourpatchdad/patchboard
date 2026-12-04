@@ -1,0 +1,27 @@
+# Throwaway Grafana servers for `node scripts/check-live.mjs grafana`. They
+# answer on this machine only, hold no data source, and notify nobody: the
+# alerts the check adds go to Grafana's stock contact point, which has no
+# address to send to. The admin password is a throwaway.
+x-grafana: &grafana
+  restart: "no"
+  environment:
+    GF_SECURITY_ADMIN_PASSWORD: patchboard-live-check
+    GF_ANALYTICS_REPORTING_ENABLED: "false"
+    GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    # Rules run every 10 seconds, so a firing alert shows within the check's wait.
+    GF_UNIFIED_ALERTING_MIN_INTERVAL: 10s
+
+services:
+  # The oldest line the setup text names: Grafana 9 brought its own alerting.
+  nine:
+    <<: *grafana
+    image: docker.io/grafana/grafana:9.5.21
+    ports: ["127.0.0.1:38281:3000"]
+
+  # Whatever Grafana released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    <<: *grafana
+    image: docker.io/grafana/grafana:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38282:3000"]

@@ -1,8 +1,10 @@
-// Netdata and Prometheus: their firing alerts join Needs attention, beside
+// Netdata, Prometheus and Grafana: their firing alerts join Needs attention, beside
 // everything else. Patchboard doesn't redraw their charts; you keep those
 // where they are, and a raised alarm shows up here with a link back.
 // Netdata: /api/v1/alarms (raised alarms only).
 // Prometheus: /api/v1/alerts; Alertmanager: /api/v2/alerts. Either address works.
+// Grafana: its built-in Alertmanager, /api/alertmanager/grafana/api/v2/alerts,
+// with a service account token (Viewer is enough).
 
 import type { MonitorAlert, MonitorData } from '../../shared/types.ts';
 import { config } from '../config.ts';
@@ -27,7 +29,7 @@ export function fromNetdata(r: NetdataAlarms): MonitorAlert[] {
     }));
 }
 
-type PromAlert = { labels?: Record<string, string>; annotations?: Record<string, string>; state?: string; activeAt?: string; startsAt?: string; status?: { state?: string } };
+type PromAlert = { labels?: Record<string, string>; annotations?: Record<string, string>; state?: string; activeAt?: string; startsAt?: string; status?: { state?: string }; fingerprint?: string };
 
 /** Prometheus (state: firing) or Alertmanager (status.state: active). Pending and silenced alerts stay out. */
 export function fromPrometheus(list: PromAlert[]): MonitorAlert[] {
@@ -45,6 +47,14 @@ export function fromPrometheus(list: PromAlert[]): MonitorAlert[] {
         since: Date.parse(a.activeAt ?? a.startsAt ?? '') || undefined,
       };
     });
+}
+
+/**
+ * Grafana-managed alerts, in Alertmanager's shape. Two alerts from one rule
+ * share its name, so the fingerprint tells them apart.
+ */
+export function fromGrafana(list: PromAlert[]): MonitorAlert[] {
+  return list.flatMap((raw) => fromPrometheus([raw]).map((a) => ({ ...a, id: raw.fingerprint || a.id })));
 }
 
 export function netdataAdapter(): Adapter<MonitorData> {
@@ -74,6 +84,19 @@ export function prometheusAdapter(): Adapter<MonitorData> {
         // Not Prometheus: try Alertmanager below.
       }
       return { alerts: fromPrometheus(await getJson<PromAlert[]>(`${url}/api/v2/alerts`, { headers })), webUrl: url };
+    },
+  };
+}
+
+export function grafanaAdapter(): Adapter<MonitorData> {
+  const { url, key } = config.grafana!;
+  return {
+    id: 'grafana',
+    label: 'Grafana',
+    intervalMs: 30 * SECOND,
+    async fetch() {
+      const list = await getJson<PromAlert[]>(`${url}/api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false`, { headers: { Authorization: `Bearer ${key}` } });
+      return { alerts: fromGrafana(Array.isArray(list) ? list : []), webUrl: `${url}/alerting/list?view=state` };
     },
   };
 }

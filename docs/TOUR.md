@@ -273,7 +273,7 @@ several.
 - **Documents:** the Paperless inbox. **Nextcloud:** files, people on
   today, free space, app updates.
 - **Git:** Gitea or Forgejo notifications. **Monitoring alerts:** what's
-  firing in Netdata or Prometheus.
+  firing in Netdata, Prometheus or Grafana.
 
 ![Hosts, Power, Storage, Proxmox, Drives, Docker hosts, Network and Photos on the board](screenshots/machines.webp)
 

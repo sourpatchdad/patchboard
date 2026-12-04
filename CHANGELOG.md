@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Grafana:** alerts firing in Grafana now join Needs attention and the
+  Monitoring alerts widget, beside Netdata and Prometheus. Connect it with a
+  Viewer service account token. Silenced alerts stay out. Tested against
+  Grafana 9.5 and 13.
+
 ## 1.23.0 (2026-12-04)
 
 - **The internet connection in the Network widget:** with a UniFi gateway,

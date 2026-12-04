@@ -55,7 +55,7 @@ export const ALSO: Partial<Record<WidgetType, string>> = {
   managers: 'arr lidarr readarr prowlarr bazarr music books subtitles indexers',
   documents: 'paperless scans paper',
   git: 'gitea forgejo code repositories',
-  monitoring: 'netdata prometheus alertmanager alarms',
+  monitoring: 'netdata prometheus alertmanager grafana alarms',
 };
 
 /** Beyond what decides whether a widget is offered: Right now also shows downloads, and Weather and Sun and moon need a town. */

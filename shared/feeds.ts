@@ -42,7 +42,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   documents: ['paperless'],
   nextcloud: ['nextcloud'],
   git: ['gitea'],
-  monitoring: ['netdata', 'prometheus'],
+  monitoring: ['netdata', 'prometheus', 'grafana'],
   miners: ['bitaxe'],
 };
 

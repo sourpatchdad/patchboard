@@ -357,8 +357,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     else if (days < 7) alerts.push({ id: `ts-soon-${d.id}`, level: 'warn', subject: d.name, ...(Math.max(1, Math.round(days)) === 1 ? say("{name}'s Tailscale key expires in {n} day", { name: d.name, n: 1 }) : say("{name}'s Tailscale key expires in {n} days", { name: d.name, n: Math.round(days) })), detail: 'Renew it, or turn off key expiry for this machine.', href: 'https://login.tailscale.com/admin/machines', source: 'tailscale' });
   }
 
-  // Netdata and Prometheus: their firing alerts, as they rate them.
-  for (const id of ['netdata', 'prometheus'] as const) {
+  // Netdata, Prometheus and Grafana: their firing alerts, as they rate them.
+  for (const id of ['netdata', 'prometheus', 'grafana'] as const) {
     const m = data<MonitorData>(sources, id);
     for (const a of m?.alerts ?? []) {
       alerts.push({

@@ -387,6 +387,11 @@ test('Portainer: a down environment is critical; unhealthy containers warn', () 
   assert.deepEqual(alerts.filter((a) => a.source === 'portainer').map((a) => [a.subject, a.level]), [['old', 'critical'], ['pi', 'warn']]);
 });
 
+test('Grafana: its firing alerts join Needs attention like the other monitors, linked to its alert list', () => {
+  const alerts = computeAlerts(sources({ grafana: { webUrl: 'http://grafana/alerting/list?view=state', alerts: [{ id: 'ec81', name: 'Disk nearly full', severity: 'critical' }, { id: 'cbab', name: 'Backup is late', severity: 'warn' }] } }), catalog());
+  assert.deepEqual(alerts.filter((a) => a.source === 'grafana').map((a) => [a.id, a.title, a.level, a.href]), [['grafana-ec81', 'Disk nearly full', 'critical', 'http://grafana/alerting/list?view=state'], ['grafana-cbab', 'Backup is late', 'warn', 'http://grafana/alerting/list?view=state']]);
+});
+
 test('Netdata and Prometheus: firing alerts join Needs attention at their own severity, linked back', () => {
   const alerts = computeAlerts(
     sources({
