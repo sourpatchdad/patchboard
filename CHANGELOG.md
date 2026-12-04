@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.23.0 (2026-12-04)
 
 - **The internet connection in the Network widget:** with a UniFi gateway,
   the widget now shows whether the internet is up, its latency and uptime,
