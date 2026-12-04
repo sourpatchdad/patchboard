@@ -7,6 +7,10 @@
   Needs attention with the reason. It needs only the address the dashboard
   answers on, plus a name and password if you put a login in front of it.
   Tested against Traefik 2.11 and 3.8.
+- **Nginx Proxy Manager:** every host that is switched on joins the Uptime
+  widget, with the certificates they use. A host nginx could not load, or a
+  certificate within a week of running out, shows in Needs attention. Sign
+  in with a view-only user you add for Patchboard. Tested against 2.17.
 
 ## 1.24.0 (2026-12-04)
 

@@ -6,7 +6,7 @@
 
 import type { KumaMonitor, KumaState, UptimeKumaData } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { getJson, request } from '../http.ts';
+import { getJson, HttpError, request } from '../http.ts';
 import { type Adapter, SECOND } from './adapter.ts';
 
 export interface GatusEndpoint {
@@ -240,6 +240,101 @@ export function traefikAdapter(): Adapter<UptimeKumaData> {
     async fetch() {
       const [routers, services] = await Promise.all([all<TraefikRouter>('/api/http/routers'), all<TraefikService>('/api/http/services')]);
       return { link: `${url}/dashboard/`, monitors: fromTraefik(routers, services) };
+    },
+  };
+}
+
+// Nginx Proxy Manager: the API its own pages use. POST /api/tokens with the
+// name and password you sign in with gives a token; GET /api/nginx/proxy-hosts,
+// redirection-hosts, dead-hosts, streams and certificates read with it
+// (https://github.com/NginxProxyManager/nginx-proxy-manager). Each host that is
+// switched on is a monitor, down when nginx could not load it. Each
+// certificate one of them uses is another, down within a week of running out.
+
+export interface NpmHost {
+  id?: number;
+  domain_names?: string[];
+  incoming_port?: number;
+  enabled?: boolean | number;
+  certificate_id?: number | string;
+  meta?: { nginx_online?: boolean; nginx_err?: string | null };
+}
+
+export interface NpmCertificate {
+  id?: number;
+  nice_name?: string;
+  domain_names?: string[];
+  expires_on?: string;
+}
+
+/** Days before a certificate runs out that it starts to count as a problem. */
+const NPM_CERT_DAYS = 7;
+
+export function fromNpm(lists: Record<'proxy' | 'redirection' | 'dead' | 'stream', NpmHost[]>, certificates: NpmCertificate[], now: number): KumaMonitor[] {
+  const out: KumaMonitor[] = [];
+  const used = new Set<number>();
+  for (const [kind, hosts] of Object.entries(lists)) {
+    for (const h of hosts) {
+      // One you switched off is off on purpose.
+      if (h.id === undefined || !h.enabled) continue;
+      if (Number(h.certificate_id) > 0) used.add(Number(h.certificate_id));
+      const offline = h.meta?.nginx_online === false;
+      // nginx says why on its first line; the rest repeats that the test failed.
+      const why = (h.meta?.nginx_err ?? '').split('\n')[0].replace(/^nginx: \[\w+\] /, '').slice(0, 200);
+      out.push({
+        id: `npm-${kind}-${h.id}`,
+        name: h.domain_names?.[0] ?? (h.incoming_port ? `Port ${h.incoming_port}` : `Host ${h.id}`),
+        group: 'Nginx Proxy Manager',
+        status: offline ? 'down' : 'up',
+        msg: offline ? why || 'nginx could not load it' : undefined,
+        beats: [],
+      });
+    }
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  const certs: KumaMonitor[] = [];
+  for (const c of certificates) {
+    if (c.id === undefined || !used.has(c.id)) continue;
+    // "2026-12-07 21:08:36", in UTC.
+    const at = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(c.expires_on ?? '') ? c.expires_on! : `${(c.expires_on ?? '').replace(' ', 'T')}Z`);
+    if (!Number.isFinite(at)) continue;
+    const days = Math.floor((at - now) / 86_400_000);
+    const soon = days < NPM_CERT_DAYS;
+    certs.push({
+      id: `npm-certificate-${c.id}`,
+      name: `Certificate ${c.nice_name || c.domain_names?.[0] || c.id}`,
+      group: 'Nginx Proxy Manager',
+      status: soon ? 'down' : 'up',
+      msg: !soon ? undefined : at <= now ? 'Expired' : days < 1 ? 'Expires today' : `Expires in ${days} day${days === 1 ? '' : 's'}`,
+      beats: [],
+    });
+  }
+  return [...out, ...certs.sort((a, b) => a.name.localeCompare(b.name))];
+}
+
+export function npmAdapter(): Adapter<UptimeKumaData> {
+  const { url, username, password } = config.npm!;
+  let token: string | undefined;
+  const signIn = async () => {
+    const res = await request(`${url}/api/tokens`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identity: username, secret: password }) });
+    token = ((await res.json()) as { token?: string }).token;
+    if (!token) throw new Error('Nginx Proxy Manager gave no token');
+  };
+  const read = <T>(path: string) => getJson<T[]>(`${url}/api/nginx/${path}`, { headers: { Authorization: `Bearer ${token}` } }).then((x) => (Array.isArray(x) ? x : []));
+  const all = () => Promise.all([read<NpmHost>('proxy-hosts'), read<NpmHost>('redirection-hosts'), read<NpmHost>('dead-hosts'), read<NpmHost>('streams'), read<NpmCertificate>('certificates')]);
+  return {
+    id: 'npm',
+    label: 'Nginx Proxy Manager',
+    intervalMs: 60 * SECOND,
+    async fetch() {
+      if (!token) await signIn();
+      // A token lasts a day: one that ran out is replaced once, and the read tried again.
+      const [proxy, redirection, dead, stream, certificates] = await all().catch(async (err) => {
+        if (!(err instanceof HttpError) || (err.status !== 401 && err.status !== 403)) throw err;
+        await signIn();
+        return all();
+      });
+      return { link: url, monitors: fromNpm({ proxy, redirection, dead, stream }, certificates, Date.now()) };
     },
   };
 }

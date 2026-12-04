@@ -314,6 +314,10 @@ function build(str: Lookup) {
     gatus: str('GATUS_URL') ? { url: trimSlash(str('GATUS_URL')!) } : undefined,
     healthchecks: str('HEALTHCHECKS_KEY') ? { url: trimSlash(str('HEALTHCHECKS_URL') ?? 'https://healthchecks.io'), key: str('HEALTHCHECKS_KEY')! } : undefined,
     traefik: str('TRAEFIK_URL') ? { url: trimSlash(str('TRAEFIK_URL')!), username: str('TRAEFIK_USERNAME'), password: str('TRAEFIK_PASSWORD') } : undefined,
+    npm:
+      str('NPM_URL') && str('NPM_USERNAME') && str('NPM_PASSWORD')
+        ? { url: trimSlash(str('NPM_URL')!), username: str('NPM_USERNAME')!, password: str('NPM_PASSWORD')! }
+        : undefined,
     mailcow: pair('MAILCOW_URL', 'MAILCOW_KEY') ? { ...pair('MAILCOW_URL', 'MAILCOW_KEY')!, queueMax: Number(str('MAILCOW_QUEUE_MAX') ?? 20) || 20 } : undefined,
     beszel:
       str('BESZEL_URL') && str('BESZEL_USERNAME') && str('BESZEL_PASSWORD')

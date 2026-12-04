@@ -1,0 +1,23 @@
+# A throwaway Nginx Proxy Manager for `node scripts/check-live.mjs npm`. It
+# answers on this machine only and proxies nothing real. The admin name and
+# password are throwaways, set here so the check can sign in.
+services:
+  # Whatever Nginx Proxy Manager released last, pulled fresh, so a change
+  # upstream shows here before a user reports it.
+  latest:
+    restart: "no"
+    image: docker.io/jc21/nginx-proxy-manager:latest
+    pull_policy: always
+    environment:
+      INITIAL_ADMIN_EMAIL: check@example.com
+      INITIAL_ADMIN_PASSWORD: patchboard-live-check
+      DISABLE_IPV6: "true"
+    ports: ["127.0.0.1:38301:81"]
+    # It refuses to start without both folders; these go when the check ends.
+    volumes:
+      - data:/data
+      - letsencrypt:/etc/letsencrypt
+
+volumes:
+  data:
+  letsencrypt:

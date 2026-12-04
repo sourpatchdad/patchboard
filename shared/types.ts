@@ -26,6 +26,7 @@ export type SourceId =
   | 'healthchecks'
   | 'mailcow'
   | 'traefik'
+  | 'npm'
   | 'beszel'
   | 'syncthing'
   | 'tracearr'

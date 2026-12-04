@@ -578,6 +578,14 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'npm',
+    name: 'Nginx Proxy Manager',
+    adds: 'Every host that is switched on joins the Uptime widget, with the certificates they use. A host nginx could not load, or a certificate within a week of running out, shows in Needs attention.',
+    env: ['NPM_URL', 'NPM_USERNAME', 'NPM_PASSWORD'],
+    where: 'The address of its admin page, and the email and password of a user there. Add a user for Patchboard under Users, with Item Visibility on All Items and everything else on View Only.',
+    source: true,
+  },
+  {
     id: 'healthchecks',
     name: 'Healthchecks.io',
     adds: 'Your cron jobs and backups join the Uptime widget. A job that misses its check-in shows in Needs attention.',
@@ -655,7 +663,7 @@ export const CATEGORIES: [name: string, ids: string[]][] = [
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'diun', 'updates', 'runbook', 'dozzle']],
-  ['Network', ['unifi', 'tailscale', 'traefik', 'pihole', 'adguard', 'wake']],
+  ['Network', ['unifi', 'tailscale', 'traefik', 'npm', 'pihole', 'adguard', 'wake']],
   ['Home and life', ['homeassistant', 'frigate', 'tessie', 'bitaxe', 'weather', 'calendar', 'fastmail', 'miniflux', 'hardcover', 'goodreads', 'paperless', 'nextcloud', 'gitea']],
   ['Notifications', ['ntfy', 'gotify', 'pushover', 'discord', 'email', 'webhook']],
 ];
