@@ -10,6 +10,11 @@ What comes next. CHANGELOG.md has what has shipped.
 - [ ] TP-Link Omada
 - [ ] Backrest
 - [ ] Kavita, Komga
+- [ ] Traefik and Nginx Proxy Manager
+- [ ] Authentik
+- [ ] OPNsense and pfSense
+- [ ] Proxmox Backup Server
+- [ ] A widget that shows any web page in a frame
 
 ### The car as a live engineering drawing
 
@@ -23,7 +28,10 @@ by part. Next for it:
 
 ### Running it anywhere
 
-- [ ] Patchboard in the TrueNAS app catalog and Unraid's Community Applications
+- [ ] Patchboard in the TrueNAS app catalog. The catalog entry is written and
+  passes TrueNAS's own tests; it waits on a trial on a real TrueNAS system
+  before it goes to them
+- [ ] Patchboard in Unraid's Community Applications
 - [ ] A Proxmox LXC script, and running from Node without Docker
 
 ### Polish
