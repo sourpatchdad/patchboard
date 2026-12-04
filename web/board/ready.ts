@@ -34,7 +34,7 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   dockerhosts: { label: 'Portainer', setup: 'portainer' },
   network: { label: 'UniFi or Tailscale', setup: 'unifi' },
   calendar: { label: 'a calendar', setup: 'calendar' },
-  books: { label: 'Hardcover or Goodreads', setup: 'hardcover' },
+  books: { label: 'Hardcover, Goodreads, Kavita or Komga', setup: 'hardcover' },
   requests: { label: 'Overseerr or Jellyseerr', setup: 'overseerr' },
   wake: { label: 'Wake-on-LAN machines', setup: 'wake' },
   nextup: { label: 'Jellyfin or Emby', setup: 'jellyfin' },

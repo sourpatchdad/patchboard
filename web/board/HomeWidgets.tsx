@@ -3,7 +3,7 @@
 // Overseerr requests.
 
 import { HoldButton } from '../components/Hold.tsx';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { haActionFor, HA_WIDGETS, parseEntities } from '../../shared/ha.ts';
 import type { WidgetType } from '../../shared/board.ts';
@@ -527,26 +527,45 @@ export function CalendarWidget({ now }: { now: number }) {
 
 // ---------- Books ----------
 
+/** Hardcover or Goodreads, Kavita and Komga in one widget; a heading for each only when there is more than one. */
+const BOOK_SOURCES = ['books', 'kavita', 'komga'] as const;
+
 export function BooksWidget() {
-  const { state, data } = useSource<BooksData>('books');
+  const books = useSource<BooksData>(BOOK_SOURCES[0]);
+  const kavita = useSource<BooksData>(BOOK_SOURCES[1]);
+  const komga = useSource<BooksData>(BOOK_SOURCES[2]);
   const { limit = 4 } = useWidget();
-  if (!state || !data) return null;
+  const set = [books, kavita, komga].filter((x) => x.state);
+  const lists = set.flatMap((x) => (x.data ? [x.data] : []));
+  if (!set.length || !lists.length) return null;
+  const one = lists.length === 1 ? lists[0] : undefined;
   return (
-    <Section title="Books" source={state} className="books" count="reading now" action={{ label: `Open ${data.source}`, href: data.webUrl }}>
-      {!data.books.length ? (
-        <Empty>Nothing on the currently-reading shelf.</Empty>
-      ) : (
-        <ul className="book-list">
-          {data.books.slice(0, limit).map((b, i) => (
-            <li key={`${b.title}-${i}`}>
-              {b.cover ? <img className="book-cover" src={b.cover} alt="" /> : <span className="book-cover book-blank" aria-hidden />}
-              <span className="book-text">
-                <span className="book-title">{b.title}</span>
-                {b.author && <span className="book-author">{b.author}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
+    <Section title="Books" source={set.length === 1 ? set[0].state : undefined} className="books" count="reading now" action={one ? { label: `Open ${one.source}`, href: one.webUrl } : undefined}>
+      {lists.every((d) => !d.books.length) && <Empty>{one && one.source !== 'Kavita' && one.source !== 'Komga' ? 'Nothing on the currently-reading shelf.' : 'Nothing in progress.'}</Empty>}
+      {lists.map(
+        (d) =>
+          d.books.length > 0 && (
+            <Fragment key={d.source}>
+              {!one && (
+                <h3 className="listen-sub">
+                  <a href={d.webUrl} target="_blank" rel="noreferrer">
+                    {d.source}
+                  </a>
+                </h3>
+              )}
+              <ul className="book-list">
+                {d.books.slice(0, limit).map((b, i) => (
+                  <li key={`${b.title}-${i}`}>
+                    {b.cover ? <img className="book-cover" src={b.cover} alt="" /> : <span className="book-cover book-blank" aria-hidden />}
+                    <span className="book-text">
+                      <span className="book-title">{b.title}</span>
+                      {(b.author || b.progress !== undefined) && <span className="book-author">{[b.author, b.progress !== undefined ? `${Math.round(b.progress * 100)}%` : ''].filter(Boolean).join(' · ')}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Fragment>
+          ),
       )}
     </Section>
   );

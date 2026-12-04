@@ -7,6 +7,10 @@
   still refuses to frame anything else: only the sites your boards name are
   let in, so a new one shows after a reload. A site that doesn't allow being
   framed says so in the widget, with a link to open it instead.
+- **Kavita and Komga:** what you are part-way through now shows in the Books
+  widget, with covers and how far along. Kavita gives its On Deck shelf,
+  Komga its books in progress. The widget shows each under its own heading
+  when you connect more than one. Tested against Kavita 0.9 and Komga 1.30.
 
 ## 1.25.0 (2026-12-04)
 

@@ -61,6 +61,8 @@ export type SourceId =
   | 'gitea'
   | 'calendar'
   | 'books'
+  | 'kavita'
+  | 'komga'
   | 'overseerr'
   | 'truenas'
   | 'stats'
@@ -1380,11 +1382,13 @@ export interface Book {
   author?: string;
   /** Through Patchboard's image proxy. */
   cover?: string;
+  /** How far through, 0 to 1, where the app knows (Kavita, Komga). */
+  progress?: number;
 }
 
 export interface BooksData {
   books: Book[];
-  source: 'Hardcover' | 'Goodreads';
+  source: 'Hardcover' | 'Goodreads' | 'Kavita' | 'Komga';
   webUrl: string;
 }
 

@@ -250,6 +250,8 @@ function build(str: Lookup) {
       ? { urls: str('CALENDAR_URLS')!.split(/[\s,]+/).map((u) => u.trim()).filter((u) => /^(https?|webcal):\/\//i.test(u)).slice(0, 20) }
       : undefined,
     audiobookshelf: pair('AUDIOBOOKSHELF_URL', 'AUDIOBOOKSHELF_TOKEN'),
+    kavita: pair('KAVITA_URL', 'KAVITA_KEY'),
+    komga: pair('KOMGA_URL', 'KOMGA_KEY'),
     navidrome:
       str('NAVIDROME_URL') && str('NAVIDROME_USERNAME') && str('NAVIDROME_PASSWORD')
         ? { url: trimSlash(str('NAVIDROME_URL')!), username: str('NAVIDROME_USERNAME')!, password: str('NAVIDROME_PASSWORD')! }

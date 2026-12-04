@@ -49,6 +49,7 @@ import { grafanaAdapter, netdataAdapter, prometheusAdapter } from './adapters/mo
 import { tailscaleAdapter, unifiAdapter } from './adapters/network.ts';
 import { bazarrAdapter, giteaAdapter, nextcloudAdapter, paperlessAdapter, starrAdapter } from './adapters/apps.ts';
 import { audiobookshelfAdapter, audiobookshelfCover, navidromeAdapter } from './adapters/listening.ts';
+import { kavitaAdapter, kavitaCover, komgaAdapter, komgaCover } from './adapters/comics.ts';
 import { calendarAdapter } from './adapters/calendar.ts';
 import { booksAdapter } from './adapters/books.ts';
 import { anyNotifier, channels, send } from './notify.ts';
@@ -211,6 +212,8 @@ const FACTORIES: Record<string, () => Made | null> = {
   calendar: () => (config.calendar?.urls.length ? { adapter: calendarAdapter() } : null),
   books: () => (config.books ? { adapter: booksAdapter() } : null),
   audiobookshelf: () => (config.audiobookshelf ? { adapter: audiobookshelfAdapter() } : null),
+  kavita: () => (config.kavita ? { adapter: kavitaAdapter() } : null),
+  komga: () => (config.komga ? { adapter: komgaAdapter() } : null),
   navidrome: () => (config.navidrome ? { adapter: navidromeAdapter() } : null),
   overseerr: () => {
     if (!config.overseerr) return null;
@@ -2936,6 +2939,19 @@ app.get('/api/img/audiobookshelf', async (c) => {
     return c.body(null, 404);
   }
 });
+
+// Kavita and Komga covers, fetched with the key so the browser never holds it.
+for (const [name, cover] of [['kavita', kavitaCover], ['komga', komgaCover]] as const) {
+  app.get(`/api/img/${name}`, async (c) => {
+    if (config.demo || !config[name]) return c.body(null, 404);
+    try {
+      const res = await cover(c.req.query('id') ?? '');
+      return new Response(res.body, { headers: { 'Content-Type': res.headers.get('content-type') ?? 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } });
+    } catch {
+      return c.body(null, 404);
+    }
+  });
+}
 
 app.get('/healthz', (c) => c.text('ok'));
 

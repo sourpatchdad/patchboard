@@ -9,7 +9,6 @@ What comes next. CHANGELOG.md has what has shipped.
 - [ ] Bambu Lab printers without Home Assistant, straight from the printer (newer firmware needs its Developer Mode)
 - [ ] TP-Link Omada
 - [ ] Backrest
-- [ ] Kavita, Komga
 - [ ] OPNsense. It has no container to test against, so it waits for someone with one to try it
 
 ### The car as a live engineering drawing
@@ -25,8 +24,7 @@ by part. Next for it:
 ### Running it anywhere
 
 - [ ] Patchboard in the TrueNAS app catalog. The catalog entry is written and
-  passes TrueNAS's own tests; it waits on a trial on a real TrueNAS system
-  before it goes to them
+  passes TrueNAS's own tests, and the request to add it is open with them
 - [ ] Patchboard in Unraid's Community Applications
 - [ ] A Proxmox LXC script, and running from Node without Docker
 

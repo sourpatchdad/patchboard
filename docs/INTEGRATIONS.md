@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (14) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (12) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (14) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -96,6 +96,8 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | **Emby** | Who is watching, recently added, Next up, what you watched lately and how big the library is, with posters that open the item in Emby. | `EMBY_URL`, `EMBY_KEY`; optional `EMBY_USER` | Emby: Settings, Advanced, API Keys, New API Key. EMBY_USER works as it does for Jellyfin. |
 | **Immich** | A Photos widget: how many photos and videos, how much space they take, and what Immich is working on, such as thumbnails or face detection. | `IMMICH_URL`, `IMMICH_KEY` | Immich, signed in as an admin: Account Settings, API Keys, New API Key. Give it All permissions, or at least server.statistics and job.read. |
 | **Jellyfin** | Who is watching, the moment it changes, recently added, Next up, what you watched lately and how big the library is, with posters that open the item in Jellyfin. | `JELLYFIN_URL`, `JELLYFIN_KEY`; optional `JELLYFIN_USER` | Jellyfin: Dashboard, API Keys, +. JELLYFIN_USER picks whose Next up to show; blank uses the first admin. |
+| **Kavita** | Your On Deck shelf in the Books widget: each series you are part-way through, with its cover and how far along. | `KAVITA_URL`, `KAVITA_KEY` | In Kavita: your user settings, under API Key (Auth Keys on newer versions). The shelf is that user's. |
+| **Komga** | The books you are part-way through in the Books widget, latest first, with covers and how far along. | `KOMGA_URL`, `KOMGA_KEY` | In Komga: Account settings, API Keys, and generate one. The books are that user's. |
 | **Navidrome** | Who is listening and to which track, in Right now, and albums played lately in Listening. | `NAVIDROME_URL`, `NAVIDROME_USERNAME`, `NAVIDROME_PASSWORD` | Any Navidrome user; an admin sees everyone who is listening. |
 | **Overseerr or Jellyseerr** | A Requests widget: what people asked for, with posters, and Approve or Decline on each. | `OVERSEERR_URL`, `OVERSEERR_KEY` | Settings, General, API Key, in Overseerr or Jellyseerr. |
 | **Plex** | Right now, Recently added and Watched straight from Plex, with no Tautulli needed. | `PLEX_URL`, `PLEX_TOKEN` | Plex Web: open any title, the three dots, Get Info, View XML; the address ends in X-Plex-Token=. Copy what follows it. |

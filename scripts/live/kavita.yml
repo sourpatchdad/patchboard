@@ -1,0 +1,41 @@
+# A throwaway Kavita for `node scripts/check-live.mjs kavita`. It answers on
+# this machine only. Its library is three small comics the `books` service
+# draws when it starts: four gray pages each, no real content.
+services:
+  books:
+    restart: "no"
+    image: docker.io/library/python:3-alpine
+    volumes:
+      - books:/books
+    command:
+      - python
+      - -c
+      - |
+        import os, struct, zlib, zipfile
+        def png(shade):
+            raw = b''.join(b'\x00' + bytes([shade]) * 60 for _ in range(90))
+            chunk = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+            return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 60, 90, 8, 0, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+        for series, issues in {'Quiet Harbor': ['Quiet Harbor 001', 'Quiet Harbor 002'], 'Paper Moons': ['Paper Moons 001']}.items():
+            os.makedirs(f'/books/{series}', exist_ok=True)
+            for issue in issues:
+                with zipfile.ZipFile(f'/books/{series}/{issue}.cbz', 'w') as z:
+                    for page in range(4):
+                        z.writestr(f'{page + 1:03}.png', png(60 + page * 40))
+        os.system('chmod -R a+rX /books')
+
+  # Whatever Kavita released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    restart: "no"
+    image: docker.io/jvmilazz0/kavita:latest
+    pull_policy: always
+    depends_on:
+      books:
+        condition: service_completed_successfully
+    volumes:
+      - books:/books:ro
+    ports: ["127.0.0.1:38341:5000"]
+
+volumes:
+  books:

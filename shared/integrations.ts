@@ -412,6 +412,22 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'kavita',
+    name: 'Kavita',
+    adds: 'Your On Deck shelf in the Books widget: each series you are part-way through, with its cover and how far along.',
+    env: ['KAVITA_URL', 'KAVITA_KEY'],
+    where: "In Kavita: your user settings, under API Key (Auth Keys on newer versions). The shelf is that user's.",
+    source: true,
+  },
+  {
+    id: 'komga',
+    name: 'Komga',
+    adds: 'The books you are part-way through in the Books widget, latest first, with covers and how far along.',
+    env: ['KOMGA_URL', 'KOMGA_KEY'],
+    where: "In Komga: Account settings, API Keys, and generate one. The books are that user's.",
+    source: true,
+  },
+  {
     id: 'navidrome',
     name: 'Navidrome',
     adds: 'Who is listening and to which track, in Right now, and albums played lately in Listening. Other Subsonic-compatible servers work the same way.',
@@ -676,7 +692,7 @@ export const INTEGRATIONS: Integration[] = [
 
 /** How Settings groups the list, in this order. Every integration sits in exactly one. */
 export const CATEGORIES: [name: string, ids: string[]][] = [
-  ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'navidrome']],
+  ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'navidrome', 'kavita', 'komga']],
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'pbs', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'diun', 'updates', 'runbook', 'dozzle']],

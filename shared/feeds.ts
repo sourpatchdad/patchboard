@@ -32,7 +32,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   dockerhosts: ['portainer'],
   network: ['unifi', 'tailscale'],
   calendar: ['calendar'],
-  books: ['books'],
+  books: ['books', 'kavita', 'komga'],
   requests: ['overseerr'],
   nextup: ['jellyfin', 'emby'],
   watched: ['tautulli', 'jellyfin', 'emby'],
