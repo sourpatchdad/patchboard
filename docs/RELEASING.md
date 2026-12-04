@@ -89,3 +89,20 @@ The release workflow runs this preflight before it publishes any image. A
 version or notes mismatch stops the publication jobs. When the check passes,
 the workflow builds the image, moves `latest`, `1` and `1.2`, and publishes
 the GitHub Release. It fails when CHANGELOG.md has no section for the tag.
+
+## Docker Hub
+
+Releases can go to Docker Hub as well as GHCR. The release workflow copies
+the images it just pushed, by digest, so both registries serve the same
+image under the same tags. It needs three things, set once under the
+repository's Settings, Secrets and variables, Actions:
+
+- a variable `DOCKERHUB_REPO`: the Docker Hub repository, `sourpatchdad/patchboard`
+- a secret `DOCKERHUB_USERNAME`: the Docker Hub account
+- a secret `DOCKERHUB_TOKEN`: an access token for it with Read and Write
+  (Docker Hub, Account settings, Personal access tokens)
+
+Without the variable a release skips the copy. To copy a version released
+before the setup, run the Docker Hub workflow by hand (Actions, Docker Hub,
+Run workflow) with its tag. `1.2`, `1` and `latest` move only when the
+version is the current release.
