@@ -11,6 +11,10 @@
   widget, with covers and how far along. Kavita gives its On Deck shelf,
   Komga its books in progress. The widget shows each under its own heading
   when you connect more than one. Tested against Kavita 0.9 and Komga 1.30.
+- **Backrest:** each backup plan joins the Uptime widget, with its recent
+  backups. A plan whose last backup failed shows in Needs attention with what
+  restic said, until a later backup succeeds. It needs only Backrest's
+  address, plus a name and password if sign-in is on there.
 
 ## 1.25.0 (2026-12-04)
 

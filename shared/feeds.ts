@@ -18,7 +18,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   // Only once Home Assistant reports a printer; see widgetReady.
   printer: ['homeassistant'],
   car: ['tessie'],
-  uptime: ['uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'traefik', 'npm', 'pbs', 'authentik'],
+  uptime: ['uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'traefik', 'npm', 'pbs', 'authentik', 'backrest'],
   dns: ['pihole', 'adguard'],
   speed: ['speedtest'],
   photos: ['immich'],

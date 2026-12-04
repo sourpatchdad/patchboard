@@ -1,0 +1,16 @@
+# A throwaway Backrest for `node scripts/check-live.mjs backrest`. It answers
+# on this machine only, with sign-in off, and backs nothing real up: the
+# check adds a repository inside the container and two small plans.
+services:
+  # Whatever Backrest released last, pulled fresh, so a change upstream shows
+  # here before a user reports it.
+  latest:
+    restart: "no"
+    image: docker.io/garethgeorge/backrest:latest
+    pull_policy: always
+    environment:
+      BACKREST_PORT: 0.0.0.0:9898
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      XDG_CACHE_HOME: /cache
+    ports: ["127.0.0.1:38351:9898"]

@@ -470,3 +470,73 @@ export function authentikAdapter(): Adapter<UptimeKumaData> {
     },
   };
 }
+
+// Backrest: POST /v1.Backrest/GetSummaryDashboard, the call its own
+// dashboard makes (https://github.com/garethgeorge/backrest). Sign-in is
+// optional there, so a name and password are optional here. Each plan is a
+// monitor: its last backup decides, and its recent backups are the beats.
+
+export interface BackrestPlan {
+  id?: string;
+  /** Parallel lists, one entry per recent backup. Numbers arrive as text. */
+  recentBackups?: { timestampMs?: string[]; status?: string[] };
+}
+
+/** `reasons` holds what a failed plan's last backup said, by plan. */
+export function fromBackrest(plans: BackrestPlan[], reasons: Record<string, string> = {}): KumaMonitor[] {
+  return plans
+    .filter((p) => p.id)
+    .map((p) => {
+      const runs = (p.recentBackups?.status ?? [])
+        .map((status, i) => ({ status, at: Number(p.recentBackups?.timestampMs?.[i]) || 0 }))
+        // One still running has no verdict yet.
+        .filter((r) => r.status !== 'STATUS_INPROGRESS' && r.status !== 'STATUS_PENDING')
+        .sort((a, b) => a.at - b.at);
+      const failed = (status: string) => status === 'STATUS_ERROR' || status === 'STATUS_SYSTEM_CANCELLED';
+      const last = runs.at(-1);
+      const down = !!last && failed(last.status);
+      // When the current streak began, as far back as the list goes.
+      let since: number | undefined;
+      for (let i = runs.length - 1; i >= 0 && failed(runs[i].status) === down; i--) since = runs[i].at || since;
+      return {
+        id: `backrest-${p.id}`,
+        name: `Backup ${p.id}`,
+        group: 'Backrest',
+        status: !last ? 'unknown' : down ? 'down' : 'up',
+        since,
+        msg: down ? (reasons[p.id!] ?? 'The last backup failed').replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '(address)').slice(0, 200) : !last ? 'No backup yet' : undefined,
+        reported: down || undefined,
+        beats: runs.slice(-30).map((r) => (failed(r.status) ? 'down' : 'up')),
+      } satisfies KumaMonitor;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function backrestAdapter(): Adapter<UptimeKumaData> {
+  const { url, username, password } = config.backrest!;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(username || password ? { Authorization: `Basic ${Buffer.from(`${username ?? ''}:${password ?? ''}`).toString('base64')}` } : {}) };
+  const call = <T>(method: string, body: unknown = {}) => getJson<T>(`${url}/v1.Backrest/${method}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  type Operation = { status?: string; unixTimeStartMs?: string; displayMessage?: string; operationBackup?: unknown };
+  return {
+    id: 'backrest',
+    label: 'Backrest',
+    intervalMs: 5 * 60 * SECOND,
+    async fetch() {
+      const { planSummaries = [] } = await call<{ planSummaries?: BackrestPlan[] }>('GetSummaryDashboard');
+      const first = fromBackrest(planSummaries);
+      // Why each failed plan failed: its newest failed backup says. Going without is no reason to fail the read.
+      const reasons: Record<string, string> = {};
+      await Promise.all(
+        first
+          .filter((m) => m.status === 'down')
+          .map(async (m) => {
+            const plan = String(m.id).slice('backrest-'.length);
+            const { operations = [] } = await call<{ operations?: Operation[] }>('GetOperations', { selector: { planId: plan }, lastN: '30' }).catch(() => ({ operations: [] as Operation[] }));
+            const why = operations.filter((o) => o.operationBackup && o.status === 'STATUS_ERROR' && o.displayMessage).sort((a, b) => Number(b.unixTimeStartMs) - Number(a.unixTimeStartMs))[0]?.displayMessage;
+            if (why) reasons[plan] = why.replace(/^failed to backup: /, '');
+          }),
+      );
+      return { link: url, monitors: fromBackrest(planSummaries, reasons) };
+    },
+  };
+}

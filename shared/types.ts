@@ -29,6 +29,7 @@ export type SourceId =
   | 'npm'
   | 'pbs'
   | 'authentik'
+  | 'backrest'
   | 'beszel'
   | 'syncthing'
   | 'tracearr'

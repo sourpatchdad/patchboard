@@ -8,7 +8,6 @@ What comes next. CHANGELOG.md has what has shipped.
 
 - [ ] Bambu Lab printers without Home Assistant, straight from the printer (newer firmware needs its Developer Mode)
 - [ ] TP-Link Omada
-- [ ] Backrest
 - [ ] OPNsense. It has no container to test against, so it waits for someone with one to try it
 
 ### The car as a live engineering drawing

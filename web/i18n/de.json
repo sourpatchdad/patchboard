@@ -138,6 +138,7 @@
  "Next up": "Als Nächstes",
  "No days to count to.": "Noch kein Countdown eingerichtet.",
  "No places yet.": "Noch keine Orte.",
+ "Each backup plan joins the Uptime widget, with its recent backups. A plan whose last backup failed shows in Needs attention with what restic said.": "Jeder Backup-Plan erscheint im Verfügbarkeits-Widget, mit seinen letzten Backups. Ein Plan, dessen letztes Backup fehlgeschlagen ist, erscheint unter Handlungsbedarf, zusammen mit der Meldung von restic.",
  "The books you are part-way through in the Books widget, latest first, with covers and how far along.": "Die Bücher, die du angefangen hast, im Widget Bücher: das zuletzt gelesene zuerst, mit Cover und Lesefortschritt.",
  "Your On Deck shelf in the Books widget: each series you are part-way through, with its cover and how far along.": "Dein „On Deck“-Regal im Widget Bücher: jede Reihe, die du angefangen hast, mit Cover und Lesefortschritt.",
  "Save the board, then reload the page to show this.": "Speichere das Board und lade die Seite neu, um das anzuzeigen.",

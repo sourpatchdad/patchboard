@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (12) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (14) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (12) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (15) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -145,6 +145,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 
 | | What it adds | Turn on with | Where to find it |
 |---|---|---|---|
+| **Backrest** | Each backup plan joins the Uptime widget, with its recent backups. | `BACKREST_URL`; optional `BACKREST_USERNAME`, `BACKREST_PASSWORD` | The address of Backrest itself. The name and password only if sign-in is turned on there. |
 | **Backup logs** | Nightly backups as a grid of nights per job, and a one-line overnight summary on Home. | nothing to set; optional `LOGS_PATH` | Mount the folder your backup scripts log to at /logs, read-only (docs/CONFIGURATION.md has the format). |
 | **Diun** | Marks containers with a newer image; the mark clears once the container runs it. | nothing to set; optional `HOOK_TOKEN` | Point Diun’s webhook notifier at http://<patchboard>/api/hooks/diun. With a password on, Settings, Connections, Sign-in and keys shows the address with its token, and Home warns you when Diun calls without it. |
 | **Dozzle** | An “Open in Dozzle” hand-off from logs, for searching across containers. | `DOZZLE_URL` | Dozzle’s address. |
