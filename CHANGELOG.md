@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.24.0 (2026-12-04)
 
 - **Grafana:** alerts firing in Grafana now join Needs attention and the
   Monitoring alerts widget, beside Netdata and Prometheus. Connect it with a
