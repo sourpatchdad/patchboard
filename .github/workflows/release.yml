@@ -92,7 +92,6 @@ jobs:
   # The same images on Docker Hub, once the repository is set up for it.
   dockerhub:
     needs: image
-    if: vars.DOCKERHUB_REPO != ''
     uses: ./.github/workflows/dockerhub.yml
     with:
       tag: ${{ github.ref_name }}

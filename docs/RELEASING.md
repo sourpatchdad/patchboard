@@ -97,12 +97,13 @@ the images it just pushed, by digest, so both registries serve the same
 image under the same tags. It needs three things, set once under the
 repository's Settings, Secrets and variables, Actions:
 
-- a variable `DOCKERHUB_REPO`: the Docker Hub repository, `sourpatchdad/patchboard`
+- `DOCKERHUB_REPO`, as a variable or a secret: the Docker Hub repository,
+  `sourpatchdad/patchboard`
 - a secret `DOCKERHUB_USERNAME`: the Docker Hub account
 - a secret `DOCKERHUB_TOKEN`: an access token for it with Read and Write
   (Docker Hub, Account settings, Personal access tokens)
 
-Without the variable a release skips the copy. To copy a version released
+Without all three a release skips the copy. To copy a version released
 before the setup, run the Docker Hub workflow by hand (Actions, Docker Hub,
 Run workflow) with its tag. `1.2`, `1` and `latest` move only when the
 version is the current release.
