@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (14) · [Network](#network) (7) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (10) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (14) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -163,6 +163,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | | What it adds | Turn on with | Where to find it |
 |---|---|---|---|
 | **AdGuard Home** | The Ad blocking widget and page for AdGuard Home: queries and blocks, Pause for 5, 30 or 60 minutes, the query log, and Allow or Block on any domain. | `ADGUARD_URL`; optional `ADGUARD_USERNAME`, `ADGUARD_PASSWORD` | The username and password you sign in to AdGuard Home with. |
+| **authentik** | Each outpost joins the Uptime widget, with one line for the workers. | `AUTHENTIK_URL`, `AUTHENTIK_TOKEN` | In the admin interface: Directory, Tokens and App passwords. Create a token with the intent API for an administrator, and copy its key. |
 | **Nginx Proxy Manager** | Every host that is switched on joins the Uptime widget, with the certificates they use. | `NPM_URL`, `NPM_USERNAME`, `NPM_PASSWORD` | The address of its admin page, and the email and password of a user there. Add a user for Patchboard under Users, with Item Visibility on All Items and everything else on View Only. |
 | **Pi-hole** | An Ad blocking widget and page: queries and blocks today, Pause for 5, 30 or 60 minutes, the query log, and Allow or Block on any domain. | `PIHOLE_URL`; optional `PIHOLE_PASSWORD` | Pi-hole 6 or newer: Settings, Web interface / API, Configure app password. Leave the password blank if the web interface has none. |
 | **Tailscale** | Your tailnet in the Network widget: which machines are online, and keys about to expire. | `TAILSCALE_KEY`; optional `TAILSCALE_TAILNET` | The Tailscale admin console: Settings, Keys, Generate access token. Access tokens last 90 days at most; Patchboard reminds you before this one runs out. |

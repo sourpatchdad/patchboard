@@ -595,6 +595,14 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'authentik',
+    name: 'authentik',
+    adds: 'Each outpost joins the Uptime widget, with one line for the workers. An outpost that has gone quiet, which is the sign-in in front of your apps going down, or no worker running, shows in Needs attention.',
+    env: ['AUTHENTIK_URL', 'AUTHENTIK_TOKEN'],
+    where: 'In the admin interface: Directory, Tokens and App passwords. Create a token with the intent API for an administrator, and copy its key.',
+    source: true,
+  },
+  {
     id: 'healthchecks',
     name: 'Healthchecks.io',
     adds: 'Your cron jobs and backups join the Uptime widget. A job that misses its check-in shows in Needs attention.',
@@ -672,7 +680,7 @@ export const CATEGORIES: [name: string, ids: string[]][] = [
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'pbs', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'diun', 'updates', 'runbook', 'dozzle']],
-  ['Network', ['unifi', 'tailscale', 'traefik', 'npm', 'pihole', 'adguard', 'wake']],
+  ['Network', ['unifi', 'tailscale', 'traefik', 'npm', 'authentik', 'pihole', 'adguard', 'wake']],
   ['Home and life', ['homeassistant', 'frigate', 'tessie', 'bitaxe', 'weather', 'calendar', 'fastmail', 'miniflux', 'hardcover', 'goodreads', 'paperless', 'nextcloud', 'gitea']],
   ['Notifications', ['ntfy', 'gotify', 'pushover', 'discord', 'email', 'webhook']],
 ];

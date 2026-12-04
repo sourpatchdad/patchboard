@@ -28,6 +28,7 @@ export type SourceId =
   | 'traefik'
   | 'npm'
   | 'pbs'
+  | 'authentik'
   | 'beszel'
   | 'syncthing'
   | 'tracearr'

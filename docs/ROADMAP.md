@@ -10,7 +10,6 @@ What comes next. CHANGELOG.md has what has shipped.
 - [ ] TP-Link Omada
 - [ ] Backrest
 - [ ] Kavita, Komga
-- [ ] Authentik
 - [ ] OPNsense and pfSense
 - [ ] A widget that shows any web page in a frame
 

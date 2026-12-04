@@ -408,3 +408,65 @@ export function pbsAdapter(): Adapter<UptimeKumaData> {
     },
   };
 }
+
+// authentik: GET /api/v3/outposts/instances/, each one's /health/, and the
+// workers, with an API token (https://docs.goauthentik.io/developer-docs/api/).
+// Each outpost is a monitor, down when none of its instances has reported in
+// lately: that is the proxy in front of your apps going quiet. One more
+// stands for the workers, down when none is running.
+
+export interface AuthentikOutpost {
+  pk?: string;
+  name?: string;
+}
+
+export interface AuthentikOutpostHealth {
+  last_seen?: string;
+  hostname?: string;
+}
+
+/** An outpost reports in every few seconds; past this it has gone quiet. */
+const AUTHENTIK_QUIET_MS = 5 * 60_000;
+
+export function fromAuthentik(outposts: { outpost: AuthentikOutpost; health: AuthentikOutpostHealth[] }[], workers: unknown[], now: number): KumaMonitor[] {
+  const out: KumaMonitor[] = outposts
+    .filter((o) => o.outpost.pk)
+    .map(({ outpost, health }) => {
+      const seen = health.map((h) => Date.parse(h.last_seen ?? '')).filter(Number.isFinite);
+      const up = seen.some((at) => now - at < AUTHENTIK_QUIET_MS);
+      return {
+        id: `authentik-outpost-${outpost.pk}`,
+        name: (outpost.name ?? 'Outpost').replace(/^authentik /, ''),
+        group: 'authentik',
+        status: up ? 'up' : 'down',
+        since: up || !seen.length ? undefined : Math.max(...seen),
+        msg: up ? undefined : 'Not connected',
+        beats: [],
+      } satisfies KumaMonitor;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  out.push({ id: 'authentik-workers', name: 'Workers', group: 'authentik', status: workers.length ? 'up' : 'down', msg: workers.length ? undefined : 'No worker is running', beats: [] });
+  return out;
+}
+
+export function authentikAdapter(): Adapter<UptimeKumaData> {
+  const { url, key } = config.authentik!;
+  const get = <T>(path: string) => getJson<T>(`${url}/api/v3${path}`, { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' } });
+  return {
+    id: 'authentik',
+    label: 'authentik',
+    intervalMs: 60 * SECOND,
+    async fetch() {
+      const [list, workers] = await Promise.all([
+        get<{ results?: AuthentikOutpost[] }>('/outposts/instances/?page_size=100'),
+        // The workers moved between releases: the new place first, the old one where that is not there.
+        get<unknown[]>('/tasks/workers/').catch((err) => {
+          if (!(err instanceof HttpError) || err.status !== 404) throw err;
+          return get<unknown[]>('/admin/workers/');
+        }),
+      ]);
+      const outposts = await Promise.all((list.results ?? []).map(async (outpost) => ({ outpost, health: await get<AuthentikOutpostHealth[]>(`/outposts/instances/${outpost.pk}/health/`).then((h) => (Array.isArray(h) ? h : [])) })));
+      return { link: `${url}/if/admin/`, monitors: fromAuthentik(outposts, Array.isArray(workers) ? workers : [], Date.now()) };
+    },
+  };
+}

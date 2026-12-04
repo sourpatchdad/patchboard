@@ -16,6 +16,10 @@
   backup, sync, verify or prune whose last run failed, shows in Needs
   attention until a later run puts it right. Connect it with an API token
   that has the Audit role. Tested against 4.2.
+- **authentik:** each outpost joins the Uptime widget, with one line for the
+  workers. An outpost that has gone quiet, or no worker running, shows in
+  Needs attention. Connect it with an administrator's API token. Tested
+  against 2025.6 and 2026.11.
 
 ## 1.24.0 (2026-12-04)
 

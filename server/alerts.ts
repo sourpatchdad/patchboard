@@ -61,6 +61,7 @@ const MONITORS = [
   ['traefik', 'Traefik'],
   ['npm', 'Nginx Proxy Manager'],
   ['pbs', 'Proxmox Backup Server'],
+  ['authentik', 'authentik'],
 ] as const;
 
 /** An integration's own web page, with an optional path, or nothing when it isn't set up. */
