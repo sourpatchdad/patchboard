@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.25.0 (2026-12-04)
 
 - **Traefik:** every route you defined joins the Uptime widget. A route
   Traefik refused, or one whose servers all fail their health check, shows in
