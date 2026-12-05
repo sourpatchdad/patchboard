@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.26.0 (2026-12-04)
 
 - **A Web page widget:** any page in a frame, such as a Grafana panel or an
   app Patchboard has no integration for, at one of three heights. Patchboard
