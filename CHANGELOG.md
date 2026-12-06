@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.28.0 (2026-12-06)
 
 - **SiteWatcher:** each site on a SiteWatcher status page joins the Uptime
   widget, with its uptime over the last day and its recent checks. A site
