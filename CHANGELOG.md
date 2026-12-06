@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **SiteWatcher:** each site on a SiteWatcher status page joins the Uptime
+  widget, with its uptime over the last day and its recent checks. A site
+  that is down right now shows in Needs attention; one that failed earlier
+  and recovered only shows a lower uptime. It needs only the page's address,
+  public or private link. Tested against a SiteWatcher built from its main
+  branch and against its public demo. Thanks to NikKurkov (#24).
+
 ## 1.27.0 (2026-12-06)
 
 - **SSDs get their own temperature limits.** Settings, Alerts, Drives now

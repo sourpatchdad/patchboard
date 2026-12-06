@@ -327,6 +327,7 @@ function build(str: Lookup) {
         ? { url: trimSlash(str('PBS_URL')!), tokenId: str('PBS_TOKEN_ID')!, secret: str('PBS_SECRET')!, verifyTls: str('PBS_VERIFY_TLS') === '1' }
         : undefined,
     authentik: pair('AUTHENTIK_URL', 'AUTHENTIK_TOKEN'),
+    sitewatcher: str('SITEWATCHER_URL') ? { url: trimSlash(str('SITEWATCHER_URL')!) } : undefined,
     backrest: str('BACKREST_URL') ? { url: trimSlash(str('BACKREST_URL')!), username: str('BACKREST_USERNAME'), password: str('BACKREST_PASSWORD') } : undefined,
     mailcow: pair('MAILCOW_URL', 'MAILCOW_KEY') ? { ...pair('MAILCOW_URL', 'MAILCOW_KEY')!, queueMax: Number(str('MAILCOW_QUEUE_MAX') ?? 20) || 20 } : undefined,
     beszel:

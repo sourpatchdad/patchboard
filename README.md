@@ -70,7 +70,7 @@ done.
 Then connect what you run. Settings, Connections opens on the apps it found
 running, addresses filled in: Sonarr, Radarr, Prowlarr, Lidarr and Readarr
 connect with one press, most others with one pasted key.
-[80 integrations](docs/INTEGRATIONS.md).
+[81 integrations](docs/INTEGRATIONS.md).
 
 - **TrueNAS SCALE:** Apps, Discover Apps, the three dots, Install via YAML,
   then paste [examples/truenas.yml](examples/truenas.yml) with your pool's

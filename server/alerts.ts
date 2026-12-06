@@ -63,6 +63,7 @@ const MONITORS = [
   ['pbs', 'Proxmox Backup Server'],
   ['authentik', 'authentik'],
   ['backrest', 'Backrest'],
+  ['sitewatcher', 'SiteWatcher'],
 ] as const;
 
 /** An integration's own web page, with an optional path, or nothing when it isn't set up. */

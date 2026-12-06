@@ -139,6 +139,7 @@
  "No days to count to.": "No hay fechas que contar.",
  "No places yet.": "Aún no hay lugares.",
  "Each backup plan joins the Uptime widget, with its recent backups. A plan whose last backup failed shows in Needs attention with what restic said.": "Cada plan de copia aparece en el widget de Disponibilidad, con sus copias recientes. Un plan cuya última copia falló aparece en Requiere atención con lo que dijo restic.",
+ "Each site on a SiteWatcher status page joins the Uptime widget, with its uptime over the last day. A site that is down right now shows in Needs attention.": "Cada sitio de una página de estado de SiteWatcher se suma al widget de Disponibilidad, con su disponibilidad del último día. Un sitio caído ahora mismo aparece en Requiere atención.",
  "The books you are part-way through in the Books widget, latest first, with covers and how far along.": "Los libros que tienes a medias en el widget Libros, el más reciente primero, con portadas y por dónde vas.",
  "Your On Deck shelf in the Books widget: each series you are part-way through, with its cover and how far along.": "Tu estante On Deck en el widget Libros: cada serie que tienes a medias, con su portada y por dónde vas.",
  "Save the board, then reload the page to show this.": "Guarda el tablero y recarga la página para mostrar esto.",

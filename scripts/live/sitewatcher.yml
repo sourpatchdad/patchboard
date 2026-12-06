@@ -1,0 +1,60 @@
+# A throwaway SiteWatcher for `node scripts/check-live.mjs sitewatcher`.
+# SiteWatcher publishes no image, so this builds its main branch from source
+# each run. It answers on this machine only and checks nothing but the small
+# web server beside it. The account it seeds has no password and can't sign
+# in; only its public page is read.
+services:
+  # What the sites point at: it answers 200 on every path.
+  site:
+    image: traefik/whoami:v1.11
+    restart: "no"
+    networks:
+      default:
+        aliases: [up.live.test, down.live.test, quiet.live.test]
+
+  sitewatcher:
+    build: https://github.com/NikKurkov/sitewatcher.git#main
+    pull_policy: build
+    restart: "no"
+    command: [sh, -c, "python /seed.py && exec sitewatcher web"]
+    environment:
+      DATABASE_PATH: /data/sitewatcher.db
+      SITEWATCHER_WEB_BIND: 0.0.0.0
+      SITEWATCHER_WEB_ALLOWED_HOSTS: 127.0.0.1,localhost
+    depends_on: [site]
+    configs:
+      - source: seed
+        target: /seed.py
+    ports: ["127.0.0.1:38260:8080"]
+
+configs:
+  seed:
+    # One owner, three sites and a public page at /live, then one HTTP check
+    # each for two of them: up.live.test answers, down.live.test points at a
+    # port nothing listens on, quiet.live.test is never checked.
+    content: |
+      import subprocess
+      from sitewatcher.config import load_config, validate_config
+      from sitewatcher.webapp.bootstrap import configure_web, migrate_web_database
+      cfg = load_config(None)
+      validate_config(cfg)
+      configure_web(cfg)
+      migrate_web_database()
+      from django.contrib.auth import get_user_model
+      from django.db import connection
+      from sitewatcher import storage
+      from sitewatcher.webapp.models import StatusPage, Workspace
+      OWNER = 4242
+      if not Workspace.objects.exists():
+          user = get_user_model()(username='live')
+          user.set_unusable_password()
+          user.save()
+          Workspace.objects.create(pk=1, user=user, owner_id=OWNER, timezone='UTC', language='en')
+          with connection.cursor() as cursor:
+              cursor.execute('INSERT INTO users(telegram_id) VALUES (%s) ON CONFLICT(telegram_id) DO NOTHING', [OWNER])
+      sites = {'up.live.test': 'http://up.live.test/', 'down.live.test': 'http://down.live.test:81/', 'quiet.live.test': 'http://quiet.live.test/'}
+      for name, url in sites.items():
+          storage.set_domain_override(OWNER, name, {'http_url': url}, create_missing=True)
+      StatusPage.objects.get_or_create(public_slug='live', defaults={'workspace': Workspace.objects.get(pk=1), 'title': 'Live check', 'access_mode': 'public', 'public_domains': list(sites)})
+      for name in ('up.live.test', 'down.live.test'):
+          subprocess.run(['sitewatcher', 'check_domain', name, '--owner', str(OWNER), '--only', 'http_basic', '--force'], check=False)

@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (12) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (15) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (12) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (16) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -157,6 +157,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | **Prometheus or Alertmanager** | Firing alerts join Needs attention: severity critical, page or error as alarms, the rest as warnings. | `PROMETHEUS_URL`; optional `PROMETHEUS_TOKEN` | The Prometheus address (port 9090) or the Alertmanager address (port 9093). A bearer token only if a proxy in front asks for one. |
 | **Runbook** | The matching section of your RUNBOOK.md on each container page, moved to the top when it’s in trouble. | nothing to set; optional `DOCS_PATH` | Mount the folder holding RUNBOOK.md at /docs, read-only. |
 | **Service checks** | Asks every app with a link once a minute; flags one that stops answering though its container runs. | nothing to set; optional `CHECK_DOMAINS` | Runs for links on private and Tailscale addresses. CHECK_DOMAINS adds your own domains. |
+| **SiteWatcher** | Each site on a SiteWatcher status page joins the Uptime widget, with its uptime over the last day. | `SITEWATCHER_URL` | The address of the status page, public or private link, as you open it in a browser. No key needed. |
 | **Speedtest Tracker** | An Internet widget: the latest download, upload and ping, with the last day as a line. | `SPEEDTEST_URL`, `SPEEDTEST_TOKEN` | Speedtest Tracker 1.1 or newer: your profile, API tokens, create one with Read results. |
 | **Updates from the UI** | Pull and recreate one compose service from its page, watch each step, and roll back to the previous image if it fails or misbehaves. | nothing to set; optional `COMPOSE_ROOT` | Mount your compose folders read-only at the same path as on the host. |
 | **Uptime Kuma** | An Uptime widget: each monitor with its last 30 checks and 24-hour uptime. | `UPTIME_KUMA_URL`; optional `UPTIME_KUMA_SLUG` | Uptime Kuma: Status Pages, New Status Page, then add the monitors you want. UPTIME_KUMA_SLUG is the end of its address. No key needed. |

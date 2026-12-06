@@ -139,6 +139,7 @@
  "No days to count to.": "Geen dagen om naar af te tellen.",
  "No places yet.": "Nog geen plaatsen.",
  "Each backup plan joins the Uptime widget, with its recent backups. A plan whose last backup failed shows in Needs attention with what restic said.": "Elk back-upplan komt in de Beschikbaarheid-widget, met zijn recente back-ups. Een plan waarvan de laatste back-up is mislukt, verschijnt in Vraagt aandacht met de melding van restic.",
+ "Each site on a SiteWatcher status page joins the Uptime widget, with its uptime over the last day. A site that is down right now shows in Needs attention.": "Elke site op een SiteWatcher-statuspagina komt in de Beschikbaarheid-widget, met de uptime van de afgelopen dag. Een site die nu onbereikbaar is, verschijnt in Vraagt aandacht.",
  "The books you are part-way through in the Books widget, latest first, with covers and how far along.": "De boeken waar je middenin zit in de Boeken-widget, de laatst gelezen eerst, met omslagen en hoever je bent.",
  "Your On Deck shelf in the Books widget: each series you are part-way through, with its cover and how far along.": "Je On Deck-plank in de Boeken-widget: elke serie waar je middenin zit, met omslag en hoever je bent.",
  "Save the board, then reload the page to show this.": "Sla het bord op en laad de pagina opnieuw om dit te tonen.",

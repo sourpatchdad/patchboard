@@ -540,3 +540,59 @@ export function backrestAdapter(): Adapter<UptimeKumaData> {
     },
   };
 }
+
+// SiteWatcher: a public or private-link status page's /data, no key
+// (https://github.com/NikKurkov/sitewatcher). Each site on the page is a
+// monitor. Its current state comes from SiteWatcher's latest HTTP check, so a
+// failure earlier in the day lowers the uptime without raising an alert.
+export interface SiteWatcherSite {
+  domain?: string;
+  current_state?: string;
+  totals?: { success_percent?: number | null; latency_ms?: number | null };
+  response_times?: { minutes?: number; latency_ms?: number | null }[];
+  buckets?: { start_at?: string; successful?: number; failed?: number; sample_count?: number }[];
+}
+
+const SITEWATCHER_STATE: Record<string, KumaState> = { available: 'up', unavailable: 'down', paused: 'maintenance' };
+
+export function fromSiteWatcher(sites: SiteWatcherSite[]): KumaMonitor[] {
+  return sites
+    .filter((s) => s.domain)
+    .map((s) => {
+      const status = SITEWATCHER_STATE[s.current_state ?? ''] ?? 'unknown';
+      // Buckets without a check are left out; one with any failure counts as down.
+      const beats = (s.buckets ?? [])
+        .filter((b) => (b.successful ?? 0) + (b.failed ?? 0) > 0)
+        .map((b) => ({ at: Date.parse(b.start_at ?? ''), state: (b.failed ?? 0) > 0 ? ('down' as const) : ('up' as const) }));
+      let since: number | undefined;
+      if (status === 'up' || status === 'down') for (let i = beats.length - 1; i >= 0 && beats[i].state === status; i--) since = beats[i].at || since;
+      const latency = s.response_times?.find((r) => r.minutes === 15)?.latency_ms ?? s.totals?.latency_ms;
+      const pct = s.totals?.success_percent;
+      return {
+        id: `sitewatcher-${s.domain}`,
+        name: s.domain!,
+        group: 'SiteWatcher',
+        status,
+        ping: latency != null ? Math.round(latency) : undefined,
+        uptime24: pct != null ? Math.round(pct * 10) / 10 : undefined,
+        since,
+        msg: status === 'maintenance' ? 'Paused' : status === 'unknown' ? 'No recent data' : undefined,
+        beats: beats.slice(-30).map((b) => b.state),
+      };
+    });
+}
+
+export function siteWatcherAdapter(): Adapter<UptimeKumaData> {
+  // The page's own address; a pasted /data address works too.
+  const page = config.sitewatcher!.url.replace(/\/data$/, '');
+  return {
+    id: 'sitewatcher',
+    label: 'SiteWatcher',
+    intervalMs: 2 * 60 * SECOND,
+    async fetch() {
+      const body = await getJson<{ domains?: SiteWatcherSite[] }>(`${page}/data?days=1`);
+      if (!Array.isArray(body?.domains)) throw new Error('That address is not a SiteWatcher status page');
+      return { link: page, monitors: fromSiteWatcher(body.domains) };
+    },
+  };
+}

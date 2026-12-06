@@ -30,6 +30,7 @@ export type SourceId =
   | 'pbs'
   | 'authentik'
   | 'backrest'
+  | 'sitewatcher'
   | 'beszel'
   | 'syncthing'
   | 'tracearr'

@@ -628,6 +628,14 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'sitewatcher',
+    name: 'SiteWatcher',
+    adds: 'Each site on a SiteWatcher status page joins the Uptime widget, with its uptime over the last day. A site that is down right now shows in Needs attention.',
+    env: ['SITEWATCHER_URL'],
+    where: 'The address of the status page, public or private link, as you open it in a browser. No key needed.',
+    source: true,
+  },
+  {
     id: 'healthchecks',
     name: 'Healthchecks.io',
     adds: 'Your cron jobs and backups join the Uptime widget. A job that misses its check-in shows in Needs attention.',
@@ -704,7 +712,7 @@ export const CATEGORIES: [name: string, ids: string[]][] = [
   ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'navidrome', 'kavita', 'komga']],
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'pbs', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
-  ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'backrest', 'diun', 'updates', 'runbook', 'dozzle']],
+  ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'backrest', 'sitewatcher', 'diun', 'updates', 'runbook', 'dozzle']],
   ['Network', ['unifi', 'tailscale', 'traefik', 'npm', 'authentik', 'pihole', 'adguard', 'wake']],
   ['Home and life', ['homeassistant', 'frigate', 'tessie', 'bitaxe', 'weather', 'calendar', 'fastmail', 'miniflux', 'hardcover', 'goodreads', 'paperless', 'nextcloud', 'gitea']],
   ['Notifications', ['ntfy', 'gotify', 'pushover', 'discord', 'email', 'webhook']],
