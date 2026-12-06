@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.27.0 (2026-12-06)
 
 - **SSDs get their own temperature limits.** Settings, Alerts, Drives now
   has a second pair for SSD and NVMe drives (65 and 75 °C to start), so a
