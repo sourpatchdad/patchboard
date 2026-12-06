@@ -1477,5 +1477,7 @@
  "{name} reported a failure": "{name} heeft een fout gemeld",
  "Ignored while offline:": "Genegeerd zolang ze offline zijn:",
  "Report again": "Weer melden",
- "Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. Silenced alerts stay out. The Monitoring alerts widget lists them. Patchboard leaves the dashboards to Grafana.": "Actieve meldingen in Grafana komen in Vraagt aandacht: ernst critical, page of error als alarm, de rest als waarschuwing. Gedempte meldingen blijven buiten. De Monitoringmeldingen-widget toont ze. Patchboard laat de dashboards aan Grafana over."
+ "Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. Silenced alerts stay out. The Monitoring alerts widget lists them. Patchboard leaves the dashboards to Grafana.": "Actieve meldingen in Grafana komen in Vraagt aandacht: ernst critical, page of error als alarm, de rest als waarschuwing. Gedempte meldingen blijven buiten. De Monitoringmeldingen-widget toont ze. Patchboard laat de dashboards aan Grafana over.",
+ "{shown} of {total}": "{shown} van {total}",
+ "Tracker": "Tracker"
 }

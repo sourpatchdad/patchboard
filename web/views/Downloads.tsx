@@ -22,6 +22,8 @@ import { useUrlChoice } from '../lib/url.ts';
 
 const ACTION = { 'X-Patchboard': 'action' };
 const EVERY_MS = 3000;
+/** Rows shown at first, and added by each Show more: a long seeding list stays a page, not a scroll. */
+const PAGE = 30;
 
 type Filter = 'all' | 'active' | 'seeding' | 'paused' | 'done' | 'errored';
 const FILTERS: [Filter, string, DownloadState[]][] = [
@@ -98,6 +100,7 @@ export function Downloads() {
   const { lists, errors, reload } = useLists(clients);
   const [filter, setFilter] = useUrlChoice<Filter>('show', FILTERS.map((f) => f[0]), 'all');
   const [q, setQ] = useState('');
+  const [more, setMore] = useState(PAGE);
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState('');
   const [err, setErr] = useState('');
@@ -179,13 +182,13 @@ export function Downloads() {
         <div className="seg" role="group" aria-label={tr('Show')}>
           {FILTERS.map(([f, label]) =>
             f === 'all' || counts.get(f) || filter === f ? (
-              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              <button key={f} type="button" aria-pressed={filter === f} onClick={() => (setFilter(f), setMore(PAGE))}>
                 {tr(label)} <span className="dlp-count">{counts.get(f)}</span>
               </button>
             ) : null,
           )}
         </div>
-        <input className="field" type="search" placeholder={tr('Filter downloads')} aria-label={tr('Filter downloads')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="field" type="search" placeholder={tr('Filter downloads')} aria-label={tr('Filter downloads')} value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} />
       </div>
 
       {said && (
@@ -204,11 +207,21 @@ export function Downloads() {
       ) : shown.length === 0 ? (
         <Empty>{needle ? tr('Nothing matches.') : filter === 'all' ? tr('Nothing in any client.') : tr('Nothing here right now.')}</Empty>
       ) : (
-        <ul className="dlp-list">
-          {shown.map((r) => (
-            <EntryRow key={`${r.client.id}:${r.id}`} r={r} many={clients.length > 1} ro={ro} busy={busy === `${r.client.id}:${r.id}`} onAct={(a) => void act(r, a)} />
-          ))}
-        </ul>
+        <>
+          <ul className="dlp-list">
+            {shown.slice(0, more).map((r) => (
+              <EntryRow key={`${r.client.id}:${r.id}`} r={r} many={clients.length > 1} ro={ro} busy={busy === `${r.client.id}:${r.id}`} onAct={(a) => void act(r, a)} />
+            ))}
+          </ul>
+          {shown.length > more && (
+            <div className="dlp-more">
+              <button type="button" className="button button-quiet" onClick={() => setMore((m) => m + PAGE)}>
+                {tr('Show {n} more', { n: Math.min(PAGE, shown.length - more) })}
+              </button>
+              <span className="lib-total">{tr('{shown} of {total}', { shown: more, total: shown.length })}</span>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -255,9 +268,8 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
             {uploaded !== undefined && <Flow dir="up" label={tr('Uploaded')}>{size(uploaded)}</Flow>}
           </span>
         )}
-        {r.ratio !== undefined && torrent && <Ratio value={r.ratio} judged={!unfinished} />}
+        {r.ratio !== undefined && torrent && <span className="dlp-ratio">{tr('ratio {n}', { n: r.ratio.toFixed(2) })}</span>}
         {r.category && <span className="dlp-tag">{r.category}</span>}
-        {r.tracker && <span>{r.tracker}</span>}
         {many && <span>{r.client.label}</span>}
         {r.added && <span>{r.history ? tr('finished {when}', { when: agoLong(r.added) }) : tr('added {when}', { when: agoLong(r.added) })}</span>}
       </div>
@@ -295,9 +307,6 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
               <HoldButton className="text-button" label={tr('Remove {name}', { name: r.name })} hint={tr('Hold to remove. The files stay.')} onConfirm={() => onAct('remove')}>
                 {tr('Remove')}
               </HoldButton>
-              <HoldButton className="text-button" danger label={tr('Remove {name} and delete its files', { name: r.name })} hint={tr('Hold to remove it and delete its files.')} onConfirm={() => onAct('delete')}>
-                {tr('Remove and delete files')}
-              </HoldButton>
             </>
           )}
           </>
@@ -305,7 +314,7 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
         </div>
       )}
       </div>
-      {open && <TorrentPanel r={r} ro={ro} />}
+      {open && <TorrentPanel r={r} ro={ro} onDelete={() => onAct('delete')} />}
     </li>
   );
 }
@@ -323,19 +332,6 @@ function Flow({ dir, label, children }: { dir: 'down' | 'up'; label: string; chi
   );
 }
 
-/**
- * Uploaded over downloaded. 1.00 gives back what it took: green from there,
- * amber on the way, red well short. Still downloading, it isn't judged yet.
- */
-function Ratio({ value, judged }: { value: number; judged: boolean }) {
-  const level = !judged ? '' : value >= 1 ? 'is-ok' : value >= 0.5 ? 'is-warn' : 'is-crit';
-  return (
-    <span className={`dlp-ratio ${level}`}>
-      {tr('ratio {n}', { n: value.toFixed(2) })}
-    </span>
-  );
-}
-
 const PRIORITY: [FilePriority, string][] = [
   ['skip', msg('Skip')],
   ['normal', msg('Normal')],
@@ -344,7 +340,7 @@ const PRIORITY: [FilePriority, string][] = [
 const MB = 1_000_000;
 
 /** One torrent opened up: category, its own speed limits, and each file with its priority. */
-function TorrentPanel({ r, ro }: { r: Row; ro: boolean }) {
+function TorrentPanel({ r, ro, onDelete }: { r: Row; ro: boolean; onDelete: () => void }) {
   const base = `/api/downloads/${r.client.id}/entries/${encodeURIComponent(r.id)}`;
   const { data, err, reload } = useList<TorrentDetail>(`${base}/detail`);
   const [busy, setBusy] = useState(false);
@@ -380,6 +376,11 @@ function TorrentPanel({ r, ro }: { r: Row; ro: boolean }) {
   const changed = bytes(down) !== data.limits.down || bytes(up) !== data.limits.up;
   return (
     <div className="dlp-panel">
+      {r.tracker && (
+        <p className="dlp-panel-facts">
+          <span>{tr('Tracker')}</span> {r.tracker}
+        </p>
+      )}
       <div className="dlp-settings">
         {data.categories && (
           <label className="dlp-setting">
@@ -466,6 +467,13 @@ function TorrentPanel({ r, ro }: { r: Row; ro: boolean }) {
           </li>
         ))}
       </ul>
+      {!ro && !r.history && (
+        <div className="dlp-panel-end">
+          <HoldButton className="text-button" danger label={tr('Remove {name} and delete its files', { name: r.name })} hint={tr('Hold to remove it and delete its files.')} onConfirm={onDelete}>
+            {tr('Remove and delete files')}
+          </HoldButton>
+        </div>
+      )}
     </div>
   );
 }

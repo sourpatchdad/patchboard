@@ -63,6 +63,8 @@ export function Home() {
     document.documentElement.toggleAttribute('data-wall', wall);
     return () => document.documentElement.removeAttribute('data-wall');
   }, [wall]);
+  useChromeOnDemand(wall && !snap?.household);
+  useWallScale(wall);
   if (!snap) return <HomeSkeleton />;
   return (
     <div className="home">
@@ -76,6 +78,75 @@ export function Home() {
       <Board key={board} id={board} now={now} onWidgets={setWidgets} />
     </div>
   );
+}
+
+/**
+ * On a wall board the navigation and the board's own links step out of the
+ * picture, so the screen is the board. A mouse move, a tap or a key brings
+ * them back for a few seconds; focus inside them keeps them. A household
+ * device has no navigation on a wall board at all, so this is for everyone else.
+ */
+function useChromeOnDemand(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const html = document.documentElement;
+    let timer = 0;
+    const show = () => {
+      html.setAttribute('data-chrome', '');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => html.removeAttribute('data-chrome'), 3500);
+    };
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
+    for (const e of events) window.addEventListener(e, show, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, show);
+      html.removeAttribute('data-chrome');
+    };
+  }, [on]);
+}
+
+/**
+ * A wall board is read from across the room, so on a big screen it grows:
+ * a TV at 1920 by 1080 draws it a fifth larger than a desk would, up to half
+ * again on bigger ones. A board that then runs past the bottom steps back a
+ * little at a time, never below its usual size, so growing never costs a row
+ * that fit before. It rides on the density setting's zoom, so every
+ * measurement that already divides that out (Fit, the board's rows) holds.
+ */
+function useWallScale(on: boolean) {
+  useLayoutEffect(() => {
+    if (!on) return;
+    const html = document.documentElement;
+    let grow = 1;
+    let timer = 0;
+    const base = () => (html.dataset.density === 'compact' ? 0.9 : html.dataset.density === 'large' ? 1.1 : 1);
+    const apply = () => {
+      window.clearTimeout(timer);
+      if (grow <= 1) return clear();
+      const zoom = String(Math.round(base() * grow * 100) / 100);
+      html.style.setProperty('--zoom', zoom);
+      document.body.style.zoom = zoom;
+      // Give Fit a moment to trim, then step back if the board still runs over.
+      timer = window.setTimeout(() => {
+        if (html.scrollHeight > window.innerHeight + 2) {
+          grow = Math.max(1, Math.round((grow - 0.05) * 100) / 100);
+          apply();
+        }
+      }, 1200);
+    };
+    const clear = () => {
+      html.style.removeProperty('--zoom');
+      document.body.style.removeProperty('zoom');
+    };
+    const start = () => {
+      grow = Math.min(1.5, Math.max(1, Math.min(window.innerWidth / 1600, window.innerHeight / 900)));
+      apply();
+    };
+    start();
+    window.addEventListener('resize', start);
+    return () => (window.clearTimeout(timer), window.removeEventListener('resize', start), clear());
+  }, [on]);
 }
 
 /** The first-run sheet, until someone on this server finishes it. ?setup opens it again to look. */

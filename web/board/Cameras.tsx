@@ -184,6 +184,60 @@ const seen = (e: FrigateEvent) => {
   return e.zones.length ? `${what}, ${e.zones.map(cameraName).join(', ').toLowerCase()}` : what;
 };
 
+/**
+ * On a fitted wall board the card reaches the bottom of the screen; the
+ * cameras then take the grid that makes each picture largest in that room:
+ * five on a TV become three over two rather than one thin strip. Anywhere
+ * else the grid wraps on its own.
+ */
+function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) {
+  useEffect(() => {
+    const ul = grid.current;
+    const cell = ul?.closest<HTMLElement>('.cell');
+    const body = ul?.closest<HTMLElement>('.cell-body');
+    if (!ul || !cell || !body || !count) return;
+    const GAP = 8;
+    const fit = () => {
+      const fill = parseFloat(cell.style.getPropertyValue('--fill'));
+      if (cell.dataset.filled === undefined || !fill) {
+        ul.style.removeProperty('grid-template-columns');
+        ul.style.removeProperty('justify-content');
+        return;
+      }
+      const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const b = body.getBoundingClientRect();
+      const g = ul.getBoundingClientRect();
+      // Whatever sits under the grid (today's list) keeps its room.
+      const siblings = [...ul.parentElement!.children];
+      const after = siblings.slice(siblings.indexOf(ul) + 1) as HTMLElement[];
+      const below = after.reduce((n, el) => n + el.offsetHeight, 0) + (after.length ? 16 : 0);
+      const room = fill - (g.top - b.top) / zoom - parseFloat(getComputedStyle(body).paddingBottom) - below;
+      const width = ul.clientWidth;
+      let best = { cols: 1, w: 0 };
+      for (let cols = 1; cols <= count; cols++) {
+        const rows = Math.ceil(count / cols);
+        const w = Math.min((width - GAP * (cols - 1)) / cols, ((room - GAP * (rows - 1)) / rows) * (16 / 9));
+        if (w > best.w) best = { cols, w };
+      }
+      // Too little room for pictures worth looking at: let them wrap at their own size.
+      if (best.w < Math.min(width, 200)) {
+        ul.style.removeProperty('grid-template-columns');
+        ul.style.removeProperty('justify-content');
+        return;
+      }
+      const cols = `repeat(${best.cols}, ${Math.floor(best.w)}px)`;
+      if (ul.style.gridTemplateColumns !== cols) ul.style.gridTemplateColumns = cols;
+      ul.style.justifyContent = 'center';
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(cell);
+    const mo = new MutationObserver(fit);
+    mo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-filled'] });
+    fit();
+    return () => (ro.disconnect(), mo.disconnect());
+  }, [grid, count]);
+}
+
 export function CamerasWidget({ config, now }: { config?: Record<string, string>; now: number }) {
   const { state, data } = useSource<FrigateData>('frigate');
   const { limit = 6, style } = useWidget();
@@ -255,9 +309,10 @@ export function CamerasWidget({ config, now }: { config?: Record<string, string>
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [wall, watching]);
-  if (!state || !data) return null;
   const pick = (config?.cameras ?? '').split('\n').filter(Boolean);
-  const cams = pick.length ? pick.map((n) => data.cameras.find((c) => c.name === n)).filter((c) => !!c) : data.cameras;
+  const cams = !data ? [] : pick.length ? pick.map((n) => data.cameras.find((c) => c.name === n)).filter((c) => !!c) : data.cameras;
+  useFillGrid(grid, cams.length);
+  if (!state || !data) return null;
   const names = new Set(cams.map((c) => c.name));
   const events = (data.events ?? []).filter((e) => names.has(e.camera)).slice(0, limit);
   const detecting = cams.some((c) => c.detect);

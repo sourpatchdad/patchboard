@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Wall boards own the screen.** On a computer or TV the navigation and
+  the board's own links (Edit header, Arrange board) step out of sight on a
+  wall board and slide back on a mouse move, a tap or a key, as household
+  devices already did without them. A fitted wall board now reaches the
+  bottom of the screen: the lowest card in each column grows to meet it,
+  cameras take the grid that makes each picture largest (five on a TV become
+  three over two), a weather card with room shows the whole week, and a clock
+  or countdown sits in the middle of its card. On a TV-sized screen the board
+  draws larger for reading across the room, stepping back if that would
+  cost a row that fit before.
+- **Downloads stays a page.** It shows 30 at a time with Show more, so a
+  long seeding list no longer runs to tens of thousands of pixels. Ratio
+  is plain text instead of green, amber or red, since a new seed isn't
+  trouble. The tracker and Remove and delete files moved into Details, so
+  each row reads as name, progress, size and one Remove. On a phone the
+  state filters are one row that slides sideways.
+- **Tablets balance their columns.** A board arranged in three columns and
+  shown in two puts each card in the shorter column, instead of piling
+  everything from the third column under the second.
+- **Smaller touches:** the phone header's server numbers sit three to a row;
+  the header's Server card says Storage, with the pool's name in its
+  tooltip; Changes and calendar rows are full 44-pixel taps on touch screens;
+  on a wide screen a stack's container names no longer push their history
+  halfway across the page.
 - **An icon you pick for an app you added now sticks.** A leftover icon
   override saved under the app's name won over every later choice, so a new
   upload showed in the editor and vanished after the save. Editing the app

@@ -68,6 +68,13 @@ one click.
   each service to its heading and one line of titles, so the other lists
   keep their rows. When nothing makes it fit, Fit gives every list its full
   length back: a page that scrolls anyway shouldn't also be cut short.
+- **Wall boards own the screen.** On a wall board the navigation and the
+  board's foot wait out of sight until a mouse move, a tap or a key (a
+  household device drops them entirely). A fitted wall board ends at the
+  bottom of the screen: the lowest card in each column grows to the line
+  Fit trims to, cameras regrid to the largest pictures that room allows,
+  and a card that shows one thing centers it. A TV-sized screen draws the
+  board larger, stepping back toward normal size if it would no longer fit.
 - **Use the width.** The board has the columns you choose; each widget lays
   itself out for the width it gets (container queries), so nothing clips.
 - **The UI sits on top of files.** Apps, groups, icons, live numbers, the
@@ -79,8 +86,9 @@ one click.
   floating controls and a bottom arrange bar: everyday moves in one row,
   the rest under More with Reset apart from Save. Hidden header widgets
   stay out of the grid. Dragging assigns a starting column and relative
-  vertical position, so neighboring columns stay put; narrower screens
-  clamp the column. Dotted editing outlines surround card content and leave the gutters clear.
+  vertical position, so neighboring columns stay put. A screen with fewer
+  columns than the board lets cards flow, in order, into the shortest
+  column; Arrange still shows each pinned. Dotted editing outlines surround card content and leave the gutters clear.
 - **Surfaces and corners.** Cards sit one tonal step above the page with a
   hairline edge and, in dark themes, a faint top light; only floating
   layers (sheets, Jump to, previews) cast a shadow. Corners step down as

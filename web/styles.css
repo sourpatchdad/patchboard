@@ -3441,8 +3441,10 @@ a.vitals {
 
 .stack-cols,
 .srow {
-  /* 14 squares of 9px with 3px gaps. */
-  grid-template-columns: minmax(0, 1.4fr) 165px minmax(0, 1fr) 72px 88px;
+  /* 14 squares of 9px with 3px gaps. The name stops growing at a long
+     container name, so on a wide screen its history sits beside it, not
+     halfway across the page. */
+  grid-template-columns: minmax(0, 24rem) 165px minmax(0, 1fr) 72px 88px;
 }
 
 @media (max-width: 760px) {
@@ -6388,6 +6390,30 @@ button.tile-main {
   container-type: inline-size;
 }
 
+/* A fitted wall board's lowest cards reach the bottom of the screen (useWallFill). */
+.cell[data-filled] .cell-body {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--fill);
+}
+
+.cell[data-filled] .cell-body > .section {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+/* A card that shows one thing (a clock, the sky, a countdown, the climate)
+   holds it in the middle of the room it was given; lists stay at the top. */
+.cell[data-filled]:is([data-type='clocks'], [data-type='sky'], [data-type='countdown'], [data-type='climate'], [data-type='markets'], [data-type='people']) .section-head + * {
+  margin-top: auto;
+}
+
+.cell[data-filled]:is([data-type='clocks'], [data-type='sky'], [data-type='countdown'], [data-type='climate'], [data-type='markets'], [data-type='people']) .section > :last-child {
+  margin-bottom: auto;
+}
+
 .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
   padding: 16px 20px 18px;
   border-radius: var(--radius-lg);
@@ -7065,6 +7091,14 @@ a.vw:hover {
 
 .ww-days small {
   color: var(--ink-3);
+}
+
+.ww-days li.ww-later {
+  display: none;
+}
+
+.cell[data-filled] .ww-days li.ww-later {
+  display: grid;
 }
 
 /* A narrow card shows six hours, not twelve. */
@@ -10825,6 +10859,27 @@ html[data-eink] .car-callout.is-soft .car-num {
     inset: -5px -8px;
   }
 
+  /* Rows you tap in a list (Changes, a calendar) are a full 44 pixels. */
+  .changes > li > a {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  li.rel > a {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .dlp-clients strong a {
+    position: relative;
+  }
+
+  .dlp-clients strong a::after {
+    content: '';
+    position: absolute;
+    inset: -12px -10px;
+  }
+
   /* Hold buttons clip their fill, so they grow with padding instead. */
   .text-button.hold {
     padding: 12px 8px;
@@ -13238,17 +13293,27 @@ a.req-come:hover .req-title {
   }
 }
 
-/* The narrowest phones: the header's server numbers two by two, and a fifth
-   (the UPS) across the bottom. */
+/* The narrowest phones: the header's server numbers three to a row, a step
+   smaller, so the card stays a glance and the board starts on the first screen. */
 @media (max-width: 480px) {
   .header-board-vitals .vw-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-auto-flow: row;
-    gap: 10px 16px;
+    gap: 12px 14px;
+    padding-top: 6px;
   }
 
-  .header-board-vitals .vw:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+  .header-board-vitals .vw-grid .vw-num,
+  .header-board-vitals .vw-grid:has(> .vw:nth-child(5)) .vw-num {
+    font-size: 17px;
+  }
+
+  .header-board-vitals .vw-label {
+    font-size: 11px;
+  }
+
+  .header-board-vitals .spark {
+    height: 12px;
   }
 }
 
@@ -14266,7 +14331,7 @@ a.jack .jack-socket {
 .mon-waffle100 i {
   aspect-ratio: 1;
   background: var(--mon-off);
-  transition: background-color 600ms var(--ease-out, ease-out);
+  transition: background-color 600ms var(--ease-out);
 }
 
 .mon-waffle100 i.is-up {
@@ -15033,6 +15098,52 @@ html[data-household][data-wall] .fab {
 
 html[data-household][data-wall] main {
   padding-top: 14px;
+}
+
+/* Anyone else's wall board: the navigation and the board's links wait out of
+   sight and slide back on a mouse move, a tap or a key (data-chrome), or
+   while focus is inside them. The board keeps the whole screen either way. */
+@media (min-width: 761px) {
+  html[data-wall]:not([data-household]) .topbar {
+    position: fixed;
+    inset: 0 0 auto;
+    transform: translateY(-100%);
+    opacity: 0;
+    transition:
+      transform 280ms var(--ease-out),
+      opacity 200ms var(--ease-out);
+  }
+
+  html[data-wall]:not([data-household]) main {
+    padding-top: 14px;
+  }
+
+  html[data-wall][data-chrome]:not([data-household]) .topbar,
+  html[data-wall]:not([data-household]) .topbar:focus-within {
+    transform: none;
+    opacity: 1;
+  }
+
+  html[data-wall] .board-foot {
+    opacity: 0;
+    transition: opacity 200ms var(--ease-out);
+  }
+
+  html[data-wall][data-chrome] .board-foot,
+  html[data-wall] .board-foot:focus-within {
+    opacity: 1;
+  }
+
+  html[data-wall]:not([data-chrome]),
+  html[data-wall]:not([data-chrome]) * {
+    cursor: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-wall] :is(.topbar, .board-foot) {
+    transition: none;
+  }
 }
 
 .region-picks {
@@ -16597,6 +16708,20 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
     width: 100%;
     margin-left: 0;
   }
+
+  /* The state filters stay one row that slides sideways, as a phone's own
+     segmented filters do, so the list starts higher up. */
+  .dlp-toolbar .seg {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .dlp-toolbar .seg::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Blocking's Pause buttons: a group for screen readers, no box of its own. */
@@ -16699,17 +16824,6 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
   opacity: 0.55;
 }
 
-.dlp-ratio.is-ok {
-  color: var(--ok, var(--accent));
-}
-
-.dlp-ratio.is-warn {
-  color: var(--warn);
-}
-
-.dlp-ratio.is-crit {
-  color: var(--crit);
-}
 
 /* A download's bar is a thin line under its name. */
 .dlp-row .meter,
@@ -16757,6 +16871,15 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 
 .dlp-loading {
   min-height: 40vh;
+}
+
+/* Show more under a long list, with how far through it you are beside it. */
+.dlp-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 20px;
 }
 
 @media (max-width: 760px) {
@@ -17068,6 +17191,26 @@ a.lib-title:hover {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+
+.dlp-panel-facts {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.dlp-panel-facts > span {
+  color: var(--ink-3);
+  margin-right: 6px;
+}
+
+/* The one action that loses files sits apart, at the end of what it would remove. */
+.dlp-panel-end {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
 }
 
 .dlp-settings,

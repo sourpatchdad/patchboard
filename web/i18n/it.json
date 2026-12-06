@@ -1477,5 +1477,7 @@
  "{name} reported a failure": "{name} ha segnalato un errore",
  "Ignored while offline:": "Ignorati finché sono offline:",
  "Report again": "Segnala di nuovo",
- "Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. Silenced alerts stay out. The Monitoring alerts widget lists them. Patchboard leaves the dashboards to Grafana.": "Gli avvisi attivi in Grafana compaiono in Richiede attenzione: quelli di gravità critical, page o error come allarmi, gli altri come avvisi. Quelli silenziati sono esclusi. Il widget Avvisi di monitoraggio li elenca. Le dashboard restano su Grafana."
+ "Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. Silenced alerts stay out. The Monitoring alerts widget lists them. Patchboard leaves the dashboards to Grafana.": "Gli avvisi attivi in Grafana compaiono in Richiede attenzione: quelli di gravità critical, page o error come allarmi, gli altri come avvisi. Quelli silenziati sono esclusi. Il widget Avvisi di monitoraggio li elenca. Le dashboard restano su Grafana.",
+ "{shown} of {total}": "{shown} di {total}",
+ "Tracker": "Tracker"
 }

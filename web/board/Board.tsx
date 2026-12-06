@@ -152,6 +152,72 @@ function useBoard(id: string) {
 }
 
 /**
+ * A fitted wall board ends at the bottom of the screen, not wherever its
+ * cards happen to stop: the last card in each column grows down to the
+ * line above the board's foot, so every column shares one bottom edge and a
+ * sparse board doesn't leave the lower part of a TV empty. Only a card's
+ * minimum height changes, and a card's top depends only on the cards above
+ * it, so growing one never moves another and the result settles at once.
+ */
+function useWallFill(on: boolean, el: HTMLDivElement | null) {
+  useEffect(() => {
+    if (!el) return;
+    const cells = () => [...el.querySelectorAll<HTMLElement>(':scope > .cell')];
+    const clear = () => {
+      for (const c of cells()) {
+        delete c.dataset.filled;
+        c.style.removeProperty('--fill');
+      }
+    };
+    if (!on) return clear();
+    let frame = 0;
+    // Room the page's own padding takes below the foot, learned from any overshoot.
+    let spare = 0;
+    let size = '';
+    const run = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+        const now = `${window.innerWidth}:${window.innerHeight}:${zoom}`;
+        if (now !== size) (size = now, (spare = 0));
+        // Grown cards that push the page past the window give the overshoot back.
+        const over = (document.documentElement.scrollHeight - window.innerHeight) / zoom;
+        if (over > 0.5 && el.querySelector(':scope > .cell[data-filled]')) spare += Math.ceil(over);
+        // The same line Fit trims lists to, so a grown card never reads to Fit as one that's too tall.
+        const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
+        const reserve = foot ? foot.getBoundingClientRect().height + parseFloat(getComputedStyle(foot).marginTop) * zoom : 0;
+        const bottom = (window.innerHeight - reserve - 20) / zoom - spare;
+        const all = cells().map((c) => ({ c, r: c.getBoundingClientRect() }));
+        for (const { c, r } of all) {
+          // The lowest card in every column it covers: nothing sits under it.
+          const last = !all.some((o) => o.c !== c && o.r.top > r.top + 1 && o.r.left < r.right - 1 && o.r.right > r.left + 1);
+          // The card is the cell less its 24px gap below.
+          const fill = Math.floor(bottom - (r.top + window.scrollY) / zoom - 24);
+          if (last && fill > 0) {
+            const v = `${fill}px`;
+            if (c.style.getPropertyValue('--fill') !== v) c.style.setProperty('--fill', v);
+            c.dataset.filled = '';
+          } else if (c.dataset.filled !== undefined) {
+            delete c.dataset.filled;
+            c.style.removeProperty('--fill');
+          }
+        }
+      });
+    };
+    const ro = new ResizeObserver(run);
+    ro.observe(el);
+    window.addEventListener('resize', run);
+    run();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      window.removeEventListener('resize', run);
+      clear();
+    };
+  }, [on, el]);
+}
+
+/**
  * Fit the screen: while the board runs past the bottom of the window, take
  * items off the list widget doing the most to push it there, a few at a time,
  * until it fits or nothing more can go. If it still can't fit, the page
@@ -466,6 +532,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
   /** One column's width as drawn, for previews at the size they'll be on this board. */
   const colWidth = boardW ? (boardW - GAP_PX * (cols - 1)) / cols : 380;
   const { trim, posters, over } = useFit(!!shown?.fit && cols > 1, boardEl, shown?.widgets ?? NONE, editing);
+  useWallFill(!!shown?.wall && !!shown?.fit && cols > 1 && !editing, boardEl);
   const alignedHeights = useListCardAlignment(boardEl, shown?.widgets.map((w) => `${w.id}:${w.column ?? ''}:${w.span ?? ''}`).join(',') ?? '');
   const short = over;
   const sort = useDragSort('cell', () => {}, { onPoint: (drag, x, y) => {
@@ -889,6 +956,11 @@ function Cell(props: {
   const [rows, setRows] = useState(1);
   const [resizing, setResizing] = useState(false);
   const info = WIDGET_INFO[w.type];
+  // A card keeps the column it was arranged in while every column fits. On a
+  // narrower screen (a tablet showing a three-column board in two) the cards
+  // flow in their order into whichever column is shortest, instead of every
+  // card from the missing columns piling into the last one. Arrange keeps them pinned.
+  const pinned = !!w.column && (props.cols >= props.chosen || editing);
 
   useLayoutEffect(() => {
     const el = inner.current;
@@ -922,7 +994,7 @@ function Cell(props: {
       data-span={props.span}
       data-type={w.type}
       id={`w-${w.id}`}
-      style={{ gridRowEnd: `span ${rows}`, gridColumn: w.column ? `${Math.max(1, Math.min(w.column, props.cols - props.span + 1))} / span ${props.span}` : `span ${props.span}` }}
+      style={{ gridRowEnd: `span ${rows}`, gridColumn: pinned ? `${Math.max(1, Math.min(w.column!, props.cols - props.span + 1))} / span ${props.span}` : `span ${props.span}` }}
     >
       <div ref={inner} className="cell-inner">
         {editing && (
@@ -1263,7 +1335,8 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
         {storage != null && (
           <Link to={pool ? `/server#storage-${encodeURIComponent(pool.name)}` : '/server#storage'} className="vw" title="Space, growth and snapshots" aria-label={`Storage${pool ? ` on ${pool.name}` : ''} ${Math.round(storage)}% full`}>
             <Roll className="vw-num" value={`${Math.round(storage)}%`} />
-            <span className="vw-label" title={pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}>{pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}</span>
+            {/* The header's card is a glance: Storage, with the pool's name in its tooltip and link. */}
+            <span className="vw-label" title={pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}>{pool && !compact ? t('Storage on {name}', { name: pool.name }) : t('Storage')}</span>
             <Meter label={pool ? `Storage used on ${pool.name}` : 'Storage used'} value={storage} level={storageLevel(storage, limits)} />
           </Link>
         )}
@@ -1394,7 +1467,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Weather as a card: now, the next 12 hours, three days. Opens the Weather page. */
+/** Weather as a card: now, the next 12 hours, three days (the week on a filled wall card). Opens the Weather page. */
 function WeatherWidget() {
   const { state, data: w } = useSource<WeatherData>('weather');
   const { temp: unit, clock24 } = useAppearance();
@@ -1429,8 +1502,9 @@ function WeatherWidget() {
         </div>
       )}
       <ol className="ww-days">
-        {w.days.slice(1, 4).map((d) => (
-          <li key={d.date}>
+        {w.days.slice(1, 8).map((d, i) => (
+          // Three days; the rest of the week too when a wall board gives the card the room.
+          <li key={d.date} className={i >= 3 ? 'ww-later' : undefined}>
             <span>{new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
             <span className="ww-cond">{weatherText(d.code)}</span>
             <span className="mono">
