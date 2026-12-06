@@ -8,18 +8,24 @@ import { config } from '../config.ts';
 import { request } from '../http.ts';
 import { type Adapter, MINUTE } from './adapter.ts';
 
-const QUERY = `query {
+// rotational and transport say whether a disk is an SSD. They arrived in Unraid
+// API 4.8; an older API refuses the whole query over a field it doesn't know,
+// so the adapter falls back to the query without them.
+const query = (kind: boolean) => {
+  const k = kind ? ' rotational transport' : '';
+  return `query {
   info { os { hostname } }
   array {
     state
     capacity { kilobytes { free used total } }
-    parities { name status temp }
-    disks { name status temp fsSize fsUsed }
-    caches { name status temp fsSize fsUsed }
+    parities { name status temp${k} }
+    disks { name status temp fsSize fsUsed${k} }
+    caches { name status temp fsSize fsUsed${k} }
   }
 }`;
+};
 
-type RawDisk = { name?: string; status?: string; temp?: number | null; fsSize?: number | string | null; fsUsed?: number | string | null };
+type RawDisk = { name?: string; status?: string; temp?: number | null; fsSize?: number | string | null; fsUsed?: number | string | null; rotational?: boolean | null; transport?: string | null };
 export interface UnraidResult {
   info?: { os?: { hostname?: string } };
   array?: {
@@ -59,6 +65,7 @@ export function toUnraid(r: UnraidResult, url: string): NasSystem {
     status: diskStatus(d.status),
     detail: d.status && d.status !== 'DISK_OK' ? (WORDS[d.status] ?? d.status.replace(/^DISK_/, '').toLowerCase().replace(/_/g, ' ')) : undefined,
     tempC: d.temp ?? undefined,
+    solid: d.transport?.toLowerCase() === 'nvme' || d.rotational === false ? true : d.rotational === true ? false : undefined,
   });
   const cap = a.capacity?.kilobytes;
   const volumes: NasVolume[] = [];
@@ -82,12 +89,16 @@ export function unraidAdapter(): Adapter<NasSystem> {
     label: 'Unraid',
     intervalMs: MINUTE,
     async fetch() {
-      const res = await request(`${url}/graphql`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-api-key': key, Accept: 'application/json' },
-        body: JSON.stringify({ query: QUERY }),
-      });
-      const body = (await res.json()) as { data?: UnraidResult; errors?: { message: string }[] };
+      const ask = async (kind: boolean) => {
+        const res = await request(`${url}/graphql`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-api-key': key, Accept: 'application/json' },
+          body: JSON.stringify({ query: query(kind) }),
+        });
+        return (await res.json()) as { data?: UnraidResult; errors?: { message: string }[] };
+      };
+      let body = await ask(true);
+      if (body.errors?.some((e) => /rotational|transport/.test(e.message))) body = await ask(false);
       if (body.errors?.length) throw new Error(`Unraid API: ${body.errors[0].message}`);
       return toUnraid(body.data ?? {}, url);
     },

@@ -214,7 +214,8 @@ export function checkThresholds(input: unknown): { error: string } | { values: R
   }
   const merged = { ...Object.fromEntries(describeThresholds().map((t) => [t.name, t.value])), ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v ?? THRESHOLDS.find((t) => t.name === k)!.default])) };
   if (Number(merged.POOL_CRIT_PCT) <= Number(merged.POOL_WARN_PCT)) return { error: 'The storage alarm must be higher than the warning' };
-  if (Number(merged.DISK_CRIT_C) <= Number(merged.DISK_WARN_C)) return { error: 'The drive alarm must be higher than the warning' };
+  if (Number(merged.DISK_CRIT_C) <= Number(merged.DISK_WARN_C)) return { error: 'The hard drive alarm must be higher than the warning' };
+  if (Number(merged.SSD_CRIT_C) <= Number(merged.SSD_WARN_C)) return { error: 'The SSD alarm must be higher than the warning' };
   return { values };
 }
 

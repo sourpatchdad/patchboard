@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **SSDs get their own temperature limits.** Settings, Alerts, Drives now
+  has a second pair for SSD and NVMe drives (65 and 75 °C to start), so a
+  warm cache drive no longer lands in Needs attention under limits meant for
+  hard drives. TrueNAS, Unraid and Synology report which drives are SSDs;
+  on QNAP, "SSD" or "NVMe" in the model name decides. A drive of unknown
+  kind keeps the hard drive limits. Unraid needs API 4.8 or later to tell
+  them apart. Thanks to leberblock for the idea (#25).
+
 ## 1.26.0 (2026-12-04)
 
 - **A Web page widget:** any page in a frame, such as a Grafana panel or an

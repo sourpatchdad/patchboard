@@ -111,10 +111,11 @@ export function demoTruenas(): TruenasData {
         model: 'WDC WD80EFZZ-68BTXN0',
         sizeBytes: 8e12,
         type: 'HDD',
+        solid: false,
         pool: 'sourpatchnas',
         tempC: [35, 36, 38, 37, 41, 36][i],
       })),
-      { name: 'nvme0n1', model: 'Samsung SSD 980 500GB', sizeBytes: 500e9, type: 'SSD', pool: null, tempC: 44 },
+      { name: 'nvme0n1', model: 'Samsung SSD 980 500GB', sizeBytes: 500e9, type: 'SSD', solid: true, pool: null, tempC: 54 },
     ],
     datasets: [
       { name: 'sourpatchnas/media', usedBytes: 24.8 * TiB },

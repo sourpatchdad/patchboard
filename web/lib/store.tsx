@@ -127,7 +127,7 @@ export function WithSources({ sources, children }: { sources: Partial<Snapshot['
 /** Settings, Alerts thresholds, with the defaults until the snapshot arrives. */
 export function useLimits(): import('../../shared/types.ts').Limits {
   const { snap } = useStore();
-  return snap?.limits ?? { poolWarnPct: 85, poolCritPct: 95, diskWarnC: 50, diskCritC: 58 };
+  return snap?.limits ?? { poolWarnPct: 85, poolCritPct: 95, diskWarnC: 50, diskCritC: 58, ssdWarnC: 65, ssdCritC: 75 };
 }
 
 /** A meter's color for a fill percentage against the storage thresholds. */

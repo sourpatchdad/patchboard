@@ -237,6 +237,8 @@ export function truenasAdapter(): Adapter<TruenasData> {
               type: String(d.type ?? ''),
               pool: d.pool ?? null,
               tempC: typeof temps?.[d.name] === 'number' ? temps[d.name] : null,
+              // TrueNAS calls NVMe drives SSD too.
+              solid: d.type === 'SSD' ? true : d.type === 'HDD' ? false : undefined,
             }),
           )
           .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),

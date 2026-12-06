@@ -4,7 +4,7 @@
 // a code). It signs in, reads, and signs out each time.
 // https://global.download.synology.com/download/Document/Software/DeveloperGuide/Os/DSM/All/enu/DSM_Login_Web_API_Guide_enu.pdf
 
-import type { NasDisk, NasSystem, NasVolume } from '../../shared/types.ts';
+import { type NasDisk, type NasSystem, type NasVolume, solidFromModel } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { fetchText } from '../http.ts';
 import { type Adapter, MINUTE } from './adapter.ts';
@@ -13,7 +13,7 @@ type Reply<T> = { success: boolean; data?: T; error?: { code: number } };
 
 export interface SynoStorage {
   volumes?: { id?: string; vol_path?: string; display_name?: string; status?: string; size?: { total?: string | number; used?: string | number } }[];
-  disks?: { id?: string; name?: string; longName?: string; model?: string; temp?: number; status?: string; smart_status?: string; overview_status?: string }[];
+  disks?: { id?: string; name?: string; longName?: string; model?: string; temp?: number; status?: string; smart_status?: string; overview_status?: string; isSsd?: boolean }[];
 }
 
 /** DSM's sign-in error codes, in words. */
@@ -55,6 +55,7 @@ export function toSynology(s: SynoStorage, name: string, url: string): NasSystem
         status,
         detail: status === 'ok' ? undefined : [d.status, d.smart_status].filter((x) => x && x !== 'normal').join(', ') || undefined,
         tempC: d.temp || undefined,
+        solid: typeof d.isSsd === 'boolean' ? d.isSsd : solidFromModel(d.model),
       };
     }),
   };

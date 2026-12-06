@@ -1259,12 +1259,12 @@ export function demoAdapters(): Adapter[] {
           { name: 'cache', used: 0.42 * T, total: 1 * T },
         ],
         disks: [
-          { name: 'parity', role: 'parity', status: 'ok', tempC: 34 },
+          { name: 'parity', role: 'parity', status: 'ok', tempC: 34, solid: false },
           { name: 'disk1', role: 'data', status: 'ok', tempC: 36 },
           { name: 'disk2', role: 'data', status: 'ok', tempC: 37 },
           { name: 'disk3', role: 'data', status: 'ok' },
           { name: 'disk4', role: 'data', status: 'ok', tempC: 38 },
-          { name: 'cache', role: 'cache', status: 'ok', tempC: 44 },
+          { name: 'cache', role: 'cache', status: 'ok', tempC: 56, solid: true },
         ],
       };
     }),

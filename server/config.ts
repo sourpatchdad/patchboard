@@ -150,6 +150,8 @@ function build(str: Lookup) {
     poolCritPct: Number(str('POOL_CRIT_PCT') ?? 95),
     diskWarnC: Number(str('DISK_WARN_C') ?? 50),
     diskCritC: Number(str('DISK_CRIT_C') ?? 58),
+    ssdWarnC: Number(str('SSD_WARN_C') ?? 65),
+    ssdCritC: Number(str('SSD_CRIT_C') ?? 75),
     tireLowPsi: Number(str('TIRE_LOW_PSI') ?? 38),
     tireSpreadPsi: Number(str('TIRE_SPREAD_PSI') ?? 3),
 

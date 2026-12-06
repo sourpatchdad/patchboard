@@ -39,7 +39,7 @@ import type {
   SpeedData,
 } from '../shared/types.ts';
 import { config } from './config.ts';
-import { NAS_SOURCES } from '../shared/types.ts';
+import { driveLimits, NAS_SOURCES } from '../shared/types.ts';
 import { INTEGRATIONS } from '../shared/integrations.ts';
 import { kvGet, kvSet, lastEventAt } from './db.ts';
 import { settling, sickening, type Track } from './transitions.ts';
@@ -203,8 +203,9 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     }
   }
   for (const d of nas?.disks ?? []) {
-    if (d.tempC != null && d.tempC >= config.diskWarnC) {
-      alerts.push({ id: `disk-temp-${d.name}`, subject: d.name, level: d.tempC >= config.diskCritC ? 'critical' : 'warn', ...say('{name} is running at {c}°C ({f}°F)', { name: d.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: '/server#disks', source: 'truenas' });
+    const lim = driveLimits(config, d.solid);
+    if (d.tempC != null && d.tempC >= lim.warnC) {
+      alerts.push({ id: `disk-temp-${d.name}`, subject: d.name, level: d.tempC >= lim.critC ? 'critical' : 'warn', ...say('{name} is running at {c}°C ({f}°F)', { name: d.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: '/server#disks', source: 'truenas' });
     }
   }
   for (const a of nas?.alerts ?? []) {
@@ -402,8 +403,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     for (const d of n.disks) {
       if (d.status !== 'ok') {
         alerts.push({ id: `nas-disk-${id}-${d.name}`, level: d.status === 'failed' ? 'critical' : 'warn', subject: d.name, title: `Disk ${d.name} on ${n.name} is ${d.detail ?? (d.status === 'failed' ? 'failing' : 'reporting trouble')}`, detail: d.model, href: n.webUrl, source: id });
-      } else if (d.tempC != null && d.tempC >= config.diskWarnC) {
-        alerts.push({ id: `nas-temp-${id}-${d.name}`, level: d.tempC >= config.diskCritC ? 'critical' : 'warn', subject: d.name, ...say('Disk {name} on {host} is running at {c}°C ({f}°F)', { name: d.name, host: n.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: n.webUrl, source: id });
+      } else if (d.tempC != null && d.tempC >= driveLimits(config, d.solid).warnC) {
+        alerts.push({ id: `nas-temp-${id}-${d.name}`, level: d.tempC >= driveLimits(config, d.solid).critC ? 'critical' : 'warn', subject: d.name, ...say('Disk {name} on {host} is running at {c}°C ({f}°F)', { name: d.name, host: n.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: n.webUrl, source: id });
       }
     }
   }

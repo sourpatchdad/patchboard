@@ -7,7 +7,7 @@
 import { readingTime, useChartTip } from '../components/ChartTip.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import type { BackupRun, BackupsData, ChangeEvent, Container, Series, StatsData, SystemData, TruenasData } from '../../shared/types.ts';
+import { type BackupRun, type BackupsData, type ChangeEvent, type Container, driveLimits, type Series, type StatsData, type SystemData, type TruenasData } from '../../shared/types.ts';
 import { HourHeatmap } from '../components/Squares.tsx';
 import { useHistory } from '../lib/api.ts';
 import { setPageName, useAppearance } from '../lib/appearance.ts';
@@ -178,12 +178,13 @@ export function Monitor() {
             <p className="mon-label">{tr('disks')}</p>
             <ul className="mon-temps k-disk">
               {nas.disks.map((d) => {
-                const level = d.tempC != null && d.tempC >= limits.diskCritC ? 'is-crit' : d.tempC != null && d.tempC >= limits.diskWarnC ? 'is-warn' : '';
+                const lim = driveLimits(limits, d.solid);
+                const level = d.tempC != null && d.tempC >= lim.critC ? 'is-crit' : d.tempC != null && d.tempC >= lim.warnC ? 'is-warn' : '';
                 return (
                   <li key={d.name} className={level}>
                     <span>{d.name}</span>
                     <span className="mon-meter">
-                      <i style={{ width: `${d.tempC != null ? Math.min(100, (d.tempC / limits.diskCritC) * 100) : 0}%` }} />
+                      <i style={{ width: `${d.tempC != null ? Math.min(100, (d.tempC / lim.critC) * 100) : 0}%` }} />
                     </span>
                     <span className="mon-num">{d.tempC != null ? temp(d.tempC, unit === 'both' ? 'f' : unit) : '--'}</span>
                   </li>

@@ -89,8 +89,10 @@ show there as locked.
 |---|---|---|
 | `POOL_WARN_PCT` | `85` | Storage use that raises a warning, for every pool, volume or array. |
 | `POOL_CRIT_PCT` | `95` | Storage use that raises an alarm. |
-| `DISK_WARN_C` | `50` | Drive temperature, in Celsius, that raises a warning. |
-| `DISK_CRIT_C` | `58` | Drive temperature that raises an alarm. |
+| `DISK_WARN_C` | `50` | Hard drive temperature, in Celsius, that raises a warning. Also covers a drive whose kind the server doesn't report. |
+| `DISK_CRIT_C` | `58` | Hard drive temperature that raises an alarm. |
+| `SSD_WARN_C` | `65` | SSD and NVMe drive temperature that raises a warning. TrueNAS, Unraid (API 4.8 and later) and Synology say which drives are SSDs; on QNAP, "SSD" or "NVMe" in the model name decides. |
+| `SSD_CRIT_C` | `75` | SSD and NVMe drive temperature that raises an alarm. |
 | `TIRE_LOW_PSI` | `38` | A tire under this pressure warns. `0` turns it off. |
 | `TIRE_SPREAD_PSI` | `3` | A tire this far under the fullest one warns. `0` turns it off. |
 | `CHECK_DOMAINS` | empty | Your own domains, comma-separated. Patchboard checks app links on them, as well as private and Tailscale addresses. |

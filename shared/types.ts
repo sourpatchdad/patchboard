@@ -172,6 +172,8 @@ export interface Disk {
   type: string;
   pool: string | null;
   tempC: number | null;
+  /** True for an SSD or NVMe drive, false for a hard drive; missing when the source doesn't say. */
+  solid?: boolean;
 }
 
 export interface Dataset {
@@ -1243,6 +1245,8 @@ export interface NasDisk {
   detail?: string;
   /** Missing while a disk is spun down. */
   tempC?: number;
+  /** True for an SSD or NVMe drive, false for a hard drive; missing when the source doesn't say. */
+  solid?: boolean;
 }
 
 export interface NasSystem {
@@ -1260,10 +1264,23 @@ export interface Limits {
   poolCritPct: number;
   diskWarnC: number;
   diskCritC: number;
+  /** The same pair for SSD and NVMe drives, which run hotter. */
+  ssdWarnC?: number;
+  ssdCritC?: number;
   /** A tire under this many psi is low; 0 turns the check off. */
   tireLowPsi?: number;
   /** A tire this many psi under the fullest is low; 0 turns the check off. */
   tireSpreadPsi?: number;
+}
+
+/** A drive's warning and alarm temperatures: the SSD pair for a solid-state drive, the hard drive pair for the rest, including a drive of unknown kind. */
+export function driveLimits(l: Pick<Limits, 'diskWarnC' | 'diskCritC' | 'ssdWarnC' | 'ssdCritC'>, solid?: boolean): { warnC: number; critC: number } {
+  return solid ? { warnC: l.ssdWarnC ?? 65, critC: l.ssdCritC ?? 75 } : { warnC: l.diskWarnC, critC: l.diskCritC };
+}
+
+/** For a source that doesn't say what kind a drive is: "SSD" or "NVMe" in the model name means solid-state. */
+export function solidFromModel(model?: string): true | undefined {
+  return model && /SSD|NVMe/i.test(model) ? true : undefined;
 }
 
 /** The sources that report a NasSystem. */

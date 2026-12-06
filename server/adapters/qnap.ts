@@ -3,7 +3,7 @@
 // Patchboard, without two-step verification. It signs in, reads, and signs
 // out each time.
 
-import type { NasDisk, NasSystem, NasVolume } from '../../shared/types.ts';
+import { type NasDisk, type NasSystem, type NasVolume, solidFromModel } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { fetchText } from '../http.ts';
 import { type Adapter, MINUTE } from './adapter.ts';
@@ -46,6 +46,8 @@ export function toDisks(xml: string): NasDisk[] {
         status,
         detail: status === 'ok' ? undefined : health,
         tempC: Number.isFinite(temp) && temp > 0 ? temp : undefined,
+        // QNAP doesn't say what kind a drive is, so the model name decides.
+        solid: solidFromModel(tag(b, 'Model')),
       };
     })
     .filter((d) => d.name !== 'Drive ?');

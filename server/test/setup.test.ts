@@ -118,6 +118,12 @@ test('alert thresholds: defaults until saved, checked ranges, the alarm above th
 
   assert.match((setup.saveThresholds({ POOL_WARN_PCT: '120' }) as { error: string }).error, /between/);
   assert.match((setup.saveThresholds({ POOL_CRIT_PCT: '70' }) as { error: string }).error, /higher than the warning/);
+  assert.equal(config.ssdWarnC, 65);
+  assert.deepEqual(setup.saveThresholds({ SSD_WARN_C: '60', SSD_CRIT_C: '72' }), { ok: true });
+  assert.equal(config.ssdWarnC, 60);
+  assert.equal(config.ssdCritC, 72);
+  assert.match((setup.saveThresholds({ SSD_CRIT_C: '55' }) as { error: string }).error, /SSD alarm must be higher/);
+  assert.deepEqual(setup.saveThresholds({ SSD_WARN_C: '', SSD_CRIT_C: '' }), { ok: true });
   // The test run sets CHECK_DOMAINS in the environment, so it is locked here.
   assert.equal(val('CHECK_DOMAINS').locked, true);
   assert.match((setup.saveThresholds({ CHECK_DOMAINS: 'home.lan' }) as { error: string }).error, /environment/);

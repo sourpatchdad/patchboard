@@ -8,7 +8,7 @@ import { arrange } from '../../shared/pages.ts';
 import { CustomizePage, type SectionDef, usePage } from '../components/PageCustomize.tsx';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useLanding } from '../lib/landing.ts';
-import type { BackupRun, BackupsData, DockerData, GlancesData, GlancesHost, NasSystem, Pool, Series, StatsData, SystemData, TruenasData } from '../../shared/types.ts';
+import { type BackupRun, type BackupsData, type DockerData, driveLimits, type GlancesData, type GlancesHost, type NasSystem, type Pool, type Series, type StatsData, type SystemData, type TruenasData } from '../../shared/types.ts';
 import { Spark, Split } from '../components/Spark.tsx';
 import { HourHeatmap } from '../components/Squares.tsx';
 import { Ago, Empty, Led, Meter, Section } from '../components/ui.tsx';
@@ -289,7 +289,7 @@ function NasStorage({ nas, label }: { nas: NasSystem | null; label: string }) {
           <li key={d.name}>
             <span className="ident">{d.name}</span>
             <span className="disk-model" title={d.model}>{d.role ?? ''}</span>
-            <span className={`mono disk-temp ${d.status !== 'ok' ? 'crit-text' : d.tempC != null && d.tempC >= limits.diskWarnC ? 'warn-text' : ''}`}>
+            <span className={`mono disk-temp ${d.status !== 'ok' ? 'crit-text' : d.tempC != null && d.tempC >= driveLimits(limits, d.solid).warnC ? 'warn-text' : ''}`}>
               {d.status !== 'ok' ? (d.detail ?? 'trouble') : d.tempC != null ? temp(d.tempC, unit) : 'spun down'}
             </span>
           </li>
@@ -635,7 +635,7 @@ function Disks({ nas }: { nas: TruenasData }) {
     <Section title="Disks" count={plural(nas.disks.length, 'disk')} id="disks">
       <ul className="disks">
         {nas.disks.map((d) => {
-          const hot = d.tempC != null && d.tempC >= limits.diskWarnC;
+          const hot = d.tempC != null && d.tempC >= driveLimits(limits, d.solid).warnC;
           return (
             <li key={d.name}>
               <span className="ident">{d.name}</span>
