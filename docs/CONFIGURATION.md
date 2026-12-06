@@ -187,7 +187,7 @@ App catalog) gives you today's apps as a starting file.
 | `icon` | A [dashboard icons](https://dashboardicons.com) name (`plex.png`), a URL, or a site path. Fetched once and served from Patchboard, so a plain-HTTP icon still shows over HTTPS. |
 | `container` | The Docker container. Gives the tile its status and a container page. |
 | `expectStopped` | `true` for one-shot jobs, so their exit raises no alert. |
-| `check` | `false` skips the reachability check; a URL checks that address instead of `href`. |
+| `check` | `false` skips the reachability check; a URL checks that address instead of `href`. On a private or Tailscale address the check accepts a self-signed certificate. |
 
 Saving the file reloads it. App catalog lists entries whose container is
 missing, and running apps the file leaves out.

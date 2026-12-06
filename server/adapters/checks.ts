@@ -8,7 +8,14 @@
 // on CHECK_DOMAINS. Public sites (GitHub, the Cloudflare dashboard) are left
 // alone. A service can opt out with `check: false` or point elsewhere with
 // `check: http://...`.
+//
+// On a private or tailnet address, a self-signed certificate still counts as
+// an answer: Proxmox, TrueNAS, UniFi and Frigate ship one, and the check only
+// asks whether the app is up. It sends no key, so skipping the certificate
+// check there gives nothing away. Links on CHECK_DOMAINS keep the full
+// certificate check, where an expired certificate is worth knowing about.
 
+import { request as httpsRequest } from 'node:https';
 import type { ChecksData, Service, ServiceCheck } from '../../shared/types.ts';
 import { getCatalog } from '../catalog.ts';
 import { config } from '../config.ts';
@@ -22,6 +29,11 @@ function isPrivateHost(host: string): boolean {
   if (!m) return false;
   const [a, b] = [Number(m[1]), Number(m[2])];
   return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127);
+}
+
+/** Where a self-signed certificate still counts as an answer: a private or tailnet address, or a name without a dot (a container such as frigate). */
+export function trustsAnyCertificate(host: string): boolean {
+  return !host.includes('.') || isPrivateHost(host);
 }
 
 /** The URL to check for a service, or null if it shouldn't be checked. */
@@ -42,7 +54,7 @@ export function checkUrl(s: Service): URL | null {
   return null;
 }
 
-function reason(err: unknown): string {
+export function reason(err: unknown): string {
   const e = err as Error & { cause?: { code?: string } };
   if (e.name === 'TimeoutError' || e.name === 'AbortError') return `No answer in ${TIMEOUT / 1000} s`;
   const code = e.cause?.code;
@@ -54,15 +66,39 @@ function reason(err: unknown): string {
   return code ?? 'Request failed';
 }
 
-async function probe(name: string, url: URL, prev?: ServiceCheck): Promise<ServiceCheck> {
+const HEADERS = { 'User-Agent': 'Patchboard/1 (health check)' };
+
+/** The status of one GET that accepts any certificate, for HTTPS on a private address. */
+function statusIgnoringCertificate(url: URL): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(url, { method: 'GET', headers: HEADERS, rejectUnauthorized: false, signal: AbortSignal.timeout(TIMEOUT) }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function statusOf(url: URL): Promise<number> {
+  try {
+    const res = await fetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT), headers: HEADERS });
+    void res.body?.cancel();
+    return res.status;
+  } catch (err) {
+    if (url.protocol === 'https:' && trustsAnyCertificate(url.hostname.toLowerCase()) && reason(err) === 'TLS certificate problem') return statusIgnoringCertificate(url);
+    throw err;
+  }
+}
+
+export async function probe(name: string, url: URL, prev?: ServiceCheck): Promise<ServiceCheck> {
   const target = url.host;
   const start = performance.now();
   try {
-    const res = await fetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT), headers: { 'User-Agent': 'Patchboard/1 (health check)' } });
+    const status = await statusOf(url);
     const ms = Math.round(performance.now() - start);
-    void res.body?.cancel();
-    const ok = res.status < 500;
-    return { name, target, ok, status: res.status, ms, at: Date.now(), fails: ok ? 0 : (prev?.fails ?? 0) + 1, error: ok ? undefined : `HTTP ${res.status}` };
+    const ok = status < 500;
+    return { name, target, ok, status, ms, at: Date.now(), fails: ok ? 0 : (prev?.fails ?? 0) + 1, error: ok ? undefined : `HTTP ${status}` };
   } catch (err) {
     return { name, target, ok: false, status: null, ms: null, at: Date.now(), fails: (prev?.fails ?? 0) + 1, error: reason(err) };
   }

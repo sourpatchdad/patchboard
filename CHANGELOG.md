@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.28.1 (2026-12-06)
+
+- **Self-signed certificates no longer read as down.** An app link to
+  HTTPS on a private or Tailscale address, such as Frigate's sign-in port,
+  Proxmox or TrueNAS, raised "isn't answering" because the reachability
+  check rejected the app's own certificate. The check now accepts that
+  certificate there, since it only asks whether the app answers and sends
+  nothing to it. Links on your own domains (CHECK_DOMAINS) still get the
+  full certificate check.
+
 ## 1.28.0 (2026-12-06)
 
 - **SiteWatcher:** each site on a SiteWatcher status page joins the Uptime
