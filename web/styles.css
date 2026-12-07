@@ -15575,8 +15575,9 @@ html[data-household][data-wall] .fab {
   display: none;
 }
 
+/* The page's own 32px is the margin above a wall board, the same as at its sides. */
 html[data-household][data-wall] main {
-  padding-top: 14px;
+  padding-top: 0;
 }
 
 /* Anyone else's wall board: the navigation and the board's links wait out of
@@ -15594,7 +15595,7 @@ html[data-household][data-wall] main {
   }
 
   html[data-wall]:not([data-household]) main {
-    padding-top: 14px;
+    padding-top: 0;
   }
 
   html[data-wall][data-chrome]:not([data-household]) .topbar,
@@ -15788,6 +15789,12 @@ html[data-eink] .icon-choice[aria-pressed='true'] {
    the page's edge: widgets line up with every other page instead. */
 html[data-eink] :is(.cell:not([data-type='apps']):not([data-type='json']) .cell-body, .home-header > .masthead-status, .header-board-vitals > .section, .cal-day, .agenda-day, .patchrow) {
   padding-inline: 0;
+}
+
+/* The same on a wall board for a card grown to the bottom of the screen: with
+   no edge to keep clear of, what's in it runs down to where the card's edge would be. */
+html[data-eink][data-wall] .cell[data-filled] .cell-body {
+  padding-bottom: 0;
 }
 
 html[data-eink] .poster-type {
@@ -17208,8 +17215,12 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
   flex-basis: 100%;
 }
 
+/* The filter takes what the tabs leave of their row, down to 180px, before
+   it drops to a line of its own. */
 .dlp-toolbar .field {
-  width: min(300px, 100%);
+  flex: 1 1 180px;
+  width: auto;
+  max-width: 300px;
 }
 
 /* On a phone, a filter or a link box gets the whole width to itself. */
@@ -17442,6 +17453,12 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
+}
+
+/* What's playing and what's been asked for are short rows: on a wide screen
+   they keep a width where the action sits near its title, not a screen away. */
+:is(.media-page, .requests-page) .lib-list {
+  max-width: 960px;
 }
 
 /* Poster, then what it is, then what you can do. */
@@ -19014,8 +19031,9 @@ html[data-eink] .agenda-day:not(:first-child) :is(h2, h3) {
 
 /* A tall, narrow room (an upright tablet or e-ink panel): the sun's times
    over the moon, each with the full width, instead of side by side with the
-   daylight note running into the moon's caption. */
-@container (max-width: 440px) {
+   daylight note running into the moon's caption. Only where the room is tall
+   too: narrow and short (half of a small panel) has no height to stack into. */
+@container (max-width: 440px) and (max-aspect-ratio: 4 / 3) {
   .cell[data-filled][data-type='sky'] .sky-body {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
@@ -19030,7 +19048,7 @@ html[data-eink] .agenda-day:not(:first-child) :is(h2, h3) {
 /* A countdown in the same tall, narrow room: the days over the name, centered,
    and sized by the width too, so the name is never squeezed into a column
    one word wide beside a giant figure. */
-@container (max-width: 440px) {
+@container (max-width: 440px) and (max-aspect-ratio: 4 / 3) {
   .cell[data-filled][data-type='countdown'] .count-list li {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;

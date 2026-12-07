@@ -38,7 +38,7 @@ import { HoldButton } from '../components/Hold.tsx';
 import { BoardColors } from '../components/BoardColors.tsx';
 import { forThisServer, leftOut } from './ready.ts';
 import { HeaderPanel } from '../components/HeaderSettings.tsx';
-import { WidgetCtx } from './widget-context.ts';
+import { WidgetCtx, useWidget } from './widget-context.ts';
 import { NeedsApp, type RenderWidget, useSheetSamples, waitsForApp, WidgetGallery, WidgetSheet } from './Gallery.tsx';
 import { spanLabel } from './WidgetOptions.tsx';
 import { DownloadsWidget } from './Downloads.tsx';
@@ -183,14 +183,18 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
     const clear = () => {
       for (const c of cells()) {
         delete c.dataset.filled;
+        delete c.dataset.level;
         c.style.removeProperty('--fill');
       }
     };
     if (!on) return clear();
     let frame = 0;
+    // Each card's own height, as last seen before it was grown.
+    const natural = new WeakMap<HTMLElement, number>();
     // Room the page's own padding takes below the foot, learned from any overshoot.
     let spare = 0;
     let size = '';
+    const ro = new ResizeObserver(() => run());
     const run = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
@@ -227,9 +231,13 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
           return !!body && body.getBoundingClientRect().height / zoom <= asked + 4;
         });
         if (over > 0.5 && held) spare += Math.ceil(over);
-        const all = cells().map((c) => ({ c, r: c.getBoundingClientRect() }));
+        const all = cells().map((c) => ({ c, r: c.getBoundingClientRect(), leveled: c.dataset.level !== undefined }));
+        // A card grown level with its neighbor holds the board's height while that neighbor
+        // shrinks, so the board alone wouldn't say: watch each card's own box too.
+        for (const { c } of all) if (c.firstElementChild) ro.observe(c.firstElementChild);
         const shares = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && a.right > b.left + 1;
         for (const { c, r } of all) {
+          if (c.dataset.filled === undefined) natural.set(c, r.height / zoom - 24);
           // The lowest card in every column it covers: nothing sits under it.
           const under = all.filter((o) => o.c !== c && o.r.top > r.top + 1 && shares(o.r, r));
           const last = !under.length;
@@ -239,23 +247,30 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
           let level = false;
           if (!last) {
             const next = under.reduce((a, o) => (o.r.top < a.r.top ? o : a));
-            const beside = all.filter((o) => o.c !== c && o.r.top < next.r.top - 1 && shares(o.r, next.r) && !shares(o.r, r));
+            // Level with a card at its own height, never with one that was itself grown level:
+            // two such cards would hold each other up after the taller one shrank.
+            const beside = all.filter((o) => o.c !== c && !o.leveled && o.r.top < next.r.top - 1 && shares(o.r, next.r) && !shares(o.r, r));
             const line = Math.max(0, ...beside.map((o) => o.r.bottom));
             fill = Math.floor((line - r.top) / zoom - 24);
             level = line > r.bottom + 4 || (c.dataset.filled !== undefined && c.style.getPropertyValue('--fill') === `${fill}px`);
           }
-          if ((last || level) && fill > 0) {
+          // A card sized by its room (Sun and moon, Countdown, Cameras) can give up some
+          // height, but squeezed far under its own it spills over its edge: on a board
+          // too tall for its screen such a card keeps its own height instead.
+          if ((last || level) && fill > 0 && fill >= (natural.get(c) ?? 0) * 0.7) {
             const v = `${fill}px`;
             if (c.style.getPropertyValue('--fill') !== v) c.style.setProperty('--fill', v);
             c.dataset.filled = '';
+            if (level) c.dataset.level = '';
+            else delete c.dataset.level;
           } else if (c.dataset.filled !== undefined) {
             delete c.dataset.filled;
+            delete c.dataset.level;
             c.style.removeProperty('--fill');
           }
         }
       });
     };
-    const ro = new ResizeObserver(run);
     ro.observe(el);
     window.addEventListener('resize', run);
     run();
@@ -343,7 +358,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       const reserve = footReserve(el);
       const floor = window.innerHeight - reserve - 20 - window.scrollY;
       const cells = [...el.querySelectorAll<HTMLElement>(':scope > .cell')].map((c) => ({ c, r: c.getBoundingClientRect(), w: widgets.find((x) => `w-${x.id}` === c.id) }));
-      const shown = (x: Widget) => trim[x.id] ?? Number(x.config?.limit ?? WIDGET_INFO[x.type].options.limit?.[0] ?? 0);
+      // Weather has no count of its own to set, but its three days can go when a board is too tall.
+      const shown = (x: Widget) => trim[x.id] ?? Number(x.config?.limit ?? WIDGET_INFO[x.type].options.limit?.[0] ?? (x.type === 'weather' ? 3 : 0));
       // Restore cuts that bought no height. Fixed headings can make a useful
       // removed row much smaller than the widget average, so measure the gain.
       const cut = lastCut.current;
@@ -376,19 +392,19 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
             const now = shown(x.w!);
             // Rows shown: list items, or for Right now the longest server or client's rows.
             const blocks = [...x.c.querySelectorAll('.now-block')].map((b) => b.querySelectorAll('.stream').length);
-            const rows = blocks.length ? Math.max(...blocks) : x.c.querySelectorAll('li').length;
+            const rows = blocks.length ? Math.max(...blocks) : [...x.c.querySelectorAll('li')].filter((li) => li.getClientRects().length).length;
             const items = Math.max(1, Math.min(now, rows || now));
             // Height per row across the whole widget, for what a cut should save.
             const perRow = x.r.height / Math.max(1, blocks.length ? blocks.reduce((a, b) => a + b, 0) : rows || items);
             // Right now can go to no rows at all: each service folds to one line, its heading
             // and what's playing, which still answers who's watching.
-            return { ...x, w: x.w!, now, items, perRow, min: x.w!.type === 'now' ? 0 : (lim?.[1] ?? Infinity) };
+            return { ...x, w: x.w!, now, items, perRow, min: x.w!.type === 'now' || x.w!.type === 'weather' ? 0 : (lim?.[1] ?? Infinity) };
           })
           .filter((x) => x.items > x.min)
           // Right now folds first: one line per service still says who's
           // watching, so the other lists keep their rows. Then the list with
-          // the most to spare.
-          .sort((a, b) => Number(b.w.type === 'now') - Number(a.w.type === 'now') || b.items - b.min - (a.items - a.min) || b.r.height - a.r.height)[0];
+          // the most to spare; Weather's days only once the lists have given all they can.
+          .sort((a, b) => Number(b.w.type === 'now') - Number(a.w.type === 'now') || Number(a.w.type === 'weather') - Number(b.w.type === 'weather') || b.items - b.min - (a.items - a.min) || b.r.height - a.r.height)[0];
         if (!pick) continue;
         const need = Math.ceil((low.r.bottom - floor) / pick.perRow);
         const step = Math.max(1, Math.min(need, Math.ceil((pick.items - pick.min) / 2)));
@@ -1533,6 +1549,8 @@ function NewBoard({ onClose }: { onClose: () => void }) {
 function WeatherWidget() {
   const { state, data: w } = useSource<WeatherData>('weather');
   const { temp: unit, clock24 } = useAppearance();
+  // Set only by Fit, on a board too tall for its screen: the days give way, last first.
+  const { limit } = useWidget();
   if (!state || !w) return null;
   const hours = (w.hours ?? []).slice(0, 12);
   // Rain bars only when some hour has a chance worth drawing; a dry day is a row of temperatures.
@@ -1566,8 +1584,8 @@ function WeatherWidget() {
           ))}
         </div>
       )}
-      <ol className="ww-days">
-        {w.days.slice(1, 8).map((d, i) => (
+      <ol className="ww-days" hidden={limit === 0}>
+        {w.days.slice(1, limit === undefined ? 8 : 1 + limit).map((d, i) => (
           // Three days; the rest of the week too when a wall board gives the card the room.
           <li key={d.date} className={i >= 3 ? 'ww-later' : undefined}>
             <span>{new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>

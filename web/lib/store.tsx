@@ -7,12 +7,14 @@ import type { ServerEvent, Snapshot, SourceId, SourceState } from '../../shared/
 interface Store {
   snap: Snapshot | null;
   live: boolean;
+  /** The live connection was refused or lost, as against not opened yet. */
+  dropped: boolean;
   failed: boolean;
   /** The server answered 401: sign-in needed, and how. */
   auth: 'password' | 'forward' | 'oidc' | null;
 }
 
-const Ctx = createContext<Store>({ snap: null, live: false, failed: false, auth: null });
+const Ctx = createContext<Store>({ snap: null, live: false, dropped: false, failed: false, auth: null });
 
 function apply(prev: Snapshot, e: ServerEvent): Snapshot {
   switch (e.type) {
@@ -47,6 +49,7 @@ function apply(prev: Snapshot, e: ServerEvent): Snapshot {
 export function SnapshotProvider({ children }: { children: ReactNode }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [live, setLive] = useState(false);
+  const [dropped, setDropped] = useState(false);
   const [failed, setFailed] = useState(false);
   const [auth, setAuth] = useState<Store['auth']>(null);
 
@@ -76,9 +79,10 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     // Resync on every (re)connect so nothing missed while offline lingers.
     es.onopen = () => {
       setLive(true);
+      setDropped(false);
       void load();
     };
-    es.onerror = () => setLive(false);
+    es.onerror = () => (setLive(false), setDropped(true));
     const take = (events: ServerEvent[]) =>
       setSnap((prev) => {
         const next = prev ? events.reduce(apply, prev) : prev;
@@ -110,7 +114,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   const screen = snap?.household?.screen;
   useEffect(() => setEink(!!screen || look.eink, screen === 'eink-color' || (!screen && look.eink && look.einkColor)), [screen, look.eink, look.einkColor]);
 
-  return <Ctx.Provider value={{ snap, live, failed, auth }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ snap, live, dropped, failed, auth }}>{children}</Ctx.Provider>;
 }
 
 /**

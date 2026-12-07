@@ -23,13 +23,14 @@ export function Section(props: {
   // Inside a Home widget, the widget's own name (if someone renamed it) wins.
   const widget = useContext(WidgetCtx);
   const title = widget?.title || t(props.title);
-  const { live, failed } = useStore();
+  const { live, dropped, failed } = useStore();
   // On the board every widget wears a light: its integration's health, or,
   // for one built from several, whether Patchboard itself is live.
   const led: { state: LedState; label: string } | null = source
     ? { state: source.ok ? 'ok' : source.updatedAt ? 'warn' : 'crit', label: INTEGRATIONS.find((i) => i.id === source.id)?.name ?? source.label }
     : widget
-      ? { state: live ? 'ok' : failed ? 'crit' : 'warn', label: 'Patchboard' }
+      ? // Not opened yet is not trouble: the page's first second would flash a light on every card.
+        { state: live ? 'ok' : failed ? 'crit' : dropped ? 'warn' : 'ok', label: 'Patchboard' }
       : null;
   return (
     <section className={`section ${className ?? ''}`} id={id}>

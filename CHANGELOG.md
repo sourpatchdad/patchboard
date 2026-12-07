@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Wall boards fit smaller screens.** On a board too tall for its screen,
+  Weather gives up its three days once the lists have given all they can,
+  so Weather over Cameras fits a 720p screen. A wall board's top margin is
+  32 pixels, the same as its sides, instead of 46. Four cards (Clocks,
+  Weather, Sun and moon, Countdown) now fit an 800 by 480 panel.
+- **E-ink wall boards run to the bottom.** With no card edge to keep clear
+  of, what's in the last card runs down to where its edge would be,
+  instead of stopping short.
+- **Downloads' filter shares the tabs' row on a tablet** instead of sitting
+  alone on a line under them.
+- **Media and Requests keep their rows to a readable width** on a wide
+  screen, so Stop and Approve sit near their titles.
+- **Fixed:** every card flashed an amber light for a moment as the page
+  loaded, before the live connection had opened. A card's light now means
+  the connection was refused or lost.
+- **Fixed:** in half of a small panel, a filled Sun and moon or Countdown
+  stacked as if the room were tall and spilled over the card's edge. They
+  stack only where the room is tall too, and a card whose room is far
+  under its own height keeps its own height.
 - **A wall board that can't quite fit keeps its lists short.** When a
   fitted board was still too tall with every list at its shortest, the
   lists went back to full length, which suits a page you scroll and not a
