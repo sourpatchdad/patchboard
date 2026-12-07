@@ -5,6 +5,10 @@ name: Edge
 # (and dev-<sha>); a push to main publishes :edge (and edge-<sha>). latest
 # only moves on a version tag (release.yml). Each image carries its commit,
 # so its version reads 1.13.0+edge.4f2c1a9.
+#
+# It can't be started by hand, and a push that changes no files (an empty
+# commit, to run CI again) is skipped by paths-ignore: to rebuild an image
+# GitHub missed, push a change to any file not listed there.
 
 on:
   push:
