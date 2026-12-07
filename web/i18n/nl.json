@@ -1479,5 +1479,9 @@
  "Report again": "Weer melden",
  "Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. Silenced alerts stay out. The Monitoring alerts widget lists them. Patchboard leaves the dashboards to Grafana.": "Actieve meldingen in Grafana komen in Vraagt aandacht: ernst critical, page of error als alarm, de rest als waarschuwing. Gedempte meldingen blijven buiten. De Monitoringmeldingen-widget toont ze. Patchboard laat de dashboards aan Grafana over.",
  "{shown} of {total}": "{shown} van {total}",
- "Tracker": "Tracker"
+ "Tracker": "Tracker",
+ "{name}'s certificate changed": "Het certificaat van {name} is veranderd",
+ "{target} shows a different certificate from the one Patchboard trusted there. If you replaced it, trust the new one; if you didn’t, find out why first.": "{target} toont een ander certificaat dan het certificaat dat Patchboard daar vertrouwde. Heb je het vervangen, vertrouw dan het nieuwe; zo niet, zoek eerst uit waarom.",
+ "Hold to trust the certificate it shows now.": "Ingedrukt houden om het certificaat dat het nu toont te vertrouwen.",
+ "Trust the new certificate": "Het nieuwe certificaat vertrouwen"
 }

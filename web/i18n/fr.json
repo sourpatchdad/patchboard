@@ -1479,5 +1479,9 @@
  "Report again": "Signaler à nouveau",
  "Alerts firing in Grafana join Needs attention: severity critical, page or error as alarms, the rest as warnings. Silenced alerts stay out. The Monitoring alerts widget lists them. Patchboard leaves the dashboards to Grafana.": "Les alertes actives dans Grafana apparaissent dans À traiter : les niveaux « critical », « page » et « error » comme alarmes, les autres comme avertissements. Les alertes mises en sourdine sont exclues. Le widget Alertes de supervision les répertorie. Patchboard laisse les tableaux de bord à Grafana.",
  "{shown} of {total}": "{shown} sur {total}",
- "Tracker": "Tracker"
+ "Tracker": "Tracker",
+ "{name}'s certificate changed": "Le certificat de {name} a changé",
+ "{target} shows a different certificate from the one Patchboard trusted there. If you replaced it, trust the new one; if you didn’t, find out why first.": "{target} présente un autre certificat que celui auquel Patchboard faisait confiance. Si vous l’avez remplacé, faites confiance au nouveau ; sinon, cherchez d’abord pourquoi.",
+ "Hold to trust the certificate it shows now.": "Maintenez pour faire confiance au certificat qu’il présente maintenant.",
+ "Trust the new certificate": "Faire confiance au nouveau certificat"
 }

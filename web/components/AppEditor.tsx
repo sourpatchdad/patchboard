@@ -5,6 +5,7 @@
 // give anything an icon, including an uploaded one. Nothing is saved until
 // Save; the result is one layout stored on the server.
 
+import { CertChanged } from './CertTrust.tsx';
 import { useModal } from '../lib/modal.ts';
 import { useMemo, useRef, useState } from 'react';
 import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
@@ -739,6 +740,7 @@ export function AppForm({
               A name from <a href="https://dashboardicons.com" target="_blank" rel="noreferrer">dashboard icons</a> or <a href="https://selfh.st/icons/" target="_blank" rel="noreferrer">selfh.st</a> (like <code>jellyfin</code>), any image URL, or your own file.
             </span>
           </div>
+          <CertChanged name={app.name} />
           {!openConnection && <AppConnection app={{ ...v, name: v.name || app.name }} onChange={() => setConnTick((n) => n + 1)} />}
           <LiveNumberFields key={connTick} app={{ ...v, name: v.name || app.name }} d={live} onChange={setLive} />
           <ShowsUpIn app={{ ...v, name: v.name || app.name }} />

@@ -2,6 +2,7 @@
 // logs, how it's wired, what changed, and the runbook section that applies.
 // When something is wrong, the runbook moves to the top.
 
+import { CertChanged } from '../components/CertTrust.tsx';
 import { useAppearance } from '../lib/appearance.ts';
 import { Attention } from './Home.tsx';
 import { QUEUE_NAMES } from '../board/HomeWidgets.tsx';
@@ -361,6 +362,12 @@ function AnswersRow({ name, now }: { name: string; now: number }) {
         <span className="crit-text">{ck.error ?? 'No answer'}</span>
       )}
       <span className="ledger-aside mono">{ck.target}</span>
+      {ck.pinned && (
+        <span className="ledger-aside" title="Self-signed, trusted on first use. Checks accept this certificate and no other.">
+          own certificate {ck.pinned}
+        </span>
+      )}
+      <CertChanged name={name} />
       <span className="ledger-spark">
         <Spark data={h[`svc.ms:${name}`]} height={18} format={(v) => `${Math.round(v)} ms`} label={`${name} response time, last 24 hours`} />
       </span>

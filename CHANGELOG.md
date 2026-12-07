@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Self-signed certificates are trusted on first use, and only that one.**
+  The reachability check on a private or Tailscale address no longer
+  accepts any certificate. The first time an app shows a self-signed one,
+  Patchboard reads it once and remembers it; every check after that is a
+  fully verified connection that trusts that certificate and no other. If a
+  different one turns up, the app raises "certificate changed" at once,
+  and its page offers Trust the new certificate (a hold) for when you
+  replaced it yourself. A check link with a user name or password in it
+  never takes this path.
 - **Wall boards own the screen.** On a computer or TV the navigation and
   the board's own links (Edit header, Arrange board) step out of sight on a
   wall board and slide back on a mouse move, a tap or a key, as household

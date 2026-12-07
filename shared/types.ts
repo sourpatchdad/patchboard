@@ -336,6 +336,10 @@ export interface ServiceCheck {
   error?: string;
   /** Consecutive failures; alerts start at 2. */
   fails: number;
+  /** Answered over a self-signed certificate trusted on first use: the start of its fingerprint. */
+  pinned?: string;
+  /** The address showed a different certificate from the one trusted there. */
+  certChanged?: boolean;
 }
 
 export interface ChecksData {

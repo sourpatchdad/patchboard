@@ -11,7 +11,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { Adapter } from './adapters/adapter.ts';
-import type { ArrData, CarData, ContainerDetail, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
+import type { ArrData, CarData, ChecksData, ContainerDetail, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
 import { cleanBrand } from '../shared/brand.ts';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
@@ -112,7 +112,7 @@ import { checkPassword, noteVisitor, currentUser, endAllSessions, hashPassword, 
 import * as oidc from './oidc.ts';
 import { startDeviceFlow, traktDisconnect, traktStatus, whenTraktConnects } from './trakt-auth.ts';
 import { checkSelfImage, eligibility, getJob, latestJobFor, selfCheckStatus, startDemoRollback, startDemoUpdate, startRollback, startUpdate, watchJob } from './updater.ts';
-import { checkUrl } from './adapters/checks.ts';
+import { checkUrl, forgetPin } from './adapters/checks.ts';
 import { getCatalog, getYamlCatalog, setCatalogOrder } from './catalog.ts';
 import { catalogYaml } from '../shared/catalog-yaml.ts';
 import { poster } from './art.ts';
@@ -2144,6 +2144,21 @@ app.post('/api/trakt/disconnect', (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
   if (!config.demo) traktDisconnect();
   recordAudit(who(c), 'trakt.disconnect', 'trakt');
+  return c.json({ ok: true });
+});
+
+// Trust the certificate an app shows now, after it changed: forget the old
+// one, and the next check trusts what it finds there.
+app.post('/api/checks/trust', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  const body = (await c.req.json().catch(() => null)) as { name?: unknown } | null;
+  const name = typeof body?.name === 'string' ? body.name : '';
+  const ck = (hub.snapshot().sources.checks?.data as ChecksData | null | undefined)?.services[name];
+  if (!ck) return c.json({ error: 'No such check' }, 404);
+  if (!ck.certChanged) return c.json({ error: 'Its certificate has not changed' }, 409);
+  forgetPin(ck.target);
+  recordAudit(who(c), 'check.trust', name, ck.target);
+  await hub.pollNow('checks');
   return c.json({ ok: true });
 });
 

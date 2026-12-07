@@ -268,7 +268,21 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   const byName = new Map((docker?.containers ?? []).map((c) => [c.name, c]));
   for (const s of catalog.groups.flatMap((g) => g.services)) {
     const ck = checks?.services[s.name];
-    if (!ck || ck.ok || ck.fails < 2) continue;
+    if (!ck || ck.ok) continue;
+    // A different certificate where a trusted one was is news at once, and only you can say it's expected.
+    if (ck.certChanged) {
+      alerts.push({
+        id: `cert-${s.name}`,
+        subject: s.name,
+        level: 'warn',
+        ...say("{name}'s certificate changed", { name: s.name }),
+        detail: `${ck.target} shows a different certificate from the one Patchboard trusted there. If you replaced it, trust the new one on the app's page.`,
+        href: s.container ? `/c/${s.container}` : `/apps?app=${encodeURIComponent(s.name)}`,
+        source: 'checks',
+      });
+      continue;
+    }
+    if (ck.fails < 2) continue;
     const ctr = s.container ? byName.get(s.container) : undefined;
     if (ctr && ctr.state !== 'running') continue; // the container alert covers it
     if (alerts.some((a) => MONITORS.some(([m]) => m === a.source) && a.subject?.toLowerCase() === s.name.toLowerCase())) continue;

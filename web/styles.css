@@ -2434,6 +2434,22 @@ ul.plain {
   font-size: 14.5px;
 }
 
+/* A trusted certificate that changed: what happened, and the one way past it. */
+.cert-changed {
+  flex-basis: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.cert-changed p {
+  margin: 0;
+  max-width: 62ch;
+}
+
 .ledger-aside {
   color: var(--ink-3);
   font-size: 13.5px;

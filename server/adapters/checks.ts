@@ -9,16 +9,24 @@
 // alone. A service can opt out with `check: false` or point elsewhere with
 // `check: http://...`.
 //
-// On a private or tailnet address, a self-signed certificate still counts as
-// an answer: Proxmox, TrueNAS, UniFi and Frigate ship one, and the check only
-// asks whether the app is up. It sends no key, so skipping the certificate
-// check there gives nothing away. Links on CHECK_DOMAINS keep the full
-// certificate check, where an expired certificate is worth knowing about.
+// On a private or tailnet address, a self-signed certificate is trusted the
+// way SSH trusts a host key: on first use. Proxmox, TrueNAS, UniFi and Frigate
+// ship one. The first time an address shows a certificate no public authority
+// signed, one TLS handshake reads it and closes (nothing is sent over it) and
+// Patchboard keeps its SHA-256 fingerprint. Every check after that is a fully
+// verified connection that trusts that one certificate and nothing else, so a
+// different certificate at the same address fails as "Certificate changed"
+// until you trust the new one. Links on CHECK_DOMAINS, and every public
+// address, keep the ordinary certificate check.
 
+import { createHash } from 'node:crypto';
 import { request as httpsRequest } from 'node:https';
+import { isIP } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 import type { ChecksData, Service, ServiceCheck } from '../../shared/types.ts';
 import { getCatalog } from '../catalog.ts';
 import { config } from '../config.ts';
+import { kvGet, kvSet } from '../db.ts';
 import { type Adapter, MINUTE } from './adapter.ts';
 
 const TIMEOUT = 8000;
@@ -31,7 +39,7 @@ function isPrivateHost(host: string): boolean {
   return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 100 && b >= 64 && b <= 127);
 }
 
-/** Where a self-signed certificate still counts as an answer: a private or tailnet address, or a name without a dot (a container such as frigate). */
+/** Where a self-signed certificate can be trusted on first use: a private or tailnet address, or a name without a dot (a container such as frigate). */
 export function trustsAnyCertificate(host: string): boolean {
   return !host.includes('.') || isPrivateHost(host);
 }
@@ -55,39 +63,113 @@ export function checkUrl(s: Service): URL | null {
 }
 
 export function reason(err: unknown): string {
-  const e = err as Error & { cause?: { code?: string } };
+  const e = err as Error & { code?: string; cause?: { code?: string } };
   if (e.name === 'TimeoutError' || e.name === 'AbortError') return `No answer in ${TIMEOUT / 1000} s`;
-  const code = e.cause?.code;
+  const code = e.cause?.code ?? e.code;
   if (code === 'ECONNREFUSED') return 'Connection refused';
   if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'Name not found';
   if (code === 'EHOSTUNREACH' || code === 'ENETUNREACH') return 'Host unreachable';
   if (code === 'ECONNRESET') return 'Connection reset';
+  if (code === 'CERT_CHANGED') return 'Certificate changed';
+  if (code === 'CERT_HAS_EXPIRED') return 'Certificate expired';
   if (code?.startsWith('ERR_TLS') || code?.includes('CERT')) return 'TLS certificate problem';
   return code ?? 'Request failed';
 }
 
 const HEADERS = { 'User-Agent': 'Patchboard/1 (health check)' };
 
-/** The status of one GET that accepts any certificate, for HTTPS on a private address. */
-function statusIgnoringCertificate(url: URL): Promise<number> {
+/** A certificate trusted on first use: its fingerprint, the certificate itself, and when it was first seen. */
+export type Pin = { fp: string; pem: string; at: number };
+const PINS = 'checks.pins';
+
+/** Trusted certificates by host:port. */
+export const pins = (): Record<string, Pin> => kvGet<Record<string, Pin>>(PINS) ?? {};
+
+/** Forget the certificate trusted for an address, so the next check trusts what it finds there. */
+export function forgetPin(target: string): boolean {
+  const all = pins();
+  if (!all[target]) return false;
+  delete all[target];
+  kvSet(PINS, all);
+  return true;
+}
+
+/** "AB:CD:EF:12", enough of a fingerprint to tell two certificates apart by eye. */
+export const shortPrint = (fp: string) => fp.split(':').slice(0, 4).join(':');
+
+const toPem = (der: Buffer) => `-----BEGIN CERTIFICATE-----\n${der.toString('base64').replace(/(.{64})/g, '$1\n').replace(/\n$/, '')}\n-----END CERTIFICATE-----\n`;
+
+/**
+ * First sight of an address's own certificate. Trust on first use needs to
+ * see the certificate once before deciding to trust it, so this handshake
+ * reads it without judging it, then closes. No request and no byte of data
+ * travel over it; the check itself only ever runs on a verified connection.
+ */
+function firstSight(url: URL): Promise<Pin> {
   return new Promise((resolve, reject) => {
-    const req = httpsRequest(url, { method: 'GET', headers: HEADERS, rejectUnauthorized: false, signal: AbortSignal.timeout(TIMEOUT) }, (res) => {
-      res.resume();
-      resolve(res.statusCode ?? 0);
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    // The one place a certificate is read unverified: deciding whether to trust it is the point.
+    const socket = tlsConnect({ host, port: Number(url.port) || 443, servername: isIP(host) ? undefined : host, rejectUnauthorized: false }, () => {
+      const der = socket.getPeerCertificate()?.raw;
+      socket.destroy();
+      if (!der?.length) return reject(Object.assign(new Error('No certificate'), { code: 'ERR_TLS_NO_CERT' }));
+      const fp = createHash('sha256').update(der).digest('hex').toUpperCase().replace(/(..)(?!$)/g, '$1:');
+      resolve({ fp, pem: toPem(der), at: Date.now() });
     });
-    req.on('error', reject);
+    socket.setTimeout(TIMEOUT, () => socket.destroy(Object.assign(new Error('No answer'), { name: 'TimeoutError' })));
+    socket.on('error', reject);
+  });
+}
+
+/** One verified GET that trusts only the pinned certificate. A different one, even a valid one, fails as changed. */
+function statusPinned(url: URL, pin: Pin): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      url,
+      {
+        method: 'GET',
+        headers: HEADERS,
+        agent: false,
+        // The pinned certificate is the only authority, and it may sit anywhere in its chain.
+        ca: pin.pem,
+        allowPartialTrustChain: true,
+        // An IP address or container name won't match the name inside a self-signed
+        // certificate; the fingerprint is the identity instead.
+        checkServerIdentity: (_host, cert) => (cert.fingerprint256 === pin.fp ? undefined : Object.assign(new Error('The certificate changed'), { code: 'CERT_CHANGED' })),
+        signal: AbortSignal.timeout(TIMEOUT),
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      },
+    );
+    req.on('error', (err: Error & { code?: string }) => {
+      // Verification against the pin fails before the identity check when the certificate is a different one.
+      if (err.code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' || err.code === 'DEPTH_ZERO_SELF_SIGNED_CERT' || err.code === 'SELF_SIGNED_CERT_IN_CHAIN' || err.code === 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY') {
+        return reject(Object.assign(new Error('The certificate changed'), { code: 'CERT_CHANGED' }));
+      }
+      reject(err);
+    });
     req.end();
   });
 }
 
-async function statusOf(url: URL): Promise<number> {
+/** The status of one GET, and the certificate it trusted on first use, if it needed one. */
+async function statusOf(url: URL): Promise<{ status: number; pinned?: string }> {
   try {
     const res = await fetch(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT), headers: HEADERS });
     void res.body?.cancel();
-    return res.status;
+    return { status: res.status };
   } catch (err) {
-    if (url.protocol === 'https:' && trustsAnyCertificate(url.hostname.toLowerCase()) && reason(err) === 'TLS certificate problem') return statusIgnoringCertificate(url);
-    throw err;
+    // A link carrying a user name or password never takes this path: fetch refuses those before any certificate is seen.
+    if (url.protocol !== 'https:' || url.username || url.password || !trustsAnyCertificate(url.hostname.toLowerCase()) || reason(err) !== 'TLS certificate problem') throw err;
+    const target = url.host;
+    let pin = pins()[target];
+    if (!pin) {
+      pin = await firstSight(url);
+      kvSet(PINS, { ...pins(), [target]: pin });
+    }
+    return { status: await statusPinned(url, pin), pinned: shortPrint(pin.fp) };
   }
 }
 
@@ -95,12 +177,13 @@ export async function probe(name: string, url: URL, prev?: ServiceCheck): Promis
   const target = url.host;
   const start = performance.now();
   try {
-    const status = await statusOf(url);
+    const { status, pinned } = await statusOf(url);
     const ms = Math.round(performance.now() - start);
     const ok = status < 500;
-    return { name, target, ok, status, ms, at: Date.now(), fails: ok ? 0 : (prev?.fails ?? 0) + 1, error: ok ? undefined : `HTTP ${status}` };
+    return { name, target, ok, status, ms, at: Date.now(), fails: ok ? 0 : (prev?.fails ?? 0) + 1, error: ok ? undefined : `HTTP ${status}`, ...(pinned ? { pinned } : {}) };
   } catch (err) {
-    return { name, target, ok: false, status: null, ms: null, at: Date.now(), fails: (prev?.fails ?? 0) + 1, error: reason(err) };
+    const error = reason(err);
+    return { name, target, ok: false, status: null, ms: null, at: Date.now(), fails: (prev?.fails ?? 0) + 1, error, ...(error === 'Certificate changed' ? { certChanged: true } : {}) };
   }
 }
 
