@@ -819,6 +819,7 @@ const ACTION_TEXT: Record<string, string> = {
   'auth.hosts': msg('changed the addresses Patchboard answers on'),
   'auth.off': msg('turned sign-in off'),
   'board.add': msg('added a board'),
+  'board.delete': msg('deleted a board'),
   'brand.save': msg('renamed the dashboard'),
   'setup.save': msg('saved the settings for'),
   'setup.find-key': msg('connected with the key from its settings'),

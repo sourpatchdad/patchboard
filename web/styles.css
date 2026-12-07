@@ -84,20 +84,20 @@
   --card-hi: rgb(255 255 255 / 0.7);
   --float-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 48px rgb(0 0 0 / 0.16);
   color-scheme: light;
-  --bg: #f7f7f8;
-  --raised: #efeff1;
-  --surface: #e6e7ea;
-  --line: #d3d5da;
-  --line-soft: #e4e5e9;
-  --ink: #1f2328;
-  --ink-2: #454a52;
-  --ink-3: #626771;
-  --head: #0b0c0e;
+  --bg: #f8f7f6;
+  --raised: #f0efed;
+  --surface: #e8e7e4;
+  --line: #d7d5d1;
+  --line-soft: #e6e5e2;
+  --ink: #242321;
+  --ink-2: #4a4946;
+  --ink-3: #686660;
+  --head: #0d0c0b;
   --accent: #2563c9;
   --ok: #1c7643;
   --warn: #965900;
   --crit: #bd352b;
-  --term-bg: #fbfbfc;
+  --term-bg: #fbfbfa;
 
   --sq-up: color-mix(in srgb, var(--ink-3) 50%, var(--surface));
 }
@@ -3548,6 +3548,8 @@ a.vitals {
   color: var(--ink-3);
   font-size: 13.5px;
   margin-top: 10px;
+  /* About 75 characters a line: a note wider than that is hard to track back from. */
+  max-width: 58ch;
 }
 
 .topbar-icon {
@@ -5174,13 +5176,26 @@ a.vitals {
   font-size: 12.5px;
 }
 
+/* A phone leads with what happened; who and when share the quiet line under it. */
 @media (max-width: 760px) {
   .audit li {
     grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+
+  .audit li > span:not(.audit-who) {
+    grid-row: 1;
+    grid-column: 1 / -1;
   }
 
   .audit-who {
-    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+
+  .audit time {
+    grid-row: 2;
   }
 }
 
@@ -14078,6 +14093,22 @@ a.req-title:hover {
   margin-bottom: 0;
 }
 
+/* A tablet-wide card can't seat two groups side by side at their own widths,
+   so each took a row and left the right half of the card empty. Two even
+   columns instead, and a group's icons wrap inside its column. */
+@media (min-width: 761px) {
+  @container (min-width: 620px) and (max-width: 860px) {
+    .patchrow.icons-only:has(> .bay ~ .bay) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .patchrow.icons-only > .bay:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 /* Short screens (a landscape phone, 200% zoom): the top bar scrolls away with
    the page, so the content keeps the height; the tab bar stays for navigation. */
 @media (max-height: 520px) {
@@ -17121,6 +17152,8 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 
 .dlp-client-actions {
   display: inline-flex;
+  /* Centered, so a label ("Pause") sits on the line of the taller touch buttons beside it. */
+  align-items: center;
   gap: 12px;
 }
 
@@ -17913,11 +17946,39 @@ a.lib-title:hover {
 
 /* The weather as an office display. One 16:9 sheet sized by its own width,
    so every figure keeps its place from a board card to a 55-inch TV. */
+/* --u is the sheet's unit: a hundredth of its width, or of a 16:9 sheet of
+   its height when a wall card hands it a wider room than that. */
 .wd-stage {
+  --u: 1cqw;
   container-type: size;
   width: min(100%, calc((100dvh / var(--zoom) - 300px) * 16 / 9));
   aspect-ratio: 16 / 9;
   margin-inline: auto;
+}
+
+/* On a wall board the card reaches the bottom of the screen, so the sheet
+   takes the room under the title whole: as tall as it is, and wider than
+   16:9 when the screen is, instead of a small sheet in the middle. */
+.cell[data-filled] .wd-room {
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+/* Alone on its wall board the sheet names the place itself, so the card's
+   title gives way to it, unless it has a failure to report. */
+.cell[data-filled]:not(.cell ~ .cell):not(:has(~ .cell)) .weather-display .section-head:not(:has(.section-stale)) {
+  display: none;
+}
+
+.cell[data-filled] .wd-stage {
+  --u: min(1cqw, 1.7778cqh);
+  width: min(100cqw, 100cqh * 2.4);
+  height: min(100cqh, 100cqw * 9 / 16);
+  aspect-ratio: auto;
+  margin: 0;
 }
 
 .wd {
@@ -17926,34 +17987,34 @@ a.lib-title:hover {
   grid-template-columns: 37% 1fr;
   grid-template-rows: auto minmax(0, 1.05fr) minmax(0, 1fr);
   grid-template-areas: 'head head' 'now day' 'now week';
-  gap: 2.2cqw 3.2cqw;
-  padding: 2.6cqw 3cqw;
+  gap: calc(2.2 * var(--u)) calc(3.2 * var(--u));
+  padding: calc(2.6 * var(--u)) calc(3 * var(--u));
   color: var(--head);
-  font-size: 1.5cqw;
+  font-size: calc(1.5 * var(--u));
 }
 
 .wd-head {
   grid-area: head;
   display: flex;
   align-items: baseline;
-  gap: 1.6cqw;
-  padding-bottom: 1.2cqw;
+  gap: calc(1.6 * var(--u));
+  padding-bottom: calc(1.2 * var(--u));
   border-bottom: 1px solid var(--line);
 }
 
 .wd-place {
-  font-size: 2.2cqw;
+  font-size: calc(2.2 * var(--u));
   font-weight: 600;
 }
 
 .wd-date {
   color: var(--ink-2);
-  font-size: 1.6cqw;
+  font-size: calc(1.6 * var(--u));
 }
 
 /* The clock stays left with the date: a TV's own overlays sit in its top right corner. */
 .wd-clock {
-  font-size: 2.2cqw;
+  font-size: calc(2.2 * var(--u));
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
@@ -17968,8 +18029,8 @@ a.lib-title:hover {
 .wd-hero {
   display: flex;
   align-items: center;
-  gap: 1.4cqw;
-  margin-top: 0.4cqw;
+  gap: calc(1.4 * var(--u));
+  margin-top: calc(0.4 * var(--u));
 }
 
 .wd-icon {
@@ -17990,14 +18051,14 @@ a.lib-title:hover {
 }
 
 .wd-icon-now {
-  width: 11cqw;
-  height: 11cqw;
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
   flex: none;
   color: var(--ink-2);
 }
 
 .wd-temp {
-  font-size: 11cqw;
+  font-size: calc(11 * var(--u));
   font-weight: 300;
   line-height: 0.9;
   letter-spacing: -0.04em;
@@ -18005,24 +18066,24 @@ a.lib-title:hover {
 }
 
 .wd-cond {
-  font-size: 2.6cqw;
-  margin-top: 1cqw;
+  font-size: calc(2.6 * var(--u));
+  margin-top: calc(1 * var(--u));
 }
 
 .wd-range {
-  font-size: 1.7cqw;
+  font-size: calc(1.7 * var(--u));
   color: var(--ink-2);
-  margin-top: 0.3cqw;
+  margin-top: calc(0.3 * var(--u));
 }
 
 .wd-alert {
   align-self: flex-start;
-  margin-top: 1.2cqw;
-  padding: 0.5cqw 1cqw;
-  border-radius: 0.5cqw;
+  margin-top: calc(1.2 * var(--u));
+  padding: calc(0.5 * var(--u)) calc(1 * var(--u));
+  border-radius: calc(0.5 * var(--u));
   border: 1px solid var(--warn);
   color: var(--warn);
-  font-size: 1.4cqw;
+  font-size: calc(1.4 * var(--u));
   font-weight: 600;
 }
 
@@ -18040,27 +18101,27 @@ a.lib-title:hover {
   margin: auto 0 0;
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 1.4cqw 1.6cqw;
-  padding-top: 1.6cqw;
+  gap: calc(1.4 * var(--u)) calc(1.6 * var(--u));
+  padding-top: calc(1.6 * var(--u));
   border-top: 1px solid var(--line);
 }
 
 .wd-stats dt {
-  font-size: 1.1cqw;
+  font-size: calc(1.1 * var(--u));
   color: var(--ink-3);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .wd-stats dd {
-  margin: 0.2cqw 0 0;
-  font-size: 1.9cqw;
+  margin: calc(0.2 * var(--u)) 0 0;
+  font-size: calc(1.9 * var(--u));
   font-variant-numeric: tabular-nums;
 }
 
 .wd-h {
-  margin: 0 0 0.8cqw;
-  font-size: 1.2cqw;
+  margin: 0 0 calc(0.8 * var(--u));
+  font-size: calc(1.2 * var(--u));
   font-weight: 500;
   color: var(--ink-3);
   letter-spacing: 0.08em;
@@ -18078,7 +18139,7 @@ a.lib-title:hover {
   position: relative;
   flex: 1;
   min-height: 0;
-  margin: 2.4cqw 1.6cqw 2.6cqw 1cqw;
+  margin: calc(2.4 * var(--u)) calc(1.6 * var(--u)) calc(2.6 * var(--u)) calc(1 * var(--u));
 }
 
 .wd-chart svg {
@@ -18118,21 +18179,21 @@ a.lib-title:hover {
 }
 
 .wd-pt b {
-  font-size: 1.5cqw;
+  font-size: calc(1.5 * var(--u));
   font-weight: 500;
 }
 
 .wd-pt i {
   font-style: normal;
-  font-size: 1.05cqw;
+  font-size: calc(1.05 * var(--u));
   color: var(--accent);
 }
 
 .wd-mark {
   position: absolute;
-  top: -2.2cqw;
+  top: calc(-2.2 * var(--u));
   transform: translateX(-50%);
-  font-size: 1.05cqw;
+  font-size: calc(1.05 * var(--u));
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -18141,9 +18202,9 @@ a.lib-title:hover {
   content: '';
   position: absolute;
   left: 50%;
-  top: 1.7cqw;
+  top: calc(1.7 * var(--u));
   height: calc(100cqh);
-  max-height: 16cqw;
+  max-height: calc(16 * var(--u));
   border-left: 1px dashed var(--ink-3);
   opacity: 0.6;
 }
@@ -18152,13 +18213,13 @@ a.lib-title:hover {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -2.4cqw;
+  bottom: calc(-2.4 * var(--u));
 }
 
 .wd-hours span {
   position: absolute;
   transform: translateX(-50%);
-  font-size: 1.15cqw;
+  font-size: calc(1.15 * var(--u));
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -18182,23 +18243,23 @@ a.lib-title:hover {
 
 .wd-week li {
   display: grid;
-  grid-template-columns: 6cqw 2.6cqw 3.6cqw 3.4cqw 1fr 3.4cqw;
+  grid-template-columns: calc(6 * var(--u)) calc(2.6 * var(--u)) calc(3.6 * var(--u)) calc(3.4 * var(--u)) 1fr calc(3.4 * var(--u));
   align-items: center;
-  gap: 1cqw;
+  gap: calc(1 * var(--u));
   border-top: 1px solid var(--line);
-  font-size: 1.5cqw;
+  font-size: calc(1.5 * var(--u));
   font-variant-numeric: tabular-nums;
 }
 
 .wd-icon-day {
-  width: 2.6cqw;
-  height: 2.6cqw;
+  width: calc(2.6 * var(--u));
+  height: calc(2.6 * var(--u));
   color: var(--ink-2);
 }
 
 .wd-wrain {
   color: var(--accent);
-  font-size: 1.25cqw;
+  font-size: calc(1.25 * var(--u));
 }
 
 .wd-lo {
@@ -18208,8 +18269,8 @@ a.lib-title:hover {
 
 .wd-track {
   position: relative;
-  height: 0.6cqw;
-  border-radius: 1cqw;
+  height: calc(0.6 * var(--u));
+  border-radius: calc(1 * var(--u));
   background: var(--line);
 }
 
@@ -18217,7 +18278,7 @@ a.lib-title:hover {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 1cqw;
+  border-radius: calc(1 * var(--u));
   background: linear-gradient(90deg, var(--accent), var(--warn));
 }
 
@@ -18239,9 +18300,9 @@ html[data-eink] .wd-track {
 }
 
 html[data-eink] .wd-track b {
-  top: -0.35cqw;
+  top: calc(-0.35 * var(--u));
   bottom: auto;
-  height: 0.7cqw;
+  height: calc(0.7 * var(--u));
   background: var(--head);
 }
 
@@ -18479,12 +18540,12 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
 
 .cell[data-filled][data-type='sky'] .sky-body { gap: clamp(12px, 5cqi, 64px); }
 .cell[data-filled][data-type='sky'] .sky-sun { gap: clamp(8px, 4cqh, 28px); }
-.cell[data-filled][data-type='sky'] .sky-sun div { font-size: clamp(14px, min(5cqh, 4.4cqi), 24px); }
-.cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(8cqh, 7cqi), 44px); white-space: nowrap; }
-.cell[data-filled][data-type='sky'] :is(.sky-change, .sky-moon-sub) { font-size: clamp(12.5px, 3.6cqh, 18px); }
+.cell[data-filled][data-type='sky'] .sky-sun div { font-size: clamp(14px, min(6.5cqh, 4.4cqi), 24px); }
+.cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(11cqh, 7cqi), 44px); white-space: nowrap; }
+.cell[data-filled][data-type='sky'] :is(.sky-change, .sky-moon-sub) { font-size: clamp(12.5px, 4.6cqh, 18px); }
 .cell[data-filled][data-type='sky'] .sky-moon { gap: clamp(2px, 1.5cqh, 10px); }
-.cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, min(40cqh, 28cqi), 220px); height: clamp(56px, min(40cqh, 28cqi), 220px); }
-.cell[data-filled][data-type='sky'] .sky-moon-name { font-size: clamp(15px, min(5cqh, 4.6cqi), 26px); }
+.cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, min(50cqh, 28cqi), 220px); height: clamp(56px, min(50cqh, 28cqi), 220px); }
+.cell[data-filled][data-type='sky'] .sky-moon-name { font-size: clamp(15px, min(6.5cqh, 4.6cqi), 26px); }
 
 /* Countdown: the days as large as the room allows, shared among however many there are. */
 .cell[data-filled][data-type='countdown'] .count-list { justify-content: center; }
@@ -18494,9 +18555,9 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
   padding-block: clamp(8px, calc(3cqh / var(--n, 1)), 24px);
 }
 .cell[data-filled][data-type='countdown'] .count-list li:last-child { border-bottom: 0; }
-.cell[data-filled][data-type='countdown'] .count-days { font-size: clamp(26px, calc(30cqh / var(--n, 1)), 160px); letter-spacing: -0.03em; }
-.cell[data-filled][data-type='countdown'] .count-name { font-size: clamp(15px, calc(9cqh / var(--n, 1)), 40px); }
-.cell[data-filled][data-type='countdown'] .count-sub { font-size: clamp(12.5px, calc(5cqh / var(--n, 1)), 22px); }
+.cell[data-filled][data-type='countdown'] .count-days { font-size: clamp(26px, min(calc(42cqh / var(--n, 1)), 22cqi), 160px); letter-spacing: -0.03em; }
+.cell[data-filled][data-type='countdown'] .count-name { font-size: clamp(15px, min(calc(12cqh / var(--n, 1)), 7cqi), 40px); }
+.cell[data-filled][data-type='countdown'] .count-sub { font-size: clamp(12.5px, min(calc(6.5cqh / var(--n, 1)), 4cqi), 22px); }
 
 /* ---------- E-ink, designed for paper ----------
    Not the screen in black and white: a printed page. Titles and the figures

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **The Weather display fills its wall card.** On a fitted wall board the
+  office-display Weather takes the whole room under its title, and runs
+  wider than 16:9 when the screen does, instead of a small sheet in the
+  middle of an 800 by 480 panel. Alone on its board, the card's title gives
+  way to the sheet's own place and time.
+- **Graphite's light grays lose their blue cast too,** to match the dark
+  ones: the same lightness, barely warm.
+- **Home's apps fill a tablet.** Icon-only app groups sat one per row on a
+  tablet and left the right half of the card empty; they now share two even
+  columns. On a TV, a filled Sun and moon or Countdown uses more of its
+  card's height.
+- **Activity on a phone leads with what happened,** with who and when on
+  one quiet line under it, and deleting a board reads "deleted a board".
+  Ad blocking's Pause label sits on the same line as its times on a phone.
 - **Fixed:** on an upright tablet or e-ink panel, a filled Sun and moon
   card ran its daylight note into the moon's caption, and a filled
   Countdown squeezed the name into a column one word wide. In a tall,

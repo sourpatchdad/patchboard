@@ -115,6 +115,7 @@ export function WeatherDisplay() {
   const dayName = (date: string, i: number) => (i === 0 ? t('Today') : new Date(`${date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' }));
 
   return (
+    <div className="wd-room">
     <div className="wd-stage">
       <div className="wd">
         <header className="wd-head">
@@ -237,6 +238,7 @@ export function WeatherDisplay() {
           </ol>
         </section>
       </div>
+    </div>
     </div>
   );
 }

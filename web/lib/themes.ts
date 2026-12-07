@@ -61,9 +61,9 @@ export const THEMES: ThemeDef[] = [
       accent: '#6ea8fe', ok: '#6fbf8a', warn: '#e3a253', crit: '#ef6b5e', termBg: '#0a0909',
     },
     light: {
-      bg: '#f7f7f8', raised: '#efeff1', surface: '#e6e7ea', line: '#d3d5da', lineSoft: '#e4e5e9',
-      ink: '#1f2328', ink2: '#454a52', ink3: '#626771', head: '#0b0c0e',
-      accent: '#2563c9', ok: '#1c7643', warn: '#965900', crit: '#bd352b', termBg: '#fbfbfc',
+      bg: '#f8f7f6', raised: '#f0efed', surface: '#e8e7e4', line: '#d7d5d1', lineSoft: '#e6e5e2',
+      ink: '#242321', ink2: '#4a4946', ink3: '#686660', head: '#0d0c0b',
+      accent: '#2563c9', ok: '#1c7643', warn: '#965900', crit: '#bd352b', termBg: '#fbfbfa',
     },
   },
   {

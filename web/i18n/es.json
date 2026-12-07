@@ -1488,5 +1488,6 @@
  "{place}: the hourly forecast and weather alerts": "{place}: previsión por horas y avisos meteorológicos",
  "Next three days": "Los próximos tres días",
  "Today {low}° to {high}°": "Hoy de {low}° a {high}°",
- "Add a download": "Añadir una descarga"
+ "Add a download": "Añadir una descarga",
+ "deleted a board": "eliminó un tablero"
 }
