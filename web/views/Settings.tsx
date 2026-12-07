@@ -1067,7 +1067,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
             {locked && st.on && <small>{' '}{tr('From the environment')}</small>}
           </span>
           {su ? (
-            <button type="button" className="text-button" aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => setOpen(open === i.id ? null : i.id)}>
+            <button type="button" className={`text-button${st.on ? ' is-quiet' : ''}`} aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => setOpen(open === i.id ? null : i.id)}>
               {/* The form below has Cancel; this stays its name and only shows it's open. */}
               {st.on ? tr('Edit') : tr('Set up')}
             </button>

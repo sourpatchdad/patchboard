@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The phone's More sheet reads like a phone's.** A grab handle, the
+  pages as two columns of tiles (ten pages are five rows, so the sheet
+  stops well short of the top), and Jump to anything, Help and feedback as
+  a quiet pair of lines under a rule. Settings' Connections keeps its four
+  parts on one line that slides, Edit on a working connection is quiet so
+  Set up is the only accent down the column, and the hints in Jump to are
+  in the text face.
 - **Fixed:** Settings, Alerts read the server's state in a different order
   on its first draw than on later ones, which React reports as an error and
   can leave the tab blank. It reads it once, up front.

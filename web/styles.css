@@ -1608,7 +1608,7 @@ a.jack:focus-visible {
 }
 
 .palette-hint {
-  font: 400 11.5px/1 var(--f-mono);
+  font: 400 12px/1 var(--f-body);
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -18774,4 +18774,113 @@ html[data-eink] .home-header .today {
 
 .cell[data-filled][data-type='markets'] .markets-big .market-line :is(.spark-wrap, .spark) {
   height: 100% !important;
+}
+
+/* Edit on a connection that already works is the quiet one of the pair:
+   Set up is the invitation, so it alone keeps the accent down the column. */
+.text-button.is-quiet {
+  color: var(--ink-2);
+}
+
+.text-button.is-quiet:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  /* Connections' four parts stay one line that slides, under the six tabs. */
+  .seg.settings-parts {
+    display: flex;
+    flex-wrap: nowrap;
+    grid-template-columns: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .seg.settings-parts::-webkit-scrollbar {
+    display: none;
+  }
+
+  .seg.settings-parts button {
+    flex: none;
+    width: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  /* The More sheet, as a phone draws one: a grab handle, the pages as two
+     columns of tiles (so ten pages are five rows and the sheet stops short
+     of the top), and what isn't a page as a quiet line under a rule. */
+  .more-sheet::before {
+    content: '';
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 2px auto 14px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+
+  .more-sheet nav {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .more-sheet nav > .more-link {
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--radius-md, 10px);
+    background: var(--surface);
+    font-size: 16px;
+  }
+
+  .more-sheet nav > .more-link.active {
+    color: var(--head);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+
+  .more-extra {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 8px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .more-extra .more-link {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    color: var(--ink-2);
+    font: 400 14.5px/1.2 var(--f-body);
+  }
+
+  .more-close {
+    margin-top: 6px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* On paper the tiles are entries in a two-column index, each on a rule. */
+  html[data-eink] .more-sheet nav > .more-link {
+    padding: 0 2px;
+    border-bottom: 1px solid #000;
+    border-radius: 0;
+    background: none;
+  }
+
+  html[data-eink] .more-sheet nav > .more-link.active {
+    box-shadow: none;
+    font-weight: 700;
+  }
+
+  html[data-eink] .more-extra {
+    border-top: 0;
+  }
+
+  html[data-eink] .more-extra .more-link {
+    padding: 0 2px;
+  }
 }

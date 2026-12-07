@@ -503,6 +503,8 @@ function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: 
               {badges[m.to] > 0 && <span className="nav-badge">{count(badges[m.to])}</span>}
             </NavLink>
           ))}
+          {/* What isn't a page: smaller, under a rule, so the pages read first. */}
+          <div className="more-extra">
           <button type="button" className="more-link" onClick={onJump}>
             <span>Jump to anything</span>
           </button>
@@ -519,6 +521,7 @@ function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: 
               </a>
             </>
           )}
+          </div>
         </nav>
         <button type="button" className="button more-close" onClick={onClose}>
           Close
