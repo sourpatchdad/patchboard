@@ -138,6 +138,11 @@ one click.
 - **No stripes.** Nothing is marked with a colored bar along a card's edge.
   Today on the calendar is its date in a filled circle; trouble is a tinted
   outline and its status line.
+- **Row actions rest quiet.** An action repeated on every row of a list
+  (Details, Remove, Decline, Stop, Edit) is quiet ink until pointed at,
+  focused, open or held, then takes its accent or its red. One action
+  outside a list, and Set up on a connection that isn't, keep their color.
+  Down a list, the only color at rest is trouble.
 - **Words:** plain, short, active. No em dashes. Name the thing.
 
 ## Architecture
