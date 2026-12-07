@@ -1370,7 +1370,8 @@ function Digest() {
 }
 
 function Alerts() {
-  const readOnly = !!useStore().snap?.readOnly;
+  const { snap } = useStore();
+  const readOnly = !!snap?.readOnly;
   const { temp: unit } = useAppearance();
   const [state, setState] = useState<ThresholdState[] | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -1406,7 +1407,6 @@ function Alerts() {
   // Drive temperatures are stored in °C; show the °F equivalent beside them.
   const asF = (c: string) => (c && Number.isFinite(Number(c)) ? `${Math.round(Number(c) * 1.8 + 32)}°F` : '');
   // Thresholds for things this server has: no tire pressures without a car.
-  const { snap } = useStore();
   const has = (ids: string[]) => ids.some((id) => !!snap?.sources[id as keyof NonNullable<typeof snap>['sources']]);
   const shown = (g: string) => (g === 'Car' ? has(['tessie']) : g === 'Drives' ? has(['truenas', 'scrutiny', 'unraid', 'synology', 'qnap']) : true);
   const groups = [...new Set(THRESHOLDS.map((t) => t.group))].filter(shown);

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixed:** Settings, Alerts read the server's state in a different order
+  on its first draw than on later ones, which React reports as an error and
+  can leave the tab blank. It reads it once, up front.
 - **Markets fills a wall card.** On a fitted wall board, Markets with big
   numbers shares the whole card among its tiles (three to a row, the last
   row sharing its width), and each price and line grows with its tile,
