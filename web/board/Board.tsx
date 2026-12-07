@@ -1605,6 +1605,19 @@ function WeatherWidget() {
           ))}
         </div>
       )}
+      {limit === 0 && w.days.length > 1 && (
+        // No room for day rows: the next three days still fit on one line.
+        <p className="ww-line">
+          {w.days.slice(1, 4).map((d) => (
+            <span key={d.date}>
+              <span>{new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
+              <span className="num">
+                {deg(d.high, unit)}° <small>{deg(d.low, unit)}°</small>
+              </span>
+            </span>
+          ))}
+        </p>
+      )}
       <ol className="ww-days" hidden={limit === 0}>
         {w.days.slice(1, limit === undefined ? 8 : 1 + limit).map((d, i) => (
           // Three days; the rest of the week too when a wall board gives the card the room.
