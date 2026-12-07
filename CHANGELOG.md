@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **No stripe on a stream's preview.** The card that opens from a stream in
+  Right now lost the colored line along its top; the service's name already
+  carries its color.
 - **App tiles speak in one face.** A tile's second line ("2 streams",
   "37 ms", "Stopped 2h ago") is in the text face like the rest of the page;
   only a container or host name there stays monospace. On e-ink, Server's

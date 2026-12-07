@@ -12318,8 +12318,8 @@ html[data-eink] .car-callout.is-soft .car-num {
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--raised);
-  /* The service's color along the top, over the shared float shadow. */
-  box-shadow: inset 0 3px 0 var(--playback-accent), var(--float-shadow);
+  /* No colored stripe: the service's name below carries its color. */
+  box-shadow: var(--float-shadow);
 }
 .playback-preview-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .playback-service { color: color-mix(in srgb, var(--playback-accent) 72%, var(--head)); font-size: 13px; font-weight: 600; }
