@@ -2,6 +2,7 @@
 // the next 24 hours as a strip, and the week as temperature ranges on one
 // shared scale so warm and cold days compare at a glance.
 
+import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useEdgeFade } from '../lib/edge-fade.ts';
@@ -64,7 +65,10 @@ export function Weather() {
         <div className="weather-now-main">
           <span className="weather-big">{deg(w.tempNow, unit)}°</span>
           <span className="weather-cond">
-            {weatherText(w.codeNow)}
+            <span>
+              <SkyIcon code={w.codeNow} day={w.isDay !== false} />
+              {weatherText(w.codeNow)}
+            </span>
             {today && (
               <small>
                 High {deg(today.high, unit)}°, low {deg(today.low, unit)}°{today.precipPct >= 20 ? `, ${today.precipPct}% chance of rain` : ''}
@@ -134,7 +138,7 @@ export function Weather() {
                   <span className="hour-temp" style={{ marginBottom: lift }}>
                     {deg(h.temp, unit)}°
                   </span>
-                  <span className="hour-rain" aria-label={`${h.precipPct}% chance of rain`}>
+                  <span className="hour-rain" data-dry={h.precipPct < 5 || undefined} aria-label={`${h.precipPct}% chance of rain`}>
                     <i style={{ height: `${h.precipPct}%` }} />
                   </span>
                   <span className="hour-pct">{h.precipPct >= 20 ? `${h.precipPct}%` : ''}</span>
@@ -153,7 +157,10 @@ export function Weather() {
           {w.days.map((d, i) => (
             <li key={d.date}>
               <span className="week-day">{i === 0 ? 'Today' : new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'long' })}</span>
-              <span className="week-cond">{weatherText(d.code)}</span>
+              <span className="week-cond">
+                <SkyIcon code={d.code} />
+                {weatherText(d.code)}
+              </span>
               <span className="week-rain">{d.precipPct >= 20 ? `${d.precipPct}%` : ''}</span>
               <span className="week-lo">{deg(d.low, unit)}°</span>
               <span className="week-range" aria-hidden>

@@ -40,6 +40,8 @@ export function Spark({
     <span className={`spark-wrap ${tip.on ? 'is-pointed' : ''}`} style={{ height }} {...tip.handlers}>
       <svg className="spark" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" style={{ height }} role="img" aria-label={label}>
         <line className="spark-base" x1="0" x2="100" y1={height - 0.5} y2={height - 0.5} vectorEffect="non-scaling-stroke" />
+        {/* E-ink only: a light fill under the line, so the shape reads on paper. */}
+        <polygon className="spark-area" points={`0,${height} ${pts} 100,${height}`} />
         <polyline points={pts} vectorEffect="non-scaling-stroke" />
       </svg>
       {/* The latest reading: where the line is now. */}

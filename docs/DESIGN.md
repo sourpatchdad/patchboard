@@ -208,6 +208,13 @@ shrink with their line down to that floor. The inline script in
 `web/index.html` paints the saved theme before the page loads; keep it in
 step with `appearance.ts`.
 
+E-ink is a design of its own, not a filter over the others. It is a printed
+page: serif headings and figures with small labels in the text face,
+hairline rules where the other looks have cards, and fine line drawings
+(line weather icons, a thin chart line over a light fill, outlined meters
+filled with ink). Nothing is pixelated or dithered, and nothing moves.
+A new widget or page is designed for e-ink as well as for the screen.
+
 ## The status light
 
 Patchboard's one status mark is a light in a patch-panel socket, the same

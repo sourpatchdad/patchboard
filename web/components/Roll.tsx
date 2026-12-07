@@ -4,10 +4,14 @@
 // so a reading that wobbles every poll doesn't keep the page moving. Screen
 // readers get the plain text.
 
+import { useEink } from '../lib/eink.ts';
+
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 export function Roll({ value, className }: { value: string; className?: string }) {
   // Keyed from the right, so "9%" to "10%" turns the ones reel and adds a tens.
+  // E-ink never animates, so its figures are plain characters at their own widths.
+  const still = useEink();
   const chars = [...value];
   const dot = value.indexOf('.');
   // In a figure ("14.3 GB", "19d 4h", "87%") the unit reads quieter than the
@@ -19,7 +23,7 @@ export function Roll({ value, className }: { value: string; className?: string }
       <span className="sr-only">{value}</span>
       {chars.map((ch, i) => {
         const key = chars.length - i;
-        if (!/\d/.test(ch) || (dot >= 0 && i > dot)) {
+        if (still || !/\d/.test(ch) || (dot >= 0 && i > dot)) {
           return (
             <span key={`c${key}`} className={`roll-ch${kind(ch)}`} aria-hidden>
               {ch}

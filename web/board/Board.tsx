@@ -5,6 +5,7 @@
 // stored on the server, so every device shows the same one; phones show it
 // as a single column in the same order.
 
+import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useModal } from '../lib/modal.ts';
 import { Roll } from '../components/Roll.tsx';
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -1491,7 +1492,10 @@ function WeatherWidget() {
       <Link to="/weather" className="ww-now">
         <span className="ww-temp">{deg(w.tempNow, unit)}°</span>
         <span className="ww-text">
-          {weatherText(w.codeNow)}
+          <span>
+            <SkyIcon code={w.codeNow} day={w.isDay !== false} />
+            {weatherText(w.codeNow)}
+          </span>
           {today && (
             <small>
               {t('High {high}°, low {low}°', { high: deg(today.high, unit), low: deg(today.low, unit) })}{today.precipPct >= 30 ? t(', {n}% rain', { n: today.precipPct }) : ''}
@@ -1516,7 +1520,10 @@ function WeatherWidget() {
           // Three days; the rest of the week too when a wall board gives the card the room.
           <li key={d.date} className={i >= 3 ? 'ww-later' : undefined}>
             <span>{new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
-            <span className="ww-cond">{weatherText(d.code)}</span>
+            <span className="ww-cond">
+              <SkyIcon code={d.code} />
+              {weatherText(d.code)}
+            </span>
             <span className="num">
               {deg(d.high, unit)}° <small>{deg(d.low, unit)}°</small>
             </span>

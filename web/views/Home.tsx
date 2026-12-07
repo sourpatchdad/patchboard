@@ -1,6 +1,7 @@
 // Home: exceptions and changes, not inventory. Healthy things collapse into
 // one sentence; space goes to what is new, in progress, broken or coming up.
 
+import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useChartTip } from '../components/ChartTip.tsx';
 import { IgnoreButton } from '../components/Actions.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
@@ -249,7 +250,10 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
       {showWeather && (
         <>
           <span className="temp">{deg(weather!.tempNow, unit)}°</span>
-          <span className="weather-text">{weatherText(weather!.codeNow)}</span>
+          <span className="weather-text">
+            <SkyIcon code={weather!.codeNow} day={weather!.isDay !== false} />
+            {weatherText(weather!.codeNow)}
+          </span>
           {homeWeather === 'current' && (
             <span className="today-range" aria-label={t('Today {low}° to {high}°', { low: deg(lo, unit), high: deg(hi, unit) })}>
               <span aria-hidden>{deg(lo, unit)}°</span>

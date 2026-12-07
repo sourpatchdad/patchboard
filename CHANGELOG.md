@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **E-ink is its own design, drawn for paper.** With E-ink on, the whole
+  app reads as a printed page instead of the usual look with the color
+  taken out. Headings, the clock and the big figures are set in a serif,
+  with labels and units still in the text face. The sky gets fine line
+  icons (sun, moon, cloud, rain, snow, storm) beside each condition, on
+  Weather, the weather widget and the header's Today card. A day's
+  temperature range is a hairline with the range in solid ink and an open
+  ring for now. Charts are a thin line over a light fill; the hourly chance
+  of rain is an outlined tube filled with ink, and a dry hour is only a
+  tick. The moon is inked, with its lit part left as paper. Upcoming is a
+  planner page, each day hanging from a rule with today's date in an inked
+  circle. Figures stand still at their own widths, since e-ink never
+  animates.
 - **Self-signed certificates are trusted on first use, and only that one.**
   The reachability check on a private or Tailscale address no longer
   accepts any certificate. The first time an app shows a self-signed one,
