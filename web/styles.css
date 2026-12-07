@@ -6804,7 +6804,9 @@ a.vw:hover {
 
 .weather-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  /* Six facts: one row where six fit, else three over three (two wide on a
+     phone), never five with the sixth alone on a line of its own. */
+  grid-template-columns: repeat(auto-fit, minmax(clamp(130px, (900px - 100%) * 999, 30%), 1fr));
   gap: 14px 24px;
   margin: 0;
 }
@@ -17836,8 +17838,10 @@ a.lib-title:hover {
   overflow-wrap: anywhere;
 }
 
+/* Blocking a query is the blocker doing its job, so the reason is plain
+   ink: a shade stronger than the row's other details, and no warning color. */
 .blk-why {
-  color: var(--warn);
+  color: var(--ink);
 }
 
 .blk-add {
@@ -18522,7 +18526,7 @@ html[data-eink] :is(h1, h2, .wordmark, .status-line, .clock, .temp, .big-num, .w
   letter-spacing: 0;
 }
 
-html[data-eink] :is(.vw-num, .metric-num, .count-days, .sky-sun dd, .weather-facts dd, .header-server-value, .one-number-value) {
+html[data-eink] :is(.vw-num, .metric-num, .count-days, .sky-sun dd, .weather-facts dd, .header-server-value, .one-number-value, .markets-big .market-price) {
   font-family: var(--f-display);
   font-weight: 400;
   letter-spacing: 0;
@@ -18651,4 +18655,123 @@ html[data-eink] .section > .brand-row {
 /* The Today card is part of the page here, so it lines up with the page's edge. */
 html[data-eink] .home-header .today {
   padding-inline: 0;
+}
+
+/* ---------- Quiet row actions ----------
+   A list repeats its actions on every row, and a column of accent blue or
+   red down the page outshouts the rows themselves. In a row they rest in
+   quiet ink and take their color when pointed at, focused, open or held.
+   A single action outside a list keeps its color. */
+:is(.dlp-actions, .lib-actions, .req-actions, .lib-season-actions, .media-actions) .text-button,
+.text-button.lib-open {
+  color: var(--ink-2);
+}
+
+:is(.dlp-actions, .lib-actions, .req-actions, .lib-season-actions, .media-actions) .text-button:is(:hover, :focus-visible, [aria-expanded='true']),
+.text-button.lib-open:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--accent);
+}
+
+:is(.dlp-actions, .lib-actions, .req-actions, .lib-season-actions, .media-actions) .text-button.hold.is-danger:not(:hover, :focus-visible, .is-holding) {
+  color: var(--ink-2);
+}
+
+:is(.dlp-actions, .lib-actions, .req-actions, .lib-season-actions, .media-actions) .text-button.hold.is-danger:is(:hover, :focus-visible, .is-holding) {
+  color: var(--crit);
+}
+
+@media (max-width: 760px) {
+  /* A page's view switcher stays one row that slides sideways, as a phone's
+     own segments do: seven views wrapped onto three lines pushed the list
+     half a screen down. */
+  .page-toolbar > .seg {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .page-toolbar > .seg::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page-toolbar > .seg > button {
+    flex: none;
+  }
+
+  /* A row whose only action is one word keeps it beside the row, at the
+     thumb's edge, instead of alone on a line under the poster. */
+  .lib-row:has(> .lib-actions > .text-button):not(:has(> .lib-actions > .button)) {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+  }
+
+  .lib-row:has(> .lib-actions > .text-button):not(:has(> .lib-actions > .button)) > .lib-actions {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    /* The hold hint is a sentence: it wraps here and never squeezes the row. */
+    max-width: 34vw;
+    text-align: right;
+  }
+}
+
+/* The phone's way into the add form: one quiet button where the form will open. */
+.dlp-add-open {
+  margin-top: 16px;
+}
+
+/* Markets on a filled wall card: the tiles share the whole room, each one
+   growing its price and its line to the size it was given, instead of a
+   short row of tiles in the middle of a tall empty card. */
+.cell[data-filled][data-type='markets'] .markets-big .market-list {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: stretch;
+  gap: 12px;
+}
+
+/* Three to a row, and the last row shares its width: five tiles are three
+   over two, and four are two over two, so no tile is a tall thin strip. */
+.cell[data-filled][data-type='markets'] .markets-big .market {
+  flex: 1 1 30%;
+  min-width: min(260px, 100%);
+}
+
+.cell[data-filled][data-type='markets'] .markets-big .market:first-child:nth-last-child(4),
+.cell[data-filled][data-type='markets'] .markets-big .market:first-child:nth-last-child(4) ~ .market {
+  flex-basis: 40%;
+}
+
+.cell[data-filled][data-type='markets'] .markets-big .market {
+  container-type: size;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+}
+
+.cell[data-filled][data-type='markets'] .markets-big .market-name,
+.cell[data-filled][data-type='markets'] .markets-big .market-change {
+  font-size: clamp(13px, min(7cqh, 6cqi), 24px);
+}
+
+.cell[data-filled][data-type='markets'] .markets-big .market-price {
+  font-size: clamp(22px, min(24cqh, 17cqi), 120px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.cell[data-filled][data-type='markets'] .markets-big .market-line {
+  min-height: 0;
+  align-self: end;
+  width: 100%;
+  height: min(100%, 46cqh);
+}
+
+.cell[data-filled][data-type='markets'] .markets-big .market-line :is(.spark-wrap, .spark) {
+  height: 100% !important;
 }

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Markets fills a wall card.** On a fitted wall board, Markets with big
+  numbers shares the whole card among its tiles (three to a row, the last
+  row sharing its width), and each price and line grows with its tile,
+  instead of a short row of small tiles in a tall empty card.
+- **Weather's six facts never orphan one.** On a tablet they are three over
+  three, instead of five in a row with Sunset alone underneath.
+- **Lists keep their color for trouble.** On Downloads, Library, Requests,
+  Media and Ad blocking, the actions repeated on every row (Details,
+  Remove, Decline, Stop, Seasons and episodes) rest in quiet ink and take
+  their blue or red when you point at, focus or hold them, so a failed
+  download is the only red on the page. A blocked query's reason is plain
+  text instead of warning orange: blocking is the blocker doing its job.
+- **Phone: Library, Media and Downloads start higher.** Library's seven
+  views are one row that slides sideways instead of three wrapped lines,
+  Stop on Media sits beside its stream instead of alone under the poster,
+  and Downloads keeps the add form behind an Add a download button.
 - **Graphite's dark grays lean a hair warm.** The default dark theme lost
   its faint blue cast: the page, cards, lines and text are the same
   lightness as before, tinted barely toward warm, so it reads as graphite

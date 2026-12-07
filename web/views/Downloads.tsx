@@ -17,6 +17,7 @@ import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/dow
 import { agoLong, breakable, eta, size, speed } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
 import { call, useList } from '../lib/live-list.ts';
+import { usePhone } from '../lib/phone.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 
@@ -509,6 +510,8 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  const phone = usePhone();
+  const [open, setOpen] = useState(false);
   const pick = (what: string) => clients.filter((c) => fits(c, what));
   const target = (what: string) => pick(what).find((c) => c.id === to) ?? pick(what)[0];
   const options = pick(link.trim());
@@ -536,6 +539,13 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
   }
 
   const linkName = (u: string) => decodeURIComponent((/[?&]dn=([^&]+)/.exec(u)?.[1] ?? '').replace(/\+/g, ' ')) || u.split('/').pop() || u;
+  // A phone keeps the form behind one button, so the list starts a row higher.
+  if (phone && !open && !link && !err && !busy)
+    return (
+      <button type="button" className="button button-quiet dlp-add-open" aria-expanded={false} onClick={() => setOpen(true)}>
+        {tr('Add a download')}
+      </button>
+    );
   return (
     <form
       className="dlp-add"
@@ -545,7 +555,7 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
         if (u) void send(target(u), { url: u }, linkName(u));
       }}
     >
-      <input className="field" value={link} onChange={(e) => setLink(e.target.value)} placeholder={tr('Magnet link or web address')} aria-label={tr('Magnet link or web address')} autoComplete="off" spellCheck={false} />
+      <input className="field" autoFocus={phone && open} value={link} onChange={(e) => setLink(e.target.value)} placeholder={tr('Magnet link or web address')} aria-label={tr('Magnet link or web address')} autoComplete="off" spellCheck={false} />
       {options.length > 1 && (
         <select className="field" aria-label={tr('Send to')} value={target(link.trim())?.id ?? ''} onChange={(e) => setTo(e.target.value as DownloadClientId)}>
           {options.map((c) => (

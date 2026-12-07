@@ -1487,5 +1487,6 @@
  "Machine": "Macchina",
  "{place}: the hourly forecast and weather alerts": "{place}: previsioni orarie e allerte meteo",
  "Next three days": "I prossimi tre giorni",
- "Today {low}° to {high}°": "Oggi da {low}° a {high}°"
+ "Today {low}° to {high}°": "Oggi da {low}° a {high}°",
+ "Add a download": "Aggiungi un download"
 }

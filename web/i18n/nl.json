@@ -1487,5 +1487,6 @@
  "Machine": "Machine",
  "{place}: the hourly forecast and weather alerts": "{place}: verwachting per uur en weerwaarschuwingen",
  "Next three days": "De komende drie dagen",
- "Today {low}° to {high}°": "Vandaag {low}° tot {high}°"
+ "Today {low}° to {high}°": "Vandaag {low}° tot {high}°",
+ "Add a download": "Download toevoegen"
 }
