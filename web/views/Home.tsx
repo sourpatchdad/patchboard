@@ -198,7 +198,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
     .join('')
     .trim();
   const meridiem = parts.find((p) => p.type === 'dayPeriod')?.value;
-  const date = d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' });
+  const date = d.toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' });
 
   const alerts = snap!.alerts.filter((a) => a.level !== 'info');
   const running = [...containerMap(snap).values()].filter((c) => c.state === 'running').length;
@@ -225,6 +225,59 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
   }
   if (homeStatusSize === 'hidden' && homeServer === 'hidden' && homeClockSize === 'hidden' && (!weather || weatherOnBoard || homeWeather === 'hidden')) return null;
 
+  // Time and weather share one card, the way a phone's lock screen sets them:
+  // the time and the temperature on one line at its two edges, the date and
+  // the sky under them, then today's range with a dot for now, the same bar
+  // the Weather page draws for each day.
+  const showClock = homeClockSize !== 'hidden';
+  const showWeather = !!weather && !weatherOnBoard && homeWeather !== 'hidden';
+  const todayClass = `header-context today is-${homeWeather}${showClock ? '' : ' no-clock'}${showWeather ? '' : ' no-weather'}`;
+  const lo = weather?.days[0]?.low ?? weather?.tempNow ?? 0;
+  const hi = weather?.days[0]?.high ?? weather?.tempNow ?? 0;
+  const nowAt = hi > lo ? Math.min(100, Math.max(0, ((weather!.tempNow - lo) / (hi - lo)) * 100)) : 50;
+  const today = (
+    <>
+      {showClock && (
+        <>
+          <span className="clock">
+            <span className="clock-digits">{time}</span>
+            {meridiem && <small>{meridiem}</small>}
+          </span>
+          <span className="date">{date}</span>
+        </>
+      )}
+      {showWeather && (
+        <>
+          <span className="temp">{deg(weather!.tempNow, unit)}°</span>
+          <span className="weather-text">{weatherText(weather!.codeNow)}</span>
+          {homeWeather === 'current' && (
+            <span className="today-range" aria-label={t('Today {low}° to {high}°', { low: deg(lo, unit), high: deg(hi, unit) })}>
+              <span aria-hidden>{deg(lo, unit)}°</span>
+              <span className="week-range" aria-hidden>
+                <i style={{ left: 0, right: 0 }} />
+                <b style={{ left: `${nowAt}%` }} />
+              </span>
+              <span aria-hidden>{deg(hi, unit)}°</span>
+            </span>
+          )}
+          {homeWeather === 'hourly' && (weather!.hours?.length ?? 0) > 1 && <HeaderWeatherChart weather={weather!} clock24={clock24} unit={unit} />}
+          {homeWeather === 'summary' && (
+            <ol className="header-forecast" aria-label={t('Next three days')}>
+              {weather!.days.slice(1, 4).map((w) => (
+                <li key={w.date}>
+                  <span>{new Date(`${w.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
+                  <strong>{deg(w.high, unit)}°</strong>
+                  <span>{weatherText(w.code)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {(weather!.alerts ?? []).length > 0 && <span className="masthead-alert">{weather!.alerts![0].event}</span>}
+        </>
+      )}
+    </>
+  );
+
   return (
     <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' ? ' is-quiet' : ''}`}>
       {homeStatusSize !== 'hidden' && <div className={`masthead-status tone-${status.tone}`}>
@@ -250,40 +303,13 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
       </div>}
       {homeServer === 'card' ? <div className="header-board-vitals"><Vitals compact /></div>
         : homeServer !== 'hidden' && <HeaderServer storage={homeServer === 'full'} />}
-      <div className="header-context">
-        {homeClockSize !== 'hidden' && (
-          <div className="masthead-time">
-            <span className="clock">{time}{meridiem && <small>{meridiem}</small>}</span>
-            <Link to="/upcoming" className="date" title="What's coming this week">{date}</Link>
-          </div>
-        )}
-        {weather && !weatherOnBoard && homeWeather !== 'hidden' && (
-          <Link to="/weather" className={`masthead-weather header-weather is-${homeWeather}`} title="Open the hourly forecast and weather alerts">
-            <div className="header-weather-now">
-              <span className="temp">{deg(weather.tempNow, unit)}°</span>
-              <span className="weather-text">
-                <strong>{weather.label}</strong>
-                <span>{weatherText(weather.codeNow)}</span>
-                <small><span className="keep-together">High {deg(weather.days[0]?.high ?? weather.tempNow, unit)}°,</span> <span className="keep-together">low {deg(weather.days[0]?.low ?? weather.tempNow, unit)}°</span></small>
-                {(weather.alerts ?? []).length > 0 && <span className="masthead-alert">{weather.alerts![0].event}</span>}
-              </span>
-            </div>
-            {homeWeather !== 'current' && (homeWeather === 'hourly' && (weather.hours?.length ?? 0) > 1 ? (
-              <HeaderWeatherChart weather={weather} clock24={clock24} unit={unit} />
-            ) : (
-              <ol className="header-forecast" aria-label="Next three days">
-                {weather.days.slice(1, 4).map((w) => (
-                  <li key={w.date}>
-                    <span>{new Date(`${w.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
-                    <strong>{deg(w.high, unit)}°</strong>
-                    <span>{weatherText(w.code)}</span>
-                  </li>
-                ))}
-              </ol>
-            ))}
-          </Link>
-        )}
-      </div>
+      {(showClock || showWeather) && (showWeather ? (
+        <Link to="/weather" className={todayClass} title={t('{place}: the hourly forecast and weather alerts', { place: weather!.label })}>
+          {today}
+        </Link>
+      ) : (
+        <div className={todayClass}>{today}</div>
+      ))}
     </header>
   );
 }

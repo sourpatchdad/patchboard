@@ -37,7 +37,7 @@ export function AlsoConnected({ snap, onOpen }: { snap: Snapshot; onOpen: (id: s
   if (!list.length) return null;
   return (
     <Section title="Also connected" count={String(list.length)}>
-      <ul className="tile-grid">
+      <ul className="tile-grid tile-shelf">
         {list.map((i) => {
           const src = snap.sources[sourceOf(i.id) as keyof Snapshot['sources']];
           const failing = !!src && !src.ok;

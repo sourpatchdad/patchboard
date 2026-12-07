@@ -299,7 +299,7 @@ export function Apps() {
 
       {!draft && dock.length > 0 && (
         <Section title="Links">
-          <ul className="tile-grid">
+          <ul className="tile-grid tile-shelf">
             {dock.map((b) => (
               <li className="tile" data-tone="none" key={b.name}>
                 <a className="tile-main" href={b.href} target="_blank" rel="noreferrer">

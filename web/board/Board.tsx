@@ -26,6 +26,7 @@ import {
   type Widget,
   type WidgetType,
 } from '../../shared/board.ts';
+import { usePhone } from '../lib/phone.ts';
 import { NumberView } from './OneNumber.tsx';
 import { CarWidget } from './CarWidget.tsx';
 import { PrinterWidget } from './PrinterWidget.tsx';
@@ -955,6 +956,7 @@ function Cell(props: {
   const inner = useRef<HTMLDivElement>(null);
   const [rows, setRows] = useState(1);
   const [resizing, setResizing] = useState(false);
+  const phone = usePhone();
   const info = WIDGET_INFO[w.type];
   // A card keeps the column it was arranged in while every column fits. On a
   // narrower screen (a tablet showing a three-column board in two) the cards
@@ -1077,7 +1079,7 @@ function Cell(props: {
           </span>
         )}
         <div className="cell-body" inert={editing || undefined} style={{ minHeight: props.alignedHeight ? `${props.alignedHeight - 24}px` : undefined, '--fit-poster-height': props.posterHeight ? `${props.posterHeight}px` : undefined } as CSSProperties}>
-          <WidgetCtx.Provider value={{ ...settingsOf(w, props.limit), editing, configure: props.onQuick }}>
+          <WidgetCtx.Provider value={{ ...settingsOf(w, props.limit, phone && !editing), editing, configure: props.onQuick }}>
             {props.children}
           </WidgetCtx.Provider>
         </div>
@@ -1103,9 +1105,17 @@ function EditSheet({ w, quick, boardName, columns, colWidth, onScreen, fitShows,
   return <WidgetSheet w={w} mode={quick ? 'quick' : 'edit'} boardName={boardName} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={renderWidget} fitShows={fitShows} onWidget={onWidget} onPrimary={onDone} onCancel={() => onCancel(was)} />;
 }
 
+// A phone shows the first few rows of a list widget, the way a native app's
+// home screen does; the widget's header link opens the whole list. Lists you
+// act on or watch live (downloads, requests, Right now, cameras, a Home
+// Assistant list) keep every row, and so does any count you set yourself.
+const PHONE_SHORT = new Set<WidgetType>(['upcoming', 'feeds', 'changes', 'inbox', 'calendar', 'rss', 'releases', 'watched', 'monitoring', 'uptime', 'network', 'hosts', 'dockerhosts', 'sync', 'drives', 'proxmox']);
+const PHONE_ROWS = 5;
+
 /** What a widget's own settings ask of what's inside it. */
-function settingsOf(w: Widget, fitLimit?: number) {
-  const own = fitLimit ?? (w.config?.limit ? Number(w.config.limit) : undefined);
+function settingsOf(w: Widget, fitLimit?: number, phone = false) {
+  let own = fitLimit ?? (w.config?.limit ? Number(w.config.limit) : undefined);
+  if (phone && own === undefined && PHONE_SHORT.has(w.type)) own = Math.min(PHONE_ROWS, WIDGET_INFO[w.type].options?.limit?.[0] ?? PHONE_ROWS);
   return {
     title: w.config?.title,
     // Compact: the top three, whatever the widget's own count.
@@ -1507,7 +1517,7 @@ function WeatherWidget() {
           <li key={d.date} className={i >= 3 ? 'ww-later' : undefined}>
             <span>{new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
             <span className="ww-cond">{weatherText(d.code)}</span>
-            <span className="mono">
+            <span className="num">
               {deg(d.high, unit)}° <small>{deg(d.low, unit)}°</small>
             </span>
           </li>

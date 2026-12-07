@@ -68,14 +68,14 @@ try {
     const geometry = await page.evaluate(() => {
       const header = document.querySelector('.masthead');
       const status = header.querySelector('.status-line');
-      const clock = header.querySelector('.masthead-time').getBoundingClientRect();
-      const weather = header.querySelector('.header-weather').getBoundingClientRect();
-      return { height: header.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(status).lineHeight), statusHeight: status.getBoundingClientRect().height, timeBottom: clock.bottom, weatherTop: weather.top, overflow: document.documentElement.scrollWidth - innerWidth };
+      const clock = header.querySelector('.today .clock').getBoundingClientRect();
+      const date = header.querySelector('.today .date').getBoundingClientRect();
+      return { height: header.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(status).lineHeight), statusHeight: status.getBoundingClientRect().height, timeBottom: clock.bottom, dateTop: date.top, overflow: document.documentElement.scrollWidth - innerWidth };
     });
     assert.match(await page.locator('.status-line').innerText(), /All quiet. 60 containers running./);
     assert(geometry.statusHeight <= geometry.lineHeight * 1.2, `${width}px quiet status stays on one line`);
     assert(geometry.height <= 132, `${width}px default header stays compact: ${geometry.height}px`);
-    assert(geometry.timeBottom <= geometry.weatherTop, 'time and date sit above weather');
+    assert(geometry.timeBottom <= geometry.dateTop + 1, 'the date sits under the time');
     const cards = await page.evaluate(() => {
       const frames = ['.masthead-status', '.header-board-vitals > .section', '.header-context'].map((selector) => {
         const el = document.querySelector(selector), r = el.getBoundingClientRect(), s = getComputedStyle(el);
@@ -84,14 +84,17 @@ try {
       const context = document.querySelector('.header-context').getBoundingClientRect();
       const clock = document.querySelector('.header-context .clock').getBoundingClientRect();
       const temp = document.querySelector('.header-context .temp').getBoundingClientRect();
-      const weather = document.querySelector('.header-context .weather-text').getBoundingClientRect();
-      return { frames, center: context.x + context.width / 2, clockCenter: clock.x + clock.width / 2, weatherCenter: (temp.left + weather.right) / 2, weatherEdge: getComputedStyle(document.querySelector('.header-weather')).borderWidth };
+      const sky = document.querySelector('.header-context .weather-text').getBoundingClientRect();
+      const range = document.querySelector('.header-context .today-range').getBoundingClientRect();
+      return { frames, insetLeft: clock.left - context.left, insetRight: context.right - temp.right, skyRight: context.right - sky.right, topLine: Math.abs(clock.bottom - temp.bottom), rangeTop: range.top, upper: Math.max(clock.bottom, temp.bottom, sky.bottom), weatherEdge: getComputedStyle(document.querySelector('.header-context')).borderWidth };
     });
     assert(Math.max(...cards.frames.map((r) => r.top)) - Math.min(...cards.frames.map((r) => r.top)) < 1, `${width}px header card tops align`);
     assert(Math.max(...cards.frames.map((r) => r.bottom)) - Math.min(...cards.frames.map((r) => r.bottom)) < 1, `${width}px header card bottoms align`);
     assert(cards.frames.every((r) => r.surface === cards.frames[0].surface && r.edge === cards.frames[0].edge && r.radius === cards.frames[0].radius), 'header cards share their surface, edge and radius');
-    assert(Math.abs(cards.center - cards.clockCenter) < 1, 'clock is centered in its card');
-    assert(Math.abs(cards.center - cards.weatherCenter) < 1, 'weather is centered under the clock');
+    assert(Math.abs(cards.insetLeft - cards.insetRight) < 1, "time and temperature hold the card's two edges at the same inset");
+    assert(Math.abs(cards.insetRight - cards.skyRight) < 1, 'the sky lines up under the temperature');
+    assert(cards.topLine < 2, 'time and temperature share one line');
+    assert(cards.rangeTop >= cards.upper - 1, "today's range sits under the time and weather");
     assert.equal(cards.weatherEdge, '0px', 'weather belongs to the shared card without a nested box');
     assert.equal(geometry.overflow, 0);
   }

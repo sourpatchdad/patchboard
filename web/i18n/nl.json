@@ -1483,5 +1483,9 @@
  "{name}'s certificate changed": "Het certificaat van {name} is veranderd",
  "{target} shows a different certificate from the one Patchboard trusted there. If you replaced it, trust the new one; if you didn’t, find out why first.": "{target} toont een ander certificaat dan het certificaat dat Patchboard daar vertrouwde. Heb je het vervangen, vertrouw dan het nieuwe; zo niet, zoek eerst uit waarom.",
  "Hold to trust the certificate it shows now.": "Ingedrukt houden om het certificaat dat het nu toont te vertrouwen.",
- "Trust the new certificate": "Het nieuwe certificaat vertrouwen"
+ "Trust the new certificate": "Het nieuwe certificaat vertrouwen",
+ "Machine": "Machine",
+ "{place}: the hourly forecast and weather alerts": "{place}: verwachting per uur en weerwaarschuwingen",
+ "Next three days": "De komende drie dagen",
+ "Today {low}° to {high}°": "Vandaag {low}° tot {high}°"
 }

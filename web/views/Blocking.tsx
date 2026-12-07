@@ -186,6 +186,8 @@ function Status({ id, data, ro }: { id: Id; data: DnsData | null; ro: boolean })
   );
 }
 
+const PAGE = 30;
+
 function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocked: boolean; lists: DnsLists | null; ro: boolean; put: (d: string, a: 'allow' | 'block' | 'forget') => Promise<boolean> }) {
   const [term, setTerm] = useState('');
   // Ask the blocker once typing stops, not on every key.
@@ -198,6 +200,10 @@ function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocke
   if (blocked) params.set('blocked', '1');
   const { data, err, reload } = useList<DnsLog>(`/api/dns/${id}/log?${params}`, 10_000);
   const [busy, setBusy] = useState('');
+  // The log refreshes every ten seconds with hundreds of lines: the newest
+  // page shows, and the rest wait behind Show more.
+  const [more, setMore] = useState(PAGE);
+  useEffect(() => setMore(PAGE), [term, blocked, id]);
 
   async function act(qr: DnsQuery, action: 'allow' | 'block') {
     setBusy(qr.domain);
@@ -214,38 +220,48 @@ function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocke
       ) : !data.queries.length ? (
         <Empty>{term ? tr('No queries match.') : tr('No queries yet.')}</Empty>
       ) : (
-        <ul className="lib-list blk-log">
-          {data.queries.map((qr) => {
-            const allowed = lists?.allow.includes(qr.domain);
-            return (
-              <li key={qr.id} className={`lib-row no-art ${qr.blocked ? 'is-blocked' : ''}`}>
-                <div className="lib-body">
-                  <span className="lib-title blk-domain">{qr.domain}</span>
-                  <div className="dlp-meta">
-                    <span>{qr.client}</span>
-                    <span>{clock(qr.at)}</span>
-                    {qr.blocked ? <span className="blk-why">{tr(BY[qr.by ?? 'list'])}</span> : allowed && <span>{tr('Allowed by your list')}</span>}
+        <>
+          <ul className="lib-list blk-log">
+            {data.queries.slice(0, more).map((qr) => {
+              const allowed = lists?.allow.includes(qr.domain);
+              return (
+                <li key={qr.id} className={`lib-row no-art ${qr.blocked ? 'is-blocked' : ''}`}>
+                  <div className="lib-body">
+                    <span className="lib-title blk-domain">{qr.domain}</span>
+                    <div className="dlp-meta">
+                      <span>{qr.client}</span>
+                      <span>{clock(qr.at)}</span>
+                      {qr.blocked ? <span className="blk-why">{tr(BY[qr.by ?? 'list'])}</span> : allowed && <span>{tr('Allowed by your list')}</span>}
+                    </div>
                   </div>
-                </div>
-                {!ro && (
-                  <div className="lib-actions">
-                    {qr.blocked ? (
-                      <button type="button" className="button button-quiet" disabled={busy === qr.domain} onClick={() => void act(qr, 'allow')}>
-                        {tr('Allow')}
-                      </button>
-                    ) : (
-                      !allowed && (
-                        <button type="button" className="button button-quiet" disabled={busy === qr.domain} onClick={() => void act(qr, 'block')}>
-                          {tr('Block')}
+                  {!ro && (
+                    <div className="lib-actions">
+                      {qr.blocked ? (
+                        <button type="button" className="button button-quiet" disabled={busy === qr.domain} onClick={() => void act(qr, 'allow')}>
+                          {tr('Allow')}
                         </button>
-                      )
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                      ) : (
+                        !allowed && (
+                          <button type="button" className="button button-quiet" disabled={busy === qr.domain} onClick={() => void act(qr, 'block')}>
+                            {tr('Block')}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {data.queries.length > more && (
+            <div className="dlp-more">
+              <button type="button" className="button button-quiet" onClick={() => setMore((m) => m + PAGE)}>
+                {tr('Show {n} more', { n: Math.min(PAGE, data.queries.length - more) })}
+              </button>
+              <span className="lib-total">{tr('{shown} of {total}', { shown: more, total: data.queries.length })}</span>
+            </div>
+          )}
+        </>
       )}
     </>
   );

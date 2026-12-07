@@ -236,7 +236,7 @@ export function ShadesWidget({ entities }: { entities?: string }) {
             return (
               <li key={e.id}>
                 <span className="shade-name">{e.name}</span>
-                <span className="shade-pos mono">{pos != null ? `${pos}%` : e.state === 'open' ? 'Open' : e.state === 'closed' ? 'Closed' : e.state}</span>
+                <span className="shade-pos num">{pos != null ? `${pos}%` : e.state === 'open' ? 'Open' : e.state === 'closed' ? 'Closed' : e.state}</span>
                 <span className="shade-bar" aria-hidden="true">
                   <i style={{ width: `${pos ?? (e.state === 'open' ? 100 : 0)}%` }} />
                 </span>
@@ -313,7 +313,7 @@ export function RoomsWidget({ entities }: { entities?: string }) {
             return (
               <li key={e.id}>
                 <span className="room-name">{e.name}</span>
-                <span className="room-now mono">{Number.isFinite(reading) ? `${Math.round(reading * 10) / 10}${e.unit ?? ''}` : e.state}</span>
+                <span className="room-now num">{Number.isFinite(reading) ? `${Math.round(reading * 10) / 10}${e.unit ?? ''}` : e.state}</span>
                 <span className="room-strip" role="img" aria-label={`${e.name}, last 24 hours: from ${Math.min(...cells[e.id].filter((v): v is number => v != null))} to ${Math.max(...cells[e.id].filter((v): v is number => v != null))}`}>
                   {cells[e.id].map((v, i) => (
                     <i key={i} style={v == null ? undefined : { background: warmth(v, lo, hi) }} title={v == null ? undefined : `${v}${e.unit ?? ''}`} />

@@ -508,7 +508,7 @@ export function CalendarWidget({ now }: { now: number }) {
                 .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start)
                 .map((e) => (
                   <li key={e.id}>
-                    <span className="calw-time mono">{e.allDay ? 'All day' : time(e.start)}</span>
+                    <span className="calw-time num">{e.allDay ? 'All day' : time(e.start)}</span>
                     <span className="calw-title">
                       {e.title}
                       {e.location && <span className="calw-where"> {e.location}</span>}
@@ -556,10 +556,17 @@ export function BooksWidget() {
               <ul className="book-list">
                 {d.books.slice(0, limit).map((b, i) => (
                   <li key={`${b.title}-${i}`}>
-                    {b.cover ? <img className="book-cover" src={b.cover} alt="" /> : <span className="book-cover book-blank" aria-hidden />}
+                    {b.cover ? (
+                      <img className="book-cover" src={b.cover} alt="" />
+                    ) : (
+                      <span className="book-cover book-blank" aria-hidden>
+                        {b.title.trim().charAt(0)}
+                      </span>
+                    )}
                     <span className="book-text">
                       <span className="book-title">{b.title}</span>
                       {(b.author || b.progress !== undefined) && <span className="book-author">{[b.author, b.progress !== undefined ? `${Math.round(b.progress * 100)}%` : ''].filter(Boolean).join(' · ')}</span>}
+                      {b.progress !== undefined && <Meter value={b.progress * 100} label={`${b.title}, ${Math.round(b.progress * 100)}%`} />}
                     </span>
                   </li>
                 ))}
@@ -787,8 +794,8 @@ export function DockerHostsWidget() {
             <span className="drive-model">
               {!e.up ? 'Down' : e.unhealthy ? `${e.unhealthy} unhealthy` : `${e.stacks} ${e.stacks === 1 ? 'stack' : 'stacks'}`}
             </span>
-            <span className="mono drive-num">{e.up ? `${e.running} up` : ''}</span>
-            <span className="mono drive-num">{e.up && e.stopped ? `${e.stopped} off` : ''}</span>
+            <span className="num drive-num">{e.up ? `${e.running} up` : ''}</span>
+            <span className="num drive-num">{e.up && e.stopped ? `${e.stopped} off` : ''}</span>
           </li>
         ))}
       </ul>
@@ -834,7 +841,7 @@ export function StorageWidget() {
                   <li key={v.name}>
                     <span className="nas-vol-name">{v.name}</span>
                     <Meter label={`${n.name}: ${v.name} storage used`} value={pct} level={v.status === 'failed' ? 'crit' : v.status === 'warn' ? 'warn' : level(pct)} />
-                    <span className="mono nas-vol-num">
+                    <span className="num nas-vol-num">
                       {Math.round(pct)}% of {size(v.total)}
                     </span>
                   </li>
@@ -846,7 +853,7 @@ export function StorageWidget() {
                 <li key={d.name} className={`drive-${d.status}`} title={[d.model, d.detail].filter(Boolean).join(', ')}>
                   <span className="drive-dot" aria-hidden />
                   <span className="mono">{d.name}</span>
-                  <span className="nas-disk-temp mono">{d.status !== 'ok' ? (d.detail ?? 'trouble') : d.tempC != null ? `${deg(d.tempC, unit)}°` : 'spun down'}</span>
+                  <span className="nas-disk-temp num">{d.status !== 'ok' ? (d.detail ?? 'trouble') : d.tempC != null ? `${deg(d.tempC, unit)}°` : 'spun down'}</span>
                 </li>
               ))}
             </ul>
@@ -881,7 +888,7 @@ export function PowerWidget() {
                 </span>
               </span>
               {u.charge != null && <Meter label={`${u.name} battery charge`} value={u.charge} level={u.charge < 30 ? 'crit' : u.charge < 60 ? 'warn' : 'ok'} />}
-              <span className="ups-nums mono">
+              <span className="ups-nums num">
                 {u.charge != null && <span>{Math.round(u.charge)}%</span>}
                 {u.runtimeSec != null && <span>{mins(u.runtimeSec)} left</span>}
                 {u.loadPct != null && <span>{Math.round(u.loadPct)}% load{u.watts ? `, ${u.watts} W` : ''}</span>}
@@ -923,23 +930,23 @@ export function HostsWidget() {
               <>
                 <span className="host-stat">
                   <Meter label={`${h.name} CPU usage`} value={h.cpuPct} level={level(h.cpuPct)} />
-                  <span className="mono">{Math.round(h.cpuPct)}% CPU</span>
+                  <span className="num">{Math.round(h.cpuPct)}% CPU</span>
                 </span>
                 <span className="host-stat">
                   <Meter label={`${h.name} memory usage`} value={h.memPct} level={level(h.memPct)} />
-                  <span className="mono">{Math.round(h.memPct)}% mem</span>
+                  <span className="num">{Math.round(h.memPct)}% mem</span>
                 </span>
                 <span className="host-stat">
                   {h.disks[0] ? (
                     <>
                       <Meter label={`${h.name}: ${h.disks[0].mount} storage used`} value={h.disks[0].pct} level={level(h.disks[0].pct)} />
-                      <span className="mono" title={h.disks[0].mount}>
+                      <span className="num" title={h.disks[0].mount}>
                         {Math.round(h.disks[0].pct)}% {h.disks[0].mount === '/' ? 'disk' : h.disks[0].mount.split('/').pop()}
                       </span>
                     </>
                   ) : null}
                 </span>
-                <span className="host-meta mono">
+                <span className="host-meta num">
                   ↓ {rate(h.rx)}
                   {h.tempC != null ? `  ${deg(h.tempC, unit)}°` : ''}
                 </span>
@@ -976,8 +983,8 @@ export function DrivesWidget({ now }: { now: number }) {
             <span className="drive-dot" aria-hidden />
             <span className="drive-name mono">{d.name}</span>
             <span className="drive-model">{d.status === 'ok' ? d.model : d.status === 'failed' ? 'SMART failed' : 'Wearing out'}</span>
-            <span className="mono drive-num">{d.temp != null ? `${deg(d.temp, unit)}°` : ''}</span>
-            <span className="mono drive-num">{d.hours != null ? years(d.hours) : ''}</span>
+            <span className="num drive-num">{d.temp != null ? `${deg(d.temp, unit)}°` : ''}</span>
+            <span className="num drive-num">{d.hours != null ? years(d.hours) : ''}</span>
           </li>
         ))}
       </ul>
@@ -1016,7 +1023,7 @@ export function SyncWidget({ now }: { now: number }) {
             <span className="drive-dot" aria-hidden />
             <span className="sync-name">{f.label}</span>
             <span className="drive-model">{word(f)}</span>
-            <span className="mono drive-num">{f.bytes ? size(f.bytes) : ''}</span>
+            <span className="num drive-num">{f.bytes ? size(f.bytes) : ''}</span>
           </li>
         ))}
       </ul>
@@ -1080,11 +1087,11 @@ export function ProxmoxWidget({ now: _now }: { now: number }) {
               <>
                 <span className="pve-node-stat">
                   <Meter label={`${n.name} CPU usage`} value={n.cpu * 100} level={level(n.cpu)} />
-                  <span className="mono">{pct(n.cpu * 100)} CPU</span>
+                  <span className="num">{pct(n.cpu * 100)} CPU</span>
                 </span>
                 <span className="pve-node-stat">
                   <Meter label={`${n.name} memory usage`} value={n.maxmem ? (n.mem / n.maxmem) * 100 : 0} level={level(n.maxmem ? n.mem / n.maxmem : 0)} />
-                  <span className="mono">
+                  <span className="num">
                     {size(n.mem)} of {size(n.maxmem)}
                   </span>
                 </span>
@@ -1112,8 +1119,8 @@ export function ProxmoxWidget({ now: _now }: { now: number }) {
               <span className="pve-name">{g.name}</span>
               {g.running ? (
                 <>
-                  <span className="mono pve-num">{pct(g.cpu * 100)}</span>
-                  <span className="mono pve-num">{size(g.mem)}</span>
+                  <span className="num pve-num">{pct(g.cpu * 100)}</span>
+                  <span className="num pve-num">{size(g.mem)}</span>
                 </>
               ) : (
                 <span className="pve-off">Stopped</span>

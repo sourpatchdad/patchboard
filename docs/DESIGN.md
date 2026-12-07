@@ -46,7 +46,10 @@ one click.
   nowhere doesn't belong on screen.
 - **Compact header.** Status, server graphs, and time above weather form
   three matching cards with aligned edges. Time and weather share one
-  centered card; weather has no box of its own. Quiet status stays on one
+  card, set like a phone's lock screen: the time and the temperature on one
+  line at its two edges in the same face, the date and the sky under them,
+  then today's low to high with a dot for now (the Weather page's bar). The
+  whole card opens Weather; weather has no box of its own. Quiet status stays on one
   desktop line. Full graphs are the default, with on/off controls in
   Settings, Home and from Edit header beside Arrange board, which opens
   them over the board with the header left in view. Sizes and
@@ -75,6 +78,17 @@ one click.
   Fit trims to, cameras regrid to the largest pictures that room allows,
   and a card that shows one thing centers it. A TV-sized screen draws the
   board larger, stepping back toward normal size if it would no longer fit.
+- **A phone is its own device.** It gets the patterns a phone app would use,
+  not a narrow desktop. Tabs are icon over label, with a pill behind the
+  current one. A page's title moves into the top bar once its heading
+  scrolls under it. A page with several kinds of content (Server) splits
+  them into segments under the bar, and the choice lives in the URL.
+  Anything you browse rather than read top to bottom (Reading's topics,
+  themes, app icons, Also connected, Links) becomes a shelf you swipe, with
+  the edge of the next item showing. Lists on Home stop at five rows, each
+  with its own link to the rest, and long pages (Blocking, Downloads) show
+  30 at a time. A number's unit is smaller and quieter than the figure, so
+  "14.5 GB" reads as fourteen and a half first.
 - **Use the width.** The board has the columns you choose; each widget lays
   itself out for the width it gets (container queries), so nothing clips.
 - **The UI sits on top of files.** Apps, groups, icons, live numbers, the
@@ -111,6 +125,19 @@ one click.
 - **Arriving at a section.** A link to part of a page scrolls there and
   marks the section's heading and rule in the accent, with no glow or
   fade, until you scroll, click or type.
+- **One typeface for people, monospace for machines.** Mono is for what a
+  machine named: a container, an image, a host, a path, a log line, a key to
+  press. Everything a person reads (times, counts, labels, episodes,
+  figures) is in the text face, with tabular figures so columns of numbers
+  still line up. Figures are medium weight; their units are smaller and
+  quieter. The wall Monitor page is the one exception: a terminal on
+  purpose, all mono.
+- **A wall card grows into its room.** A card that shows one thing and was
+  stretched to the bottom of the screen sizes its content by the room's
+  height (container units), rather than floating it small in the middle.
+- **No stripes.** Nothing is marked with a colored bar along a card's edge.
+  Today on the calendar is its date in a filled circle; trouble is a tinted
+  outline and its status line.
 - **Words:** plain, short, active. No em dashes. Name the thing.
 
 ## Architecture

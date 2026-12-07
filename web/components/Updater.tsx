@@ -204,7 +204,7 @@ export function JobProgress({ job }: { job: UpdateJob }) {
   return (
     <>
       <span title={step ? tr('{step}, {n} of {total}', { step: tr(step.label), n: at + 1, total: job.steps.length }) : undefined}>{label}</span>{' '}
-      <span className="mono">{clock(secs * 1000)}</span>
+      <span className="num">{clock(secs * 1000)}</span>
     </>
   );
 }
@@ -280,7 +280,7 @@ export function UpdatePanel({ job, error, onRollback, onDismiss }: { job: Update
               {MARK[s.status]}
             </span>
             <span className="update-label">{s.label}</span>
-            {s.startedAt && s.endedAt && <span className="update-took mono">{clock(s.endedAt - s.startedAt)}</span>}
+            {s.startedAt && s.endedAt && <span className="update-took num">{clock(s.endedAt - s.startedAt)}</span>}
             {s.note && <span className="update-note-text">{s.note}</span>}
           </li>
         ))}

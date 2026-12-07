@@ -165,7 +165,7 @@ export function CountdownWidget({ config, now }: { config?: Record<string, strin
           {t('No days to count to.')} <SetupLink>{t('Add a date')}</SetupLink>
         </Empty>
       ) : (
-        <ul className="count-list">
+        <ul className="count-list" style={{ '--n': events.length } as React.CSSProperties}>
           {events.map((e) => (
             <li key={e.name + e.day.getTime()}>
               <span className="count-days">{e.left === 0 ? t('Today') : Math.abs(e.left)}</span>

@@ -134,7 +134,7 @@ function WeekGrid({ items, now }: { items: ReleaseItem[]; now: number }) {
             <h2 className="agenda-day-head">
               {/* Heard as the full date; seen as the short one. */}
               <span className="sr-only">{d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}{off === 0 ? ', today' : ''}</span>
-              <span aria-hidden>{off === 0 ? 'Today' : d.getDate() === 1 || d.getTime() === days[0].getTime() ? d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : d.getDate()}</span>
+              <span aria-hidden className={off === 0 ? 'cal-today' : undefined}>{off === 0 ? d.getDate() : d.getDate() === 1 || d.getTime() === days[0].getTime() ? d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : d.getDate()}</span>
               {list.length > 1 && (
                 <>
                   <small aria-hidden>{list.length}</small>

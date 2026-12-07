@@ -10,6 +10,10 @@ export function Roll({ value, className }: { value: string; className?: string }
   // Keyed from the right, so "9%" to "10%" turns the ones reel and adds a tens.
   const chars = [...value];
   const dot = value.indexOf('.');
+  // In a figure ("14.3 GB", "19d 4h", "87%") the unit reads quieter than the
+  // number, and the space before it closes up, so the number carries the glance.
+  const figure = /\d/.test(value);
+  const kind = (ch: string) => (!figure ? '' : ch === ' ' ? ' roll-gap' : /[^\d.,\-−+]/.test(ch) ? ' roll-unit' : '');
   return (
     <span className={`roll ${className ?? ''}`}>
       <span className="sr-only">{value}</span>
@@ -17,7 +21,7 @@ export function Roll({ value, className }: { value: string; className?: string }
         const key = chars.length - i;
         if (!/\d/.test(ch) || (dot >= 0 && i > dot)) {
           return (
-            <span key={`c${key}`} className="roll-ch" aria-hidden>
+            <span key={`c${key}`} className={`roll-ch${kind(ch)}`} aria-hidden>
               {ch}
             </span>
           );

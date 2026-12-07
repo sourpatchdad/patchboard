@@ -1299,6 +1299,15 @@ export function demoAdapters(): Adapter[] {
         { title: 'The Wind-Up Bird Chronicle', author: 'Haruki Murakami', cover: 'https://covers.openlibrary.org/b/isbn/9780679775430-M.jpg' },
       ],
     })),
+    demo<BooksData>('kavita', 'Kavita', 30 * MINUTE, () => ({
+      source: 'Kavita',
+      webUrl: 'http://kavita.local',
+      books: [
+        { title: 'Saga, Volume One', author: 'Brian K. Vaughan', progress: 0.42, cover: 'https://covers.openlibrary.org/b/isbn/9781607066019-M.jpg' },
+        { title: 'The Fellowship of the Ring: Being the First Part of The Lord of the Rings', author: 'J. R. R. Tolkien', progress: 0.08 },
+        { title: 'Dune', author: 'Frank Herbert', progress: 0.91, cover: 'https://covers.openlibrary.org/b/isbn/9780441172719-M.jpg' },
+      ],
+    })),
     demo<CalendarData>('calendar', 'Calendar', 15 * MINUTE, () => {
       const day = new Date();
       day.setHours(0, 0, 0, 0);

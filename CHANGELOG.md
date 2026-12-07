@@ -21,6 +21,43 @@
   or countdown sits in the middle of its card. On a TV-sized screen the board
   draws larger for reading across the room, stepping back if that would
   cost a row that fit before.
+- **Wall cards fill their room.** On a fitted wall board, Sun and moon and
+  Countdown grow with the height they're given (larger times, a larger
+  moon, the days in big type, centered) instead of sitting small in a tall
+  empty card.
+- **Time and weather, redone.** The header's third card no longer stacks
+  five centered lines. The time and the temperature share its top line at
+  the two edges, in the same face; the date and the sky sit under them;
+  today's low and high frame a bar with a dot for now, the same bar the
+  Weather page draws for each day; a weather alert takes one amber line.
+  The place moved into the tooltip, and the whole card opens Weather. On a
+  phone it spans the screen with larger figures.
+- **A phone feels like a phone.** The tab bar shows each icon over its
+  label, with a pill behind the current one. Scroll past a page's title
+  and it moves into the top bar. Server splits into Storage, Backups and
+  Machine segments that stay under the bar as you scroll. Reading's
+  topics, the themes and app icons in Settings, and Also connected and
+  Links on Apps become rows you swipe. Home's lists stop at five rows on a
+  phone (a limit you set yourself still wins), and an app group on Home is
+  one row you slide instead of a wrapped block. Server is about 2,000
+  pixels shorter, Reading 1,800, Apps 800.
+- **Blocking shows 30 queries at a time** with Show more, instead of the
+  whole log at once.
+- **One typeface, with monospace kept for machine names.** Times, counts,
+  section labels, app names under their icons, calendar days and figures
+  now share the text face, with figures that still line up in columns.
+  Monospace is left for what a machine named: containers, images, hosts,
+  paths, logs and keys. Figures in the header and on a container's page
+  are medium weight.
+- **Today on the calendar** is its date in a filled circle instead of a
+  colored stripe across the top of the day.
+- **Numbers lead, units follow.** In the header's Server card, a
+  container's resources and the storage figure on Server, a unit (GB, %,
+  d, h) is smaller and quieter than the figure and sits on its baseline.
+  On an upright tablet, Server uses the same Storage, Backups and Machine
+  segments as a phone.
+- **Books shows progress.** A book you're reading shows how far in you are,
+  and one without a cover shows its first letter instead of an empty frame.
 - **Downloads stays a page.** It shows 30 at a time with Show more, so a
   long seeding list no longer runs to tens of thousands of pixels. Ratio
   is plain text instead of green, amber or red, since a new seed isn't
@@ -34,7 +71,12 @@
   the header's Server card says Storage, with the pool's name in its
   tooltip; Changes and calendar rows are full 44-pixel taps on touch screens;
   on a wide screen a stack's container names no longer push their history
-  halfway across the page.
+  halfway across the page. Right now keeps who is watching and the paused
+  or transcoding note on one line; a stack's totals line up with its
+  columns; Logs ends a long status with an ellipsis instead of wrapping;
+  drives in a narrow column use the two-line layout; an open stack's Hide is
+  gray until you point at the stack, so the names lead; the navigation no
+  longer flickers over the page when the live status changes.
 - **An icon you pick for an app you added now sticks.** A leftover icon
   override saved under the app's name won over every later choice, so a new
   upload showed in the editor and vanished after the save. Editing the app

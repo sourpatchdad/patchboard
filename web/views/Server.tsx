@@ -19,11 +19,20 @@ import { useAppearance } from '../lib/appearance.ts';
 import { locale } from '../lib/region.ts';
 import { t } from '../lib/i18n.ts';
 import { tabKeys } from '../lib/tabs.ts';
+import { ONE_COLUMN, useMedia } from '../lib/phone.ts';
+import { useUrlChoice } from '../lib/url.ts';
 
 const DAY = 86_400_000;
 
 const MAIN = ['storage', 'datasets', 'alerts', 'cloudsync', 'backups'];
 const SIDE = ['resources', 'cpu', 'busiest', 'disks'];
+
+// A phone or an upright tablet shows one part of the page at a time, picked from a segmented
+// control, instead of every section in one long column.
+const SEGS = ['storage', 'backups', 'machine'] as const;
+type Seg = (typeof SEGS)[number];
+const segLabel = (s: Seg) => (s === 'storage' ? t('Storage') : s === 'backups' ? t('Backups') : t('Machine'));
+const SEG_OF: Record<string, Seg> = { storage: 'storage', datasets: 'storage', alerts: 'storage', cloudsync: 'storage', backups: 'backups', resources: 'machine', cpu: 'machine', busiest: 'machine', disks: 'machine' };
 const SERVER_SECTIONS: SectionDef[] = [
   { id: 'storage', label: 'Storage', group: 'Storage and backups' },
   { id: 'datasets', label: 'Datasets', group: 'Storage and backups' },
@@ -66,6 +75,14 @@ export function Server() {
   const { hash } = useLocation();
   const [params, setParams] = useSearchParams();
   const { data: docker } = useSource<DockerData>('docker');
+  // A phone or a tablet held upright, where the two columns would stack into one.
+  const phone = useMedia(ONE_COLUMN);
+  const [seg, setSeg] = useUrlChoice<Seg>('show', SEGS, 'storage');
+  // A link to one section (#disks, from the header's drive temperatures) opens the part that holds it.
+  const linked = SEG_OF[decodeURIComponent(hash.slice(1)).replace(/^storage-.*/, 'storage')];
+  useEffect(() => {
+    if (phone && linked && linked !== seg) setSeg(linked);
+  }, [phone, linked]);
   if (!snap) return null;
   // Other Docker hosts (DOCKER_HOSTS) each get a view of their own: ?host=name.
   const others = (docker?.hosts ?? []).map((h) => h.name);
@@ -140,6 +157,24 @@ export function Server() {
       {picker}
 
       {hiddenHere && <p className="update-notice">{hiddenHere} is hidden on this page. Customize shows it again.</p>}
+      {phone ? (
+        <>
+          <div className="seg server-segs" role="tablist" aria-label={t('Server')} onKeyDown={tabKeys}>
+            {SEGS.map((s) => (
+              <button key={s} type="button" role="tab" aria-selected={seg === s} tabIndex={seg === s ? 0 : -1} onClick={() => setSeg(s)}>
+                {segLabel(s)}
+              </button>
+            ))}
+          </div>
+          <div className="detail-main" role="tabpanel" aria-label={segLabel(seg)}>
+            {[...arrange(MAIN, page), ...arrange(SIDE, page)]
+              .filter((id) => SEG_OF[id] === seg)
+              .map((id) => (
+                <Fragment key={id}>{part(id)}</Fragment>
+              ))}
+          </div>
+        </>
+      ) : (
       <div className="detail-grid">
         <div className="detail-main">{arrange(MAIN, page).map((id) => <Fragment key={id}>{part(id)}</Fragment>)}</div>
         <aside className="detail-side">
@@ -150,6 +185,7 @@ export function Server() {
             ))}
         </aside>
       </div>
+      )}
     </div>
   );
 }
@@ -163,7 +199,10 @@ function PoolSection({ pool, snapshots, now }: { pool: Pool; snapshots: number |
   return (
     <Section title="Storage" count={pool.name} id={`storage-${pool.name}`}>
       <div className="pool-figure">
-        <span className="big-num">{Math.round(pool.usedPct)}%</span>
+        <span className="big-num">
+          {Math.round(pool.usedPct)}
+          <span className="roll-unit">%</span>
+        </span>
         <span className="pool-words">
           {size(pool.usedBytes)} used of {size(pool.sizeBytes)}.
           <br />
@@ -201,7 +240,7 @@ function PoolSection({ pool, snapshots, now }: { pool: Pool; snapshots: number |
         )}
         {snapshots != null && (
           <Row k="Snapshots">
-            <span className="mono">{snapshots}</span>
+            <span className="num">{snapshots}</span>
           </Row>
         )}
       </dl>
@@ -257,7 +296,10 @@ function FallbackStorage({ sys, configured, error }: { sys: SystemData | null; c
     <Section title="Storage" id="storage">
       {sys?.pool && (
         <div className="pool-figure">
-          <span className="big-num">{Math.round(sys.pool.usedPct)}%</span>
+          <span className="big-num">
+            {Math.round(sys.pool.usedPct)}
+            <span className="roll-unit">%</span>
+          </span>
           <span className="pool-words">of {sys.pool.path}, which may be one dataset rather than the whole pool.</span>
         </div>
       )}
@@ -289,7 +331,7 @@ function NasStorage({ nas, label }: { nas: NasSystem | null; label: string }) {
           <li key={d.name}>
             <span className="ident">{d.name}</span>
             <span className="disk-model" title={d.model}>{d.role ?? ''}</span>
-            <span className={`mono disk-temp ${d.status !== 'ok' ? 'crit-text' : d.tempC != null && d.tempC >= driveLimits(limits, d.solid).warnC ? 'warn-text' : ''}`}>
+            <span className={`num disk-temp ${d.status !== 'ok' ? 'crit-text' : d.tempC != null && d.tempC >= driveLimits(limits, d.solid).warnC ? 'warn-text' : ''}`}>
               {d.status !== 'ok' ? (d.detail ?? 'trouble') : d.tempC != null ? temp(d.tempC, unit) : 'spun down'}
             </span>
           </li>
@@ -416,11 +458,11 @@ function HostResources({ box, configured, error }: { box: GlancesHost | undefine
       )}
       <dl className="ledger">
         <Row k="Network">
-          <span className="mono">{speed(box.rx + box.tx)}</span>
+          <span className="num">{speed(box.rx + box.tx)}</span>
         </Row>
         {box.tempC != null && (
           <Row k="Temperature">
-            <span className="mono">{temp(box.tempC, unit)}</span>
+            <span className="num">{temp(box.tempC, unit)}</span>
           </Row>
         )}
       </dl>
@@ -476,7 +518,7 @@ function HostBeszel({ host }: { host: string }) {
                 {byCpu.map((c) => (
                   <li key={c.name}>
                     {link(c.name)}
-                    <span className="mono">{pct(c.cpu)}</span>
+                    <span className="num">{pct(c.cpu)}</span>
                   </li>
                 ))}
               </ol>
@@ -487,7 +529,7 @@ function HostBeszel({ host }: { host: string }) {
                 {byMem.map((c) => (
                   <li key={c.name}>
                     {link(c.name)}
-                    <span className="mono">{size(c.memBytes)}</span>
+                    <span className="num">{size(c.memBytes)}</span>
                   </li>
                 ))}
               </ol>
@@ -519,7 +561,7 @@ function HostContainers({ host, containers, error }: { host: string; containers:
               <li key={c.id} title={c.status}>
                 <Led state={led} label={c.state} />
                 <Link to={`/c/${c.name}`} className="ident">{c.name.replace(`@${host}`, '')}</Link>
-                <span className={`ctr-status mono ${led === 'crit' ? 'crit-text' : led === 'warn' ? 'warn-text' : ''}`}>{short}</span>
+                <span className={`ctr-status num ${led === 'crit' ? 'crit-text' : led === 'warn' ? 'warn-text' : ''}`}>{short}</span>
               </li>
             );
           })}
@@ -549,8 +591,8 @@ function Datasets({ nas }: { nas: TruenasData }) {
       <dl className="ledger ledger-num">
         {nas.datasets.map((d) => (
           <Row key={d.name} k={d.name.split('/').slice(1).join('/')} mono>
-            <span className="mono">{size(d.usedBytes)}</span>
-            <span className="ledger-aside mono">{Math.round((d.usedBytes / total) * 100)}%</span>
+            <span className="num">{size(d.usedBytes)}</span>
+            <span className="ledger-aside num">{Math.round((d.usedBytes / total) * 100)}%</span>
           </Row>
         ))}
       </dl>
@@ -640,8 +682,8 @@ function Disks({ nas }: { nas: TruenasData }) {
             <li key={d.name}>
               <span className="ident">{d.name}</span>
               <span className="disk-model" title={d.model}>{d.model}</span>
-              <span className="mono disk-size">{d.sizeBytes ? size(d.sizeBytes) : ''}</span>
-              <span className={`mono disk-temp ${hot ? 'warn-text' : ''}`}>{d.tempC != null ? temp(d.tempC, unit) : ''}</span>
+              <span className="num disk-size">{d.sizeBytes ? size(d.sizeBytes) : ''}</span>
+              <span className={`num disk-temp ${hot ? 'warn-text' : ''}`}>{d.tempC != null ? temp(d.tempC, unit) : ''}</span>
               <span className="disk-pool">{d.pool ?? 'Not in a pool'}</span>
             </li>
           );
@@ -686,8 +728,8 @@ function Resources({ sys, nas }: { sys: SystemData | null; nas: TruenasData | nu
         <dl className="ledger">
           {nas.net.map((n) => (
             <Row key={n.iface} k={n.iface} mono>
-              <span className="mono">↓ {speed(n.rx)}</span>
-              <span className="ledger-aside mono">↑ {speed(n.tx)}</span>
+              <span className="num">↓ {speed(n.rx)}</span>
+              <span className="ledger-aside num">↑ {speed(n.tx)}</span>
             </Row>
           ))}
         </dl>
@@ -721,7 +763,7 @@ function Busiest() {
             {byCpu.map(([n, s]) => (
               <li key={n}>
                 <Link to={`/c/${n}`} className="ident">{n}</Link>
-                <span className="mono">{pct(s.cpu)}</span>
+                <span className="num">{pct(s.cpu)}</span>
               </li>
             ))}
           </ol>
@@ -732,7 +774,7 @@ function Busiest() {
             {byMem.map(([n, s]) => (
               <li key={n}>
                 <Link to={`/c/${n}`} className="ident">{n}</Link>
-                <span className="mono">{size(s.memBytes)}</span>
+                <span className="num">{size(s.memBytes)}</span>
               </li>
             ))}
           </ol>
@@ -752,7 +794,7 @@ function NasAlerts({ nas, now }: { nas: TruenasData; now: number }) {
           {nas.alerts.map((a) => (
             <li key={a.id} data-tone={LEVEL_TONE[a.level] ?? 'info'}>
               <Led state={LEVEL_TONE[a.level] === 'crit' ? 'crit' : LEVEL_TONE[a.level] === 'warn' ? 'warn' : 'idle'} />
-              <span className="nas-level mono">{a.level.toLowerCase()}</span>
+              <span className="nas-level num">{a.level.toLowerCase()}</span>
               <span className="nas-text">{a.text}</span>
               {a.at && <Ago at={a.at} now={now} />}
             </li>

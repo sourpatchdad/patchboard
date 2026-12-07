@@ -1483,5 +1483,9 @@
  "{name}'s certificate changed": "Il certificato di {name} è cambiato",
  "{target} shows a different certificate from the one Patchboard trusted there. If you replaced it, trust the new one; if you didn’t, find out why first.": "{target} mostra un certificato diverso da quello di cui Patchboard si fidava. Se l’hai sostituito tu, fidati del nuovo; altrimenti scopri prima il perché.",
  "Hold to trust the certificate it shows now.": "Tieni premuto per fidarti del certificato che mostra ora.",
- "Trust the new certificate": "Fidati del nuovo certificato"
+ "Trust the new certificate": "Fidati del nuovo certificato",
+ "Machine": "Macchina",
+ "{place}: the hourly forecast and weather alerts": "{place}: previsioni orarie e allerte meteo",
+ "Next three days": "I prossimi tre giorni",
+ "Today {low}° to {high}°": "Oggi da {low}° a {high}°"
 }

@@ -1,6 +1,7 @@
 import { useModal } from '../lib/modal.ts';
 import { count } from '../lib/format.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { setAppName, setIconVersion, setPageName, setStatus, getAppearance } from '../lib/appearance.ts';
 import { PullRefresh } from './PullRefresh.tsx';
@@ -277,19 +278,26 @@ export function Shell() {
   useLayoutEffect(() => {
     const el = navRef.current;
     if (!el) return;
-    const measure = () => {
+    const measure = (now = false) => {
       const links = [...el.querySelectorAll<HTMLElement>('[data-nav]')].filter((l) => l.offsetParent);
       const top = links[0]?.offsetTop ?? 0;
       const shown = links.filter((l) => l.offsetTop <= top + 4);
       const out = links.filter((l) => l.offsetTop > top + 4).map((l) => l.dataset.nav!);
-      setOver((was) => (was.join() === out.join() ? was : out));
       const last = shown.at(-1);
-      setSlack(out.length && last ? Math.max(0, Math.round(el.getBoundingClientRect().right - last.getBoundingClientRect().right)) : 0);
+      const apply = () => {
+        setOver((was) => (was.join() === out.join() ? was : out));
+        setSlack(out.length && last ? Math.max(0, Math.round(el.getBoundingClientRect().right - last.getBoundingClientRect().right)) : 0);
+      };
+      // A resize (the status beside it changing from Live to Connecting, say)
+      // lands before the paint, so a page that just wrapped never shows on
+      // the second line or under More for a frame.
+      if (now) flushSync(apply);
+      else apply();
     };
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => measure(true));
     ro.observe(el);
     measure();
-    void document.fonts?.ready.then(measure);
+    void document.fonts?.ready.then(() => measure(true));
     return () => ro.disconnect();
   }, [navWords]);
 
@@ -310,6 +318,29 @@ export function Shell() {
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
   }, [navWords]);
+  // A phone's page title starts large in the page and, once it scrolls under
+  // the bar, carries on small in the bar's middle, the way a native app's does.
+  const [barTitle, setBarTitle] = useState('');
+  useEffect(() => {
+    setBarTitle('');
+    const phone = window.matchMedia('(max-width: 760px)');
+    if (!phone.matches || location.pathname === '/') return;
+    let io: IntersectionObserver | undefined;
+    let tries = 0;
+    // Pages load their parts after the route changes: look for the title until it is there.
+    const find = () => {
+      const h = document.querySelector<HTMLElement>('#main-content h1');
+      if (!h) return void (tries++ < 20 && (timer = setTimeout(find, 150)));
+      const bar = barRef.current?.getBoundingClientRect().height ?? 56;
+      io = new IntersectionObserver(([e]) => setBarTitle(!e.isIntersecting && e.boundingClientRect.top < bar ? (h.textContent ?? '').trim() : ''), { rootMargin: `-${Math.round(bar)}px 0px 0px 0px` });
+      io.observe(h);
+    };
+    let timer = setTimeout(find, 0);
+    return () => {
+      clearTimeout(timer);
+      io?.disconnect();
+    };
+  }, [location.pathname]);
   const overItems = nav.filter((n) => over.includes(n.to));
   const inOver = overItems.some((m) => location.pathname === m.to || location.pathname.startsWith(`${m.to}/`));
   // More carries a dot when a page inside it has a count, so nothing waits unseen.
@@ -331,10 +362,13 @@ export function Shell() {
       <a className="skip-link" href="#main-content">Skip to content</a>
       <PullRefresh />
       <WallPages />
-      <header className="topbar" ref={barRef}>
+      <header className="topbar" ref={barRef} data-titled={barTitle ? '' : undefined}>
         <NavLink to="/" className="wordmark" aria-label={`${name}, home`}>
           <span title={name}>{name}</span>
         </NavLink>
+        <span className="bar-title" aria-hidden>
+          {barTitle}
+        </span>
         <nav className="nav" aria-label="Views" ref={navRef}>
           {nav.map((n) => (
             <NavLink

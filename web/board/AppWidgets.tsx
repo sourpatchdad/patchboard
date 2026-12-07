@@ -53,7 +53,7 @@ export function ManagersWidget() {
               <span className={`app-row-state ${down ? 'crit-text' : warn || stuck ? 'warn-text' : ''}`} title={warn?.message}>
                 {down ? "Can't reach it" : warn ? warn.message : stuck ? `${stuck} stuck` : 'Healthy'}
               </span>
-              <span className="app-row-num mono">{d && what ? `${n(d.queueTotal)} ${what}` : ''}</span>
+              <span className="app-row-num num">{d && what ? `${n(d.queueTotal)} ${what}` : ''}</span>
             </li>
           );
         })}
@@ -162,7 +162,7 @@ export function MonitoringWidget({ now }: { now: number }) {
                 {a.name}
               </a>
               <span className={`app-row-state ${a.severity === 'critical' ? 'crit-text' : 'warn-text'}`} title={a.detail}>{[a.instance, a.detail].filter(Boolean).join(', ') || (a.severity === 'critical' ? 'Critical' : 'Warning')}</span>
-              <span className="app-row-num mono">{a.since ? agoLong(a.since, now) : ''}</span>
+              <span className="app-row-num num">{a.since ? agoLong(a.since, now) : ''}</span>
             </li>
           ))}
         </ul>
