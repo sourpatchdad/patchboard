@@ -254,10 +254,12 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
             fill = Math.floor((line - r.top) / zoom - 24);
             level = line > r.bottom + 4 || (c.dataset.filled !== undefined && c.style.getPropertyValue('--fill') === `${fill}px`);
           }
-          // A card sized by its room (Sun and moon, Countdown, Cameras) can give up some
-          // height, but squeezed far under its own it spills over its edge: on a board
-          // too tall for its screen such a card keeps its own height instead.
-          if ((last || level) && fill > 0 && fill >= (natural.get(c) ?? 0) * 0.7) {
+          // A card drawn to the size of its room (Sun and moon, Countdown, the Weather
+          // display) can give up some height, but squeezed far under its own it spills
+          // over its edge: on a board too tall for its screen it keeps its own height.
+          // Any other card is only ever made taller, so a small room does it no harm.
+          const sized = c.dataset.type === 'sky' || c.dataset.type === 'countdown' || !!c.querySelector('.wd-room');
+          if ((last || level) && fill > 0 && (!sized || fill >= (natural.get(c) ?? 0) * 0.7)) {
             const v = `${fill}px`;
             if (c.style.getPropertyValue('--fill') !== v) c.style.setProperty('--fill', v);
             c.dataset.filled = '';
@@ -356,8 +358,19 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       // Page coordinates, so a scrolled page measures the same as one at the top.
       // The foot (Customize, New board) stays on screen too.
       const reserve = footReserve(el);
-      const floor = window.innerHeight - reserve - 20 - window.scrollY;
+      let floor = window.innerHeight - reserve - 20 - window.scrollY;
       const cells = [...el.querySelectorAll<HTMLElement>(':scope > .cell')].map((c) => ({ c, r: c.getBoundingClientRect(), w: widgets.find((x) => `w-${x.id}` === c.id) }));
+      // A wall board's cards run to the very bottom, so the few pixels the page keeps
+      // under the board count too: without them a board could sit 4px past the screen
+      // and read as fitting. Skipped while the board is still as tall as its cards
+      // were a frame ago.
+      if (wall && cells.length) {
+        const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+        const lowest = Math.max(...cells.map((x) => x.r.bottom));
+        const kept = window.innerHeight - (document.documentElement.scrollHeight - window.scrollY - lowest);
+        // A few pixels only: a page far taller than its board is mid-load, not padded.
+        if (el.getBoundingClientRect().bottom <= lowest + 4 * zoom + 1 && floor - kept > 0 && floor - kept <= 16 * zoom) floor = kept;
+      }
       // Weather has no count of its own to set, but its three days can go when a board is too tall.
       const shown = (x: Widget) => trim[x.id] ?? Number(x.config?.limit ?? WIDGET_INFO[x.type].options.limit?.[0] ?? (x.type === 'weather' ? 3 : 0));
       // Restore cuts that bought no height. Fixed headings can make a useful
@@ -377,7 +390,15 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
           return;
         }
       }
-      const over = cells.filter((x) => x.r.bottom > floor).sort((a, b) => b.r.bottom - a.r.bottom);
+      // A card grown to the bottom of a wall board and no taller than it was asked to be
+      // isn't too tall: where it ends is the wall fill's to settle, a few pixels either way.
+      const asked = (c: HTMLElement) => {
+        const fill = parseFloat(c.style.getPropertyValue('--fill'));
+        const body = c.querySelector<HTMLElement>('.cell-body');
+        const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+        return c.dataset.filled !== undefined && !!body && body.getBoundingClientRect().height / zoom <= fill + 4;
+      };
+      const over = cells.filter((x) => x.r.bottom > floor && !asked(x.c)).sort((a, b) => b.r.bottom - a.r.bottom);
       for (const low of over) {
         // Anything sharing its columns, at or above it, can make room. The
         // list with the most to spare goes first, so cuts spread evenly
@@ -415,10 +436,10 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       // Keep every item in a horizontal shelf. When rows alone cannot fit,
       // reduce artwork size with its aspect ratio intact, never its count.
       for (const low of over) {
-        const shelf = cells.find((x) => x.w?.type === 'recent' && x.r.top <= low.r.top && x.r.left < low.r.right && x.r.right > low.r.left && (x.c.querySelector('.posters .poster')?.getBoundingClientRect().height ?? 0) > 109);
+        const shelf = cells.find((x) => x.w?.type === 'recent' && x.r.top <= low.r.top && x.r.left < low.r.right && x.r.right > low.r.left && (x.c.querySelector('.posters .poster')?.getBoundingClientRect().height ?? 0) > 97);
         const art = shelf?.c.querySelector('.posters .poster')?.getBoundingClientRect();
         if (shelf?.w && art) {
-          setPosters((p) => ({ ...p, [shelf.w!.id]: Math.max(108, Math.floor(art.height - (low.r.bottom - floor) - 4)) }));
+          setPosters((p) => ({ ...p, [shelf.w!.id]: Math.max(96, Math.floor(art.height - (low.r.bottom - floor) - 4)) }));
           return;
         }
       }
@@ -439,7 +460,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       ro.disconnect();
       window.clearTimeout(timer);
     };
-  }, [on, el, widgets, trim, posters, gaveUp, arranging]);
+  }, [on, el, widgets, trim, posters, gaveUp, arranging, wall]);
   if (!on) return { trim: {}, posters: {}, over: 0 };
   // Nobody scrolls a wall: lists stay at their shortest there, so as much of the board as can be is on screen.
   return gaveUp && !wall ? { trim: {}, posters: {}, over } : { trim, posters, over };

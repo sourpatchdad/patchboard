@@ -6,7 +6,9 @@
   Weather gives up its three days once the lists have given all they can,
   so Weather over Cameras fits a 720p screen. A wall board's top margin is
   32 pixels, the same as its sides, instead of 46. Four cards (Clocks,
-  Weather, Sun and moon, Countdown) now fit an 800 by 480 panel.
+  Weather, Sun and moon, Countdown) now fit an 800 by 480 panel. A wall
+  board that sat a few pixels past the bottom of the screen no longer
+  reads as fitting, and posters on a tight board may shrink to 96 pixels.
 - **E-ink wall boards run to the bottom.** With no card edge to keep clear
   of, what's in the last card runs down to where its edge would be,
   instead of stopping short.
