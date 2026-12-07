@@ -7354,19 +7354,27 @@ a.vw:hover {
 
 /* A board too tall for its screen: the next three days as one line. */
 .ww-line {
-  display: flex;
-  gap: 6px 22px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
   margin: 12px 0 0;
   padding-top: 9px;
   border-top: 1px solid var(--line-soft);
   font-size: 13.5px;
-  overflow: hidden;
   white-space: nowrap;
 }
 
 .ww-line > span {
   display: flex;
   gap: 8px;
+  overflow: hidden;
+}
+
+@container (max-width: 480px) {
+  .ww-line > span:nth-child(n + 4) {
+    display: none;
+  }
 }
 
 .ww-line small {
@@ -14125,6 +14133,7 @@ a.req-title:hover {
       display: grid;
       grid-template-columns: max-content minmax(0, 1fr);
       gap: 10px 28px;
+      padding-inline: 20px;
     }
 
     .patchrow.icons-only:has(> .bay ~ .bay) > .bay {

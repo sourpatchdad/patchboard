@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Wall boards fit smaller screens.** On a board too tall for its screen,
-  Weather folds its three days onto one line once the lists have given all
+  Weather folds its days onto one line once the lists have given all
   they can, so Weather over Cameras fits a 720p screen. A wall board's top margin is
   32 pixels, the same as its sides, instead of 46. Four cards (Clocks,
   Weather, Sun and moon, Countdown) now fit an 800 by 480 panel. A wall

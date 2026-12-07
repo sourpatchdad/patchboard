@@ -1606,9 +1606,9 @@ function WeatherWidget() {
         </div>
       )}
       {limit === 0 && w.days.length > 1 && (
-        // No room for day rows: the next three days still fit on one line.
+        // No room for day rows: the next days still fit on one line, five on a wide card.
         <p className="ww-line">
-          {w.days.slice(1, 4).map((d) => (
+          {w.days.slice(1, 6).map((d) => (
             <span key={d.date}>
               <span>{new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
               <span className="num">
