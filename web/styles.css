@@ -18477,14 +18477,14 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
   align-content: center;
 }
 
-.cell[data-filled][data-type='sky'] .sky-body { gap: clamp(16px, 6cqi, 64px); }
+.cell[data-filled][data-type='sky'] .sky-body { gap: clamp(12px, 5cqi, 64px); }
 .cell[data-filled][data-type='sky'] .sky-sun { gap: clamp(8px, 4cqh, 28px); }
-.cell[data-filled][data-type='sky'] .sky-sun div { font-size: clamp(14px, 5cqh, 24px); }
-.cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, 8cqh, 44px); }
+.cell[data-filled][data-type='sky'] .sky-sun div { font-size: clamp(14px, min(5cqh, 4.4cqi), 24px); }
+.cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(8cqh, 7cqi), 44px); white-space: nowrap; }
 .cell[data-filled][data-type='sky'] :is(.sky-change, .sky-moon-sub) { font-size: clamp(12.5px, 3.6cqh, 18px); }
 .cell[data-filled][data-type='sky'] .sky-moon { gap: clamp(2px, 1.5cqh, 10px); }
-.cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, 40cqh, 220px); height: clamp(56px, 40cqh, 220px); }
-.cell[data-filled][data-type='sky'] .sky-moon-name { font-size: clamp(15px, 5cqh, 26px); }
+.cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, min(40cqh, 28cqi), 220px); height: clamp(56px, min(40cqh, 28cqi), 220px); }
+.cell[data-filled][data-type='sky'] .sky-moon-name { font-size: clamp(15px, min(5cqh, 4.6cqi), 26px); }
 
 /* Countdown: the days as large as the room allows, shared among however many there are. */
 .cell[data-filled][data-type='countdown'] .count-list { justify-content: center; }
@@ -18919,4 +18919,38 @@ html[data-eink] .agenda-day:not(:first-child) :is(h2, h3) {
 .tile-stat.mono {
   font-family: var(--f-mono);
   letter-spacing: -0.01em;
+}
+
+/* A tall, narrow room (an upright tablet or e-ink panel): the sun's times
+   over the moon, each with the full width, instead of side by side with the
+   daylight note running into the moon's caption. */
+@container (max-width: 440px) {
+  .cell[data-filled][data-type='sky'] .sky-body {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-content: center;
+    gap: clamp(16px, 6cqh, 48px);
+  }
+
+  .cell[data-filled][data-type='sky'] .sky-sun dd { font-size: clamp(16px, min(6cqh, 9cqi), 44px); }
+  .cell[data-filled][data-type='sky'] .sky-moon svg { width: clamp(56px, min(26cqh, 40cqi), 220px); height: clamp(56px, min(26cqh, 40cqi), 220px); }
+}
+
+/* A countdown in the same tall, narrow room: the days over the name, centered,
+   and sized by the width too, so the name is never squeezed into a column
+   one word wide beside a giant figure. */
+@container (max-width: 440px) {
+  .cell[data-filled][data-type='countdown'] .count-list li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: clamp(6px, 2cqh, 18px);
+    text-align: center;
+  }
+
+  .cell[data-filled][data-type='countdown'] .count-days {
+    font-size: clamp(26px, min(calc(22cqh / var(--n, 1)), 38cqi), 160px);
+    text-align: center;
+  }
+
+  .cell[data-filled][data-type='countdown'] .count-name { font-size: clamp(15px, min(calc(7cqh / var(--n, 1)), 9cqi), 40px); }
 }

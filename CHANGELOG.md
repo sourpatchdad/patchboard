@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fixed:** on an upright tablet or e-ink panel, a filled Sun and moon
+  card ran its daylight note into the moon's caption, and a filled
+  Countdown squeezed the name into a column one word wide. In a tall,
+  narrow card both now stack (times over the moon, days over the name) and
+  size by the card's width as well as its height.
 - **No stripe on a stream's preview.** The card that opens from a stream in
   Right now lost the colored line along its top; the service's name already
   carries its color.
