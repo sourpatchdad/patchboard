@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **App tiles speak in one face.** A tile's second line ("2 streams",
+  "37 ms", "Stopped 2h ago") is in the text face like the rest of the page;
+  only a container or host name there stays monospace. On e-ink, Server's
+  part picker on a phone shows which part is chosen, and the agenda hangs
+  each day from a rule.
 - **The phone's More sheet reads like a phone's.** A grab handle, the
   pages as two columns of tiles (ten pages are five rows, so the sheet
   stops well short of the top), and Jump to anything, Help and feedback as

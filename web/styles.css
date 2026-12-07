@@ -2910,7 +2910,7 @@ a.vitals {
   border: 1px solid var(--line);
   background: var(--raised);
   color: var(--ink-3);
-  font: 400 11.5px/1.4 var(--f-mono);
+  font: 500 11.5px/1.4 var(--f-body);
   cursor: pointer;
 }
 
@@ -4190,8 +4190,8 @@ a.vitals {
 }
 
 .tile-stat {
-  font: 400 12px/1.35 var(--f-mono);
-  letter-spacing: -0.01em;
+  font: 400 12px/1.35 var(--f-body);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4689,7 +4689,8 @@ a.vitals {
 }
 
 .tile-legend code {
-  font: 400 11.5px/1 var(--f-mono);
+  font: 400 11.5px/1 var(--f-body);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
 
@@ -18883,4 +18884,39 @@ html[data-eink] .home-header .today {
   html[data-eink] .more-extra .more-link {
     padding: 0 2px;
   }
+}
+
+/* Server's part picker on paper: an outlined track, the chosen part inked. */
+html[data-eink] .server-segs {
+  border-radius: 0;
+  background: #fff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    0 0 0 1px #000,
+    0 -9px 0 3px #fff;
+}
+
+html[data-eink] .seg.server-segs button[role='tab'][aria-selected='true'] {
+  border-radius: 0;
+  background: #000;
+  color: #fff;
+  box-shadow: none;
+}
+
+/* The agenda on paper: each day hangs from a rule, as the calendar's days do. */
+html[data-eink] .agenda-day:not(:first-child) {
+  margin-top: 14px;
+  border-top: 1px solid #000;
+}
+
+html[data-eink] .agenda-day:not(:first-child) :is(h2, h3) {
+  padding-top: 10px;
+}
+
+/* A tile's second line is words and figures; a container or host name there
+   is still a machine's name and keeps the mono face. */
+.tile-stat.mono {
+  font-family: var(--f-mono);
+  letter-spacing: -0.01em;
 }
