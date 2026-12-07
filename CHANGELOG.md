@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **An icon you pick for an app you added now sticks.** A leftover icon
+  override saved under the app's name won over every later choice, so a new
+  upload showed in the editor and vanished after the save. Editing the app
+  now clears that override.
+
 ## 1.28.1 (2026-12-06)
 
 - **Self-signed certificates no longer read as down.** An app link to

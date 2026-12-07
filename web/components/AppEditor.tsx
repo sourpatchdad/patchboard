@@ -109,7 +109,12 @@ export function applyAppEdit(draft: Draft, form: { app: Service; group: string; 
     else next.push(app);
     return { ...g, services: next };
   });
-  return { ...draft, groups: gs, stats };
+  // An app made here carries its own icon. An override left under its name
+  // would win over every later choice, so the edit clears it.
+  const icons = { ...draft.icons };
+  delete icons[form.app.name];
+  delete icons[app.name];
+  return { ...draft, groups: gs, icons, stats };
 }
 
 export function draftProblem(d: Draft): string | null {
