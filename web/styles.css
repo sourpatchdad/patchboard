@@ -15603,14 +15603,44 @@ html[data-household][data-wall] main {
     opacity: 1;
   }
 
+  /* The foot is a bar across the bottom that slides in with the top bar, so
+     it holds no strip of the screen while it's out of sight, and the board
+     gives back the gap under its last row: the cards run to the bottom
+     (footReserve in Board.tsx). A whole bar, the top bar's twin, so it
+     never sits half across a card's edge. */
   html[data-wall] .board-foot {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    margin: 0;
+    padding: 12px 32px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+    transform: translateY(100%);
     opacity: 0;
-    transition: opacity 200ms var(--ease-out);
+    pointer-events: none;
+    transition:
+      transform 280ms var(--ease-out),
+      opacity 200ms var(--ease-out);
+  }
+
+  html[data-wall] .board {
+    margin-bottom: -24px;
+  }
+
+  /* Paper: a solid bar under an ink rule, like the top bar. */
+  html[data-eink][data-wall] .board-foot {
+    border-top-color: var(--head);
+    background: var(--bg);
+    backdrop-filter: none;
   }
 
   html[data-wall][data-chrome] .board-foot,
   html[data-wall] .board-foot:focus-within {
+    transform: none;
     opacity: 1;
+    pointer-events: auto;
   }
 
   html[data-wall]:not([data-chrome]),

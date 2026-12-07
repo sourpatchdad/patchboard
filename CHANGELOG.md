@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Wall boards run to the bottom of the screen.** The board's links
+  (Edit header, Add widget, Arrange board) kept a strip of the screen even
+  while out of sight, which left about 80 pixels empty under the cards.
+  They now slide in as a bar across the bottom, with the top bar, when you
+  move the mouse or tap, and the cards reach to 16 pixels from the edge.
 - **The Weather display fills its wall card.** On a fitted wall board the
   office-display Weather takes the whole room under its title, and runs
   wider than 16:9 when the screen does, instead of a small sheet in the

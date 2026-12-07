@@ -154,6 +154,20 @@ function useBoard(id: string) {
 }
 
 /**
+ * The room the board's foot takes under the cards. On a wall board the foot
+ * is a bar that slides in over the bottom instead (html[data-wall] .board-foot), and the
+ * board gives back its last row's 24px gap, so the cards run to 16px from
+ * the bottom of the screen: 16 - 20 - 24.
+ */
+function footReserve(el: HTMLElement, zoom = 1): number {
+  const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
+  if (!foot) return 0;
+  const cs = getComputedStyle(foot);
+  if (cs.position === 'fixed') return -28;
+  return foot.getBoundingClientRect().height + parseFloat(cs.marginTop) * zoom;
+}
+
+/**
  * A fitted wall board ends at the bottom of the screen, not wherever its
  * cards happen to stop: the last card in each column grows down to the
  * line above the board's foot, so every column shares one bottom edge and a
@@ -186,8 +200,7 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
         const over = (document.documentElement.scrollHeight - window.innerHeight) / zoom;
         if (over > 0.5 && el.querySelector(':scope > .cell[data-filled]')) spare += Math.ceil(over);
         // The same line Fit trims lists to, so a grown card never reads to Fit as one that's too tall.
-        const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
-        const reserve = foot ? foot.getBoundingClientRect().height + parseFloat(getComputedStyle(foot).marginTop) * zoom : 0;
+        const reserve = footReserve(el, zoom);
         const bottom = (window.innerHeight - reserve - 20) / zoom - spare;
         const all = cells().map((c) => ({ c, r: c.getBoundingClientRect() }));
         for (const { c, r } of all) {
@@ -290,8 +303,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       if (el.querySelector('.is-dragging, .is-resizing')) return;
       // Page coordinates, so a scrolled page measures the same as one at the top.
       // The foot (Customize, New board) stays on screen too.
-      const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
-      const reserve = foot ? foot.getBoundingClientRect().height + parseFloat(getComputedStyle(foot).marginTop) : 0;
+      const reserve = footReserve(el);
       const floor = window.innerHeight - reserve - 20 - window.scrollY;
       const cells = [...el.querySelectorAll<HTMLElement>(':scope > .cell')].map((c) => ({ c, r: c.getBoundingClientRect(), w: widgets.find((x) => `w-${x.id}` === c.id) }));
       const shown = (x: Widget) => trim[x.id] ?? Number(x.config?.limit ?? WIDGET_INFO[x.type].options.limit?.[0] ?? 0);
@@ -387,8 +399,7 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string): Recor
     let frame = 0;
     const measure = () => {
       const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
-      const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
-      const reserve = foot ? foot.getBoundingClientRect().height + parseFloat(getComputedStyle(foot).marginTop) : 0;
+      const reserve = footReserve(el);
       const freeRoom = (innerHeight - el.getBoundingClientRect().bottom - scrollY - reserve - 20) / zoom;
       const occupied = [...el.querySelectorAll<HTMLElement>(':scope > .cell')].map((cell) => ({ cell, rect: cell.getBoundingClientRect() }));
       const cards = occupied.filter(({ cell }) => cell.dataset.type === 'feeds' || cell.dataset.type === 'upcoming').map(({ cell, rect }) => {
