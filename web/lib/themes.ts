@@ -56,9 +56,9 @@ export const THEMES: ThemeDef[] = [
     note: msg('Neutral dark, one accent.'),
     fonts: 'geist',
     dark: {
-      bg: '#0b0c0e', raised: '#141619', surface: '#1d2024', line: '#2f3338', lineSoft: '#22252a',
-      ink: '#e6e7e9', ink2: '#b1b4ba', ink3: '#8d929b', head: '#f7f7f8',
-      accent: '#6ea8fe', ok: '#6fbf8a', warn: '#e3a253', crit: '#ef6b5e', termBg: '#08090b',
+      bg: '#0d0c0b', raised: '#171615', surface: '#21201e', line: '#353331', lineSoft: '#272624',
+      ink: '#e8e7e4', ink2: '#b6b4af', ink3: '#94918b', head: '#f8f7f5',
+      accent: '#6ea8fe', ok: '#6fbf8a', warn: '#e3a253', crit: '#ef6b5e', termBg: '#0a0909',
     },
     light: {
       bg: '#f7f7f8', raised: '#efeff1', surface: '#e6e7ea', line: '#d3d5da', lineSoft: '#e4e5e9',

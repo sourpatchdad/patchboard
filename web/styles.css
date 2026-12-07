@@ -55,20 +55,20 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0b0c0e;
-  --raised: #141619;
-  --surface: #1d2024;
-  --line: #2f3338;
-  --line-soft: #22252a;
-  --ink: #e6e7e9;
-  --ink-2: #b1b4ba;
-  --ink-3: #8d929b;
-  --head: #f7f7f8;
+  --bg: #0d0c0b;
+  --raised: #171615;
+  --surface: #21201e;
+  --line: #353331;
+  --line-soft: #272624;
+  --ink: #e8e7e4;
+  --ink-2: #b6b4af;
+  --ink-3: #94918b;
+  --head: #f8f7f5;
   --accent: #6ea8fe;
   --ok: #6fbf8a;
   --warn: #e3a253;
   --crit: #ef6b5e;
-  --term-bg: #08090b;
+  --term-bg: #0a0909;
 
   --f-display: var(--f-sans-graphite);
   --f-body: var(--f-sans-graphite);

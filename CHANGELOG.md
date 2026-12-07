@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Graphite's dark grays lean a hair warm.** The default dark theme lost
+  its faint blue cast: the page, cards, lines and text are the same
+  lightness as before, tinted barely toward warm, so it reads as graphite
+  and not as steel. The accent and the status colors are unchanged.
 - **E-ink is its own design, drawn for paper.** With E-ink on, the whole
   app reads as a printed page instead of the usual look with the color
   taken out. Headings, the clock and the big figures are set in a serif,
