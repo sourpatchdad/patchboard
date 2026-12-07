@@ -9,6 +9,7 @@ import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useModal } from '../lib/modal.ts';
 import { Roll } from '../components/Roll.tsx';
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
 import {
@@ -195,20 +196,55 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
       frame = requestAnimationFrame(() => {
         const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
         const now = `${window.innerWidth}:${window.innerHeight}:${zoom}`;
-        if (now !== size) (size = now, (spare = 0));
+        if (now !== size) {
+          size = now;
+          spare = 0;
+          // A card grown level with its neighbor is measured afresh at a new size.
+          if (el.querySelector(':scope > .cell[data-filled]')) return (clear(), run());
+        }
         // Grown cards that push the page past the window give the overshoot back.
         const over = (document.documentElement.scrollHeight - window.innerHeight) / zoom;
-        if (over > 0.5 && el.querySelector(':scope > .cell[data-filled]')) spare += Math.ceil(over);
         // The same line Fit trims lists to, so a grown card never reads to Fit as one that's too tall.
         const reserve = footReserve(el, zoom);
-        const bottom = (window.innerHeight - reserve - 20) / zoom - spare;
+        const line = (window.innerHeight - reserve - 20) / zoom;
+        // The card is the cell less its 24px gap below.
+        const room = (r: DOMRect) => Math.floor(line - spare - (r.top + window.scrollY) / zoom - 24);
+        // Learned only from a grown card that reaches lowest, is no taller than it was
+        // asked to be, and was asked for exactly its room where it stands now. A card
+        // whose own content is taller (cameras, a list Fit hasn't trimmed yet), or one
+        // that has just been moved down by a card above it, overshoots for reasons the
+        // next pass puts right; counting those left the board short for good.
+        const lowest = Math.max(0, ...cells().map((c) => c.getBoundingClientRect().bottom));
+        // The board still as tall as its cards were a moment ago (their spans follow a frame
+        // later) overshoots too, and that is no slack either. A card's span rounds up to
+        // whole 4px rows, so the board may end that much under its lowest card.
+        const settled = el.getBoundingClientRect().bottom <= lowest + 4 * zoom + 1;
+        const held = settled && cells().some((c) => {
+          const r = c.getBoundingClientRect();
+          const asked = parseFloat(c.style.getPropertyValue('--fill'));
+          if (c.dataset.filled === undefined || r.bottom < lowest - 1 || asked !== room(r)) return false;
+          const body = c.querySelector<HTMLElement>('.cell-body');
+          return !!body && body.getBoundingClientRect().height / zoom <= asked + 4;
+        });
+        if (over > 0.5 && held) spare += Math.ceil(over);
         const all = cells().map((c) => ({ c, r: c.getBoundingClientRect() }));
+        const shares = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && a.right > b.left + 1;
         for (const { c, r } of all) {
           // The lowest card in every column it covers: nothing sits under it.
-          const last = !all.some((o) => o.c !== c && o.r.top > r.top + 1 && o.r.left < r.right - 1 && o.r.right > r.left + 1);
-          // The card is the cell less its 24px gap below.
-          const fill = Math.floor(bottom - (r.top + window.scrollY) / zoom - 24);
-          if (last && fill > 0) {
+          const under = all.filter((o) => o.c !== c && o.r.top > r.top + 1 && shares(o.r, r));
+          const last = !under.length;
+          let fill = room(r);
+          // A short card beside a taller one, above a card that spans them both,
+          // grows level with its neighbor instead of leaving a hole over the wide card.
+          let level = false;
+          if (!last) {
+            const next = under.reduce((a, o) => (o.r.top < a.r.top ? o : a));
+            const beside = all.filter((o) => o.c !== c && o.r.top < next.r.top - 1 && shares(o.r, next.r) && !shares(o.r, r));
+            const line = Math.max(0, ...beside.map((o) => o.r.bottom));
+            fill = Math.floor((line - r.top) / zoom - 24);
+            level = line > r.bottom + 4 || (c.dataset.filled !== undefined && c.style.getPropertyValue('--fill') === `${fill}px`);
+          }
+          if ((last || level) && fill > 0) {
             const v = `${fill}px`;
             if (c.style.getPropertyValue('--fill') !== v) c.style.setProperty('--fill', v);
             c.dataset.filled = '';
@@ -236,10 +272,11 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
  * Fit the screen: while the board runs past the bottom of the window, take
  * items off the list widget doing the most to push it there, a few at a time,
  * until it fits or nothing more can go. If it still can't fit, the page
- * scrolls anyway, so every list gets its full length back. Starts over when
+ * scrolls anyway, so every list gets its full length back; except on a
+ * wall board, which nobody scrolls, where the lists stay short. Starts over when
  * the window's size changes or the board is saved.
  */
-function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false): { trim: Record<string, number>; posters: Record<string, number>; over: number } {
+function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false): { trim: Record<string, number>; posters: Record<string, number>; over: number } {
   const [trim, setTrim] = useState<Record<string, number>>({});
   const [posters, setPosters] = useState<Record<string, number>>({});
   /** Pixels still past the window once nothing more can be trimmed. */
@@ -388,7 +425,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     };
   }, [on, el, widgets, trim, posters, gaveUp, arranging]);
   if (!on) return { trim: {}, posters: {}, over: 0 };
-  return gaveUp ? { trim: {}, posters: {}, over } : { trim, posters, over };
+  // Nobody scrolls a wall: lists stay at their shortest there, so as much of the board as can be is on screen.
+  return gaveUp && !wall ? { trim: {}, posters: {}, over } : { trim, posters, over };
 }
 
 /** Align close-sized reading/calendar cards without adding more than 48px. */
@@ -544,7 +582,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
   const cols = boardW ? Math.min(chosen, Math.max(1, Math.floor((boardW + GAP_PX) / (MIN_COLUMN_PX + GAP_PX)))) : chosen;
   /** One column's width as drawn, for previews at the size they'll be on this board. */
   const colWidth = boardW ? (boardW - GAP_PX * (cols - 1)) / cols : 380;
-  const { trim, posters, over } = useFit(!!shown?.fit && cols > 1, boardEl, shown?.widgets ?? NONE, editing);
+  const { trim, posters, over } = useFit(!!shown?.fit && cols > 1, boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall);
   useWallFill(!!shown?.wall && !!shown?.fit && cols > 1 && !editing, boardEl);
   const alignedHeights = useListCardAlignment(boardEl, shown?.widgets.map((w) => `${w.id}:${w.column ?? ''}:${w.span ?? ''}`).join(',') ?? '');
   const short = over;
@@ -607,7 +645,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               upward from the bottom, so nothing under your finger moves. */}
           {draft.fit && short > 4 && (
             <p className="drawer-note board-short">
-              {short < 120 ? 'A little too tall to fit, even with lists at their shortest,' : 'Too tall to fit, even with lists at their shortest,'} so lists stay full length and the page scrolls. {tiles ? 'Apps as icons, or moving a widget to another board, would make room.' : 'Moving a widget to another board would make room.'}
+              {short < 120 ? 'A little too tall to fit, even with lists at their shortest,' : 'Too tall to fit, even with lists at their shortest,'} {draft.wall ? 'so the lowest cards run below the screen.' : 'so lists stay full length and the page scrolls.'} {tiles ? 'Apps as icons, or moving a widget to another board, would make room.' : 'Moving a widget to another board would make room.'}
             </p>
           )}
           <div className="board-bar-row">
@@ -994,7 +1032,9 @@ function Cell(props: {
       setRows(Math.max(1, Math.ceil(Math.max(natural, props.alignedHeight ?? 0) / 4)));
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    // Committed before the frame paints: a card that just grew would otherwise
+    // lie over the one below it for a frame, until its new span arrived.
+    const ro = new ResizeObserver(() => flushSync(measure));
     ro.observe(el);
     const content = el.querySelector('.cell-body')?.firstElementChild;
     if (content) ro.observe(content);

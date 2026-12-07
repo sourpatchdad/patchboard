@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **A wall board that can't quite fit keeps its lists short.** When a
+  fitted board was still too tall with every list at its shortest, the
+  lists went back to full length, which suits a page you scroll and not a
+  wall nobody does: on a 720p screen the Media board showed two cards and
+  hid the rest. On a wall board the lists now stay trimmed, so as much of
+  the board as can be is on screen.
+- **A short wall card grows level with its neighbor.** A short card beside
+  a taller one, above a card as wide as both, left a hole over the wide
+  card. It now grows down to its neighbor's bottom edge.
+- **Fixed:** a wall board with Cameras under other cards stopped well short
+  of the bottom of a TV. The board mistook the moment its cards were still
+  loading for room it didn't have, and never took the room back.
+- **Fixed:** cards lay over one another for a frame while Home loaded. A
+  card's place followed its new height one frame late; it now moves in the
+  same frame.
 - **Wall boards run to the bottom of the screen.** The board's links
   (Edit header, Add widget, Arrange board) kept a strip of the screen even
   while out of sight, which left about 80 pixels empty under the cards.
