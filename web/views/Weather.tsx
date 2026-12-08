@@ -129,7 +129,7 @@ export function Weather() {
 
       {hours.length > 0 && (
         <Section title="Next 24 hours">
-          <div className="hours" role="list" ref={hoursRef}>
+          <div className="hours" role="list" ref={hoursRef} data-dry={hours.every((h) => h.precipPct < 5) || undefined}>
             {hours.map((h, i) => {
               const t = new Date(h.time);
               const lift = ((h.temp - hMin) / Math.max(1, hMax - hMin)) * 28;

@@ -185,7 +185,7 @@ export function Apps() {
       </div>
       {draft ? (
         <div className="arrange-bar" role="toolbar" aria-label={t('Edit apps')} tabIndex={-1}>
-          <p>Drag apps to reorder them or into another group, and groups by their grip. Type over a group's name to rename it. Each app's ⋯ menu edits, hides or moves it.</p>
+          <p>Drag apps and groups to rearrange; the ⋯ menu edits, hides or moves an app.</p>
           <span className="arrange-actions">
             {error && <span className="crit-text">{error}</span>}
             {snap.catalog.ordered && (

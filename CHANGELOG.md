@@ -78,6 +78,21 @@
   - An app's page shows its light for trouble only, as Logs does.
   - Apps on a wide screen: Add and Edit are the height of the sort
     buttons beside them.
+  - Weather's next 24 hours draws a bar only for an hour with rain; a
+    dry hour had an empty track, and a dry day had 24 of them. A dry day
+    has no rain row.
+  - E-ink: a row that runs past the edge is cut clean there, not faded.
+  - Weather on a phone: the next 24 hours ends on half an hour, so it
+    reads as a row to swipe. On some phones eight hours fit exactly and
+    nothing showed that more waited.
+  - Editing Apps explains itself in one line instead of three sentences.
+  - Page titles start at the same height on every page. Stacks, Apps,
+    Reading and Logs sat a few pixels off, and Logs on a phone was set in
+    4px further than every other page.
+  - E-ink: app icons are ink on Home, Stacks and an app's page as they
+    are on Apps. Under a dark scheme they had stayed in color.
+  - E-ink: the small marks in Logs and on app icons are a square for down
+    and a ring for a warning, as the large ones are. Both were a black dot.
 - **Hide the name, finished.** With the name hidden a phone's bar is 44px,
   not 56px, and everything under it moves up; on a wide screen the first
   page's word lines up with the page's edge.
