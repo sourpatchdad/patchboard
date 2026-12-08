@@ -6192,48 +6192,50 @@ body.is-sorting * {
   transform: translate(-50%, 0);
 }
 
-/* On a phone each bay is one row you swipe sideways, so a big launcher
-   takes a few rows instead of a screen, and every group name stays in view.
-   The tape moves onto each label, since a scrolling row can't share one. */
+/* On a phone every app is on screen: a group wraps onto another line
+   instead of swiping sideways, so no icon sits cut off at the edge and an
+   app in trouble is never out of sight. Icons keep to one grid, so the
+   lines of every group start and step together. */
 @media (max-width: 760px) {
   .bay-jacks,
   .patchrow.icons-only .bay-jacks {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    margin: 0 -16px;
-    padding: 0 16px 2px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scroll-padding-left: 16px;
-    scrollbar-width: none;
-  }
-
-  .bay-jacks::-webkit-scrollbar {
-    display: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 12px 6px;
   }
 
   .bay-jacks .jack {
-    flex: none;
-    min-width: 64px;
-    scroll-snap-align: start;
+    min-width: 0;
   }
 
-  .patchrow.icons-only .bay-jacks .jack {
-    min-width: 48px;
+  .patchrow.icons-only .bay-jacks {
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+    justify-items: start;
+    gap: 10px 4px;
+  }
+
+  .patchrow.icons-only .bay-jacks .jack,
+  .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']) {
+    width: 48px;
+    min-width: 0;
     min-height: 0;
   }
 
-  /* Icons alone swipe too: one row per group, like a dock. The row's edge
-     fades while more apps wait past it (edge-fade.ts), so none is lost. */
-  .patchrow.icons-only .bay-jacks {
-    gap: 4px;
+  /* The name under a troubled icon may run wider than the icon, but never
+     over the name of a troubled neighbor. */
+  .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']) .jack-label {
+    flex: none;
+    max-width: 84px;
+    white-space: nowrap;
+  }
+
+  .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']):has(+ .jack:is([data-state='warn'], [data-state='down'])) .jack-label,
+  .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']) + .jack:is([data-state='warn'], [data-state='down']) .jack-label {
+    max-width: 50px;
   }
 }
 
-/* A row that scrolls sideways (apps with names on a phone, the next 24
-   hours, Reading's categories) fades out at its edge while more waits past it; see edge-fade.ts. */
+/* A row that scrolls sideways (the next 24 hours, Reading's categories) fades out at its edge while more waits past it; see edge-fade.ts. */
 :is(.bay-jacks, .hours, .feeds-cats)[data-more] {
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
 }
@@ -7556,13 +7558,14 @@ a.date:hover {
 }
 
 @media (min-width: 1100px) {
-  /* Three weeks fill the window below the toolbar, and each day shows as
-     many releases as fit (the rest open in place), so nothing scrolls. */
+  /* The weeks drawn (two, or more when something is further out) fill the
+     window below the toolbar, and each day shows as many releases as fit
+     (the rest open in place), so nothing scrolls and nothing is left empty. */
   .cal-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     grid-template-rows: auto;
-    grid-auto-rows: max(140px, calc((calc(100vh / var(--zoom)) - var(--topbar-h) - 228px) / 3));
+    grid-auto-rows: max(140px, calc((calc(100vh / var(--zoom)) - var(--topbar-h) - 228px) / var(--weeks, 3)));
     gap: 8px;
     margin-top: 14px;
   }
@@ -7697,6 +7700,26 @@ a.date:hover {
 .cal-day .rel:last-child > a,
 .cal-day .rel:last-child > div {
   border-bottom: 0;
+}
+
+/* A narrow day (a tablet on its side, or large type): the source goes under
+   the time instead of being clipped beside it. */
+.cal-day {
+  container-type: inline-size;
+}
+
+@container (max-width: 165px) {
+  .cal-day .rel.with-art > a,
+  .cal-day .rel.with-art > div {
+    grid-template-areas:
+      'art main main'
+      'art time time'
+      'art src src';
+  }
+
+  .cal-day .rel-src {
+    padding-left: 0;
+  }
 }
 
 .cal-more {
@@ -8154,28 +8177,20 @@ a.date:hover {
   color: var(--ink-2);
 }
 
-/* A phone: the icons in one row you swipe, like the themes above them. */
+/* A phone: three to a row, every choice whole and on screen. */
 @media (max-width: 760px) {
   .icon-choices {
-    position: relative; /* holds the upload's hidden file input inside the scroll */
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 104px;
-    margin-inline: -16px;
-    padding: 14px 16px 6px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 16px;
-    scrollbar-width: none;
-  }
-
-  .icon-choices::-webkit-scrollbar {
-    display: none;
+    position: relative; /* holds the upload's hidden file input */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .icon-choice {
-    scroll-snap-align: start;
+    padding-inline: 6px;
+  }
+
+  .icon-choice img {
+    max-width: 100%;
+    height: auto;
   }
 }
 
@@ -10976,6 +10991,13 @@ html[data-eink] .car-callout.is-soft .car-num {
   font-size: 14px;
 }
 
+/* Touch: clear of the tap areas of Dismiss and Hold on the line above, in every density. */
+@media (pointer: coarse) {
+  .update-notes {
+    margin-top: 9px;
+  }
+}
+
 .update-notes summary {
   display: flex;
   flex-wrap: wrap;
@@ -13431,6 +13453,15 @@ a.req-come:hover .req-title {
   /* Its tap area stops short of the backups line, so each keeps its own. */
   .head-alert-more .text-button::after {
     inset: -14px -11px -5px;
+  }
+
+  /* Compact rows sit closer: the button gives the line above it room to be tapped. */
+  :root[data-density='compact'] .head-alert-more {
+    margin-top: 3px;
+  }
+
+  :root[data-density='compact'] .head-alert-more .text-button::after {
+    inset: -6px -11px -5px;
   }
 
   a.overnight::after {

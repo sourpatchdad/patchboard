@@ -14,6 +14,23 @@
   its icons on the right, instead of two columns that left a blank patch
   under the shorter group. A troubled app's name sits in the gap under
   its icon, so every row is the same height.
+- **No cut-off app icons on a phone.** A group of apps wraps onto another
+  line instead of swiping sideways, so every icon is whole and on screen
+  and an app in trouble is never out of sight. Icons keep to one grid
+  across every group. The App icon choices in Settings wrap the same way,
+  three to a row. The fit check now fails on any icon cut by the edge of
+  its box.
+- **Compact look on a phone: the last status line can be tapped.** The
+  "more" button's tap area no longer covers the line above it.
+- **Upcoming's calendar fills the window and measures right at every
+  density.** Two weeks now take the whole height instead of two thirds of
+  it, so more releases show without "1 more". In the Large and Compact
+  densities a day cut its list in the wrong place: a sliver of the next
+  release showed under "1 more" and took its taps, or the last one was
+  cut short. In a narrow day the source goes under the time instead of
+  being clipped ("Sor").
+- **An app's page on a tablet: "What's new" can be tapped in the compact
+  look.** It sat under the tap areas of Dismiss and Hold.
 - **Fit no longer gives up on a slow first load.** On a busy first load,
   a board that fits its screen could come up with every list at full
   length and the page scrolling, or with one list cut to a row or two
