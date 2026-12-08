@@ -1493,7 +1493,8 @@
  "Phone tabs": "Pestañas del teléfono",
  "{n} of {max}": "{n} de {max}",
  "Back to the usual tabs": "Volver a las pestañas habituales",
- "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "La barra inferior del teléfono: de dos a cinco páginas y, después, Más. Se guarda en este navegador.",
  "Memory": "Memoria",
- "Add it to the home screen again to see the change.": "Añádela de nuevo a la pantalla de inicio para ver el cambio."
+ "Add it to the home screen again to see the change.": "Añádela de nuevo a la pantalla de inicio para ver el cambio.",
+ "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "La barra inferior del teléfono: de dos a cinco páginas y, después, Más. Un teléfono nuevo empieza con estas.",
+ "Under More": "En Más"
 }

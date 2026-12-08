@@ -1493,7 +1493,8 @@
  "Phone tabs": "Schede del telefono",
  "{n} of {max}": "{n} di {max}",
  "Back to the usual tabs": "Torna alle schede abituali",
- "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "La barra in basso sul telefono: da due a cinque pagine, poi Altro. Vale per questo browser.",
  "Memory": "Memoria",
- "Add it to the home screen again to see the change.": "Aggiungila di nuovo alla schermata Home per vedere la modifica."
+ "Add it to the home screen again to see the change.": "Aggiungila di nuovo alla schermata Home per vedere la modifica.",
+ "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "La barra in basso sul telefono: da due a cinque pagine, poi Altro. Un nuovo telefono parte da queste.",
+ "Under More": "In Altro"
 }

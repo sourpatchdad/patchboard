@@ -1493,7 +1493,8 @@
  "Phone tabs": "Onglets du téléphone",
  "{n} of {max}": "{n} sur {max}",
  "Back to the usual tabs": "Revenir aux onglets habituels",
- "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "La barre en bas du téléphone : de deux à cinq pages, puis Plus. Enregistré dans ce navigateur.",
  "Memory": "Mémoire",
- "Add it to the home screen again to see the change.": "Ajoutez-la de nouveau à l'écran d'accueil pour voir le changement."
+ "Add it to the home screen again to see the change.": "Ajoutez-la de nouveau à l'écran d'accueil pour voir le changement.",
+ "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "La barre en bas du téléphone : de deux à cinq pages, puis Plus. Un nouveau téléphone commence avec celles-ci.",
+ "Under More": "Sous Plus"
 }

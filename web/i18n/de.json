@@ -1493,7 +1493,8 @@
  "Phone tabs": "Handy-Tabs",
  "{n} of {max}": "{n} von {max}",
  "Back to the usual tabs": "Zurück zu den üblichen Tabs",
- "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "Die Leiste unten auf dem Handy: zwei bis fünf Seiten, dann Mehr. Gilt für diesen Browser.",
  "Memory": "Speicher",
- "Add it to the home screen again to see the change.": "Füge sie erneut zum Home-Bildschirm hinzu, um die Änderung zu sehen."
+ "Add it to the home screen again to see the change.": "Füge sie erneut zum Home-Bildschirm hinzu, um die Änderung zu sehen.",
+ "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "Die Leiste unten auf dem Handy: zwei bis fünf Seiten, dann Mehr. Ein neues Handy beginnt damit.",
+ "Under More": "Unter Mehr"
 }

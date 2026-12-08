@@ -1493,7 +1493,8 @@
  "Phone tabs": "Telefoontabs",
  "{n} of {max}": "{n} van {max}",
  "Back to the usual tabs": "Terug naar de gebruikelijke tabs",
- "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "De balk onderaan op een telefoon: twee tot vijf pagina’s, dan Meer. Geldt voor deze browser.",
  "Memory": "Geheugen",
- "Add it to the home screen again to see the change.": "Voeg de app opnieuw toe aan het beginscherm om de wijziging te zien."
+ "Add it to the home screen again to see the change.": "Voeg de app opnieuw toe aan het beginscherm om de wijziging te zien.",
+ "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "De balk onderaan op een telefoon: twee tot vijf pagina’s, dan Meer. Een nieuwe telefoon begint hiermee.",
+ "Under More": "Onder Meer"
 }

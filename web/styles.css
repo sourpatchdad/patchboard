@@ -6680,21 +6680,86 @@ button.tile-main {
   min-width: 0;
 }
 
-/* Phone tabs in Settings: nothing to drag, and the pages left out sit quieter. */
-.tab-pick .sec-row {
-  min-height: 44px;
-  cursor: default;
+/* Phone tabs in Settings: the pages in the bar are one list you drag by
+   its grip; the rest sit under it, each with Add. */
+.tab-pick {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
 }
 
-.tab-pick .sec-row.is-off {
-  background: none;
-  box-shadow: none;
+.tab-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink);
+}
+
+.tab-row:last-child {
+  border-bottom: 0;
+}
+
+.tab-row.is-in {
+  padding-left: 8px;
+  color: var(--head);
+  font-weight: 600;
+}
+
+.tab-row.is-dragging {
+  background: var(--surface);
+}
+
+.tab-row .grip {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 44px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.tab-name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A column of the same word stays quiet until it is pointed at. */
+.tab-row .text-button {
+  font-weight: 500;
   color: var(--ink-2);
 }
 
-.tab-pick .sec-row.is-full .sec-check {
-  opacity: 0.45;
-  cursor: default;
+.tab-row .text-button:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--head);
+}
+
+.tab-rest-head {
+  margin: 16px 0 0;
+}
+
+/* A finger drags by the grip, so the arrows are a mouse's and a keyboard's. */
+@media (pointer: coarse) {
+  .tab-row .arrange-btns:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+html[data-eink] .tab-pick {
+  border-color: #000;
+}
+
+html[data-eink] .tab-row {
+  border-bottom-color: #000;
 }
 
 .tab-pick-reset {

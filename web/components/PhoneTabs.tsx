@@ -1,8 +1,11 @@
-// Which pages a phone's bottom bar holds, and in what order. Kept with this browser's look.
+// Which pages a phone's bottom bar holds, and in what order: the ones in the
+// bar as one list you drag, the rest under it. Kept with this browser's look,
+// which is also where a new phone starts.
 
 import { NAV, navPages, PHONE_TABS_MAX, PHONE_TABS_MIN, pickPhoneTabs } from '../lib/nav.ts';
 import { setAppearance, useAppearance } from '../lib/appearance.ts';
 import { useStore } from '../lib/store.tsx';
+import { moved, useDragSort } from '../lib/dragsort.ts';
 import { t } from '../lib/i18n.ts';
 import { Section, Arrow } from './ui.tsx';
 
@@ -25,17 +28,19 @@ export function PhoneTabs() {
   };
   const full = picked.length >= PHONE_TABS_MAX;
   const least = picked.length <= PHONE_TABS_MIN;
+  const sort = useDragSort('tab', (drag, over) => picked.includes(drag) && picked.includes(over) && save(moved(picked, picked.indexOf(drag), picked.indexOf(over))));
 
   return (
     <Section title="Phone tabs" count={t('{n} of {max}', { n: picked.length, max: PHONE_TABS_MAX })}>
-      <p className="settings-note">{t('The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.')}</p>
-      <ul className="sec-list tab-pick">
+      <p className="settings-note">{t('The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.')}</p>
+      <ul className="tab-pick">
         {picked.map((to, i) => (
-          <li key={to} className="sec-row">
-            <label className="sec-check">
-              <input type="checkbox" checked aria-disabled={least || undefined} onChange={() => !least && save(picked.filter((p) => p !== to))} />
-              <span>{name(to)}</span>
-            </label>
+          <li key={to} className={`tab-row is-in ${sort.dragging === to ? 'is-dragging' : ''}`} {...sort.bind(to)}>
+            <span className="grip" data-grip="tab" aria-hidden>
+              ⠿
+            </span>
+            <span className="tab-name">{name(to)}</span>
+            {/* Dragging needs a pointer: the arrows are the keyboard's way, and a mouse's. */}
             <span className="arrange-btns">
               <button type="button" className="cell-btn" disabled={i === 0} onClick={() => step(to, -1)} aria-label={t('Move {name} up', { name: name(to) })}>
                 <Arrow to="up" />
@@ -44,18 +49,27 @@ export function PhoneTabs() {
                 <Arrow to="down" />
               </button>
             </span>
-          </li>
-        ))}
-        {rest.map((to) => (
-          <li key={to} className={`sec-row is-off ${full ? 'is-full' : ''}`}>
-            <label className="sec-check">
-              {/* Not the disabled attribute: a browser paints that box filled, which reads as ticked on paper. */}
-              <input type="checkbox" checked={false} aria-disabled={full || undefined} onChange={() => !full && save([...picked, to])} />
-              <span>{name(to)}</span>
-            </label>
+            <button type="button" className="text-button" disabled={least} onClick={() => save(picked.filter((x) => x !== to))} aria-label={t('Remove {name}', { name: name(to) })}>
+              {t('Remove')}
+            </button>
           </li>
         ))}
       </ul>
+      {rest.length > 0 && (
+        <>
+          <h3 className="jw-sub tab-rest-head">{t('Under More')}</h3>
+          <ul className="tab-pick">
+            {rest.map((to) => (
+              <li key={to} className="tab-row">
+                <span className="tab-name">{name(to)}</span>
+                <button type="button" className="text-button" disabled={full} onClick={() => save([...picked, to])} aria-label={t('Add {name}', { name: name(to) })}>
+                  {t('Add')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {a.phoneTabs.length > 0 && (
         <button type="button" className="text-button tab-pick-reset" onClick={() => save([])}>
           {t('Back to the usual tabs')}

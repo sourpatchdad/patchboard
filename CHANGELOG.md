@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Settings, Look: Phone tabs is one list.** The pages in the bar are a
+  list you drag by its grip, each with Remove; the rest sit under it as
+  "Under More", each with Add. The checkboxes are gone, and on a touch
+  screen so are the arrows (a keyboard and a mouse keep them). The note
+  now says what the list does off a phone: a new phone starts from it.
 - **Weather: the day as one line.** The next 24 hours are a single
   temperature curve that fits the page, with a figure every few hours and
   nothing to scroll; rain stands under it as bars only on a day that has

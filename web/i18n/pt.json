@@ -1493,7 +1493,8 @@
  "Phone tabs": "Separadores do telemóvel",
  "{n} of {max}": "{n} de {max}",
  "Back to the usual tabs": "Voltar aos separadores habituais",
- "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "A barra na parte inferior do telemóvel: duas a cinco páginas e, depois, Mais. Fica guardado neste navegador.",
  "Memory": "Memória",
- "Add it to the home screen again to see the change.": "Adicione-a novamente ao ecrã principal para ver a alteração."
+ "Add it to the home screen again to see the change.": "Adicione-a novamente ao ecrã principal para ver a alteração.",
+ "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "A barra na parte inferior do telemóvel: duas a cinco páginas e, depois, Mais. Um telemóvel novo começa com estas.",
+ "Under More": "Em Mais"
 }
