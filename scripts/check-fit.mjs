@@ -253,6 +253,10 @@ try {
       page.on('request', (r) => { if (!['eventsource', 'websocket'].includes(r.resourceType())) inflight.add(r); });
       page.on('requestfinished', (r) => inflight.delete(r));
       page.on('requestfailed', (r) => inflight.delete(r));
+      // Then two frames, so what is measured is what was drawn. A board card
+      // that just grew takes its new rows as the frame is drawn; measured
+      // before that, it lies over the card below it, which nobody ever sees.
+      const drawn = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))).catch(() => {});
       const settle = async (cap) => {
         const end = Date.now() + cap;
         while (Date.now() < end) {
@@ -263,8 +267,9 @@ try {
             o.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
             setTimeout(() => { o.disconnect(); done(!changed); }, 100);
           })).catch(() => false);
-          if (still && !inflight.size) return;
+          if (still && !inflight.size) return drawn();
         }
+        await drawn();
       };
       page.on('pageerror', (e) => errors.push(e.message.split('\n')[0]));
       const isTouch = !!size.hasTouch;
