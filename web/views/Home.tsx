@@ -229,7 +229,9 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
   // Time and weather share one card, the way a phone's lock screen sets them:
   // the time and the temperature on one line at its two edges, the date and
   // the sky under them, then today's range with a dot for now, the same bar
-  // the Weather page draws for each day.
+  // the Weather page draws for each day. On a phone, which shows the time
+  // itself, the styles drop the clock and the card is the date over the
+  // weather, with the next hours under it.
   const showClock = homeClockSize !== 'hidden';
   const showWeather = !!weather && !weatherOnBoard && homeWeather !== 'hidden';
   const todayClass = `header-context today is-${homeWeather}${showClock ? '' : ' no-clock'}${showWeather ? '' : ' no-weather'}`;
@@ -249,6 +251,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
       )}
       {showWeather && (
         <>
+          {showClock && <span className="today-sky" aria-hidden><SkyIcon code={weather!.codeNow} day={weather!.isDay !== false} /></span>}
           <span className="temp">{deg(weather!.tempNow, unit)}°</span>
           <span className="weather-text">
             <SkyIcon code={weather!.codeNow} day={weather!.isDay !== false} />
@@ -263,6 +266,17 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim }: { 
               </span>
               <span aria-hidden>{deg(hi, unit)}°</span>
             </span>
+          )}
+          {homeWeather === 'current' && showClock && (weather!.hours?.length ?? 0) > 15 && (
+            // A phone's card only: the day ahead, a figure every three hours.
+            <ol className="today-hours" aria-label={t('Next 24 hours')}>
+              {[0, 3, 6, 9, 12, 15].map((i) => weather!.hours![i]).map((h, i) => (
+                <li key={h.time}>
+                  <span>{i === 0 ? t('Now') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</span>
+                  <b>{deg(h.temp, unit)}°</b>
+                </li>
+              ))}
+            </ol>
           )}
           {homeWeather === 'hourly' && (weather!.hours?.length ?? 0) > 1 && <HeaderWeatherChart weather={weather!} clock24={clock24} unit={unit} />}
           {homeWeather === 'summary' && (

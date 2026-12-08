@@ -17,9 +17,11 @@
   of the week shows its sky as a drawing and a three-letter name.
 - **Phone Home: quieter Server and time cards.** The Server card's four
   readings sit centered over the same thin bar, in plain ink, so the only
-  color on the card is a reading past its limit. In the time and weather
-  card the clock leads, centered and a size smaller, and the weather is
-  one line under it with today's range at the end.
+  color on the card is a reading past its limit. The time and weather
+  card drops its clock, since a phone shows the time already: the date is
+  a small line over the sky, the temperature and today's range, and the
+  Current view sets the next hours under them, a figure every three. With
+  the weather off the clock shows as before.
 - **Settings, Look: App icon and Type.** App icon is one row of the icons
   themselves with the chosen one named under it. The paragraph under it is
   gone; one line about adding the app to the home screen again shows after
