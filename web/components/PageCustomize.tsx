@@ -2,6 +2,7 @@
 // drag into order, and lists of things to hide (feeds, shows, stacks). Saved
 // on the server when you press Done, so every device and Home widget follows.
 
+import { Arrow } from './ui.tsx';
 import { useModal } from '../lib/modal.ts';
 import { useCallback, useState } from 'react';
 import { useLongPress } from '../lib/longpress.ts';
@@ -134,10 +135,10 @@ function Panel({ page, title, sections, lists, saved, onClose }: { page: PageId;
                         </label>
                         <span className="arrange-btns">
                           <button type="button" className="cell-btn" disabled={i === 0} onClick={() => step(id, -1)} aria-label={tr('Move {name} up', { name: label(id)?.label ?? '' })}>
-                            ↑
+                            <Arrow to="up" />
                           </button>
                           <button type="button" className="cell-btn" disabled={i === ids.length - 1} onClick={() => step(id, 1)} aria-label={tr('Move {name} down', { name: label(id)?.label ?? '' })}>
-                            ↓
+                            <Arrow to="down" />
                           </button>
                         </span>
                       </li>

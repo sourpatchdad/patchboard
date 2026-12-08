@@ -18,7 +18,7 @@ import { CURRENCIES, REGIONS } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
 import { HoldButton } from './Hold.tsx';
 import { Qr } from './Qr.tsx';
-import { Section } from './ui.tsx';
+import { Section, Arrow } from './ui.tsx';
 import { BoardColors, saveBoardLook } from './BoardColors.tsx';
 import { useEink } from '../lib/eink.ts';
 
@@ -372,10 +372,10 @@ function DeviceEditor({
               {!readOnly && (
                 <span className="device-page-tools">
                   <button type="button" className="device-move" disabled={i === 0} aria-label={tr('Move {name} up', { name: placeName(p) })} onClick={() => move(i, -1)}>
-                    ↑
+                    <Arrow to="up" />
                   </button>
                   <button type="button" className="device-move" disabled={i === order.length - 1} aria-label={tr('Move {name} down', { name: placeName(p) })} onClick={() => move(i, 1)}>
-                    ↓
+                    <Arrow to="down" />
                   </button>
                   <button type="button" className="device-move" aria-label={tr('Remove {name}', { name: placeName(p) })} onClick={() => setOrder(order.filter((x) => x !== p))}>
                     ×

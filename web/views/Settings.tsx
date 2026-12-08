@@ -137,7 +137,7 @@ export function Settings() {
 
       {/* The kind of screen comes first: e-ink sets aside the theme, mode and
           accent under it, and nothing above the choice moves when it does. */}
-      <Section title="Theme" count={a.eink ? undefined : tr('{n} themes', { n: THEMES.length + 1 })} className="span-all">
+      <Section title="Theme" className="span-all">
         <div className="look-screen">
           <span id="look-screen">{tr('Screen')}</span>
           <div className="seg" role="group" aria-labelledby="look-screen">
@@ -196,7 +196,6 @@ export function Settings() {
                     <span aria-hidden>+</span>
                   </label>
                 </div>
-                <p className="settings-note">{tr('For links, the current page, focus and charts.')}</p>
               </div>
             </div>
           </>
@@ -486,7 +485,7 @@ function ThemeCard({ id, name, note, active }: { id: string; name: string; note:
   const light = a.scheme === 'light' || (a.scheme === 'auto' && matchMedia('(prefers-color-scheme: light)').matches);
   const t = tokensFor({ ...a, theme: id, accent: 'default' }, id !== 'custom' && light ? 'light' : 'dark');
   return (
-    <button type="button" className="theme-card" aria-pressed={active} onClick={() => setAppearance({ theme: id })}>
+    <button type="button" className="theme-card" aria-pressed={active} title={tr(note)} onClick={() => setAppearance({ theme: id })}>
       {/* A miniature of the theme: a title bar, two tiles, a health strip. */}
       <span className="theme-mini" style={{ background: t.bg, borderColor: t.line }} aria-hidden>
         <i style={{ background: t.head, width: '38%' }} />
@@ -505,7 +504,6 @@ function ThemeCard({ id, name, note, active }: { id: string; name: string; note:
         </span>
       </span>
       <strong>{name}</strong>
-      <span>{tr(note)}</span>
     </button>
   );
 }

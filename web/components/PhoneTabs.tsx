@@ -4,7 +4,7 @@ import { NAV, navPages, PHONE_TABS_MAX, PHONE_TABS_MIN, pickPhoneTabs } from '..
 import { setAppearance, useAppearance } from '../lib/appearance.ts';
 import { useStore } from '../lib/store.tsx';
 import { t } from '../lib/i18n.ts';
-import { Section } from './ui.tsx';
+import { Section, Arrow } from './ui.tsx';
 
 export function PhoneTabs() {
   const { snap } = useStore();
@@ -38,10 +38,10 @@ export function PhoneTabs() {
             </label>
             <span className="arrange-btns">
               <button type="button" className="cell-btn" disabled={i === 0} onClick={() => step(to, -1)} aria-label={t('Move {name} up', { name: name(to) })}>
-                ↑
+                <Arrow to="up" />
               </button>
               <button type="button" className="cell-btn" disabled={i === picked.length - 1} onClick={() => step(to, 1)} aria-label={t('Move {name} down', { name: name(to) })}>
-                ↓
+                <Arrow to="down" />
               </button>
             </span>
           </li>

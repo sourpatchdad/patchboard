@@ -2880,6 +2880,42 @@ a.vitals {
   border-bottom: 1px solid var(--line-soft);
 }
 
+/* One mark for everything that opens in place: a small chevron that turns
+   down when open. The browser's own triangle is never shown. */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::before,
+.text-button.lib-open::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 10px 0 2px;
+  vertical-align: 0.14em;
+  border-right: 1.5px solid var(--ink-3);
+  border-bottom: 1.5px solid var(--ink-3);
+  transform: rotate(-45deg);
+  transition: transform var(--dur-1) var(--ease-out);
+}
+
+details[open] > summary::before,
+.text-button.lib-open[aria-expanded='true']::before {
+  transform: rotate(45deg);
+}
+
+/* In a flex row the gap does the spacing. */
+:is(.rb, .update-notes) > summary::before {
+  margin: 0 0 0 2px;
+}
+
 .rb summary {
   cursor: pointer;
   padding: 12px 0;
@@ -4298,6 +4334,13 @@ a.vitals {
   }
 }
 
+/* A phone has Edit at the top and a hold on any tile; a pencil on every tile only squeezed the names. */
+@media (max-width: 760px) {
+  .tile-edit {
+    display: none;
+  }
+}
+
 .tile-main:focus-visible {
   outline-offset: -2px;
 }
@@ -4403,28 +4446,43 @@ a.vitals {
   width: auto;
 }
 
-/* A phone: the themes in a row you swipe, the way a phone picks a wallpaper,
-   instead of a grid with one left over on its last line. */
+/* A phone: every theme on screen at once, four across, nothing to swipe for. */
 @media (max-width: 760px) {
   .theme-grid {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 152px;
-    margin-inline: -16px;
-    padding: 14px 16px 6px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 16px;
-    scrollbar-width: none;
-  }
-
-  .theme-grid::-webkit-scrollbar {
-    display: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .theme-grid .theme-card {
-    scroll-snap-align: start;
+    gap: 7px;
+    padding: 7px 7px 8px;
+  }
+
+  .theme-grid .theme-card strong {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .theme-grid .theme-mini {
+    padding: 6px;
+    gap: 5px;
+  }
+
+  .theme-grid .theme-mini-row b {
+    padding: 4px;
+  }
+
+  .theme-grid .theme-mini-sq {
+    gap: 2px;
+  }
+
+  .theme-grid .theme-mini-sq u {
+    flex: 1 1 0;
+    width: auto;
+    max-width: 9px;
+    height: auto;
+    aspect-ratio: 1;
   }
 }
 
@@ -4968,6 +5026,16 @@ a.vitals {
 
 .cell-sizes button,
 /* Arrange controls are the small control size, like a list's sort row. */
+/* A drawn arrow sits dead center in its button, whatever the button's own layout. */
+.arrow {
+  display: block;
+}
+
+button:has(> .arrow:only-child) {
+  display: inline-grid;
+  place-items: center;
+}
+
 .cell-btn {
   min-width: var(--ctl-sm-h);
   min-height: var(--ctl-sm-h);
@@ -6267,8 +6335,17 @@ body.is-sorting * {
 }
 
 /* A row that scrolls sideways (the next 24 hours, Reading's categories) fades out at its edge while more waits past it; see edge-fade.ts. */
-:is(.bay-jacks, .hours, .feeds-cats)[data-more] {
+:is(.bay-jacks, .hours, .feeds-cats, .seg)[data-more] {
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+
+/* Tabs scrolled along: the ones left behind fade the same way. */
+.seg[data-before] {
+  mask-image: linear-gradient(to right, transparent, #000 40px);
+}
+
+.seg[data-before][data-more] {
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 56px), transparent);
 }
 
 /* ---------- Live number setup ---------- */
@@ -14132,8 +14209,7 @@ a.req-come:hover .req-title {
 
 /* Tabs read selected from aria-selected, the same fill as a pressed segment. */
 .seg [role='tab'][aria-selected='true'] {
-  box-shadow: 0 0 0 2px var(--accent);
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--head);
 }
@@ -17801,6 +17877,44 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
   width: min(320px, 100%);
 }
 
+/* A phone: every filter box is the width of the page, as on Apps and Logs. */
+@media (max-width: 760px) {
+  .lib-filter .field {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  .dlp-toolbar .field {
+    max-width: none;
+  }
+
+  /* Ad blocking: what to show on the left, which of it on the right, so two
+     sets of buttons never read as one row with two picked. */
+  .page-toolbar.blk-toolbar > .seg + .seg {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 761px) {
+  /* Ad blocking: a gap between what to show and which of it, so they read as two choices. */
+  .page-toolbar.blk-toolbar > .seg + .seg {
+    margin-left: 14px;
+  }
+
+  /* Apps: Add and Edit are the height of the sort buttons they share a row with. */
+  .apps-actions > .button {
+    min-height: var(--ctl-sm-h);
+    padding: 0 12px;
+    font-size: var(--ctl-sm-fs);
+  }
+}
+
+/* An app's page: the light by its state shows for trouble only, as on Logs. Healthy says so in words. */
+.detail-state.tone-ok .status-led {
+  display: none;
+}
+
 .lib-total {
   color: var(--ink-3);
   font-size: 13.5px;
@@ -19170,11 +19284,11 @@ html[data-eink] .home-header .today {
 
   /* A row whose only action is one word keeps it beside the row, at the
      thumb's edge, instead of alone on a line under the poster. */
-  .lib-row:has(> .lib-actions > .text-button):not(:has(> .lib-actions > .button)) {
+  .lib-row:not(.no-art):has(> .lib-actions > .text-button):not(:has(> .lib-actions > .button)) {
     grid-template-columns: 48px minmax(0, 1fr) auto;
   }
 
-  .lib-row:has(> .lib-actions > .text-button):not(:has(> .lib-actions > .button)) > .lib-actions {
+  .lib-row:not(.no-art):has(> .lib-actions > .text-button):not(:has(> .lib-actions > .button)) > .lib-actions {
     grid-column: 3;
     grid-row: 1;
     align-self: center;
@@ -19448,6 +19562,25 @@ html[data-name='off'] .topbar .wordmark {
     max-width: none;
     min-width: 0;
     transform: none;
-    font-size: 19px;
+    font-size: 17px;
+  }
+
+  /* With no name to hold, the bar is as short as a phone's own: room for a
+     title and the search button, and everything under it moves up to match. */
+  html[data-name='off'] {
+    --topbar-h: 44px;
+  }
+
+  html[data-name='off'] .topbar .jump-icon,
+  html[data-name='off'] .topbar .topbar-search {
+    margin-block: 0;
+  }
+}
+
+/* A wide screen with the name hidden: the first page's word lines up with the
+   page's own left edge, not a link's padding in from it. */
+@media (min-width: 761px) {
+  html[data-name='off'] .topbar .nav {
+    margin-left: -10px;
   }
 }

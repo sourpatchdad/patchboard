@@ -15,7 +15,8 @@ import { serviceFor } from '../lib/services.ts';
 import { useFollowOpens, useNightDim } from '../lib/household.ts';
 import { WallPages } from './WallPages.tsx';
 import { t } from '../lib/i18n.ts';
-import { adminPage, navPages, pickPhoneTabs } from '../lib/nav.ts';
+import { adminPage, NAV, navPages, pickPhoneTabs } from '../lib/nav.ts';
+import { useTabStrips } from '../lib/strips.ts';
 import type { Snapshot } from '../../shared/types.ts';
 
 // On a phone the tab bar holds Home, Server, Stacks, then Reading once
@@ -172,6 +173,7 @@ export function Shell() {
     return () => document.removeEventListener('click', stop, true);
   }, [household]);
   const navigate = useNavigate();
+  useTabStrips(location.pathname + location.search);
   const gAt = useRef(0);
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -191,7 +193,7 @@ export function Shell() {
     const p = location.pathname;
     // A container page uses its app's name, as its heading does.
     const ctr = p.startsWith('/c/') ? decodeURIComponent(p.slice(3)) : '';
-    const page = p === '/' || p.startsWith('/b/') ? '' : ctr ? (serviceFor(snap, ctr)?.name ?? ctr) : p.startsWith('/logs') ? 'Logs' : ({ '/server': 'Server', '/stacks': 'Stacks', '/reading': 'Reading', '/upcoming': 'Upcoming', '/weather': 'Weather', '/apps': 'Apps', '/settings': 'Settings' } as Record<string, string>)[p];
+    const page = p === '/' ? '' : p.startsWith('/b/') ? (snap?.boards?.find((b) => b.id === decodeURIComponent(p.slice(3)))?.name ?? '') : ctr ? (serviceFor(snap, ctr)?.name ?? ctr) : p.startsWith('/logs') ? 'Logs' : (NAV.find((n) => n.to === p)?.label ?? ({ '/weather': 'Weather', '/settings': 'Settings' } as Record<string, string>)[p]);
     if (page !== undefined) setPageName(page);
   }, [location.pathname, !!snap]);
 
@@ -254,7 +256,9 @@ export function Shell() {
   const more: { to: string; label: string }[] = [...nav.filter((n) => !phoneTabs.includes(n.to)), { to: '/weather', label: 'Weather' }, { to: '/settings', label: 'Settings' }].filter(
     (m) => !phoneTabs.includes(m.to) && !(household && adminPage(m.to)),
   );
-  const inMore = more.some((m) => location.pathname === m.to || location.pathname.startsWith(`${m.to}/`));
+  // An app's own page is part of Stacks, so Stacks is where you are (or More, when a phone keeps Stacks in there).
+  const here = location.pathname.startsWith('/c/') ? '/stacks' : location.pathname;
+  const inMore = more.some((m) => here === m.to || here.startsWith(`${m.to}/`));
 
   // A wide screen shows every page it has room for; the rest wrap out of
   // sight and go under More. Measured, so it holds for any set of pages,
@@ -324,7 +328,19 @@ export function Shell() {
       if (!h) return void (tries++ < 20 && (timer = setTimeout(find, 150)));
       if (unnamed && h.classList.contains('sr-only')) return setBarTitle((h.dataset.bar ?? '').trim());
       const bar = barRef.current?.getBoundingClientRect().height ?? 56;
-      io = new IntersectionObserver(([e]) => setBarTitle(!e.isIntersecting && e.boundingClientRect.top < bar ? (h.dataset.bar ?? h.textContent ?? '').trim() : ''), { rootMargin: `-${Math.round(bar)}px 0px 0px 0px` });
+      io = new IntersectionObserver(
+        ([e]) => {
+          // A page that swaps its loading heading for the real one leaves this one off the page: follow the new one,
+          // or the bar would repeat a title that is in plain view under it.
+          if (!h.isConnected) {
+            io?.disconnect();
+            setBarTitle('');
+            return void (timer = setTimeout(find, 0));
+          }
+          setBarTitle(!e.isIntersecting && e.boundingClientRect.top < bar ? (h.dataset.bar ?? h.textContent ?? '').trim() : '');
+        },
+        { rootMargin: `-${Math.round(bar)}px 0px 0px 0px` },
+      );
       io.observe(h);
     };
     let timer = setTimeout(find, 0);
@@ -334,7 +350,7 @@ export function Shell() {
     };
   }, [location.pathname]);
   const overItems = nav.filter((n) => over.includes(n.to));
-  const inOver = overItems.some((m) => location.pathname === m.to || location.pathname.startsWith(`${m.to}/`));
+  const inOver = overItems.some((m) => here === m.to || here.startsWith(`${m.to}/`));
   // More carries a dot when a page inside it has a count, so nothing waits unseen.
   const dot = (items: { to: string }[]) => (items.some((m) => badges[m.to] > 0) ? <span className="nav-dot" role="img" aria-label={t('something new inside')} /> : null);
   useEffect(() => {
@@ -369,7 +385,7 @@ export function Shell() {
               end={n.end}
               data-nav={n.to}
               style={phoneTabs.includes(n.to) ? ({ '--tab-order': phoneTabs.indexOf(n.to) } as React.CSSProperties) : undefined}
-              className={({ isActive }) => `nav-link ${phoneTabs.includes(n.to) ? '' : 'nav-desktop'} ${over.includes(n.to) ? 'nav-wrapped' : ''} ${isActive || (n.to === '/' && onBoard) ? 'active' : ''}`}
+              className={({ isActive }) => `nav-link ${phoneTabs.includes(n.to) ? '' : 'nav-desktop'} ${over.includes(n.to) ? 'nav-wrapped' : ''} ${isActive || (n.to === '/' && onBoard) || (n.to === '/stacks' && here === '/stacks') ? 'active' : ''}`}
             >
               {ICONS[n.to] && (
                 <svg className="nav-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">

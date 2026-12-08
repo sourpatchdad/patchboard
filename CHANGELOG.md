@@ -52,6 +52,38 @@
   hundred pixels wide and went soft on a phone's screen; they are
   redrawn at four times the size with firm lines. `npm run car-art`
   does this for any view cut small from a sheet.
+- **A sweep for small things.** Every page was gone over on a phone and
+  on a wide screen:
+  - The chosen tab in a long row (Library's Subtitles, Indexers and Add,
+    Settings' Backup) scrolls into view, and the row fades at the edge
+    where more waits. Before, the highlight could sit off screen.
+  - A chosen tab is filled and thinly edged, like every other chosen
+    button; its heavy ring looked like keyboard focus.
+  - An app's page lights Stacks in the bar, where it lit nothing.
+  - The browser tab names Media, Downloads, Library, Requests and Ad
+    blocking, and a board by its name; they all read just "Patchboard".
+  - Phone: a block list's domains and a switched-off indexer's name sat
+    in a 48px column and broke a letter or a word to a line.
+  - Phone: Weather and a container's logs repeated their title in the
+    bar while it was in plain view under it.
+  - Phone: filter boxes on Downloads and Library are the page's width,
+    as on Apps and Logs. Apps tiles have no pencil each (Edit, or a
+    hold, edits); names no longer wrap around one.
+  - Ad blocking: what to show and which of it are two groups with a gap,
+    not four buttons in a row with two of them lit.
+  - Everything that opens in place (a runbook, release notes, "What's in
+    it", "Seasons and episodes", header sizes) has the same chevron.
+  - Buttons that move something one place carry a drawn arrow, centered,
+    in place of a text character that sat where the font put it.
+  - An app's page shows its light for trouble only, as Logs does.
+  - Apps on a wide screen: Add and Edit are the height of the sort
+    buttons beside them.
+- **Hide the name, finished.** With the name hidden a phone's bar is 44px,
+  not 56px, and everything under it moves up; on a wide screen the first
+  page's word lines up with the page's edge.
+- **Settings, Look: less explaining.** Theme and Accent lost their notes
+  and the theme count; a theme's description is its tooltip. A phone
+  shows every theme at once, four across, with nothing to swipe.
 - **E-ink on a device set to dark.** Checkboxes, menus and the car's
   drawing followed the device's dark preference onto white paper: empty
   boxes drew filled and the car drew white on white. Paper is light

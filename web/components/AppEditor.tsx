@@ -16,7 +16,7 @@ import { AddAppPicker } from './AddAppPicker.tsx';
 import { orderOf } from '../../shared/order.ts';
 import type { Bookmark, Catalog, DiscoveredService, Service } from '../../shared/types.ts';
 import { moved, useDragSort } from '../lib/dragsort.ts';
-import { Icon } from './ui.tsx';
+import { Icon, Arrow } from './ui.tsx';
 
 export interface EditGroup {
   key: string;
@@ -293,10 +293,10 @@ export function EditApps({
             </span>
             <span className="arrange-btns">
               <button type="button" className="cell-btn" disabled={gi === 0} onClick={() => setGroups(moved(groups, gi, gi - 1))} aria-label={`Move ${g.name} up`}>
-                ↑
+                <Arrow to="up" />
               </button>
               <button type="button" className="cell-btn" disabled={gi === groups.length - 1} onClick={() => setGroups(moved(groups, gi, gi + 1))} aria-label={`Move ${g.name} down`}>
-                ↓
+                <Arrow to="down" />
               </button>
               <button type="button" className="cell-btn" onClick={() => setPicking(g.name)} aria-label={`Add an app to ${g.name}`} title="Add an app here">
                 +

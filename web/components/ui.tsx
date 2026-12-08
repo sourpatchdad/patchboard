@@ -232,3 +232,13 @@ export function Brief({ text, className = 'settings-note' }: { text: string; cla
     </p>
   );
 }
+
+/** The arrow on a button that moves something one place: drawn, so it is the same weight and sits in the middle on every device's font. */
+export function Arrow({ to }: { to: 'up' | 'down' | 'left' | 'right' }) {
+  const turn = { up: 0, right: 90, down: 180, left: 270 }[to];
+  return (
+    <svg className="arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ transform: `rotate(${turn}deg)` }}>
+      <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+    </svg>
+  );
+}

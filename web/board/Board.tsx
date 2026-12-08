@@ -57,7 +57,7 @@ import { AppTiles } from '../components/AppTiles.tsx';
 import { PatchRow } from '../components/PatchRow.tsx';
 import { Spark, Split } from '../components/Spark.tsx';
 import { HealthStrip } from '../components/Squares.tsx';
-import { Empty, Icon, Meter, Section } from '../components/ui.tsx';
+import { Empty, Icon, Meter, Section, Arrow } from '../components/ui.tsx';
 import { VersionLine } from '../components/WhatsNew.tsx';
 import { useHistory, useJson } from '../lib/api.ts';
 import { holdBoardLook, useAppearance } from '../lib/appearance.ts';
@@ -1136,10 +1136,10 @@ function Cell(props: {
               ))}
             </span>
             <button type="button" className="cell-btn" disabled={index === 0} onClick={() => props.onMove(index, index - 1)} aria-label="Move earlier">
-              {props.cols === 1 ? '↑' : '←'}
+              <Arrow to={props.cols === 1 ? 'up' : 'left'} />
             </button>
             <button type="button" className="cell-btn" disabled={index === count - 1} onClick={() => props.onMove(index, index + 1)} aria-label="Move later">
-              {props.cols === 1 ? '↓' : '→'}
+              <Arrow to={props.cols === 1 ? 'down' : 'right'} />
             </button>
             {props.onConfigure && (
               <button type="button" className="cell-btn cell-settings" onClick={props.onConfigure} aria-label={`Edit ${info.name}`} title="Edit: name, width, items, look">
