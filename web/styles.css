@@ -12918,6 +12918,18 @@ html[data-eink] .car-callout.is-soft .car-num {
   .cell-sizes button, .cell-btn { min-width: 44px; min-height: 44px; font-size: 14px; }
   .cell-remove { margin-left: 8px; }
 }
+/* On paper the arrange bar is an outlined strip over its card. */
+html[data-eink] .cell-tools { border: 1px solid #000; }
+
+/* A phone's arrange bar stays one row: a long name shortens before Remove
+   drops onto the card below it. */
+@media (max-width: 760px) {
+  .cell-tools { flex-wrap: nowrap; }
+}
+
+@media (max-width: 400px) {
+  .cell-tools { gap: 4px; padding-inline: 6px; }
+}
 .is-sorting .cell-tools { opacity: 0; pointer-events: none; }
 
 .is-editing .board-foot { visibility: hidden; }
@@ -19548,22 +19560,109 @@ html[data-eink] .home-header .today {
   }
 }
 
+/* A phone has one control for a choice, on every page: a track, the chosen
+   one raised out of it, as Server's part picker is. Connections' parts stay
+   underlined text, a level below the tabs. */
+@media (max-width: 760px) {
+  .seg:not(.server-segs, .settings-parts) {
+    gap: 2px;
+    padding: 3px;
+    border-radius: calc(var(--radius) + 3px);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line-soft);
+  }
+
+  .seg:not(.server-segs, .settings-parts) button {
+    min-height: 36px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-2);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .seg:not(.server-segs, .settings-parts) button:is([aria-pressed='true'], [aria-selected='true']) {
+    border-color: transparent;
+    background: var(--raised);
+    color: var(--head);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.3),
+      inset 0 1px 0 var(--card-hi);
+  }
+
+  /* Sort choices share one row, each as wide as its word needs. */
+  .sort-seg,
+  .sort-seg:has(> :nth-child(3):last-child) {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .sort-seg button,
+  .page-toolbar > .sort-seg > button {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* A page's views fill the row while they fit, and slide once they don't. */
+  .page-toolbar > .lib-views {
+    display: flex;
+    flex: 1 1 100%;
+  }
+
+  .page-toolbar > .lib-views > button {
+    flex: 1 0 auto;
+  }
+
+  /* In a sheet a choice is as wide as the sheet, its options sharing it. */
+  :is(.ws-row, .gallery-tools) .seg button {
+    flex: 1 1 auto;
+  }
+
+  /* On paper the track is an outline and the chosen one is inked. */
+  html[data-eink] .seg:not(.server-segs, .settings-parts) {
+    padding: 2px;
+    border: 1px solid #000;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  html[data-eink] .seg:not(.server-segs, .settings-parts) button {
+    border-radius: 0;
+    color: #000;
+  }
+
+  html[data-eink] .seg:not(.server-segs, .settings-parts) button:is([aria-pressed='true'], [aria-selected='true']) {
+    color: #fff;
+  }
+}
+
 /* Server's part picker on paper: an outlined track, the chosen part inked. */
 html[data-eink] .server-segs {
+  padding: 2px;
+  border: 1px solid #000;
   border-radius: 0;
   background: #fff;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow:
-    0 0 0 1px #000,
-    0 -9px 0 3px #fff;
 }
 
 html[data-eink] .seg.server-segs button[role='tab'][aria-selected='true'] {
   border-radius: 0;
   background: #000;
   color: #fff;
-  box-shadow: none;
+}
+
+/* Connections' parts on paper: the chosen one keeps its underline, in ink. */
+html[data-eink] .seg.settings-parts button {
+  border-bottom: 2px solid transparent;
+}
+
+html[data-eink] .seg.settings-parts button[aria-selected='true'] {
+  border-color: transparent;
+  border-bottom-color: #000;
+  background: none;
+  color: #000;
 }
 
 /* The agenda on paper: each day hangs from a rule, as the calendar's days do. */

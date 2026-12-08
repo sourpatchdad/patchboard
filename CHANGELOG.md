@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Phone: one control for a choice.** On a phone, every set of choices
+  (sorts, filters, a page's views, Settings tabs, the options in a card's
+  sheet) is the control Server's part picker already was: one track with
+  the chosen one raised out of it. Stacks' four sorts fit one row instead
+  of two, and a page's views fill the row while they fit. On e-ink the
+  track is an outline with the chosen one inked, on Server too, where the
+  outline never drew, and Connections' chosen part keeps its underline
+  instead of turning into a black block. Tablets and desktops keep their
+  buttons. While arranging Home on a narrow phone, a card's bar stays one
+  row instead of dropping Remove onto the card.
 - **Wall boards fit smaller screens.** On a board too tall for its screen,
   Weather folds its days onto one line once the lists have given all
   they can, so Weather over Cameras fits a 720p screen. A wall board's top margin is
