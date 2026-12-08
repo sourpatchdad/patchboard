@@ -227,7 +227,10 @@ function useFillGrid(grid: { current: HTMLUListElement | null }, count: number) 
       }
       const cols = `repeat(${best.cols}, ${Math.floor(best.w)}px)`;
       if (ul.style.gridTemplateColumns !== cols) ul.style.gridTemplateColumns = cols;
-      ul.style.justifyContent = 'center';
+      // Pictures a little narrower than the card spread to its edges, so the row
+      // lines up with the rule above it; with more to spare they sit together.
+      const slack = best.cols > 1 ? (width - best.cols * Math.floor(best.w)) / (best.cols - 1) : Infinity;
+      ul.style.justifyContent = slack <= 48 ? 'space-between' : 'center';
     };
     const ro = new ResizeObserver(fit);
     ro.observe(cell);

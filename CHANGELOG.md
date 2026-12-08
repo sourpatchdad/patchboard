@@ -12,7 +12,16 @@
 - **Tablet Home: one row per app group.** With icons only on a
   tablet-wide screen, each group is a row with its name on the left and
   its icons on the right, instead of two columns that left a blank patch
-  under the shorter group.
+  under the shorter group. A troubled app's name sits in the gap under
+  its icon, so every row is the same height.
+- **Fit no longer gives up on a slow first load.** On a busy first load,
+  a board that fits its screen could come up with every list at full
+  length and the page scrolling, or with one list cut to a row or two
+  for no reason. Fit now waits for the cards to settle into place before
+  each measure.
+- **Wall cameras line up with their card.** When the pictures on a tight
+  wall board come out a little narrower than the card, they spread to its
+  edges instead of sitting inset.
 - **E-ink wall boards run to the bottom.** With no card edge to keep clear
   of, what's in the last card runs down to where its edge would be,
   instead of stopping short.

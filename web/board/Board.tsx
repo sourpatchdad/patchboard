@@ -448,10 +448,21 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       // lists get their full length back once you're viewing again.
       if (over.length && !arranging) setGaveUp(true);
     };
+    let frame = 0;
     const queue = () => {
       window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
       // Mid-sequence (a cut just made), measure again sooner so Fit settles fast.
-      timer = window.setTimeout(check, lastCut.current ? 30 : 90);
+      timer = window.setTimeout(() => {
+        // Then wait for a frame to be drawn. Each card's place on the grid follows its
+        // height a frame behind (a ResizeObserver, which only runs when the browser draws),
+        // and on a busy first load frames come late: measuring on the timer alone found a
+        // card that had shrunk with the cards under it not yet moved up, cut the wrong
+        // lists, and sometimes gave up on a board that fits.
+        frame = requestAnimationFrame(() => {
+          timer = window.setTimeout(check, 0);
+        });
+      }, lastCut.current ? 30 : 90);
     };
     const ro = new ResizeObserver(queue);
     ro.observe(el);
@@ -459,6 +470,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     return () => {
       ro.disconnect();
       window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
     };
   }, [on, el, widgets, trim, posters, gaveUp, arranging, wall]);
   if (!on) return { trim: {}, posters: {}, over: 0 };

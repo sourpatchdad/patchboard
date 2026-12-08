@@ -14134,6 +14134,25 @@ a.req-title:hover {
       grid-template-columns: max-content minmax(0, 1fr);
       gap: 10px 28px;
       padding-inline: 20px;
+      row-gap: 26px;
+    }
+
+    .patchrow.icons-only > .bay:last-child:has(.jack:is([data-state='warn'], [data-state='down'])) {
+      padding-bottom: 12px;
+    }
+
+    /* A troubled app's name hangs in the gap under its icon, so every row
+       is the same height whether or not something in it needs you. */
+    .patchrow.icons-only:has(> .bay ~ .bay) .bay-jacks {
+      row-gap: 26px;
+    }
+
+    .patchrow.icons-only:has(> .bay ~ .bay) .jack:is([data-state='warn'], [data-state='down']) .jack-label {
+      position: absolute;
+      top: 47px;
+      left: 50%;
+      translate: -50% 0;
+      white-space: nowrap;
     }
 
     .patchrow.icons-only:has(> .bay ~ .bay) > .bay {
