@@ -205,11 +205,17 @@ export function Settings() {
       <AppIconSection />
 
       <Section title="Type">
-        <div className="choice-row">
-          {seg('font', [
-            ['theme', msg("Theme's own")],
-            ...(Object.entries(FONTS) as [FontSet, (typeof FONTS)[FontSet]][]).map(([k, f]) => [k, f.label] as [Appearance['font'], string]),
-          ])}
+        {/* Each tile is set in the face it picks, the way a theme's card wears its colors. */}
+        <div className="font-tiles" role="group" aria-label={tr(groupLabels.font ?? '')}>
+          {(['theme', ...Object.keys(FONTS)] as Appearance['font'][]).map((k) => {
+            const f = FONTS[k === 'theme' ? (THEMES.find((x) => x.id === a.theme)?.fonts ?? 'geist') : k];
+            return (
+              <button key={k} type="button" className="font-tile" aria-pressed={a.font === k} onClick={() => setAppearance({ font: k })}>
+                <b style={{ fontFamily: f.display, fontWeight: f.weight }} aria-hidden>Aa</b>
+                <span>{k === 'theme' ? tr("Theme's own") : tr(FONTS[k].label)}</span>
+              </button>
+            );
+          })}
         </div>
       </Section>
 

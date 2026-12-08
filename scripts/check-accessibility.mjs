@@ -65,15 +65,16 @@ try {
   for (const colorScheme of ['dark', 'light']) {
     await page.emulateMedia({ forcedColors: 'active', colorScheme });
     await page.goto(base + '/');
-    await page.locator('.header-board-vitals .meter').first().waitFor();
+    // The card's own bars; the plain ones a phone draws are hidden at this width.
+    await page.locator('.header-board-vitals .vw > .meter').first().waitFor();
     // Playback bars arrive with the first live snapshot, after the header.
     await page.locator('.playback .meter > span').first().waitFor();
     assert(await page.evaluate(() => matchMedia('(forced-colors: active)').matches));
     const graphics = await page.evaluate(() => {
       const style = (selector) => getComputedStyle(document.querySelector(selector));
       return {
-        fill: style('.header-board-vitals .meter > span').backgroundColor,
-        track: style('.header-board-vitals .meter').backgroundColor,
+        fill: style('.header-board-vitals .vw > .meter > span').backgroundColor,
+        track: style('.header-board-vitals .vw > .meter').backgroundColor,
         parts: [...document.querySelectorAll('.header-board-vitals .split > span')].map((el) => getComputedStyle(el).backgroundColor),
         playback: [...document.querySelectorAll('.playback .meter > span')].map((el) => ({ fill: getComputedStyle(el).backgroundColor, track: getComputedStyle(el.parentElement).backgroundColor })),
         cards: ['.masthead-status', '.header-board-vitals > .section', '.header-context'].map((selector) => ({ width: style(selector).outlineWidth, type: style(selector).outlineStyle })),

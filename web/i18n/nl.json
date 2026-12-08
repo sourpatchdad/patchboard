@@ -565,7 +565,6 @@
  "Failed. Open it": "Mislukt. Open hem",
  "Files, users and app updates waiting, on the Nextcloud tile and the Nextcloud widget. App updates show in Needs attention as a quiet note.": "Wachtende bestanden, gebruikers en app-updates op de Nextcloud-tegel en in de Nextcloud-widget. App-updates verschijnen als niet-dringende melding in Vraagt aandacht.",
  "Firing alerts join Needs attention: severity critical, page or error as alarms, the rest as warnings. Pending and silenced alerts stay out. The Monitoring alerts widget lists them.": "Actieve meldingen komen in Vraagt aandacht: ernst critical, page of error als alarm, de rest als waarschuwing. Wachtende en gedempte meldingen blijven buiten. De Monitoringmeldingen-widget toont ze.",
- "For Add to Home Screen or Install on this device. A phone keeps the icon it had when you added it: to change it, remove the app and add it again.": "Voor 'Zet op beginscherm' of 'Installeren op dit apparaat'. Je telefoon bewaart het pictogram van het moment van toevoegen. Wil je het wijzigen, verwijder de app dan en voeg die opnieuw toe.",
  "For every pool, volume or array.": "Voor elke pool, elk volume of elke array.",
  "For example {address}": "Bijvoorbeeld {address}",
  "For scripts and AI tools: a key reads what needs you, the containers, the server and any widget's number, and changes nothing.": "Voor scripts en AI-tools: een sleutel leest wat aandacht vraagt, de containers, de server en het getal van elke widget, en verandert niets.",
@@ -902,7 +901,6 @@
  "Every host that is switched on joins the Uptime widget, with the certificates they use. A host nginx could not load, or a certificate within a week of running out, shows in Needs attention.": "Elke ingeschakelde host komt in de Beschikbaarheid-widget, met de certificaten die hij gebruikt. Een host die nginx niet kon laden, of een certificaat dat binnen een week verloopt, verschijnt in Vraagt aandacht.",
  "Each outpost joins the Uptime widget, with one line for the workers. An outpost that has gone quiet, which is the sign-in in front of your apps going down, or no worker running, shows in Needs attention.": "Elke outpost komt in de Beschikbaarheid-widget, met één regel voor de workers. Een outpost die stil is gevallen, dus het inloggen vóór je apps dat uitvalt, of geen draaiende worker, verschijnt in Vraagt aandacht.",
  "Each datastore joins the Uptime widget, with one line for its jobs. A datastore that is nearly full or unreadable, or a backup, sync, verify or prune whose last run failed, shows in Needs attention.": "Elke datastore komt in de Beschikbaarheid-widget, met één regel voor zijn taken. Een datastore die bijna vol of onleesbaar is, of een back-up, sync, verificatie of prune waarvan de laatste run is mislukt, verschijnt in Vraagt aandacht.",
- "Your icon shows on every device.": "Je pictogram verschijnt op elk apparaat.",
  "Your own domains, comma-separated, e.g. example.com. Links on private and Tailscale addresses are always checked.": "Je eigen domeinen, gescheiden door komma's, bijv. example.com. Links op privé- en Tailscale-adressen worden altijd gecontroleerd.",
  "Your reverse proxy signs people in and passes their name along.": "Je reverse proxy meldt mensen aan en geeft hun naam door.",
  "Your tailnet in the Network widget: which machines are online, and keys about to expire. A key that expires within a week warns in Needs attention; an expired one is an alarm, since that machine has dropped off.": "Je tailnet in de Netwerk-widget: welke machines online zijn en sleutels die bijna verlopen. Een sleutel die binnen een week verloopt, waarschuwt in Vraagt aandacht; een verlopen sleutel is een alarm, want die machine is weggevallen.",
@@ -1495,5 +1493,7 @@
  "Phone tabs": "Telefoontabs",
  "{n} of {max}": "{n} van {max}",
  "Back to the usual tabs": "Terug naar de gebruikelijke tabs",
- "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "De balk onderaan op een telefoon: twee tot vijf pagina’s, dan Meer. Geldt voor deze browser."
+ "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "De balk onderaan op een telefoon: twee tot vijf pagina’s, dan Meer. Geldt voor deze browser.",
+ "Memory": "Geheugen",
+ "Add it to the home screen again to see the change.": "Voeg de app opnieuw toe aan het beginscherm om de wijziging te zien."
 }

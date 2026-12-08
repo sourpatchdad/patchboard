@@ -565,7 +565,6 @@
  "Failed. Open it": "Non riuscito. Aprilo",
  "Files, users and app updates waiting, on the Nextcloud tile and the Nextcloud widget. App updates show in Needs attention as a quiet note.": "File, utenti e aggiornamenti delle app in attesa sono visibili nel riquadro e nel widget Nextcloud. Gli aggiornamenti delle app compaiono in Richiede attenzione come note non urgenti.",
  "Firing alerts join Needs attention: severity critical, page or error as alarms, the rest as warnings. Pending and silenced alerts stay out. The Monitoring alerts widget lists them.": "Gli avvisi attivi compaiono in Richiede attenzione: quelli di gravità critical, page o error come allarmi, gli altri come avvisi. Quelli in attesa o silenziati sono esclusi. Il widget Avvisi di monitoraggio li elenca.",
- "For Add to Home Screen or Install on this device. A phone keeps the icon it had when you added it: to change it, remove the app and add it again.": "Per Aggiungi a schermata Home o Installa su questo dispositivo. Un telefono mantiene l'icona che aveva quando l'hai aggiunta: per cambiarla, rimuovi l'app e aggiungila di nuovo.",
  "For every pool, volume or array.": "Per ogni pool, volume o array.",
  "For example {address}": "Per esempio {address}",
  "For scripts and AI tools: a key reads what needs you, the containers, the server and any widget's number, and changes nothing.": "Per script e strumenti IA: una chiave permette di leggere gli elementi che richiedono attenzione, i container, il server e il valore di qualsiasi widget, senza modificare nulla.",
@@ -902,7 +901,6 @@
  "Every host that is switched on joins the Uptime widget, with the certificates they use. A host nginx could not load, or a certificate within a week of running out, shows in Needs attention.": "Ogni host attivo entra nel widget Disponibilità, con i certificati che usa. Un host che nginx non è riuscito a caricare, o un certificato che scade entro una settimana, compare in Richiede attenzione.",
  "Each outpost joins the Uptime widget, with one line for the workers. An outpost that has gone quiet, which is the sign-in in front of your apps going down, or no worker running, shows in Needs attention.": "Ogni outpost entra nel widget Disponibilità, con una riga per i worker. Un outpost che non risponde più, cioè l’accesso davanti alle tue app che cade, o nessun worker in esecuzione, compare in Richiede attenzione.",
  "Each datastore joins the Uptime widget, with one line for its jobs. A datastore that is nearly full or unreadable, or a backup, sync, verify or prune whose last run failed, shows in Needs attention.": "Ogni datastore entra nel widget Disponibilità, con una riga per i suoi processi. Un datastore quasi pieno o illeggibile, oppure un backup, una sincronizzazione, una verifica o una pulizia la cui ultima esecuzione è fallita, compare in Richiede attenzione.",
- "Your icon shows on every device.": "La tua icona compare su ogni dispositivo.",
  "Your own domains, comma-separated, e.g. example.com. Links on private and Tailscale addresses are always checked.": "I tuoi domini, separati da virgole, ad es. example.com. I link su indirizzi privati e Tailscale vengono sempre controllati.",
  "Your reverse proxy signs people in and passes their name along.": "Il tuo reverse proxy fa accedere le persone e trasmette il loro nome.",
  "Your tailnet in the Network widget: which machines are online, and keys about to expire. A key that expires within a week warns in Needs attention; an expired one is an alarm, since that machine has dropped off.": "La tua tailnet nel widget Rete: macchine online e chiavi in scadenza. Una chiave che scade entro una settimana genera un avviso in Richiede attenzione; una chiave scaduta genera un allarme perché la macchina non è più connessa.",
@@ -1495,5 +1493,7 @@
  "Phone tabs": "Schede del telefono",
  "{n} of {max}": "{n} di {max}",
  "Back to the usual tabs": "Torna alle schede abituali",
- "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "La barra in basso sul telefono: da due a cinque pagine, poi Altro. Vale per questo browser."
+ "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "La barra in basso sul telefono: da due a cinque pagine, poi Altro. Vale per questo browser.",
+ "Memory": "Memoria",
+ "Add it to the home screen again to see the change.": "Aggiungila di nuovo alla schermata Home per vedere la modifica."
 }

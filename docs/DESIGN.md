@@ -84,7 +84,7 @@ one click.
   scrolls under it. A page with several kinds of content (Server) splits
   them into segments under the bar, and the choice lives in the URL.
   Anything you browse rather than read top to bottom (Reading's topics,
-  themes, app icons, Also connected, Links) becomes a shelf you swipe, with
+  themes, Also connected, Links) becomes a shelf you swipe, with
   the edge of the next item showing. Lists on Home stop at five rows, each
   with its own link to the rest, and long pages (Blocking, Downloads) show
   30 at a time. A number's unit is smaller and quieter than the figure, so

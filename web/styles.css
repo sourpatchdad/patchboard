@@ -6352,8 +6352,8 @@ body.is-sorting * {
   }
 }
 
-/* A row that scrolls sideways (the next 24 hours, Reading's categories) fades out at its edge while more waits past it; see edge-fade.ts. */
-:is(.bay-jacks, .hours, .feeds-cats, .seg)[data-more] {
+/* A row that scrolls sideways (the patch bay, Reading's categories) fades out at its edge while more waits past it; see edge-fade.ts. */
+:is(.bay-jacks, .feeds-cats, .seg)[data-more] {
   mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
 }
 
@@ -6367,7 +6367,7 @@ body.is-sorting * {
 }
 
 /* Paper has no half tones to fade through: the row is cut at the edge, and the cut-off word says more waits. */
-html[data-eink] :is(.bay-jacks, .hours, .feeds-cats, .seg):is([data-more], [data-before]) {
+html[data-eink] :is(.bay-jacks, .feeds-cats, .seg):is([data-more], [data-before]) {
   mask-image: none;
 }
 
@@ -6974,10 +6974,9 @@ a.vw:hover {
 
 .weather-facts {
   display: grid;
-  /* Six facts: one row where six fit, else three over three (two wide on a
-     phone), never five with the sixth alone on a line of its own. */
-  grid-template-columns: repeat(auto-fit, minmax(clamp(130px, (900px - 100%) * 999, 30%), 1fr));
-  gap: 14px 24px;
+  grid-template-columns: repeat(4, auto);
+  justify-content: start;
+  gap: 14px 40px;
   margin: 0;
 }
 
@@ -6993,92 +6992,118 @@ a.vw:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* Day length: its own line under the sunset, never wrapped beside it. */
 .weather-facts small {
-  display: block;
-  margin-top: 2px;
   font: 400 12.5px var(--f-body);
   color: var(--ink-3);
 }
 
-.hours {
-  display: grid;
-  grid-template-columns: repeat(24, minmax(44px, 1fr));
-  gap: 2px;
-  overflow-x: auto;
-  padding: 14px 0 6px;
-  scrollbar-width: thin;
+.week-short {
+  display: none;
 }
 
-/* A phone shows six hours and half of the seventh, so the row always ends mid-hour and reads as one that goes on. */
-@media (max-width: 480px) {
-  .hours {
-    grid-template-columns: repeat(24, calc((100% + 2px) / 6.5 - 2px));
-  }
+/* The next 24 hours: one line across the page, a ring and a figure every
+   few hours, the hours named under it. Nothing scrolls. */
+.curve {
+  padding: 30px 16px 0;
 }
 
-.hour {
-  display: grid;
-  grid-template-rows: 50px 44px 18px 18px;
-  justify-items: center;
-  align-items: end;
+.curve-plot {
+  position: relative;
+  height: 64px;
 }
 
-.hour-temp {
-  font: 400 13px/1 var(--f-body);
+.curve-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.curve-plot path {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.curve-mark {
+  position: absolute;
+  display: none;
+  width: 0;
+  height: 0;
+  font: 500 12.5px/1 var(--f-body);
   color: var(--head);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-indent: -1.1em;
+  transform: translateY(-21px);
 }
 
-.hour-rain {
-  position: relative;
-  width: 10px;
-  height: 44px;
-  border-radius: 3px;
-  /* A ghost of a track gives a wet hour its scale. */
-  background: color-mix(in srgb, var(--line-soft) 45%, transparent);
-  overflow: hidden;
-}
-
-/* A dry hour draws nothing, so the bars on the row are the rain. */
-.hour-rain[data-dry] {
-  background: none;
-}
-
-.hour-rain[data-dry] i {
-  display: none;
-}
-
-/* A dry day has no rain row at all. */
-.hours[data-dry] .hour {
-  grid-template-rows: 50px 22px;
-}
-
-.hours[data-dry] :is(.hour-rain, .hour-pct) {
-  display: none;
-}
-
-.hour-rain i {
+.curve-mark::before {
+  content: '';
   position: absolute;
-  inset: auto 0 0;
-  background: var(--accent);
-  opacity: 0.75;
+  left: -3.5px;
+  top: 17.5px;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--head);
+  border-radius: 50%;
+  background: var(--bg);
 }
 
-.hour-pct {
+.curve-rain {
+  position: relative;
+  height: 26px;
+  margin-top: 20px;
+}
+
+.curve-rain i {
+  position: absolute;
+  bottom: 0;
+  width: 5px;
+  margin-left: -2.5px;
+  border-radius: 2px 2px 0 0;
+  background: var(--ink-3);
+}
+
+.curve-rain b {
+  position: absolute;
+  transform: translate(-50%, -3px);
   font: 400 11px/1 var(--f-body);
-  color: var(--accent);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
-.hour time {
+.curve-times {
+  position: relative;
+  height: 16px;
+  margin-top: 12px;
+}
+
+.curve-times time {
+  position: absolute;
+  display: none;
+  transform: translateX(-50%);
   font: 400 11.5px/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.hour time.is-midnight {
-  color: var(--head);
+.curve :is(.curve-mark, time).by-2 {
+  display: block;
+}
+
+@media (max-width: 760px) {
+  .curve :is(.curve-mark, time).by-2 {
+    display: none;
+  }
+
+  .curve :is(.curve-mark, time).by-3 {
+    display: block;
+  }
 }
 
 .week {
@@ -7107,7 +7132,7 @@ a.vw:hover {
 
 .week-rain {
   font: 400 12.5px var(--f-body);
-  color: var(--accent);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -7136,7 +7161,9 @@ a.vw:hover {
   top: 0;
   bottom: 0;
   border-radius: 3px;
-  background: linear-gradient(to right, color-mix(in srgb, var(--accent) 55%, var(--bg)), var(--warn));
+  /* Plain ink: on this page color is kept for trouble, and a warm end read
+     as a warning on every mild day. */
+  background: var(--ink-2);
 }
 
 .week-range b {
@@ -7160,18 +7187,78 @@ a.vw:hover {
     grid-template-columns: 1fr;
   }
 
+  /* A day is its name, its sky as a drawing, then the range. */
   .week li {
-    grid-template-columns: 6em minmax(0, 1fr) 2.6em minmax(60px, 1fr) 2.6em;
+    grid-template-columns: minmax(4.2em, 7.5em) 20px 2.6em 2.6em minmax(60px, 1fr) 2.6em;
     gap: 10px;
   }
 
-  .week-cond,
+  .week-cond > span,
   .week-extra {
     display: none;
   }
 
-  .week-day {
-    grid-column: 1;
+  .week-cond {
+    display: grid;
+  }
+
+  .week-rain {
+    text-align: right;
+  }
+
+  /* With the words gone the drawing says the sky, on every screen. */
+  html:not([data-eink]) .week-cond .sky-icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+    stroke: var(--ink-2);
+    stroke-width: 1.5;
+  }
+}
+
+/* A phone: the three facts share one row between two rules, the sun is a
+   line of its own under them, and a day is three letters. */
+@media (max-width: 760px) {
+  .weather-now {
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+
+  .weather-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-content: stretch;
+    gap: 0 12px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .weather-facts > div {
+    padding: 10px 0;
+  }
+
+  .weather-facts dd {
+    font-size: 16px;
+  }
+
+  .weather-facts .fact-sun {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border-block: 1px solid var(--line-soft);
+  }
+
+  .weather-facts .fact-sun dd {
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .week-long {
+    display: none;
+  }
+
+  .week-short {
+    display: inline;
   }
 }
 
@@ -8334,52 +8421,40 @@ a.date:hover {
 }
 
 /* Settings, App icon: the choices with the icon itself as the picture. */
+/* App icon: one row of the icons themselves, the chosen one ringed and
+   named under the row. Uploading is the last square. */
 .icon-choices {
+  position: relative; /* holds the upload's hidden file input */
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 10px;
+  /* Six squares share the row on the narrowest phone, and stop growing at 56px. */
+  grid-template-columns: repeat(6, minmax(0, 56px));
+  gap: 6px;
   padding-top: 14px;
 }
 
 .icon-choice {
   display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 8px;
-  padding: 14px 10px 10px;
-  text-align: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-  color: var(--ink);
-  font-size: 13px;
+  place-items: center;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  padding: 5px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: none;
+  color: var(--ink-2);
   cursor: pointer;
 }
 
 .icon-choice img {
-  border-radius: 14px;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
 }
 
 .icon-upload {
   border-style: dashed;
-  color: var(--ink-2);
-}
-
-/* A phone: three to a row, every choice whole and on screen. */
-@media (max-width: 760px) {
-  .icon-choices {
-    position: relative; /* holds the upload's hidden file input */
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .icon-choice {
-    padding-inline: 6px;
-  }
-
-  .icon-choice img {
-    max-width: 100%;
-    height: auto;
-  }
+  border-color: var(--line);
 }
 
 .icon-upload:hover {
@@ -8398,19 +8473,82 @@ a.date:hover {
 }
 
 .icon-upload-mark {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 14px;
-  background: var(--surface);
-  font: 400 28px/1 var(--f-body);
-  font-variant-numeric: tabular-nums;
+  font: 400 22px/1 var(--f-body);
 }
 
 .icon-choice[aria-pressed='true'] {
   box-shadow: 0 0 0 2px var(--accent);
   border-color: transparent;
+}
+
+.icon-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.icon-chosen span {
+  color: var(--ink-3);
+}
+
+/* Type: a tile for each face, set in that face. */
+.font-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 104px));
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.font-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  min-height: 76px;
+  padding: 11px 4px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  color: var(--ink-2);
+  font: 400 11.5px/1.2 var(--f-body);
+  text-align: center;
+  cursor: pointer;
+}
+
+.font-tile b {
+  font-size: 22px;
+  line-height: 1.1;
+  color: var(--head);
+}
+
+.font-tile[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+  border-color: transparent;
+  color: var(--head);
+}
+
+@media (max-width: 760px) {
+  .font-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .font-tile {
+    padding-inline: 2px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The narrowest phones: a long word in a name still fits its tile. */
+@media (max-width: 380px) {
+  .font-tile {
+    font-size: 10.5px;
+    letter-spacing: -0.02em;
+  }
 }
 
 .app-icon-own {
@@ -14229,6 +14367,51 @@ a.req-come:hover .req-title {
   }
 }
 
+/* A phone's Server card: four readings, each centered over the same thin
+   bar. The bars are plain ink, so the only color on the card is trouble. */
+.vw-flat,
+.vw-short {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .header-board-vitals .vw {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .header-board-vitals .vw :is(.spark-wrap, .spark, .split, .vw-long:has(+ .vw-short)) {
+    display: none;
+  }
+
+  .header-board-vitals .vw-short {
+    display: inline;
+  }
+
+  .header-board-vitals .vw-flat {
+    display: block;
+    justify-self: stretch;
+  }
+
+  .header-board-vitals .vw .meter {
+    justify-self: stretch;
+    margin-top: 5px;
+  }
+}
+
+/* Not under a forced palette, which draws every bar in the system's own ink. */
+@media (max-width: 760px) and (forced-colors: none) {
+  html:not([data-eink]) .header-board-vitals .vw .meter {
+    height: 3px;
+    background: var(--line);
+    box-shadow: none;
+  }
+
+  html:not([data-eink]) .header-board-vitals .vw .meter-ok > span {
+    background: var(--ink-2);
+  }
+}
+
 /* Arranging on a phone: an app row stays inside its card's outline. */
 @media (max-width: 760px) {
   .is-editing .bay-jacks {
@@ -16304,9 +16487,16 @@ html[data-eink] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-
 }
 
 /* A picked app icon: a thick black border, since e-ink drops shadows. */
-html[data-eink] .icon-choice[aria-pressed='true'] {
+html[data-eink] :is(.icon-choice, .font-tile)[aria-pressed='true'] {
   border: 3px solid #000;
-  padding: 8px 12px 6px;
+}
+
+html[data-eink] .icon-choice[aria-pressed='true'] {
+  padding: 3px;
+}
+
+html[data-eink] .font-tile[aria-pressed='true'] {
+  padding: 9px 0 6px;
 }
 
 /* Cards are paper on paper here, so their inset would only push content off
@@ -19140,6 +19330,66 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
   .home-header.clock-large .today .clock { font-size: 52px; }
   .home-header .today .date,
   .home-header .today .weather-text { font-size: 14px; }
+
+  /* With both on a phone the clock leads, centered and a size quieter (the
+     phone shows the time already), and the weather is one line under a
+     rule: the temperature, the sky, and today's range at the far end. */
+  .home-header .today:not(.no-clock, .no-weather) {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 132px);
+    grid-template-areas:
+      'clock clock clock'
+      'date date date'
+      'rule rule rule'
+      'temp sky sky'
+      'more more more'
+      'alert alert alert';
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .home-header .today.is-current:not(.no-clock, .no-weather) {
+    grid-template-areas:
+      'clock clock clock'
+      'date date date'
+      'rule rule rule'
+      'temp sky more'
+      'alert alert alert';
+  }
+
+  .home-header .today:not(.no-clock, .no-weather)::before {
+    content: '';
+    grid-area: rule;
+    margin: 8px 0 6px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .home-header .today:not(.no-clock, .no-weather) :is(.clock, .date) {
+    justify-self: center;
+  }
+
+  .home-header .today:not(.no-clock, .no-weather) .clock,
+  .home-header.clock-medium .today:not(.no-clock, .no-weather) .clock {
+    font-size: 32px;
+  }
+
+  .home-header.clock-large .today:not(.no-clock, .no-weather) .clock {
+    font-size: 40px;
+  }
+
+  .home-header .today:not(.no-clock, .no-weather) .temp {
+    justify-self: start;
+    font: 600 16px/1.2 var(--f-body);
+    letter-spacing: 0;
+  }
+
+  .home-header .today:not(.no-clock, .no-weather) .weather-text {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .home-header .today.is-current .today-range {
+    margin-top: 0;
+  }
 }
 
 
@@ -19270,24 +19520,19 @@ html[data-eink] .today-range .week-range b {
   background: #fff;
 }
 
-/* Chance of rain by the hour: an outlined tube, filled with ink. */
-html[data-eink] .hour-rain {
-  border-radius: 0;
-  background: #fff;
-  outline: 1px solid #000;
-  outline-offset: -1px;
+/* The day's curve on paper: an inked line, open rings, rain as solid bars. */
+html[data-eink] .curve-plot path {
+  stroke: #000;
 }
 
-html[data-eink] .hour-rain i {
+html[data-eink] .curve-mark::before {
+  border-color: #000;
+  background: #fff;
+}
+
+html[data-eink] .curve-rain i {
   border-radius: 0;
   background: #000;
-  opacity: 1;
-}
-
-/* A dry hour draws nothing, so the wet hours are the only tubes. */
-html[data-eink] .hour-rain[data-dry] {
-  outline: 0;
-  background: none;
 }
 
 /* The calendar is a planner page: each day hangs from a rule, and today is

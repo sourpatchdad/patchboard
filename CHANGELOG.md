@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Weather: the day as one line.** The next 24 hours are a single
+  temperature curve that fits the page, with a figure every few hours and
+  nothing to scroll; rain stands under it as bars only on a day that has
+  some. "Feels like" sits beside the temperature, wind, humidity and UV
+  share one row, and sunrise and sunset are one line. A day's range, here
+  and in Home's weather card, is plain ink instead of blue fading to
+  orange, which read as a warning on every mild day. On a phone each day
+  of the week shows its sky as a drawing and a three-letter name.
+- **Phone Home: quieter Server and time cards.** The Server card's four
+  readings sit centered over the same thin bar, in plain ink, so the only
+  color on the card is a reading past its limit. In the time and weather
+  card the clock leads, centered and a size smaller, and the weather is
+  one line under it with today's range at the end.
+- **Settings, Look: App icon and Type.** App icon is one row of the icons
+  themselves with the chosen one named under it. The paragraph under it is
+  gone; one line about adding the app to the home screen again shows after
+  you change the icon. Type is five tiles, each set in the face it picks.
 - **Phone: one control for a choice.** On a phone, every set of choices
   (sorts, filters, a page's views, Settings tabs, the options in a card's
   sheet) is the control Server's part picker already was: one track with

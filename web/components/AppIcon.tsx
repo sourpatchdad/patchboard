@@ -92,6 +92,8 @@ export function AppIconSection() {
   const readOnly = !!snap?.readOnly;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // Said once, right after a change: an installed app keeps the icon it was added with.
+  const [changed, setChanged] = useState(false);
   const darkNow = a.scheme === 'dark' || (a.scheme === 'auto' && !matchMedia('(prefers-color-scheme: light)').matches);
   const mono = a.appIcon === 'mono' || a.appIcon === 'mono-dark';
   // With your own icon, a device chooses only between color and black and white.
@@ -128,20 +130,25 @@ export function AppIconSection() {
     <Section title="App icon">
       <div className="icon-choices">
         {choices.map(([v, label, src, on]) => (
-          <button key={v} type="button" className="icon-choice" aria-pressed={on} onClick={() => setAppearance({ appIcon: v })}>
+          <button key={v} type="button" className="icon-choice" aria-pressed={on} title={tr(label)} onClick={() => (setChanged(!on || changed), setAppearance({ appIcon: v }))}>
             <img src={src} alt="" width={64} height={64} />
-            <span>{tr(label)}</span>
+            <span className="sr-only">{tr(label)}</span>
           </button>
         ))}
         {/* Uploading is one of the choices, the same size as the rest. */}
         {!readOnly && (
-          <label className="icon-choice icon-upload" aria-disabled={busy || undefined}>
+          <label className="icon-choice icon-upload" aria-disabled={busy || undefined} title={own ? tr('Upload another') : tr('Upload your own')}>
             <span className="icon-upload-mark" aria-hidden>+</span>
-            <span>{busy ? tr('Uploading') : own ? tr('Upload another') : tr('Upload your own')}</span>
+            <span className="sr-only">{busy ? tr('Uploading') : own ? tr('Upload another') : tr('Upload your own')}</span>
             <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" className="sr-only" disabled={busy} onChange={(e) => void pick(e.currentTarget)} />
           </label>
         )}
       </div>
+      {/* The row is drawings alone, so the chosen one is named under it. */}
+      <p className="icon-chosen">
+        {busy ? tr('Uploading') : tr(choices.find((c) => c[3])?.[1] ?? '')}
+        {changed && <span>{tr('Add it to the home screen again to see the change.')}</span>}
+      </p>
       {!readOnly && (own || err) && (
         <div className="app-icon-own">
           {own && (
@@ -152,9 +159,6 @@ export function AppIconSection() {
           {err && <span className="crit-text">{err}</span>}
         </div>
       )}
-      <p className="settings-note">
-        {own ? `${tr('Your icon shows on every device.')} ` : ''}{tr('For Add to Home Screen or Install on this device. A phone keeps the icon it had when you added it: to change it, remove the app and add it again.')}{own ? '' : ' With dark home-screen icons on an iPhone, pick a dark one.'}
-      </p>
     </Section>
   );
 }

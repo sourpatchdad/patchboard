@@ -1474,11 +1474,17 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
           <Roll className="vw-num" value={pct(sys.cpuPct)} />
           <span className="vw-label">{t('CPU')}</span>
           <Spark data={h.cpu} max={100} height={compact ? 16 : 22} format={pct} label="CPU, last 24 hours" />
+          {/* A phone's header card draws every reading over the same plain bar. */}
+          {compact && <span className="vw-flat"><Meter label="CPU in use" value={sys.cpuPct} /></span>}
         </Link>
         {m && (
           <Link to="/server#resources" className="vw" title="What memory goes to" aria-label={`Memory in use ${size(used)}`}>
             <Roll className="vw-num" value={size(used)} />
-            <span className="vw-label">{t('Memory in use')}</span>
+            <span className="vw-label">
+              <span className="vw-long">{t('Memory in use')}</span>
+              {/* Four readings share a phone's width: the short name fits on one line. */}
+              {compact && <span className="vw-short">{t('Memory')}</span>}
+            </span>
             <Split
               label="Memory: in use, ZFS cache, free"
               parts={[
@@ -1487,6 +1493,7 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
                 { value: Math.max(0, m.available), tone: 'faint', title: `Free ${size(m.available)}` },
               ]}
             />
+            {compact && m.total > 0 && <span className="vw-flat"><Meter label="Memory in use" value={(used / m.total) * 100} /></span>}
           </Link>
         )}
         {storage != null && (
