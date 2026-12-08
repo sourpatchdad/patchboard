@@ -12,6 +12,7 @@ config/*.bak*
 
 # Local working notes for AI tools
 CLAUDE.md
+AGENTS.md
 
 # Local one-off, not part of Patchboard
 scripts/audit-bets.sql

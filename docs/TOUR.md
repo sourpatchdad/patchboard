@@ -390,6 +390,9 @@ start from a layout.
 
 - Drop above or below a neighbor; the layout updates as you drag. Hover or
   focus a card for controls, or set its Column.
+- A phone keeps its own order. Hold a card there to arrange: the order you
+  save is the phone's, and wider screens keep theirs. Match the wide
+  layout, under More, drops it.
 - Cards keep full previews and fitted counts. The floating arrange bar
   holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
   Reset sit under More.

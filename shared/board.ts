@@ -104,6 +104,30 @@ export interface Board {
   /** The board's own colors, over each screen's: on every device that shows it, e-ink aside. */
   look?: BoardLook;
   widgets: Widget[];
+  /**
+   * A phone's own order, by widget id, from the first time someone arranges
+   * there. Wider screens keep `widgets` as placed, so neither undoes the other.
+   */
+  phone?: string[];
+}
+
+/**
+ * The cards in the order a phone shows them: its own order once it has one,
+ * else the board's. A card added on a wider screen since then lands under
+ * the card it follows there.
+ */
+export function phoneOrder(b: { widgets: Widget[]; phone?: string[] }): Widget[] {
+  if (!b.phone?.length) return b.widgets;
+  const byId = new Map(b.widgets.map((w) => [w.id, w]));
+  const out = [...new Set(b.phone)].flatMap((id) => byId.get(id) ?? []);
+  const placed = new Set(out);
+  b.widgets.forEach((w, i) => {
+    if (placed.has(w)) return;
+    const prev = b.widgets[i - 1];
+    out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, w);
+    placed.add(w);
+  });
+  return out;
 }
 
 /** A board's colors. A field left out keeps the screen's own. */
@@ -527,7 +551,9 @@ export function validateBoard(input: unknown): { board: Board } | { error: strin
   const fit = (raw as { fit?: unknown }).fit === true;
   const wall = (raw as { wall?: unknown }).wall === true;
   const look = cleanBoardLook((raw as { look?: unknown }).look);
-  return { board: { version: 1, ...(name ? { name } : {}), ...(columns ? { columns } : {}), ...(fit ? { fit } : {}), ...(wall ? { wall } : {}), ...(look ? { look } : {}), widgets } };
+  const rawPhone = (raw as { phone?: unknown }).phone;
+  const phone = Array.isArray(rawPhone) ? [...new Set(rawPhone.filter((x): x is string => typeof x === 'string' && seen.has(x)))] : [];
+  return { board: { version: 1, ...(name ? { name } : {}), ...(columns ? { columns } : {}), ...(fit ? { fit } : {}), ...(wall ? { wall } : {}), ...(look ? { look } : {}), widgets, ...(phone.length ? { phone } : {}) } };
 }
 
 /** The shared settings, kept only when they make sense for this widget. */

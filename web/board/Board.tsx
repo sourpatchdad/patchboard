@@ -2,8 +2,9 @@
 // and short widgets never leave ragged gaps. View mode has no handles.
 // Customize enters edit mode: drag to reorder (or use the arrow buttons),
 // pick a size, remove, add from the drawer; Save or Cancel. The board is
-// stored on the server, so every device shows the same one; phones show it
-// as a single column in the same order.
+// stored on the server, so every device shows the same one. A phone shows it
+// as a single column, in the board's order until someone arranges there:
+// from then on the phone has its own order and wider screens keep theirs.
 
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useModal } from '../lib/modal.ts';
@@ -22,6 +23,7 @@ import {
   MIN_COLUMN_PX,
   noteKey,
   NUMBERS,
+  phoneOrder,
   spanOf,
   STARTERS,
   WIDGET_INFO,
@@ -659,6 +661,19 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
     const peers = cells.filter((c) => c.id !== drag && c.rect.left < rect.left + (column - 1 + span) * unit - GAP_PX && c.rect.right > rect.left + (column - 1) * unit).sort((a, b) => a.rect.top - b.rect.top);
     const before = peers.find((c) => y < c.rect.top + c.rect.height / 2);
     const after = before ? null : peers.at(-1);
+    if (footPhone) {
+      // A phone moves the card in its own order and leaves the wide layout as placed.
+      setDraft((d) => {
+        if (!d) return d;
+        const was = phoneOrder(d).map((w) => w.id);
+        const ids = was.filter((x) => x !== drag);
+        const target = before ? ids.indexOf(before.id) : after ? ids.indexOf(after.id) + 1 : -1;
+        if (target < 0) return d;
+        ids.splice(target, 0, drag);
+        return ids.join() === was.join() ? d : { ...d, phone: ids };
+      });
+      return;
+    }
     setDraft((d) => {
       if (!d) return d;
       // Pin the current columns on the first placement, so other columns do
@@ -691,7 +706,19 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
       next.splice(to, 0, item);
       return next;
     });
-  const visibleWidgets = shown.widgets.filter((w) => w.type !== 'attention' || w.config?.style === 'card' || homeStatusSize === 'hidden');
+  /** The arrows on a phone: the same move, in the phone's own order. */
+  const movePhone = (fromId: string, toId: string) =>
+    setDraft((d) => {
+      if (!d) return d;
+      const ids = phoneOrder(d).map((w) => w.id);
+      const [from, to] = [ids.indexOf(fromId), ids.indexOf(toId)];
+      if (from < 0 || to < 0 || from === to) return d;
+      ids.splice(to, 0, ids.splice(from, 1)[0]);
+      return { ...d, phone: ids };
+    });
+  /** A card added on a phone that has its own order goes last there too. */
+  const withNew = (d: BoardData, w: Widget): BoardData => ({ ...d, widgets: [...d.widgets, w], ...(footPhone && d.phone ? { phone: [...d.phone, w.id] } : {}) });
+  const visibleWidgets = (footPhone ? phoneOrder(shown) : shown.widgets).filter((w) => w.type !== 'attention' || w.config?.style === 'card' || homeStatusSize === 'hidden');
   const home = id === HOME_ID;
   /** Apps shown as tiles, which take far more room than icons. */
   const tiles = shown.widgets.some((w) => w.type === 'apps' && (w.config?.style || homeApps) !== 'patchbay');
@@ -790,6 +817,11 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               </span>
               {cols < chosen && <small>{cols} fit in this window</small>}
             </span>
+            {footPhone && draft.phone && (
+              <button type="button" className="text-button" title="Drop this phone order and follow the board's order on wider screens again." onClick={() => setDraft((d) => (d ? { ...d, phone: undefined } : d))}>
+                Match the wide layout
+              </button>
+            )}
             <label className="check board-fit" title="Lists show fewer items so the board ends at the bottom of the window. Phones still scroll.">
               <input type="checkbox" checked={!!draft.fit} onChange={(e) => setDraft((d) => (d ? { ...d, fit: e.target.checked || undefined } : d))} />
               Fit the window
@@ -854,7 +886,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
 
       <div className="board" ref={setBoardEl} data-cols={cols} data-fit={!!shown.fit && cols > 1 || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {visibleWidgets.map((w) => {
-          const peers = w.column ? visibleWidgets.filter((other) => other.column === w.column) : visibleWidgets;
+          const peers = w.column && !footPhone ? visibleWidgets.filter((other) => other.column === w.column) : visibleWidgets;
           return (<Cell
             key={w.id}
             w={w}
@@ -869,7 +901,8 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
             alignedHeight={alignedHeights[w.id]}
             onMove={(from, to) => {
               if (!peers[from] || !peers[to]) return;
-              move(shown.widgets.indexOf(peers[from]), shown.widgets.indexOf(peers[to]));
+              if (footPhone) movePhone(peers[from].id, peers[to].id);
+              else move(shown.widgets.indexOf(peers[from]), shown.widgets.indexOf(peers[to]));
               const name = w.config?.title || WIDGET_INFO[w.type].name;
               setSaid(`${name} moved to ${to + 1} of ${peers.length}.`);
               // Focus stays with the widget: the same arrow, or the other one at an end.
@@ -971,13 +1004,13 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               setQuickAdd(false);
               const d = draftRef.current;
               if (d)
-                void save({ ...d, widgets: [...pinColumns(d.widgets), w] }).then((err) => {
+                void save(withNew({ ...d, widgets: pinColumns(d.widgets) }, w)).then((err) => {
                   if (err) return setError(err);
                   setDraft(null);
                   setTimeout(() => document.getElementById(`w-${w.id}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 120);
                 });
             } else {
-              update((ws) => [...ws, w]);
+              setDraft((d) => (d ? withNew(d, w) : d));
               // Show where it landed, with its controls ready.
               setTimeout(() => {
                 const el = document.getElementById(`w-${w.id}`);
@@ -1022,7 +1055,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
             if (jsonEdit === 'new') {
               let n = 1;
               while (draft.widgets.some((x) => x.id === `api-${n}`)) n++;
-              update((ws) => [...ws, { id: `api-${n}`, type: 'json', size: 's', config: { json } }]);
+              setDraft((d) => (d ? withNew(d, { id: `api-${n}`, type: 'json', size: 's', config: { json } }) : d));
             } else {
               update((ws) => ws.map((x) => (x.id === jsonEdit ? { ...x, config: { json } } : x)));
             }

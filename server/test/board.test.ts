@@ -1,6 +1,31 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { attentionInHeader, DEFAULT_BOARD, STARTERS, validateBoard } from '../../shared/board.ts';
+import { attentionInHeader, DEFAULT_BOARD, phoneOrder, STARTERS, validateBoard } from '../../shared/board.ts';
+
+test("a phone's own order is kept apart from the board's, and survives cards coming and going", () => {
+  const widgets = ['attention', 'vitals', 'upcoming', 'notes'].map((id) => ({ id, type: id, size: 'm' }));
+  const ids = (b: Parameters<typeof phoneOrder>[0]) => phoneOrder(b).map((w) => w.id);
+  // No phone order yet: a phone follows the board.
+  const plain = validateBoard({ widgets });
+  assert.ok('board' in plain && !('phone' in plain.board));
+  assert.deepEqual(ids(plain.board), ['attention', 'vitals', 'upcoming', 'notes']);
+  // Arranged on a phone: the board's own order is untouched; unknown and repeated ids are dropped.
+  const v = validateBoard({ widgets, phone: ['notes', 'attention', 'gone', 'notes', 7, 'vitals', 'upcoming'] });
+  assert.ok('board' in v);
+  assert.deepEqual(v.board.widgets.map((w) => w.id), ['attention', 'vitals', 'upcoming', 'notes']);
+  assert.deepEqual(v.board.phone, ['notes', 'attention', 'vitals', 'upcoming']);
+  assert.deepEqual(ids(v.board), ['notes', 'attention', 'vitals', 'upcoming']);
+  // Reordered on a wide screen afterwards: the phone keeps its order.
+  assert.deepEqual(ids({ ...v.board, widgets: [...v.board.widgets].reverse() }), ['notes', 'attention', 'vitals', 'upcoming']);
+  // A card added on a wide screen lands under the card it follows there; one added first leads.
+  const added = [v.board.widgets[0], v.board.widgets[1], { id: 'speed', type: 'speed' as const, size: 's' as const }, ...v.board.widgets.slice(2)];
+  assert.deepEqual(ids({ widgets: added, phone: v.board.phone }), ['notes', 'attention', 'vitals', 'speed', 'upcoming']);
+  assert.deepEqual(ids({ widgets: [added[2], ...v.board.widgets], phone: v.board.phone }), ['speed', 'notes', 'attention', 'vitals', 'upcoming']);
+  // A card removed anywhere is gone from both.
+  const fewer = validateBoard({ widgets: widgets.filter((w) => w.id !== 'vitals'), phone: v.board.phone });
+  assert.ok('board' in fewer);
+  assert.deepEqual(fewer.board.phone, ['notes', 'attention', 'upcoming']);
+});
 
 test('every starter layout is a board the server accepts as it is', () => {
   for (const st of STARTERS) {

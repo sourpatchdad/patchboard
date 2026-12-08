@@ -93,6 +93,19 @@
     are on Apps. Under a dark scheme they had stayed in color.
   - E-ink: the small marks in Logs and on app icons are a square for down
     and a ring for a warning, as the large ones are. Both were a black dot.
+- **A phone keeps its own board order.** Arranging a board on a phone used
+  to rewrite the order, and pin the columns, that wider screens show. A
+  phone now saves an order of its own the first time you arrange there, and
+  a tablet or desktop keeps its layout as placed; neither undoes the other.
+  Cards, their settings and what's hidden are still one board. A card added
+  on a wide screen lands on the phone under the card it follows, one added
+  on the phone goes last there, and "Match the wide layout" under More
+  drops the phone's order.
+- **The fit check measures what was drawn.** It could measure a board in
+  the instant between new data arriving and the frame that gives a grown
+  card its room, and report cards lying over each other that never
+  appeared on screen: about one run in three on Home at tablet width. It
+  now waits two frames first.
 - **Hide the name, finished.** With the name hidden a phone's bar is 44px,
   not 56px, and everything under it moves up; on a wide screen the first
   page's word lines up with the page's edge.
