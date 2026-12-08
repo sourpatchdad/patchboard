@@ -53,10 +53,11 @@ export function NameForm() {
   );
 }
 
-export function BrandName() {
+export function BrandName({ children }: { children?: React.ReactNode }) {
   return (
     <Section title="Name" count={tr('every device')} className="span-all">
       <NameForm />
+      {children}
     </Section>
   );
 }

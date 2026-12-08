@@ -8,7 +8,7 @@
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useModal } from '../lib/modal.ts';
 import { Roll } from '../components/Roll.tsx';
-import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
@@ -29,6 +29,7 @@ import {
   type WidgetType,
 } from '../../shared/board.ts';
 import { usePhone } from '../lib/phone.ts';
+import { useLongPress } from '../lib/longpress.ts';
 import { NumberView } from './OneNumber.tsx';
 import { CarWidget } from './CarWidget.tsx';
 import { PrinterWidget } from './PrinterWidget.tsx';
@@ -603,6 +604,17 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
   useEffect(() => holdBoardLook(shown?.look), [lookKey]);
   // Columns: the board's choice, fewer when the window can't fit them.
   const [boardEl, setBoardEl] = useState<HTMLDivElement | null>(null);
+  // Touch: hold a card to arrange, as on a phone's home screen. Not on a wall board, where
+  // a finger resting on the glass shouldn't open an editor.
+  const holdToArrange = useCallback(() => {
+    setError('');
+    setNotice('');
+    setDraft((d) => d ?? (boardRef.current ? structuredClone(boardRef.current) : null));
+  }, []);
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  useLongPress(boardEl, '.cell', holdToArrange, !editing && !snap?.readOnly && !board?.wall);
+  const footPhone = usePhone();
   /**
    * Each card's column as it's shown now, written into the board when it's
    * saved: what you arranged is what stays, and a card whose neighbors grow
@@ -912,17 +924,18 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
       )}
 
       <div className="board-foot" inert={editing || undefined}>
-          <VersionLine />
+          {/* The version is in Help and the More sheet; here it speaks up only when there is news. */}
+          <VersionLine newsOnly />
           {!snap?.readOnly && (
-            <button type="button" className="text-button board-header-settings" onClick={() => setHeaderOpen(true)}>
-              {t('Edit header')}
+            <button type="button" className="text-button board-header-settings" aria-label={t('Edit header')} onClick={() => setHeaderOpen(true)}>
+              {footPhone ? t('Header') : t('Edit header')}
             </button>
           )}
           {!snap?.readOnly && <><button type="button" className="text-button board-customize board-add-widget" onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)), setQuickAdd(true), setAdding(true))}>
             {t('Add widget')}
           </button>
-          <button type="button" className="text-button board-customize" onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)))}>
-            {t('Arrange board')}
+          <button type="button" className="text-button board-customize" aria-label={t('Arrange board')} onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)))}>
+            {footPhone ? t('Arrange') : t('Arrange board')}
           </button>
           <button type="button" className="text-button board-customize" onClick={() => setCreating(true)}>
             {t('New board')}
@@ -1422,7 +1435,7 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
   const m = sys.mem;
   const used = m ? Math.max(0, m.total - m.available - m.arc) : 0;
   return (
-    <Section title="Server" action={{ label: 'Details', to: '/server' }} className="vitals-widget">
+    <Section title="Server" count={compact ? t('up {time}', { time: uptime(sys.uptimeSec) }) : undefined} action={{ label: 'Details', to: '/server' }} className="vitals-widget">
       <div className="vw-grid">
         <Link to="/server#cpu" className="vw" title="CPU by hour, and what's using it" aria-label={`CPU ${pct(sys.cpuPct)}`}>
           <Roll className="vw-num" value={pct(sys.cpuPct)} />
@@ -1452,7 +1465,7 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
           </Link>
         )}
         {/* Uptime has nowhere more to say, so it isn't a link. */}
-        <div className="vw" title={`Up since ${new Date(Date.now() - sys.uptimeSec * 1000).toLocaleString(locale())}`}>
+        <div className="vw vw-uptime" title={`Up since ${new Date(Date.now() - sys.uptimeSec * 1000).toLocaleString(locale())}`}>
           <Roll className="vw-num" value={uptime(sys.uptimeSec)} />
           <span className="vw-label">{t('Uptime')}</span>
         </div>

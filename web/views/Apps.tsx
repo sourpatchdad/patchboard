@@ -4,7 +4,7 @@
 
 import { t } from '../lib/i18n.ts';
 import { HoldButton } from '../components/Hold.tsx';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlsoConnected, ServiceSheet } from '../components/ServiceSheet.tsx';
 import type { CatalogAudit, Service } from '../../shared/types.ts';
@@ -16,16 +16,24 @@ import { Icon, Section } from '../components/ui.tsx';
 import { useJson } from '../lib/api.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
+import { usePhone } from '../lib/phone.ts';
+import { useLongPress } from '../lib/longpress.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { useLeaveGuard } from '../lib/leave.ts';
 import { breakable } from '../lib/format.ts';
 
 export function Apps() {
   const { snap } = useStore();
+  const phone = usePhone();
+  const [pageEl, setPageEl] = useState<HTMLDivElement | null>(null);
+  // Touch: hold a tile to edit the apps, as on a phone's home screen.
+  const startRef = useRef<() => void>(() => {});
+  const holdToEdit = useCallback(() => startRef.current(), []);
   const [q, setQ] = useState('');
   const [sort, setSort] = useUrlChoice<TileSort>('sort', TILE_SORTS, 'catalog');
   /** The working layout while editing; null otherwise. */
   const [draft, setDraft] = useState<Draft | null>(null);
+  useLongPress(pageEl, '.tiles .tile', holdToEdit, !draft && !!snap && !snap.readOnly);
   /** The draft as editing began, to tell whether anything changed. */
   const [began, setBegan] = useState('');
   useLeaveGuard(!!draft && JSON.stringify(draft) !== began, 'Leave without saving your changes to the apps?');
@@ -88,6 +96,7 @@ export function Apps() {
       if (!at || at === document.body) document.querySelector<HTMLElement>('.arrange-bar')?.focus();
     }, 50);
   };
+  startRef.current = () => void startEditing();
   // Home's Apps widget links here with ?arrange=1; a container page with
   // ?edit=<app> (its icon and live number) or ?adopt=<container>.
   useEffect(() => {
@@ -169,7 +178,7 @@ export function Apps() {
   const dock = snap.catalog.dock.filter((b) => match(b.name));
 
   return (
-    <div className="page apps-page">
+    <div className="page apps-page" ref={setPageEl}>
       <div className="page-head">
         <h1 className="page-title">Apps</h1>
         {!draft && <input className="field" type="search" placeholder="Filter apps" aria-label="Filter apps" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!matchMedia('(pointer: coarse)').matches} />}
@@ -208,14 +217,14 @@ export function Apps() {
             ))}
           </div>
           {!snap.readOnly && (
-            <>
-              <button type="button" className="button button-quiet" onClick={() => setAdding(true)}>
-                {t('Add an app')}
+            <div className="apps-actions">
+              <button type="button" className="button button-quiet" aria-label={t('Add an app')} onClick={() => setAdding(true)}>
+                {phone ? t('Add') : t('Add an app')}
               </button>
-              <button type="button" className="button button-quiet" onClick={() => void startEditing()}>
-                {t('Edit apps')}
+              <button type="button" className="button button-quiet" aria-label={t('Edit apps')} onClick={() => void startEditing()}>
+                {phone ? t('Edit') : t('Edit apps')}
               </button>
-            </>
+            </div>
           )}
         </div>
       )}

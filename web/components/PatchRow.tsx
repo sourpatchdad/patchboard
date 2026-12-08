@@ -7,13 +7,17 @@ import { useEdgeFade } from '../lib/edge-fade.ts';
 import { Link } from 'react-router-dom';
 import { numberText, useAppNumbers } from '../lib/appstats.ts';
 import { useStore } from '../lib/store.tsx';
+import { usePhone } from '../lib/phone.ts';
 import { checkFor, checkText, containerMap, isExternal, jackState, isParked, jackStateText, tapeLabel } from '../lib/services.ts';
 import { Roving } from './Roving.tsx';
 import { Icon } from './ui.tsx';
 import { alertLevelFor } from '../lib/attention.ts';
 
 /** `groups`: only these app groups (a board's own choice); every group when absent. */
-export function PatchRow({ names = false, groups }: { names?: boolean; groups?: string[] }) {
+export function PatchRow({ names: wantNames = false, groups }: { names?: boolean; groups?: string[] }) {
+  // A phone has no room for a name under every icon: they crowd or cut off. The icon says
+  // which app it is; an app in trouble still gets its name, as with icons alone.
+  const names = wantNames && !usePhone();
   const { snap } = useStore();
   const nums = useAppNumbers();
   const id = useId();

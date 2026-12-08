@@ -1489,5 +1489,13 @@
  "Next three days": "De komende drie dagen",
  "Today {low}° to {high}°": "Vandaag {low}° tot {high}°",
  "Add a download": "Download toevoegen",
- "deleted a board": "verwijderde een bord"
+ "deleted a board": "verwijderde een bord",
+ "up {time}": "{time} actief",
+ "Show the name in the top bar on this browser": "Naam tonen in de bovenbalk van deze browser",
+ "Header": "Koptekst",
+ "Arrange": "Ordenen",
+ "Phone tabs": "Telefoontabs",
+ "{n} of {max}": "{n} van {max}",
+ "Back to the usual tabs": "Terug naar de gebruikelijke tabs",
+ "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "De balk onderaan op een telefoon: twee tot vijf pagina’s, dan Meer. Geldt voor deze browser."
 }

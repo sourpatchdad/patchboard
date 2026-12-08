@@ -80,6 +80,9 @@ async function cut({ src, crop, erase, at, port }) {
   const px = ctx.getImageData(0, 0, w, h).data;
   // Ink strength: 0 on paper, 255 on a solid line.
   const PAPER = 232;
+  // A view narrower than this is redrawn larger; the ink strengths its soft edges firm up between.
+  const WIDE = 1000;
+  const FIRM = [120, 215];
   const a = new Uint8ClampedArray(w * h);
   for (let i = 0; i < w * h; i++) {
     const l = (px[i * 4] * 299 + px[i * 4 + 1] * 587 + px[i * 4 + 2] * 114) / 1000;
@@ -110,8 +113,26 @@ async function cut({ src, crop, erase, at, port }) {
   const data = octx.createImageData(tw, th);
   for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) data.data[(y * tw + x) * 4 + 3] = a[(y + y0) * w + x + x0];
   octx.putImageData(data, 0, 0);
+  // A view cut small from a sheet (a front view is a few hundred pixels) would be
+  // stretched soft on a phone's sharp screen. Redraw it larger, then firm the
+  // edges up again, so its lines are as crisp as the side view's.
+  const up = Math.min(4, Math.ceil(WIDE / tw));
+  let final = o;
+  if (up > 1) {
+    final = new OffscreenCanvas(tw * up, th * up);
+    const fctx = final.getContext('2d', { willReadFrequently: true });
+    fctx.imageSmoothingEnabled = true;
+    fctx.imageSmoothingQuality = 'high';
+    fctx.drawImage(o, 0, 0, tw * up, th * up);
+    const big = fctx.getImageData(0, 0, tw * up, th * up);
+    for (let i = 3; i < big.data.length; i += 4) {
+      const t = Math.min(1, Math.max(0, (big.data[i] - FIRM[0]) / (FIRM[1] - FIRM[0])));
+      big.data[i] = Math.round(255 * t * t * (3 - 2 * t));
+    }
+    fctx.putImageData(big, 0, 0);
+  }
   // Quality 1 makes Chrome's WebP encoder lossless, alpha and all.
-  const blob = await o.convertToBlob({ type: 'image/webp', quality: 1 });
+  const blob = await final.convertToBlob({ type: 'image/webp', quality: 1 });
   const webp = await new Promise((done) => {
     const fr = new FileReader();
     fr.onload = () => done(fr.result);
@@ -120,7 +141,7 @@ async function cut({ src, crop, erase, at, port }) {
   const ox = box.x + x0;
   const oy = box.y + y0;
   const rel = (xy) => (xy ? [Math.round((((xy[0] / 100) * W - ox) / tw) * 1000) / 10, Math.round((((xy[1] / 100) * H - oy) / th) * 1000) / 10] : null);
-  return { webp, w: tw, h: th, at: { fl: rel(at.fl), fr: rel(at.fr), rl: rel(at.rl), rr: rel(at.rr) }, port: rel(port) };
+  return { webp, w: tw * up, h: th * up, at: { fl: rel(at.fl), fr: rel(at.fr), rl: rel(at.rl), rr: rel(at.rr) }, port: rel(port) };
 
   /** Erase dimension and extension lines a sheet crop caught. */
   function dropGuides(a, w, h) {

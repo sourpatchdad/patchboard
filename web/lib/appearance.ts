@@ -40,6 +40,10 @@ export interface Appearance {
   hidden: HomeSection[];
   /** Single-key shortcuts (/, ?, g then a letter, j and k). Off for speech input, which can trigger them. */
   keys: boolean;
+  /** The dashboard's name in the top bar; off leaves the bar to the pages. */
+  showName: boolean;
+  /** The pages in a phone's bottom bar, in order; empty for the usual four. */
+  phoneTabs: string[];
   /** How dates and numbers are written, as a language tag; empty follows the browser. */
   locale: string;
   /** Prices in this currency; empty follows the region. */
@@ -83,6 +87,8 @@ export const DEFAULTS: Appearance = {
   temp: usesFahrenheit ? 'f' : 'c',
   hidden: [],
   keys: true,
+  showName: true,
+  phoneTabs: [],
   locale: '',
   currency: '',
   eink: false,
@@ -222,12 +228,13 @@ function apply(base: Appearance): void {
   r.dataset.scheme = scheme;
   r.dataset.icons = a.icons;
   r.dataset.density = a.density;
+  r.dataset.name = a.showName ? 'on' : 'off';
   // "None (white)" takes the color off links, so they keep an underline instead.
   if (a.accent === 'mono') r.dataset.accent = 'mono';
   else delete r.dataset.accent;
   try {
     // eink: so the first paint, before the bundle, picks the black-and-white icon and a white status bar.
-    localStorage.setItem(VARS_KEY, JSON.stringify({ ...vars, scheme: a.theme === 'custom' ? scheme : a.scheme, appIcon: a.appIcon, eink: a.eink || einkOn(), attrs: { theme: r.dataset.theme, icons: a.icons, density: a.density } }));
+    localStorage.setItem(VARS_KEY, JSON.stringify({ ...vars, scheme: a.theme === 'custom' ? scheme : a.scheme, appIcon: a.appIcon, eink: a.eink || einkOn(), attrs: { theme: r.dataset.theme, icons: a.icons, density: a.density, name: a.showName ? 'on' : 'off' } }));
   } catch {
     // Private mode: fine, the defaults paint first and this applies a moment later.
   }

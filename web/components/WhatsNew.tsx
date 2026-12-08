@@ -28,7 +28,8 @@ function markSeen(version: string): void {
   }
 }
 
-export function VersionLine() {
+/** `newsOnly`: say nothing while this version is current and already seen (the board's foot). */
+export function VersionLine({ newsOnly = false }: { newsOnly?: boolean } = {}) {
   const { snap } = useStore();
   const { data } = useJson<{ version: string; releases: SelfRelease[] }>('/api/self/releases');
   const [open, setOpen] = useState(false);
@@ -50,6 +51,7 @@ export function VersionLine() {
   const newer = releases.filter((r) => compareVersions(r.version, version) > 0);
   const newImage = !!(me.container && snap.updates[me.container]);
   const fresh = !!seen && compareVersions(version, seen) > 0;
+  if (newsOnly && !newer.length && !newImage && !fresh) return null;
   const label = newer.length ? `Update to v${newer[0].version}` : newImage ? 'A newer image is out' : fresh ? `What's new in v${showVersion(version)}` : `Patchboard v${showVersion(version)}`;
 
   return (

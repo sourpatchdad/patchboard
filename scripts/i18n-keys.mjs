@@ -35,7 +35,7 @@ for (const f of files) {
   for (const m of s.matchAll(new RegExp(String.raw`action=\{[^}]*?label:\s*` + str, 'g'))) keys.add(pick(m, 1));
 }
 // The navigation, the weather's words and the moon's phases.
-const shell = readFileSync('web/components/Shell.tsx', 'utf8');
+const shell = readFileSync('web/components/Shell.tsx', 'utf8') + readFileSync('web/lib/nav.ts', 'utf8');
 for (const m of shell.matchAll(/\{ to: '[^']+', label: '([^']+)'/g)) keys.add(m[1]);
 const format = readFileSync('web/lib/format.ts', 'utf8');
 const words = format.slice(format.indexOf('function weatherWord'));

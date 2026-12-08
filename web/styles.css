@@ -1951,6 +1951,12 @@ input[type='checkbox'] {
   align-self: center;
 }
 
+/* A healthy container has no dot, as everywhere else: the column stays, so
+   names line up and the marks that are there mean something. */
+.ctr[data-state='up'] .ctr-led {
+  visibility: hidden;
+}
+
 .ctr[data-state='warn'] .ctr-led {
   background: var(--warn);
 }
@@ -2103,7 +2109,9 @@ input[type='checkbox'] {
     height: var(--tabbar-h);
     padding-bottom: env(safe-area-inset-bottom);
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    /* Two to five pages and More, in the order picked in Settings. */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 0;
     background: color-mix(in srgb, var(--raised) 80%, transparent);
     -webkit-backdrop-filter: blur(18px) saturate(1.5);
@@ -2142,10 +2150,33 @@ input[type='checkbox'] {
   }
 
   .nav > .nav-link {
+    order: var(--tab-order, 0);
     flex-direction: column;
     gap: 3px;
+    min-width: 0;
     font-size: 12px;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav > .nav-more {
+    order: 9;
+  }
+
+  .nav > .nav-link > span:not(.nav-badge, .nav-dot) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Six across: smaller words and a narrower pill, so each still reads whole. */
+  .nav[data-tabs='6'] > .nav-link {
+    font-size: 10.5px;
+    letter-spacing: -0.01em;
+  }
+
+  .nav[data-tabs='6'] .nav-link .nav-icon {
+    padding: 4px 13px;
   }
 
   .nav-link .nav-icon {
@@ -4335,7 +4366,7 @@ a.vitals {
   .tile-grid,
   .tiles-large .tile-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px;
+    gap: 6px;
   }
 
   .tile-main {
@@ -6549,6 +6580,27 @@ button.tile-main {
   min-width: 0;
 }
 
+/* Phone tabs in Settings: nothing to drag, and the pages left out sit quieter. */
+.tab-pick .sec-row {
+  min-height: 44px;
+  cursor: default;
+}
+
+.tab-pick .sec-row.is-off {
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+
+.tab-pick .sec-row.is-full .sec-check {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tab-pick-reset {
+  margin-top: 10px;
+}
+
 .sec-check small {
   margin-left: 8px;
   color: var(--ink-3);
@@ -7218,6 +7270,17 @@ a.vw:hover {
     0 -9px 0 3px var(--bg);
 }
 
+/* A phone: the picker rides on a band of the page's own color from edge to
+   edge, so what scrolls by passes under a clean strip and never beside it. */
+@media (max-width: 760px) {
+  html:not([data-eink]) .server-segs {
+    box-shadow:
+      0 0 0 1px var(--line-soft),
+      0 0 0 100vmax var(--bg);
+    clip-path: inset(-9px -100vmax -8px);
+  }
+}
+
 .server-segs button {
   min-height: 36px;
   border: 0;
@@ -7242,7 +7305,7 @@ a.vw:hover {
 
 @media (max-width: 760px) {
   .server-hosts-bar {
-    margin: 14px 0 4px;
+    margin: 2px 0 12px;
   }
 }
 
@@ -9282,7 +9345,7 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
 }
 
 /* Light lines on a dark sheet, as on the phone view. */
-:root[data-scheme='dark'] .bp-img.is-drawing {
+:root[data-scheme='dark']:not([data-eink]) .bp-img.is-drawing {
   filter: invert(1);
 }
 
@@ -9578,7 +9641,7 @@ html[data-eink] :is(.bp-sheet text.is-soft, .bp-sheet tspan.is-soft) {
 /* The built-in drawings are dark lines on nothing, so any card shows
    through them. A dark page inverts them to light lines. No blending, so
    no paper box on a translucent card or a phone browser. */
-:root[data-scheme='dark'] .car-photo.is-drawing img {
+:root[data-scheme='dark']:not([data-eink]) .car-photo.is-drawing img {
   filter: invert(1);
 }
 
@@ -10598,11 +10661,18 @@ html[data-eink] .car-callout.is-soft .car-num {
     padding-inline: 16px;
   }
 
-  /* One size for every section heading on a phone: widgets, pages, stacks. */
+  /* One size for every section heading on a phone: widgets, pages, stacks.
+     A step above the 15.5px text it heads, not a second title: at 22px on a
+     400px screen the headings shouted over what they introduced. */
   :is(.section-head, .stack-head) h2,
   .cell .cell-body > .section > .section-head h2,
   .home-header .status-line {
-    font-size: 22px;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+
+  .page-title {
+    font-size: 27px;
   }
 
   /* A long title keeps its words together; the count and action wrap instead. */
@@ -10752,62 +10822,224 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 }
 
-/* A phone: each topic is a shelf you swipe through, a card and the edge of
-   the next, instead of a column of full-width cards. */
+/* A phone reads like a feed reader: the lead story, then each topic as a list
+   of rows, the headline on the left and its picture on the right, every story
+   whole and one thumb-flick apart. No shelf to swipe sideways. */
 @media (max-width: 760px) {
+  .edition {
+    gap: 22px;
+  }
+
+  .edition-date {
+    font-size: 13px;
+  }
+
+  .edition-lead {
+    gap: 12px;
+  }
+
+  .edition-lead-text {
+    gap: 6px;
+  }
+
+  .edition-lead .feed-card-text {
+    -webkit-line-clamp: 2;
+  }
+
+  .edition-section {
+    gap: 0;
+  }
+
+  .edition-cat-head {
+    align-items: center;
+    min-height: 32px;
+  }
+
+  .edition-cat-head .text-button {
+    font-size: 13px;
+  }
+
+  .edition .edition-cat {
+    padding-bottom: 0;
+    border-bottom: 0;
+    font: 600 18px/1.2 var(--f-display);
+    letter-spacing: -0.01em;
+    color: var(--head);
+  }
+
   .edition .feed-cards {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: min(80%, 320px);
-    margin-inline: -16px;
-    padding: 2px 16px 8px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 16px;
-    scrollbar-width: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
 
-  .edition .feed-cards::-webkit-scrollbar {
-    display: none;
+  .edition .feed-cards > li + li {
+    border-top: 1px solid var(--line-soft);
   }
 
-  .edition .feed-cards > li {
-    scroll-snap-align: start;
-  }
-}
-
-/* A phone: reference lists (Also connected, Links) become a shelf three rows
-   deep you swipe through, with the edge of the next column showing, instead
-   of a two-column scroll as long as the page above it. */
-@media (max-width: 760px) {
-  .tile-grid.tile-shelf {
-    grid-template-columns: none;
-    grid-template-rows: repeat(3, auto);
-    grid-auto-flow: column;
-    grid-auto-columns: min(42%, 190px);
-    margin-inline: -16px;
-    padding: 2px 16px 6px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 16px;
-    scrollbar-width: none;
+  .edition .feed-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px 14px;
+    height: auto;
+    padding: 13px 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
   }
 
-  .tile-grid.tile-shelf::-webkit-scrollbar {
-    display: none;
+  .edition .feed-card:has(.feed-card-img) {
+    grid-template-columns: minmax(0, 1fr) 76px;
   }
 
-  .tile-grid.tile-shelf > li {
-    scroll-snap-align: start;
+  .edition .feed-card:active {
+    background: none;
+    opacity: 0.6;
   }
 
-  .tile-shelf .tile-name {
+  .edition .feed-card > :not(.feed-card-img) {
+    grid-column: 1;
+  }
+
+  .edition .feed-card-img {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: start;
+    width: 76px;
+    height: 76px;
+    margin: 2px 0 0;
+    aspect-ratio: auto;
+    border-radius: var(--radius);
+  }
+
+  /* Who and when, together on the left: "Small Servers · 2h". */
+  .edition .feed-card .feed-card-meta {
+    justify-content: flex-start;
+    gap: 0;
+  }
+
+  .edition .feed-card .feed-card-meta > :first-child {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .edition .feed-card .feed-card-meta > :last-child {
+    flex: none;
+  }
+
+  .edition .feed-card .feed-card-meta > :last-child::before {
+    content: '·';
+    margin: 0 6px;
+  }
+
+  .edition .feed-card-title {
+    font-size: 16px;
+    line-height: 1.28;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .edition .feed-card-text {
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: var(--ink-3);
+  }
+
+  /* Filter and Mark all read are words on one quiet line, not two boxes. */
+  .reader-layout.is-edition .feeds-tools {
+    padding: 4px 16px 0;
+  }
+
+  .reader-list .feeds-mark.button,
+  .reader-list .feeds-filter-toggle.button {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+
+  .reader-list .feeds-mark.button {
+    color: var(--accent);
+  }
+
+  .feeds-head .page-customize {
+    min-height: 34px;
+    padding: 5px 12px;
+  }
+
+  /* The lead says who and when the way the rows under it do. */
+  .edition-lead .feed-card-meta {
+    justify-content: flex-start;
+    gap: 0;
+  }
+
+  .edition-lead .feed-card-meta > :last-child::before {
+    content: '·';
+    margin: 0 6px;
+  }
+}
+
+/* A phone: reference lists (Also connected, Links) are two columns of small,
+   quiet rows, every one whole and on screen, instead of a shelf that swiped
+   sideways with the last column cut off at the edge. */
+@media (max-width: 760px) {
+  .tile-grid.tile-shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .tile-shelf .tile-main {
+    grid-template-columns: 22px minmax(0, 1fr);
+    column-gap: 9px;
+    padding: 7px 9px;
+  }
+
+  .tile-shelf .tile-name,
+  .discovered .tile-name {
+    font-size: 13.5px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Running here, not listed yet: one to a row, so a long name and its
+     container both have room. */
+  .tile-grid.discovered {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .discovered .tile-stat {
+    font-size: 12px;
+  }
+
+  /* Apps: Add and Edit sit level with the title, where Customize is on other pages. */
+  .apps-page .apps-actions {
+    position: absolute;
+    top: 18px;
+    right: 16px;
+    display: flex;
+    gap: 6px;
+  }
+
+  .apps-page .apps-actions .button {
+    min-height: 34px;
+    padding: 5px 12px;
+    font-size: 13.5px;
+  }
+
+  .apps-page .page-title {
+    padding-right: 130px;
+  }
+}
+
+.apps-actions {
+  display: contents;
 }
 
 /* ---------- Settings, Integrations: set up from the UI ---------- */
@@ -11391,11 +11623,24 @@ html[data-eink] .car-callout.is-soft .car-num {
 
   .page .page-customize {
     position: absolute;
-    top: 22px;
+    top: 18px;
     right: 16px;
     margin: 0;
-    padding: 6px 12px;
+    min-height: 34px;
+    padding: 5px 12px;
     font-size: 13.5px;
+  }
+
+  /* Server: the line under the title is a quiet note, clear of Customize above
+     it and of the part picker below (whose own backing would cut its descenders). */
+  .server .detail-ident {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .server .detail-head {
+    margin-bottom: 12px;
   }
 
   .page:has(.page-customize) .page-title {
@@ -12461,11 +12706,21 @@ html[data-eink] .car-callout.is-soft .car-num {
   color: var(--accent);
 }
 
-/* A phone: the version on its own line, the four actions two by two beneath it, none left alone on a line. */
+/* A phone: the board's four actions on one quiet line, centered under the last card.
+   (Holding a card opens Arrange too.) News about a version, when there is some, gets
+   the line above. */
 @media (max-width: 600px) {
-  .board-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; justify-items: start; }
-  .board-foot > .text-button { min-height: 36px; }
-  .version-line { grid-column: 1 / -1; text-align: left; margin-bottom: 4px; }
+  .board-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin-top: 10px; }
+  .board-foot > .text-button { min-height: 44px; font-size: 13px; color: var(--ink-3); }
+  .version-line { flex: 0 0 100%; text-align: center; }
+}
+
+/* Touch: holding a card opens Arrange, so the browser's own long-press menu and
+   text selection stay out of its way. */
+@media (pointer: coarse) {
+  .board-wrap:not(.is-editing) .board > .cell {
+    -webkit-touch-callout: none;
+  }
 }
 
 .whats-new {
@@ -12573,6 +12828,12 @@ html[data-eink] .car-callout.is-soft .car-num {
 
 
 .header-board-vitals:empty { display: none; }
+/* Uptime beside the title is for the phone's one-row card only. */
+.header-board-vitals .section-count { display: none; }
+
+@media (max-width: 480px) {
+  .header-board-vitals .section-count { display: inline; }
+}
 .feeds-brief .feed-meta time { margin-left: auto; }
 
 @media (max-width: 760px) { .upcoming-brief .agenda-compact .rel > a { min-height: 44px; } }
@@ -12660,6 +12921,11 @@ html[data-eink] .car-callout.is-soft .car-num {
   gap: 4px 14px;
   margin: 0 0 8px;
   font-size: 13.5px;
+}
+
+/* The first client's line keeps the same space under the heading's rule as any list does. */
+.section-head + .dl-group {
+  margin-top: 10px;
 }
 
 .dl-client-state {
@@ -13527,8 +13793,10 @@ a.req-come:hover .req-title {
 }
 
 /* Icons only means names on hover; a touch screen has no hover, so the
-   names show under the icons there. */
-@media (hover: none) {
+   names show under the icons there. Not on a phone: there the names crowd
+   each other or cut off, and the icon is enough (an app in trouble still
+   gets its name, and Apps lists every one in full). */
+@media (hover: none) and (min-width: 761px) {
   /* One line, never broken mid-word ("Audiobooks/helf"): a long name ends
      in an ellipsis; the link's label still says it in full. */
   .patchrow.icons-only .jack-label {
@@ -13796,22 +14064,18 @@ a.req-come:hover .req-title {
     padding-top: 6px;
   }
 
-  /* Rows end flush: four numbers two by two; five as three over two, the
-     lower pair wider, so no row has a gap at its end. */
-  .header-board-vitals .vw-grid:has(> .vw:nth-child(4):last-child) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* One row, every number with its bar under it. Uptime has no bar and
+     nothing to compare, so it moves up beside the title instead of sitting
+     alone on a second row. */
+  .header-board-vitals .vw-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
-  .header-board-vitals .vw-grid:has(> .vw:nth-child(5):last-child) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .header-board-vitals .vw-grid:has(> .vw:nth-child(5):last-child) > .vw {
-    grid-column: span 2;
-  }
-
-  .header-board-vitals .vw-grid:has(> .vw:nth-child(5):last-child) > .vw:nth-child(n + 4) {
-    grid-column: span 3;
+  .header-board-vitals .vw-uptime {
+    display: none;
   }
 
   .header-board-vitals .vw-grid .vw-num,
@@ -15789,7 +16053,8 @@ html[data-eink] {
   --crit: #000 !important;
   --term-bg: #fff !important;
   --quiet: #8c8c8c !important;
-  color-scheme: light;
+  /* Over the theme's own, set on the page: paper is light whatever the device prefers, so boxes and menus draw for it. */
+  color-scheme: light !important;
 }
 
 html[data-eink] body {
@@ -19155,4 +19420,34 @@ html[data-eink] .agenda-day:not(:first-child) :is(h2, h3) {
   }
 
   .cell[data-filled][data-type='countdown'] .count-name { font-size: clamp(15px, min(calc(7cqh / var(--n, 1)), 9cqi), 40px); }
+}
+
+/* The version, for when someone asks: small, at the foot of the More sheet. */
+.more-version {
+  margin: 10px 0 2px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* Look: the name hidden on this browser. The bar keeps its pages, search and settings. */
+html[data-name='off'] .topbar .wordmark {
+  display: none;
+}
+
+.brand-show {
+  margin-top: 10px;
+}
+
+/* A phone with the name hidden: the page's or board's name takes its place at the left. */
+@media (max-width: 760px) {
+  html[data-name='off'] .topbar .bar-title,
+  html[data-name='off'] .topbar[data-titled] .bar-title {
+    position: static;
+    flex: 1 1 auto;
+    max-width: none;
+    min-width: 0;
+    transform: none;
+    font-size: 19px;
+  }
 }

@@ -14,6 +14,48 @@
   its icons on the right, instead of two columns that left a blank patch
   under the shorter group. A troubled app's name sits in the gap under
   its icon, so every row is the same height.
+- **Phone: calmer type and tighter pages.** Page titles, section headings,
+  the status line and stack names are a step smaller on a phone, so a
+  heading reads as a heading and not a second title. On Home, the Server
+  card is one row of numbers with their bars, and uptime sits beside the
+  title instead of alone on a second row. Apps under icons show no names
+  on a phone (an app in trouble still gets its name). On Server, the line
+  under the title is clear of Customize and of the part picker, and the
+  picker rides on a clean strip while the page scrolls under it. On Apps,
+  Add and Edit sit level with the title, tiles have room between them,
+  and "Running here, not listed yet" and "Also connected" are small whole
+  rows instead of a shelf that ran off the edge. Logs shows a dot only
+  for a container in trouble. A board's title in the bar is the board
+  alone ("Media"), and the first download client's line has room under
+  the heading's rule.
+- **Hide the name.** Settings, Look, Name: "Show the name in the top bar
+  on this browser". Hidden, a phone's bar names the board instead.
+- **The version left the board's foot.** It shows there only when there
+  is an update or something new to read; otherwise it is in Help and at
+  the foot of the More sheet.
+- **Phone: hold to arrange.** Hold a card on a board, or a tile on Apps,
+  and the page goes into arranging, as a phone's home screen does. Hold
+  a section's heading on Server or Stacks and Customize opens. A
+  board's foot is one line on a phone: Header, Add widget, Arrange and
+  New board.
+- **Phone: pick your tabs.** Settings, Look, Phone tabs: choose two to
+  five pages for the bar along the bottom and put them in order; More
+  holds the rest. Kept with the browser's look. Media, Downloads,
+  Library, Requests, Logs and Ad blocking have tab icons of their own.
+- **Phone: Reading is a feed.** Under the lead story each topic is a
+  list of rows, the headline on the left and its picture on the right,
+  in place of cards to swipe sideways. Filter and Mark all read are
+  two quiet words on one line.
+- **Car: sharper drawings, whole tires.** The Model 3's side view was
+  cut a few pixels short and sliced the bottoms off its tires; it is
+  whole now. The front, rear and top views of both cars were a few
+  hundred pixels wide and went soft on a phone's screen; they are
+  redrawn at four times the size with firm lines. `npm run car-art`
+  does this for any view cut small from a sheet.
+- **E-ink on a device set to dark.** Checkboxes, menus and the car's
+  drawing followed the device's dark preference onto white paper: empty
+  boxes drew filled and the car drew white on white. Paper is light
+  now whatever the device prefers.
 - **No cut-off app icons on a phone.** A group of apps wraps onto another
   line instead of swiping sideways, so every icon is whole and on screen
   and an app in trouble is never out of sight. Icons keep to one grid

@@ -19,6 +19,7 @@ import { IntegrationForm } from '../components/IntegrationSetup.tsx';
 import { HomepageImport } from '../components/HomepageImport.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { BrandName } from '../components/BrandName.tsx';
+import { PhoneTabs } from '../components/PhoneTabs.tsx';
 import { AppIconSection } from '../components/AppIcon.tsx';
 import { ApiKeys } from '../components/ApiKeys.tsx';
 import { HeaderSettings } from '../components/HeaderSettings.tsx';
@@ -127,7 +128,12 @@ export function Settings() {
       <div className="settings-grid">
       {tab === 'look' && (
       <>
-      <BrandName />
+      <BrandName>
+        <label className="check brand-show">
+          <input type="checkbox" checked={a.showName} onChange={(e) => setAppearance({ showName: e.target.checked })} />
+          <span>{tr('Show the name in the top bar on this browser')}</span>
+        </label>
+      </BrandName>
 
       {/* The kind of screen comes first: e-ink sets aside the theme, mode and
           accent under it, and nothing above the choice moves when it does. */}
@@ -217,6 +223,8 @@ export function Settings() {
           ])}
         </div>
       </Section>
+
+      <PhoneTabs />
 
       <Section title="Language and region">
         <div className="region-picks">

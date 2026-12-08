@@ -1489,5 +1489,13 @@
  "Next three days": "Los próximos tres días",
  "Today {low}° to {high}°": "Hoy de {low}° a {high}°",
  "Add a download": "Añadir una descarga",
- "deleted a board": "eliminó un tablero"
+ "deleted a board": "eliminó un tablero",
+ "up {time}": "activo {time}",
+ "Show the name in the top bar on this browser": "Mostrar el nombre en la barra superior de este navegador",
+ "Header": "Cabecera",
+ "Arrange": "Ordenar",
+ "Phone tabs": "Pestañas del teléfono",
+ "{n} of {max}": "{n} de {max}",
+ "Back to the usual tabs": "Volver a las pestañas habituales",
+ "The bar along the bottom of a phone: two to five pages, then More. Kept with this browser.": "La barra inferior del teléfono: de dos a cinco páginas y, después, Más. Se guarda en este navegador."
 }

@@ -21,7 +21,7 @@ export const CAR_ART: CarArt[] = [
     name: 'Model 3, 2017 to 2023',
     model: 'Model 3',
     views: [
-      { view: 'side', aspect: 3.228, at: { fl: [19.4, 76], fr: null, rl: [81.9, 76], rr: null }, port: [95.6, 36.7] },
+      { view: 'side', aspect: 3.18, at: { fl: [19.4, 74.8], fr: null, rl: [81.9, 74.8], rr: null }, port: [95.6, 36.2] },
       { view: 'front', aspect: 1.549, at: { fl: [88, 90], fr: [14, 90], rl: null, rr: null } },
       { view: 'rear', aspect: 1.506, at: { fl: null, fr: null, rl: [13, 91], rr: [87, 91] } },
       { view: 'top', aspect: 2.246, at: { fl: [18, 84.3], fr: [18, 11.5], rl: [79, 84.3], rr: [79, 11.5] } },
@@ -55,8 +55,11 @@ export function artFor(picked: string | undefined, model: string | undefined): s
   return model ? CAR_ART.find((a) => a.model === model)?.id : undefined;
 }
 
+/** Goes up when the drawings are cut again, so a browser holding last week's doesn't stretch them to this week's shape. */
+const CUT = 2;
+
 /** A car's views, ready to draw, or none for the outline. */
 export function artViews(id: string | undefined): CarPicture[] {
   const art = id ? CAR_ART.find((a) => a.id === id) : undefined;
-  return art ? art.views.map((v) => ({ ...v, src: `/api/car-art/${art.id}/${v.view}.webp` })) : [];
+  return art ? art.views.map((v) => ({ ...v, src: `/api/car-art/${art.id}/${v.view}.webp?v=${CUT}` })) : [];
 }

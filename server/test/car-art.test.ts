@@ -33,7 +33,7 @@ test('car drawings: the one picked wins, else the model, else the outline', () =
   assert.equal(artFor(undefined, 'Model Y'), 'modely-2020');
   assert.equal(artFor(undefined, 'Cybertruck'), undefined, 'no drawing yet: the outline');
   assert.equal(artFor('model9', 'Model 3'), undefined, 'an unknown pick draws the outline');
-  assert.equal(artViews('model3-2017')[0].src, '/api/car-art/model3-2017/side.webp');
+  assert.match(artViews('model3-2017')[0].src, /^\/api\/car-art\/model3-2017\/side\.webp\?v=\d+$/, 'versioned, so a re-cut drawing replaces the cached one');
   assert.deepEqual(artViews(undefined), []);
 });
 
