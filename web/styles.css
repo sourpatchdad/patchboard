@@ -1132,6 +1132,13 @@ a.jack:focus-visible {
   border-bottom: 1px solid var(--line-soft);
 }
 
+/* In a Home card the last block ends at the card's own edge, not at a rule
+   with nothing under it. */
+.board .now-block:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .now-block h3 {
   font: 500 15px/1.35 var(--f-body);
   color: var(--ink);
@@ -18267,6 +18274,15 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
   border-bottom: 1px solid var(--line-soft);
 }
 
+/* On a wide screen the two lines of a download sit close: the name, then
+   its figures and buttons, with no air between them to scan across. */
+@media (min-width: 761px) {
+  .dlp-row {
+    gap: 1px;
+    padding: 8px 0;
+  }
+}
+
 .dlp-head {
   display: flex;
   align-items: baseline;
@@ -19011,6 +19027,8 @@ a.lib-title:hover {
 }
 
 .media-libs {
+  /* A wide screen does not stretch a library across it: Scan stays near its name. */
+  max-width: 760px;
   padding: 0 14px;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-lg);

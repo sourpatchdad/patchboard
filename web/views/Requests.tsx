@@ -2,7 +2,7 @@
 // everything approved and on the way, and asking for something new.
 // Lists come straight from the app while the page is open.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ConnectOne } from '../components/ConnectOne.tsx';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import type { AskItem, RequestList, SeerrData, SeerrRequest } from '../../shared/types.ts';
@@ -38,6 +38,10 @@ export function Requests() {
   const start: View = !live?.pending && live?.processing ? 'coming' : 'waiting';
   const [view, setView] = useUrlChoice<View>('view', VIEWS.map((v) => v[0]), start);
   const [said, setSaid] = useState('');
+  // The list itself is the truer count once it has loaded: Seerr's own
+  // tally and its list can disagree by one.
+  const [seen, setSeen] = useState<Partial<Record<View, number>>>({});
+  const onTotal = useCallback((v: View, n: number) => setSeen((s) => (s[v] === n ? s : { ...s, [v]: n })), []);
   const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -59,7 +63,7 @@ export function Requests() {
       </div>
     );
   const counts = (seerr.data as SeerrData | null) ?? { pending: 0, processing: 0 };
-  const badge: Partial<Record<View, number>> = { waiting: counts.pending, coming: counts.processing };
+  const badge: Partial<Record<View, number>> = { waiting: seen.waiting ?? counts.pending, coming: seen.coming ?? counts.processing };
 
   return (
     <div className="page requests-page">
@@ -89,8 +93,8 @@ export function Requests() {
         </p>
       )}
 
-      {view === 'waiting' && <Waiting ro={ro} onSaid={setSaid} onErr={setErr} />}
-      {view === 'coming' && <Coming />}
+      {view === 'waiting' && <Waiting ro={ro} onSaid={setSaid} onErr={setErr} onTotal={onTotal} />}
+      {view === 'coming' && <Coming onTotal={onTotal} />}
       {view === 'ask' && !ro && <Ask onSaid={setSaid} />}
     </div>
   );
@@ -134,8 +138,14 @@ function Total({ list, label }: { list: RequestList; label: string }) {
   );
 }
 
-function Waiting({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => void; onErr: (s: string) => void }) {
+type OnTotal = (v: View, n: number) => void;
+
+function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: string) => void; onErr: (s: string) => void; onTotal: OnTotal }) {
   const { data, err, reload } = useList<RequestList>('/api/requests/waiting');
+  const total = data?.total;
+  useEffect(() => {
+    if (total !== undefined) onTotal('waiting', total);
+  }, [total, onTotal]);
   const [busy, setBusy] = useState<number | null>(null);
 
   async function act(r: SeerrRequest, action: 'approve' | 'decline') {
@@ -155,7 +165,7 @@ function Waiting({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => vo
 
   return (
     <>
-      {data && data.total > 0 && <Total list={data} label={tr('{n} waiting', { n: data.total })} />}
+      {data && data.total > data.items.length && <Total list={data} label={tr('{n} waiting', { n: data.total })} />}
       {err && <p className="crit-text">{err}</p>}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
@@ -191,11 +201,15 @@ function Waiting({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => vo
   );
 }
 
-function Coming() {
+function Coming({ onTotal }: { onTotal: OnTotal }) {
   const { data, err } = useList<RequestList>('/api/requests/coming');
+  const total = data?.total;
+  useEffect(() => {
+    if (total !== undefined) onTotal('coming', total);
+  }, [total, onTotal]);
   return (
     <>
-      {data && data.total > 0 && <Total list={data} label={tr('{n} on the way', { n: data.total })} />}
+      {data && data.total > data.items.length && <Total list={data} label={tr('{n} on the way', { n: data.total })} />}
       {err && <p className="crit-text">{err}</p>}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />

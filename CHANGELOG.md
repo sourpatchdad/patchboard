@@ -15,6 +15,17 @@
   open with a small check that draws itself once.
 - **Sign-in: a wrong password shakes the field** once, briefly. Not on
   paper, and not with reduced motion.
+- **Server: no "Collecting history" while it is only loading.** The
+  storage forecast line stays empty until the history arrives, instead of
+  claiming for a few seconds that there is none.
+- **Requests: one count.** The tab's number now follows the list under it
+  (Seerr's own tally can be one off), and the line repeating that number
+  above the list only appears when the list is cut short.
+- **Downloads on a wide screen: closer rows.** A download's two lines sit
+  together, so more of the list fits.
+- **Media, On the servers: cards stop at a readable width** on a wide
+  screen, so Scan stays beside the library it scans.
+- **Home, Right now: no rule under the last block** of the card.
 - **Loading shows it is loading.** Downloads, Library, Media, Requests and
   Ad blocking draw a small outline with one stroke running round it while
   they wait, after a moment's delay, instead of an empty gap.

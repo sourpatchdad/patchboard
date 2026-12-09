@@ -262,6 +262,8 @@ function layoutText(p: Pool): string {
  * how fast the pool grows, and when it crosses the next threshold.
  */
 function forecast(series: Series | undefined, pool: Pool, now: number): string {
+  // Still loading is not the same as having no history: say nothing yet.
+  if (!series) return ' ';
   const recent = (series ?? []).filter(([t]) => t >= now - 30 * DAY);
   if (recent.length < 3 || recent[recent.length - 1][0] - recent[0][0] < 5 * DAY) {
     return 'Collecting history. A growth forecast appears after a few days of samples.';
