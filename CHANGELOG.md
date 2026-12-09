@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **Home, This week: the day leads its row.** A day no longer takes a
+  line of its own: "Today", "Wed", "Thu" stand at the left of each day's
+  first release, so a day with one release is one row instead of a heading
+  over a tall one. A release is its title over its episode with the time
+  at the far end; the Sonarr, Radarr or Trakt label is gone, and
+  "Downloaded" still shows.
+- **Phone, Stacks: a stack is one row.** A stack's name is the size of
+  the text around it instead of a title, its count sits at the far end,
+  and the whole 44-pixel row opens it; a small mark stands where Show and
+  Hide were.
+- **Media, Libraries: one card per server.** A library is one row, its
+  name over what it holds and when it was scanned. The row opens the
+  library, and Scan is quiet text at its end instead of a boxed button.
+- **Phone, Downloads: two lines a download.** Under its name, one line
+  says how it's doing at one end and its size, category and age at the
+  other, with the bar between them while it runs. A torrent's whole row
+  opens it, where the full figures and its controls are; "Details" is no
+  longer a line of its own.
 - **Settings, Look: Phone tabs is one list.** The pages in the bar are a
   list you drag by its grip, each with Remove; the rest sit under it as
   "Under More", each with Add. The checkboxes are gone, and on a touch

@@ -191,8 +191,11 @@ export function Stacks() {
                 aria-controls={`stack-rows-${project}`}
                 onClick={() => setFlipped((prev) => new Map(prev).set(project, !isOpen))}
               >
-                {isOpen ? 'Hide' : 'Show'}
+                <span className="stack-toggle-word">{isOpen ? 'Hide' : 'Show'}</span>
                 <span className="sr-only"> {project}</span>
+                <svg className="stack-toggle-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                  <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </button>
             </header>
             <ul className="stack-rows" id={`stack-rows-${project}`}>

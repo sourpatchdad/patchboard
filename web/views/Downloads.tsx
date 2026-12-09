@@ -14,7 +14,7 @@ import type { DownloadClientId, DownloadEntry, DownloadList, DownloadState, Entr
 import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter } from '../components/ui.tsx';
 import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/downloads.tsx';
-import { agoLong, breakable, eta, size, speed } from '../lib/format.ts';
+import { ago, agoLong, breakable, eta, size, speed } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
 import { call, useList } from '../lib/live-list.ts';
 import { usePhone } from '../lib/phone.ts';
@@ -258,6 +258,23 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
         <span className={`dlp-how ${r.state === 'errored' ? 'crit-text' : r.state === 'stalled' ? 'warn-text' : ''}`}>{how}</span>
       </div>
       {unfinished && <Meter value={r.progress * 100} level={level} label={tr('{name}, {pct}%', { name: r.name, pct: Math.round(r.progress * 100) })} />}
+      {/* A phone's closed row: one line under the name, how it's doing at one
+          end and what it is at the other. The full figures open with it. */}
+      <div className="dlp-brief">
+        <span className={r.state === 'errored' ? 'crit-text' : r.state === 'stalled' ? 'warn-text' : ''}>
+          {unfinished ? (
+            tr('{done} of {size}', { done: `${Math.floor(r.progress * 100)}%`, size: size(r.size) })
+          ) : (
+            <>
+              {how}
+              {r.ratio !== undefined && torrent && <span className="dlp-ratio">{tr('ratio {n}', { n: r.ratio.toFixed(2) })}</span>}
+            </>
+          )}
+        </span>
+        <span className="dlp-brief-end">
+          {unfinished ? how : [size(r.size), r.category, many ? r.client.label : '', r.added ? ago(r.added) : ''].filter(Boolean).join(' · ')}
+        </span>
+      </div>
       <div className="dlp-foot">
       <div className="dlp-info">
       <div className="dlp-meta">

@@ -243,29 +243,36 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
           {!server.error && server.libraries.length === 0 ? (
             <Empty>{tr('No libraries.')}</Empty>
           ) : (
-            <ul className="lib-list">
+            <ul className="media-libs">
               {server.libraries.map((l) => {
                 const key = `${l.server}:${l.id}`;
-                return (
-                <li key={l.id} className="lib-row no-art">
-                  <div className="lib-body">
-                    <span className="lib-title">{l.name}</span>
-                    <div className="dlp-meta">
+                // One row a library: its name over what it holds; the row opens it.
+                const text = (
+                  <span className="media-lib-text">
+                    <span className="media-lib-name">{l.name}</span>
+                    <span className="media-lib-meta">
                       {l.count != null && <span>{tr(KIND_COUNT[l.kind], { n: l.count.toLocaleString() })}</span>}
                       {l.scanning ? <span className="media-scanning">{tr('Scanning')}</span> : l.scannedAt ? <span>{tr('scanned {when}', { when: agoLong(l.scannedAt) })}</span> : null}
-                    </div>
-                    {server.canOpen && (
-                      <button type="button" className="text-button lib-open" aria-expanded={opened === key} onClick={() => setOpened(opened === key ? '' : key)}>
-                        {opened === key ? tr('Hide') : tr('What’s in it')}
-                      </button>
-                    )}
-                  </div>
+                    </span>
+                  </span>
+                );
+                return (
+                <li key={l.id} className="media-lib-row">
+                  {server.canOpen ? (
+                    <button type="button" className="media-lib-open" aria-expanded={opened === key} onClick={() => setOpened(opened === key ? '' : key)}>
+                      <svg className="media-lib-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                        <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      {text}
+                    </button>
+                  ) : (
+                    <div className="media-lib-open">{text}</div>
+                  )}
                   {!ro && l.canScan && (
-                    <div className="lib-actions">
-                      <button type="button" className="button button-quiet" disabled={l.scanning} onClick={() => void scan(l)}>
-                        {tr('Scan')}
-                      </button>
-                    </div>
+                    <button type="button" className="text-button media-lib-scan" disabled={l.scanning} onClick={() => void scan(l)}>
+                      {tr('Scan')}
+                      <span className="sr-only"> {l.name}</span>
+                    </button>
                   )}
                   {opened === key && (
                     <div className="lib-below">

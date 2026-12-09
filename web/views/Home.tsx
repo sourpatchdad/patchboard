@@ -880,13 +880,26 @@ export function UpcomingBrief({ now }: { now: number }) {
     const label = dayLabel(it.when, now);
     byDay.set(label, [...(byDay.get(label) ?? []), it]);
   }
+  // The day as its row's first word: "Today" where the word is short, else
+  // the weekday, with the date under it once the list runs past a week.
+  const dayShort = (when: string) => {
+    const off = dayOffset(when, now);
+    const d = new Date(when);
+    const today = t('Today');
+    return (
+      <>
+        <span aria-hidden>{off === 0 && today.length <= 6 ? today : d.toLocaleDateString(locale(), { weekday: 'short' })}</span>
+        {off >= 7 && <small aria-hidden>{d.getDate()}</small>}
+      </>
+    );
+  };
   return (
     <Section title={days > 7 ? 'Next two weeks' : 'This week'} className="upcoming-brief" count={week.length ? plural(groupDrops(week).length, 'release') : undefined} action={{ label: 'All upcoming', to: '/upcoming' }}>
       {byDay.size ? (
         <div className="agenda agenda-compact">
           {[...byDay].map(([day, list]) => (
             <div className="agenda-day" key={day}>
-              <h3>{day}</h3>
+              <h3 aria-label={day}>{dayShort(list[0].when)}</h3>
               <ul>
                 {list.map((it) => (
                   <ReleaseRow key={it.id} it={it} />

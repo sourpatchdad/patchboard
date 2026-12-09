@@ -86,7 +86,8 @@ try {
       const time = row.querySelector('.rel-time');
       if (!time.textContent.trim()) continue;
       const range = document.createRange(); range.selectNodeContents(time);
-      if (range.getBoundingClientRect().right > row.querySelector('.rel-main').getBoundingClientRect().left + 1) issues.push('calendar time');
+      // The time stands at the row's far end, after the title and episode.
+      if (row.querySelector('.rel-main').getBoundingClientRect().right > range.getBoundingClientRect().left + 1) issues.push('calendar time');
     }
     const rows = [...document.querySelectorAll('.feedlist a')];
     for (const row of rows) {
