@@ -5,11 +5,14 @@
 import { type Appearance, setAppearance, useAppearance } from '../lib/appearance.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
 import { useModal } from '../lib/modal.ts';
+import { usePhone } from '../lib/phone.ts';
 
 const LABELS: Partial<Record<keyof Appearance, string>> = { homeStatusSize: msg('Status size'), homeClockSize: msg('Clock size'), homeWeather: msg('Weather view') };
 
 export function HeaderSettings() {
   const a = useAppearance();
+  // A phone shows the time itself, so its header keeps only the date.
+  const phone = usePhone();
   const seg = <K extends keyof Appearance>(key: K, options: [Appearance[K], string][], disabled = false) => (
     <div className="seg" role="group" aria-label={tr(LABELS[key] ?? '')}>
       {options.map(([v, label]) => (
@@ -24,7 +27,7 @@ export function HeaderSettings() {
       <div className="header-switches">
         <label className="check"><input type="checkbox" checked={a.homeStatusSize !== 'hidden'} onChange={(e) => setAppearance({ homeStatusSize: e.target.checked ? 'medium' : 'hidden' })} />{tr('Show status')}</label>
         <label className="check"><input type="checkbox" checked={a.homeServer !== 'hidden'} onChange={(e) => setAppearance({ homeServer: e.target.checked ? 'card' : 'hidden' })} />{tr('Show server details')}</label>
-        <label className="check"><input type="checkbox" checked={a.homeClockSize !== 'hidden'} onChange={(e) => setAppearance({ homeClockSize: e.target.checked ? 'small' : 'hidden' })} />{tr('Show time and date')}</label>
+        <label className="check"><input type="checkbox" checked={a.homeClockSize !== 'hidden'} onChange={(e) => setAppearance({ homeClockSize: e.target.checked ? 'small' : 'hidden' })} />{phone ? tr('Show date') : tr('Show time and date')}</label>
         <label className="check"><input type="checkbox" checked={a.homeWeather !== 'hidden'} onChange={(e) => setAppearance({ homeWeather: e.target.checked ? 'current' : 'hidden' })} />{tr('Show weather')}</label>
       </div>
       <p className="settings-note">{tr('With status off, Needs attention moves onto the board.')}</p>
@@ -32,7 +35,7 @@ export function HeaderSettings() {
         <summary>{tr('Sizes and forecast details')}</summary>
         <div className="header-options">
           <div><span>{tr('Status size')}</span>{seg('homeStatusSize', [['small', msg('Small')], ['medium', msg('Medium')], ['large', msg('Large')]], a.homeStatusSize === 'hidden')}</div>
-          <div><span>{tr('Clock size')}</span>{seg('homeClockSize', [['small', msg('Small')], ['medium', msg('Medium')], ['large', msg('Large')]], a.homeClockSize === 'hidden')}</div>
+          {!phone && <div><span>{tr('Clock size')}</span>{seg('homeClockSize', [['small', msg('Small')], ['medium', msg('Medium')], ['large', msg('Large')]], a.homeClockSize === 'hidden')}</div>}
           <div><span>{tr('Weather view')}</span>{seg('homeWeather', [['current', msg('Current')], ['summary', msg('Forecast')], ['hourly', msg('Hourly chart')]], a.homeWeather === 'hidden')}</div>
         </div>
       </details>

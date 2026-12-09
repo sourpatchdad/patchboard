@@ -12116,14 +12116,58 @@ html[data-eink] .car-callout.is-soft .car-num {
   text-align: center;
 }
 
-.route-error-text {
-  max-width: min(40em, 100%);
-  margin: 12px 0 0;
+/* A page that broke: a calm title, the way on, and what broke folded away
+   for whoever reports it. */
+.route-error .page-title {
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+.route-error .not-found-links {
+  align-items: center;
+}
+
+.route-error-more {
+  width: min(34em, 100%);
+  margin-top: 22px;
+}
+
+.route-error-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
   color: var(--ink-3);
-  font: 12.5px/1.5 var(--f-mono);
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.route-error-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.route-error-more summary:is(:hover, :focus-visible),
+.route-error-more[open] summary {
+  color: var(--ink);
+}
+
+.route-error-text {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--card-bg);
+  color: var(--ink-2);
+  font: 12px/1.55 var(--f-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-align: left;
+}
+
+html[data-eink] .route-error-text {
+  border-color: #000;
+  background: #fff;
 }
 
 /* A narrow phone: the demo label gives way so the name and icons fit. */
@@ -18291,7 +18335,8 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
   margin-top: 20px;
 }
 
-.dlp-brief {
+.dlp-brief,
+.dlp-mark {
   display: none;
 }
 
@@ -18388,6 +18433,68 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 
   .dlp-row.has-details:not(.is-open) .dlp-details-toggle::after {
     content: none;
+  }
+
+  /* The faintest mark that a torrent's row opens; it turns down when it has. */
+  .dlp-row.has-details .dlp-name {
+    padding-right: 20px;
+  }
+
+  .dlp-mark {
+    display: block;
+    position: absolute;
+    top: 15px;
+    right: 1px;
+    color: var(--ink-3);
+    opacity: 0.55;
+    transition: transform var(--dur-1) ease;
+  }
+
+  .dlp-row.is-open .dlp-mark {
+    transform: rotate(90deg);
+  }
+
+  /* Open, the name closes it again, so Hide details is not on the page; a
+     keyboard and a screen reader still reach the button. */
+  .dlp-row.has-details.is-open .dlp-head {
+    cursor: pointer;
+  }
+
+  .dlp-row.has-details.is-open .dlp-details-toggle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dlp-row.has-details.is-open .dlp-details-toggle::after {
+    content: none;
+  }
+
+  /* A file's priority is a quiet word that opens the choices, not a boxed
+     control on every row. */
+  .dlp-files select.field,
+  .dlp-files-head select.field {
+    min-height: 44px;
+    padding: 0 2px 0 8px;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--ink-2);
+    font-size: 13.5px;
+    text-align: right;
+    text-align-last: right;
+  }
+
+  .dlp-files li {
+    padding: 2px 0;
+  }
+
+  .dlp-file-name {
+    font-size: 14px;
   }
 }
 
@@ -18528,6 +18635,19 @@ a.lib-title:hover {
   font-weight: 400;
 }
 
+.lib-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.lib-status {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
 .lib-overview {
   margin: 2px 0 0;
   max-width: 72ch;
@@ -18618,6 +18738,50 @@ a.lib-title:hover {
 
   .lib-below {
     grid-column: 1 / -1;
+  }
+
+  /* Shows and films: a row is as tall as its poster. Monitored and Search
+     are quiet words at the end of the row's last line, beside Seasons,
+     instead of a line of boxed buttons under the poster. */
+  .lib-collection .lib-row {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    row-gap: 0;
+    padding: 10px 0;
+  }
+
+  .lib-collection .lib-body {
+    grid-column: 2 / -1;
+    grid-row: 1;
+  }
+
+  .lib-collection .lib-open {
+    min-height: 36px;
+    margin-top: 0;
+  }
+
+  .lib-collection .lib-actions {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: end;
+    flex-wrap: nowrap;
+    gap: 0 2px;
+    margin-right: -6px;
+  }
+
+  .lib-collection .lib-actions .button,
+  .lib-collection .lib-actions .button[aria-pressed] {
+    min-height: 36px;
+    padding: 0 6px;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .lib-collection .lib-actions .button[aria-pressed='false'] {
+    color: var(--ink-3);
   }
 }
 
@@ -19677,8 +19841,7 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
   .home-header .today .date,
   .home-header .today .weather-text { font-size: 14px; }
 
-  /* With both on a phone the card is the weather. The phone shows the time
-     already, so the clock steps out: the date is a small line over the sky,
+  /* With both on a phone the card is the weather: the date is a small line over the sky,
      the temperature and today's range, and the Current view sets the next
      hours under them, a figure every three. */
   .home-header .today:not(.no-clock, .no-weather) {
@@ -19727,8 +19890,18 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
     color: var(--head);
   }
 
-  .home-header .today:not(.no-clock, .no-weather) .clock {
+  /* A phone shows the time itself, so the card never does: with the
+     weather off it is the date alone, one quiet line. */
+  .home-header .today .clock {
     display: none;
+  }
+
+  .home-header .today.no-weather {
+    padding: 11px 16px;
+  }
+
+  .home-header .today.no-weather .date {
+    font-size: 14px;
   }
 
   .home-header .today:not(.no-clock, .no-weather) .date {
@@ -20248,8 +20421,11 @@ html[data-eink] .home-header .today {
     flex: 1 1 100%;
   }
 
+  /* Equal shares, so the chosen one is a true half or third of the track;
+     no view goes narrower than its own words. */
   .page-toolbar > .lib-views > button {
-    flex: 1 0 auto;
+    flex: 1 0 0;
+    min-width: max-content;
   }
 
   /* In a sheet a choice is as wide as the sheet, its options sharing it. */

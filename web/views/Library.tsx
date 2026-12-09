@@ -172,7 +172,7 @@ function Items({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boole
         <Empty>{needle ? tr('Nothing matches.') : shows ? tr('No shows yet.') : tr('No films yet.')}</Empty>
       ) : (
         <>
-          <ul className="lib-list">
+          <ul className="lib-list lib-collection">
             {shown.slice(0, more).map((i) => {
               const short = i.have < i.total && i.status !== 'upcoming';
               return (
@@ -194,19 +194,22 @@ function Items({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boole
                     )
                   }
                 >
-                  <a className="lib-title" href={i.url} target="_blank" rel="noreferrer">
-                    {i.title}
-                    {i.year ? <span className="lib-year"> {i.year}</span> : null}
-                  </a>
+                  {/* Whether it still airs sits with the name and year: it is what the show is, not how much of it is here. */}
+                  <div className="lib-head">
+                    <a className="lib-title" href={i.url} target="_blank" rel="noreferrer">
+                      {i.title}
+                      {i.year ? <span className="lib-year"> {i.year}</span> : null}
+                    </a>
+                    {status[i.status] && <span className="lib-status">{status[i.status]}</span>}
+                  </div>
                   <div className="dlp-meta">
                     <span className={short && i.monitored ? 'warn-text' : undefined}>{onDisk(i)}</span>
                     {i.size > 0 && <span>{size(i.size)}</span>}
-                    {status[i.status] && <span>{status[i.status]}</span>}
                     {i.by && <span>{i.by}</span>}
                   </div>
                   {shows && (
                     <button type="button" className="text-button lib-open" aria-expanded={opened === i.id} onClick={() => setOpened(opened === i.id ? null : i.id)}>
-                      {opened === i.id ? tr('Hide seasons') : tr('Seasons and episodes')}
+                      {opened === i.id ? tr('Hide seasons') : tr('Seasons')}
                     </button>
                   )}
                 </Row>

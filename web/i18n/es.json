@@ -1221,7 +1221,6 @@
  "Nothing has happened yet.": "Aún no ha pasado nada.",
  "Other": "Otro",
  "Renamed": "Renombrado",
- "Seasons and episodes": "Temporadas y episodios",
  "Specials": "Especiales",
  "Untitled": "Sin título",
  "Paste settings here": "Pega los ajustes aquí",
@@ -1246,7 +1245,6 @@
  "Uploaded": "Subido",
  "Patchboard turned away a webhook from {name}": "Patchboard rechazó un webhook de {name}",
  "This page hit an error.": "Esta página encontró un error.",
- "Reload to try again. If it keeps happening, the message below says what broke.": "Recarga para intentarlo de nuevo. Si sigue pasando, el mensaje de abajo dice qué falló.",
  "This page didn’t load.": "Esta página no se cargó.",
  "Patchboard was updated, or the connection dropped while it loaded. Reload to open it.": "Patchboard se actualizó o la conexión se cortó mientras cargaba. Recarga para abrirla.",
  "No episodes yet": "Aún no hay episodios",
@@ -1495,5 +1493,9 @@
  "Memory": "Memoria",
  "Add it to the home screen again to see the change.": "Añádela de nuevo a la pantalla de inicio para ver el cambio.",
  "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "La barra inferior del teléfono: de dos a cinco páginas y, después, Más. Un teléfono nuevo empieza con estas.",
- "Under More": "En Más"
+ "Under More": "En Más",
+ "Show date": "Mostrar la fecha",
+ "Reload to try again. The rest of Patchboard still works.": "Recarga para intentarlo de nuevo. El resto de Patchboard sigue funcionando.",
+ "What broke": "Qué falló",
+ "Seasons": "Temporadas"
 }

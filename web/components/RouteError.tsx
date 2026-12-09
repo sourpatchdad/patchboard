@@ -33,15 +33,23 @@ export function RouteError() {
   if (reloading) return <div className="page" aria-busy="true" />;
   const text = isRouteErrorResponse(err) ? `${err.status} ${err.statusText}` : err instanceof Error ? err.message : String(err);
   return (
-    <div className="page not-found" role="alert">
+    <div className="page not-found route-error" role="alert">
       <h1 className="page-title">{stale ? tr('This page didn’t load.') : tr('This page hit an error.')}</h1>
-      <p>{stale ? tr('Patchboard was updated, or the connection dropped while it loaded. Reload to open it.') : tr('Reload to try again. If it keeps happening, the message below says what broke.')}</p>
+      <p>{stale ? tr('Patchboard was updated, or the connection dropped while it loaded. Reload to open it.') : tr('Reload to try again. The rest of Patchboard still works.')}</p>
       <p className="not-found-links">
         <button type="button" className="button" onClick={() => location.reload()}>
           {tr('Reload')}
         </button>
+        {/* A plain link: leaving by a fresh load also clears whatever broke. */}
+        <a href="/">{tr('Home')}</a>
       </p>
-      {!stale && <pre className="route-error-text">{text}</pre>}
+      {/* What broke is for whoever reports it: one tap away, not on the page. */}
+      {!stale && (
+        <details className="route-error-more">
+          <summary>{tr('What broke')}</summary>
+          <pre className="route-error-text">{text}</pre>
+        </details>
+      )}
     </div>
   );
 }

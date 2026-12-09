@@ -230,6 +230,9 @@ export function Downloads() {
 
 function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boolean; busy: boolean; onAct: (a: EntryAction) => void }) {
   const [open, setOpen] = useState(false);
+  // On a phone a torrent's row is its own switch: a tap opens it, a tap on
+  // its name closes it again.
+  const phone = usePhone();
   const unfinished = r.progress < 1 && !r.history;
   const canPause = !r.history && ['downloading', 'stalled', 'queued', 'seeding', 'checking'].includes(r.state);
   const canResume = !r.history && (r.state === 'paused' || (r.state === 'errored' && r.kind === 'torrent'));
@@ -251,10 +254,15 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
     );
   return (
     <li className={`dlp-row is-${r.state}${r.kind === 'torrent' ? ' has-details' : ''}${open ? ' is-open' : ''}`}>
-      <div className="dlp-head">
+      <div className="dlp-head" onClick={phone && r.kind === 'torrent' ? () => setOpen((o) => !o) : undefined}>
         <span className="dlp-name" title={r.name}>
           {breakable(r.name)}
         </span>
+        {r.kind === 'torrent' && (
+          <svg className="dlp-mark" viewBox="0 0 12 12" width="10" height="10" aria-hidden>
+            <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
         <span className={`dlp-how ${r.state === 'errored' ? 'crit-text' : r.state === 'stalled' ? 'warn-text' : ''}`}>{how}</span>
       </div>
       {unfinished && <Meter value={r.progress * 100} level={level} label={tr('{name}, {pct}%', { name: r.name, pct: Math.round(r.progress * 100) })} />}

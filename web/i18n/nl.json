@@ -1221,7 +1221,6 @@
  "Nothing has happened yet.": "Er is nog niets gebeurd.",
  "Other": "Overig",
  "Renamed": "Hernoemd",
- "Seasons and episodes": "Seizoenen en afleveringen",
  "Specials": "Specials",
  "Untitled": "Zonder titel",
  "Paste settings here": "Plak hier de instellingen",
@@ -1246,7 +1245,6 @@
  "Uploaded": "Geüpload",
  "Patchboard turned away a webhook from {name}": "Patchboard heeft een webhook van {name} geweigerd",
  "This page hit an error.": "Deze pagina liep tegen een fout aan.",
- "Reload to try again. If it keeps happening, the message below says what broke.": "Laad opnieuw om het nog eens te proberen. Blijft het gebeuren, dan staat hieronder wat er misging.",
  "This page didn’t load.": "Deze pagina is niet geladen.",
  "Patchboard was updated, or the connection dropped while it loaded. Reload to open it.": "Patchboard is bijgewerkt, of de verbinding viel weg tijdens het laden. Laad opnieuw om haar te openen.",
  "No episodes yet": "Nog geen afleveringen",
@@ -1495,5 +1493,9 @@
  "Memory": "Geheugen",
  "Add it to the home screen again to see the change.": "Voeg de app opnieuw toe aan het beginscherm om de wijziging te zien.",
  "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "De balk onderaan op een telefoon: twee tot vijf pagina’s, dan Meer. Een nieuwe telefoon begint hiermee.",
- "Under More": "Onder Meer"
+ "Under More": "Onder Meer",
+ "Show date": "Datum tonen",
+ "Reload to try again. The rest of Patchboard still works.": "Laad opnieuw om het nog eens te proberen. De rest van Patchboard werkt nog.",
+ "What broke": "Wat er misging",
+ "Seasons": "Seizoenen"
 }

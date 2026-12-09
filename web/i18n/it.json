@@ -1221,7 +1221,6 @@
  "Nothing has happened yet.": "Non è ancora successo niente.",
  "Other": "Altro",
  "Renamed": "Rinominato",
- "Seasons and episodes": "Stagioni ed episodi",
  "Specials": "Speciali",
  "Untitled": "Senza titolo",
  "Paste settings here": "Incolla qui le impostazioni",
@@ -1246,7 +1245,6 @@
  "Uploaded": "Caricato",
  "Patchboard turned away a webhook from {name}": "Patchboard ha rifiutato un webhook da {name}",
  "This page hit an error.": "Questa pagina ha incontrato un errore.",
- "Reload to try again. If it keeps happening, the message below says what broke.": "Ricarica per riprovare. Se continua a succedere, il messaggio qui sotto dice cosa si è rotto.",
  "This page didn’t load.": "Questa pagina non si è caricata.",
  "Patchboard was updated, or the connection dropped while it loaded. Reload to open it.": "Patchboard è stato aggiornato, o la connessione è caduta durante il caricamento. Ricarica per aprirla.",
  "No episodes yet": "Ancora nessun episodio",
@@ -1495,5 +1493,9 @@
  "Memory": "Memoria",
  "Add it to the home screen again to see the change.": "Aggiungila di nuovo alla schermata Home per vedere la modifica.",
  "The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.": "La barra in basso sul telefono: da due a cinque pagine, poi Altro. Un nuovo telefono parte da queste.",
- "Under More": "In Altro"
+ "Under More": "In Altro",
+ "Show date": "Mostra la data",
+ "Reload to try again. The rest of Patchboard still works.": "Ricarica per riprovare. Il resto di Patchboard funziona ancora.",
+ "What broke": "Cosa si è rotto",
+ "Seasons": "Stagioni"
 }

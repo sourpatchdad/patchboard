@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Phone Home: no clock.** A phone shows the time itself, so its header
+  card never does. With the weather off the card is the date on one line;
+  Settings on a phone says "Show date" and leaves out Clock size.
+- **Phone, Downloads: the row is the switch.** A faint mark at the end of
+  a torrent's name says the row opens; tapping the name again closes it,
+  so "Hide details" is gone. In the file list a priority is a quiet word
+  that opens the choices instead of a boxed control on every row, and "Set
+  every file to" has room.
+- **Library: tighter show and film rows.** Whether a show is airing or
+  ended sits beside its name and year. On a phone, Monitored and Search
+  are quiet words at the end of the row's last line, beside "Seasons",
+  instead of a line of boxed buttons under the poster.
+- **A page that breaks says so calmly.** The error page has a smaller
+  title, Reload and a way Home; the raw message is folded under "What
+  broke" in a box of its own.
+- **Phone: a page's views are equal widths.** Two or three views share the
+  track evenly, so the chosen one is a true half or third.
 - **Home, This week: the day leads its row.** A day no longer takes a
   line of its own: "Today", "Wed", "Thu" stand at the left of each day's
   first release, so a day with one release is one row instead of a heading
