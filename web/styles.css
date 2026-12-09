@@ -6084,7 +6084,9 @@ a.jw-title:hover {
 body.is-sorting,
 body.is-sorting * {
   cursor: grabbing !important;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* The item being dragged stays in the flow, lifted and see-through, and lets
@@ -6100,7 +6102,27 @@ body.is-sorting * {
 [data-grip] {
   touch-action: none;
   cursor: grab;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Touch: where holding a finger still opens Arrange, the hold is not also
+   the start of a text selection or the browser's own menu. A phone's
+   installed app would otherwise highlight the word under the finger. Fields
+   keep their text selectable. */
+@media (pointer: coarse) {
+  [data-holds] :is(.cell, .section-head, .stack-head, .tile),
+  .tab-row {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  [data-holds] :is(input, textarea, [contenteditable]) {
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 
 .cell-handle {

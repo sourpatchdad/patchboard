@@ -26,6 +26,10 @@
 - **Media, On the servers: cards stop at a readable width** on a wide
   screen, so Scan stays beside the library it scans.
 - **Home, Right now: no rule under the last block** of the card.
+- **Phone: holding to arrange no longer selects text.** In an installed
+  app a held finger could highlight the word under it instead of opening
+  Arrange; cards, section heads, app tiles and the Phone tabs rows now
+  leave selection alone on touch. Fields keep theirs.
 - **Loading shows it is loading.** Downloads, Library, Media, Requests and
   Ad blocking draw a small outline with one stroke running round it while
   they wait, after a moment's delay, instead of an empty gap.

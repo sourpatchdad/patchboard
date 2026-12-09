@@ -15,6 +15,9 @@ const SLOP_PX = 9;
 export function useLongPress(el: HTMLElement | null, within: string, onHold: () => void, on = true): void {
   useEffect(() => {
     if (!el || !on) return;
+    // The stylesheet keeps the browser from selecting the text under a held
+    // finger (an installed app on a phone does, and it wins over the hold).
+    el.setAttribute('data-holds', '');
     let timer = 0;
     let x = 0;
     let y = 0;
@@ -60,6 +63,7 @@ export function useLongPress(el: HTMLElement | null, within: string, onHold: () 
     window.addEventListener('scroll', clear, true);
     return () => {
       clear();
+      el.removeAttribute('data-holds');
       el.removeEventListener('pointerdown', down);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', clear);
