@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Phone: the chosen option slides.** In a phone's choice control the
+  raised pill moves to the option you pick instead of jumping there. Paper
+  and reduced motion keep it still.
+- **Phone: the chosen option has an even edge.** Its pill carried a
+  highlight along the top only, which read as a thicker top; the hairline
+  now runs all the way round.
+- **A row in hand lifts.** Dragging a page in Settings, Look, Phone tabs
+  raises the row with a shadow under it instead of fading it inside an
+  outline, and it settles back when let go. On paper it takes a bold frame.
+- **Done notes draw a check.** "Search started" and the other confirmations
+  open with a small check that draws itself once.
+- **Sign-in: a wrong password shakes the field** once, briefly. Not on
+  paper, and not with reduced motion.
+- **Loading shows it is loading.** Downloads, Library, Media, Requests and
+  Ad blocking draw a small outline with one stroke running round it while
+  they wait, after a moment's delay, instead of an empty gap.
+- **Media: "On the servers".** Media's second view was "Libraries", one
+  word away from the Library page; it is now named for what it lists, the
+  libraries Plex, Jellyfin and Emby hold.
 - **Phone Home: no clock.** A phone shows the time itself, so its header
   card never does. With the weather off the card is the date on one line;
   Settings on a phone says "Show date" and leaves out Clock size.

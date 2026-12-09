@@ -1114,7 +1114,6 @@
  "Buffering": "Puffert",
  "Direct play": "Direkte Wiedergabe",
  "Hold to stop it. They see a note that you did.": "Halten zum Beenden. Die Person sieht einen Hinweis darauf.",
- "Libraries": "Bibliotheken",
  "No libraries.": "Keine Bibliotheken.",
  "Nobody is watching.": "Niemand schaut gerade.",
  "Plex, Jellyfin and Emby are not set up.": "Plex, Jellyfin und Emby sind nicht eingerichtet.",
@@ -1497,5 +1496,6 @@
  "Show date": "Datum anzeigen",
  "Reload to try again. The rest of Patchboard still works.": "Lade neu, um es erneut zu versuchen. Der Rest von Patchboard läuft weiter.",
  "What broke": "Was kaputt ist",
- "Seasons": "Staffeln"
+ "Seasons": "Staffeln",
+ "On the servers": "Auf den Servern"
 }

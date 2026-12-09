@@ -6,6 +6,7 @@ import { Root } from './components/WallDeck.tsx';
 import { SnapshotProvider } from './lib/store.tsx';
 import { Home } from './views/Home.tsx';
 import { initAppearance } from './lib/appearance.ts';
+import { startPills } from './lib/pill.ts';
 import { NotFound } from './views/NotFound.tsx';
 import { RouteError, reloadForNewBuild } from './components/RouteError.tsx';
 import '@fontsource-variable/geist';
@@ -73,6 +74,7 @@ const router = createBrowserRouter([
 
 initAppearance();
 
+startPills();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <SnapshotProvider>

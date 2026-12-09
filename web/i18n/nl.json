@@ -1114,7 +1114,6 @@
  "Buffering": "Bufferen",
  "Direct play": "Direct afspelen",
  "Hold to stop it. They see a note that you did.": "Ingedrukt houden om te stoppen. Ze zien een melding dat jij dat deed.",
- "Libraries": "Bibliotheken",
  "No libraries.": "Geen bibliotheken.",
  "Nobody is watching.": "Niemand kijkt.",
  "Plex, Jellyfin and Emby are not set up.": "Plex, Jellyfin en Emby zijn niet ingesteld.",
@@ -1497,5 +1496,6 @@
  "Show date": "Datum tonen",
  "Reload to try again. The rest of Patchboard still works.": "Laad opnieuw om het nog eens te proberen. De rest van Patchboard werkt nog.",
  "What broke": "Wat er misging",
- "Seasons": "Seizoenen"
+ "Seasons": "Seizoenen",
+ "On the servers": "Op de servers"
 }

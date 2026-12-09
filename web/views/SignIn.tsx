@@ -59,6 +59,10 @@ export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' }) {
         setBusy(false);
         if (res.ok) return location.reload();
         setError(body.error ?? 'Sign-in failed.');
+        // A wrong password gets one short shake of the field, as a lock refuses a key; not on paper, and not where motion is turned down.
+        if (!document.documentElement.hasAttribute('data-eink') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          field.current?.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: 320, easing: 'ease-out' });
+        }
         // The button was disabled mid-request, which drops focus: put it back on the password, selected for retyping.
         requestAnimationFrame(() => field.current?.select());
       }}

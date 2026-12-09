@@ -20,7 +20,7 @@ import { useUrlChoice } from '../lib/url.ts';
 type View = 'watching' | 'libraries';
 const VIEWS: [View, string][] = [
   ['watching', msg('Watching')],
-  ['libraries', msg('Libraries')],
+  ['libraries', msg('On the servers')],
 ];
 // The Media page's server ids: Plex reports through Tautulli.
 const SERVER_ID: Record<string, 'plex' | 'jellyfin' | 'emby'> = { tautulli: 'plex', jellyfin: 'jellyfin', emby: 'emby' };

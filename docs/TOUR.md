@@ -343,7 +343,7 @@ size and monitoring. Filter, toggle monitoring, search missing.
 
 - **Watching:** each stream's viewer, device, direct play or transcode, and
   time left. Hold Stop to end one; the viewer sees a note.
-- **Libraries:** size, last scan, Scan. Open one for episodes or tracks,
+- **On the servers:** each library's size, last scan, Scan. Open one for episodes or tracks,
   folders, and recent arrivals, one poster per show.
 - Plex works alone with address and token, or via Tautulli.
 - A stream's title opens Home's card, with Stop and, on a phone, Open in

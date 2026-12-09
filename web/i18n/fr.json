@@ -1114,7 +1114,6 @@
  "Buffering": "Mise en mémoire tampon",
  "Direct play": "Lecture directe",
  "Hold to stop it. They see a note that you did.": "Maintenir pour l’arrêter. La personne voit un message l’indiquant.",
- "Libraries": "Bibliothèques",
  "No libraries.": "Aucune bibliothèque.",
  "Nobody is watching.": "Personne ne regarde.",
  "Plex, Jellyfin and Emby are not set up.": "Plex, Jellyfin et Emby ne sont pas configurés.",
@@ -1497,5 +1496,6 @@
  "Show date": "Afficher la date",
  "Reload to try again. The rest of Patchboard still works.": "Rechargez pour réessayer. Le reste de Patchboard fonctionne toujours.",
  "What broke": "Ce qui a cassé",
- "Seasons": "Saisons"
+ "Seasons": "Saisons",
+ "On the servers": "Sur les serveurs"
 }
