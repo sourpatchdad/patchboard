@@ -357,6 +357,20 @@ try {
   const add = await page.locator('.board-add-phone').evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; });
   assert(add, "the phone's Add widget is on screen once More is open");
   await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+  // Settings opened cold on a slow connection renders before the server's
+  // first answer: a hook after an early return breaks the page only then.
+  const cold = await browser.newPage({ viewport: { width: 402, height: 874 } });
+  cold.on('pageerror', (err) => errors.push(err.message));
+  await cold.route('**/api/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  for (const tab of ['look', 'home', 'connections']) {
+    await cold.goto(`${base}/settings?tab=${tab}`);
+    await cold.waitForTimeout(2500);
+    assert.equal(await cold.locator('h1').textContent(), 'Settings', `Settings, ${tab}, opens cold`);
+  }
+  await cold.close();
   assert.deepEqual(errors, []);
   console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows and keyboard paths passed.');
 } finally {

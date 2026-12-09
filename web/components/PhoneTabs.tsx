@@ -7,12 +7,20 @@ import { setAppearance, useAppearance } from '../lib/appearance.ts';
 import { useStore } from '../lib/store.tsx';
 import { moved, useDragSort } from '../lib/dragsort.ts';
 import { t } from '../lib/i18n.ts';
+import type { Snapshot } from '../../shared/types.ts';
 import { Section, Arrow } from './ui.tsx';
 
 export function PhoneTabs() {
   const { snap } = useStore();
-  const a = useAppearance();
+  // The list has hooks of its own, so it is a component that exists only
+  // once there is something to list: Settings opened cold renders this
+  // before the first snapshot lands.
   if (!snap || snap.household) return null;
+  return <PhoneTabsList snap={snap} />;
+}
+
+function PhoneTabsList({ snap }: { snap: Snapshot }) {
+  const a = useAppearance();
   const pages = navPages(snap, false);
   const reading = pages.some((p) => p.to === '/reading');
   const picked = pickPhoneTabs(a.phoneTabs, pages.map((p) => p.to), false, reading);
