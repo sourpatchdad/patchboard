@@ -311,12 +311,12 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
           {!ro && (
           <>
           {canResume && (
-            <button type="button" className="button button-quiet" disabled={busy} onClick={() => onAct('resume')}>
+            <button type="button" className="text-button" disabled={busy} onClick={() => onAct('resume')}>
               {tr('Resume')}
             </button>
           )}
           {canPause && !canResume && (
-            <button type="button" className="button button-quiet" disabled={busy} onClick={() => onAct('pause')}>
+            <button type="button" className="text-button" disabled={busy} onClick={() => onAct('pause')}>
               {tr('Pause')}
             </button>
           )}

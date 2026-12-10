@@ -40,6 +40,11 @@
 - **Settings, Activity on a phone: one line each.** What happened, then
   when. Who did it shows under it only when it is a name; with sign-in off
   every entry used to carry "local".
+- **Library and Downloads keep a readable width on a wide screen.** Rows
+  and the controls above them stop at 960px, as Media and Requests do, so
+  a row's buttons sit beside its title.
+- **Downloads: Pause and Resume are plain text**, like Details and Remove
+  beside them.
 - **Loading shows it is loading.** Downloads, Library, Media, Requests and
   Ad blocking draw a small outline with one stroke running round it while
   they wait, after a moment's delay, instead of an empty gap.

@@ -18742,6 +18742,13 @@ html[data-eink] .dlp-loading::after {
   max-width: 960px;
 }
 
+/* Library and Downloads keep the same measure, toolbars included, so a
+   row's buttons sit beside its title on a wide screen and the controls
+   above the list end where the list does. */
+:is(.library-page, .downloads-page) > * {
+  max-width: 960px;
+}
+
 /* Poster, then what it is, then what you can do. */
 .lib-row {
   display: grid;
