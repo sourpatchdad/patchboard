@@ -30,6 +30,16 @@
   app a held finger could highlight the word under it instead of opening
   Arrange; cards, section heads, app tiles and the Phone tabs rows now
   leave selection alone on touch. Fields keep theirs.
+- **Settings, Connections on a phone: one line each.** A connection is its
+  name, On or Set up, and a mark that it opens; what it feeds and its
+  fields are inside, and the whole row is the way in. Each group lists what
+  is on and folds the rest behind one line ("4 more to add: Emby, Kavita").
+  Searching or choosing Not set up still shows everything.
+- **Settings, Alerts on a phone:** Where alerts go takes the same one-line
+  rows.
+- **Settings, Activity on a phone: one line each.** What happened, then
+  when. Who did it shows under it only when it is a name; with sign-in off
+  every entry used to carry "local".
 - **Loading shows it is loading.** Downloads, Library, Media, Requests and
   Ad blocking draw a small outline with one stroke running round it while
   they wait, after a moment's delay, instead of an empty gap.

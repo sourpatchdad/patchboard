@@ -6,6 +6,7 @@ import { HELP } from '../lib/docs.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { CATEGORIES, INTEGRATIONS, type Integration } from '../../shared/integrations.ts';
 import { useEffect, useRef, useState } from 'react';
+import { usePhone } from '../lib/phone.ts';
 import { Link, useLocation } from 'react-router-dom';
 import { ConnectOne, runningHere } from '../components/ConnectOne.tsx';
 import { PAGE_NAMES } from '../components/AppSheet.tsx';
@@ -883,7 +884,7 @@ function Activity() {
         <ul className="audit">
           {rows.slice(0, 60).map((r) => (
             <li key={r.id}>
-              <span className="mono audit-who">{r.who}</span>
+              <span className={`mono audit-who${r.who === 'local' ? ' is-local' : ''}`}>{r.who}</span>
               <span>
                 {ACTION_TEXT[r.action] ? tr(ACTION_TEXT[r.action]) : r.action.replace(/[._]/g, ' ')}
                 {auditSubject(r) && !['board.save', 'board.reset', 'apps.order', 'apps.order.reset', 'icon.upload', 'pages.save', 'brand.save', 'trakt.connect', 'trakt.disconnect', 'setup.import', 'setup.thresholds'].includes(r.action) && (
@@ -1008,6 +1009,9 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
   const [moveErr, setMoveErr] = useState('');
   const [find, setFind] = useState('');
   const [show, setShow] = useState<'here' | 'all' | 'on' | 'off'>('all');
+  // A phone lists what is on; the rest of each group waits behind one line.
+  const phone = usePhone();
+  const [more, setMore] = useState<ReadonlySet<string>>(new Set());
   /** Running here and not connected: shown first, once, when there are any. */
   const ledWithHere = useRef(false);
   // A link from elsewhere (an empty page, a storage note) opens one integration.
@@ -1075,14 +1079,17 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
         <span className="integration-end">
           <span className={`integration-status tone-${st.tone}`}>
             {/* Off says nothing Set up doesn't. */}
-            {st.on || st.why || !su ? st.text : ''}
+            {st.on || st.why || !su ? (phone && st.tone === 'ok' && open !== i.id ? tr('On') : st.text) : ''}
             {su?.fromUi && <small>{' '}{tr('Set up here')}</small>}
             {locked && st.on && <small>{' '}{tr('From the environment')}</small>}
           </span>
           {su ? (
             <button type="button" className={`text-button${st.on ? ' is-quiet' : ''}`} aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => setOpen(open === i.id ? null : i.id)}>
               {/* The form below has Cancel; this stays its name and only shows it's open. */}
-              {st.on ? tr('Edit') : tr('Set up')}
+              {st.on ? <span className="integration-word">{tr('Edit')}</span> : tr('Set up')}
+              <svg className="integration-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                <path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
           ) : (
             st.on && <span className="integration-slot" aria-hidden />
@@ -1210,7 +1217,36 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
                       {tr(cat)} <span className="int-cat-count">{tr('{n} on', { n: list.filter((r) => r.st.on).length })}</span>
                     </h3>
                   </li>,
-                  ...list.map(row),
+                  ...(() => {
+                    // On a phone with nothing filtered, a group shows what is on and folds the rest away.
+                    if (!(phone && which === 'services' && show === 'all' && !q)) return list.map(row);
+                    const kept = list.filter((r) => r.st.on || open === r.i.id);
+                    const rest = list.filter((r) => !(r.st.on || open === r.i.id));
+                    if (!rest.length) return kept.map(row);
+                    const opened = more.has(cat);
+                    return [
+                      ...kept.map(row),
+                      <li key={`more-${cat}`} className="int-more">
+                        <button
+                          type="button"
+                          aria-expanded={opened}
+                          onClick={() =>
+                            setMore((m) => {
+                              const next = new Set(m);
+                              if (!next.delete(cat)) next.add(cat);
+                              return next;
+                            })
+                          }
+                        >
+                          <svg className="int-more-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                            <path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          <span>{tr('{n} more to add: {names}', { n: rest.length, names: rest.map((r) => r.i.name).join(', ') })}</span>
+                        </button>
+                      </li>,
+                      ...(opened ? rest.map(row) : []),
+                    ];
+                  })(),
                 ])}
               </ul>
             ))}

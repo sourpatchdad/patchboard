@@ -1497,5 +1497,6 @@
  "Reload to try again. The rest of Patchboard still works.": "Rechargez pour réessayer. Le reste de Patchboard fonctionne toujours.",
  "What broke": "Ce qui a cassé",
  "Seasons": "Saisons",
- "On the servers": "Sur les serveurs"
+ "On the servers": "Sur les serveurs",
+ "{n} more to add: {names}": "{n} de plus à ajouter : {names}"
 }

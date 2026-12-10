@@ -1497,5 +1497,6 @@
  "Reload to try again. The rest of Patchboard still works.": "Laad opnieuw om het nog eens te proberen. De rest van Patchboard werkt nog.",
  "What broke": "Wat er misging",
  "Seasons": "Seizoenen",
- "On the servers": "Op de servers"
+ "On the servers": "Op de servers",
+ "{n} more to add: {names}": "Nog {n} om toe te voegen: {names}"
 }
