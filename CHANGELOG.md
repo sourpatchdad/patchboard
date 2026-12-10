@@ -1,449 +1,154 @@
 # Changelog
 
-## Unreleased
+## 1.29.0 (2026-12-10)
 
-- **Phone: the chosen option slides.** In a phone's choice control the
-  raised pill moves to the option you pick instead of jumping there. Paper
-  and reduced motion keep it still.
-- **Phone: the chosen option has an even edge.** Its pill carried a
-  highlight along the top only, which read as a thicker top; the hairline
-  now runs all the way round.
-- **A row in hand lifts.** Dragging a page in Settings, Look, Phone tabs
-  raises the row with a shadow under it instead of fading it inside an
-  outline, and it settles back when let go. On paper it takes a bold frame.
-- **Done notes draw a check.** "Search started" and the other confirmations
-  open with a small check that draws itself once.
-- **Sign-in: a wrong password shakes the field** once, briefly. Not on
-  paper, and not with reduced motion.
-- **Server: no "Collecting history" while it is only loading.** The
-  storage forecast line stays empty until the history arrives, instead of
-  claiming for a few seconds that there is none.
-- **Requests: one count.** The tab's number now follows the list under it
-  (Seerr's own tally can be one off), and the line repeating that number
-  above the list only appears when the list is cut short.
-- **Downloads on a wide screen: closer rows.** A download's two lines sit
-  together, so more of the list fits.
-- **Media, On the servers: cards stop at a readable width** on a wide
-  screen, so Scan stays beside the library it scans.
-- **Home, Right now: no rule under the last block** of the card.
-- **Phone: holding to arrange no longer selects text.** In an installed
-  app a held finger could highlight the word under it instead of opening
-  Arrange; cards, section heads, app tiles and the Phone tabs rows now
-  leave selection alone on touch. Fields keep theirs.
-- **Settings, Connections on a phone: one line each.** A connection is its
-  name, On or Set up, and a mark that it opens; what it feeds and its
-  fields are inside, and the whole row is the way in. Each group lists what
-  is on and folds the rest behind one line ("4 more to add: Emby, Kavita").
-  Searching or choosing Not set up still shows everything.
-- **Settings, Alerts on a phone:** Where alerts go takes the same one-line
-  rows.
-- **Settings, Activity on a phone: one line each.** What happened, then
-  when. Who did it shows under it only when it is a name; with sign-in off
-  every entry used to carry "local".
-- **Library and Downloads keep a readable width on a wide screen.** Rows
-  and the controls above them stop at 960px, as Media and Requests do, so
-  a row's buttons sit beside its title.
-- **Downloads: Pause and Resume are plain text**, like Details and Remove
-  beside them.
-- **Loading shows it is loading.** Downloads, Library, Media, Requests and
-  Ad blocking draw a small outline with one stroke running round it while
-  they wait, after a moment's delay, instead of an empty gap.
-- **Media: "On the servers".** Media's second view was "Libraries", one
-  word away from the Library page; it is now named for what it lists, the
-  libraries Plex, Jellyfin and Emby hold.
-- **Phone Home: no clock.** A phone shows the time itself, so its header
-  card never does. With the weather off the card is the date on one line;
-  Settings on a phone says "Show date" and leaves out Clock size.
-- **Phone, Downloads: the row is the switch.** A faint mark at the end of
-  a torrent's name says the row opens; tapping the name again closes it,
-  so "Hide details" is gone. In the file list a priority is a quiet word
-  that opens the choices instead of a boxed control on every row, and "Set
-  every file to" has room.
-- **Library: tighter show and film rows.** Whether a show is airing or
-  ended sits beside its name and year. On a phone, Monitored and Search
-  are quiet words at the end of the row's last line, beside "Seasons",
-  instead of a line of boxed buttons under the poster.
-- **A page that breaks says so calmly.** The error page has a smaller
-  title, Reload and a way Home; the raw message is folded under "What
-  broke" in a box of its own.
-- **Phone: a page's views are equal widths.** Two or three views share the
-  track evenly, so the chosen one is a true half or third.
-- **Home, This week: the day leads its row.** A day no longer takes a
-  line of its own: "Today", "Wed", "Thu" stand at the left of each day's
-  first release, so a day with one release is one row instead of a heading
-  over a tall one. A release is its title over its episode with the time
-  at the far end; the Sonarr, Radarr or Trakt label is gone, and
-  "Downloaded" still shows.
-- **Phone, Stacks: a stack is one row.** A stack's name is the size of
-  the text around it instead of a title, its count sits at the far end,
-  and the whole 44-pixel row opens it; a small mark stands where Show and
-  Hide were.
-- **Media, Libraries: one card per server.** A library is one row, its
-  name over what it holds and when it was scanned. The row opens the
-  library, and Scan is quiet text at its end instead of a boxed button.
-- **Phone, Downloads: two lines a download.** Under its name, one line
-  says how it's doing at one end and its size, category and age at the
-  other, with the bar between them while it runs. A torrent's whole row
-  opens it, where the full figures and its controls are; "Details" is no
-  longer a line of its own.
-- **Settings, Look: Phone tabs is one list.** The pages in the bar are a
-  list you drag by its grip, each with Remove; the rest sit under it as
-  "Under More", each with Add. The checkboxes are gone, and on a touch
-  screen so are the arrows (a keyboard and a mouse keep them). The note
-  now says what the list does off a phone: a new phone starts from it.
-  Settings opened straight to Look on a slow connection no longer breaks
-  before the server's first answer.
-- **Weather: the day as one line.** The next 24 hours are a single
-  temperature curve that fits the page, with a figure every few hours and
-  nothing to scroll; rain stands under it as bars only on a day that has
-  some. "Feels like" sits beside the temperature, wind, humidity and UV
-  share one row, and sunrise and sunset are one line. A day's range, here
-  and in Home's weather card, is plain ink instead of blue fading to
-  orange, which read as a warning on every mild day. On a phone each day
-  of the week shows its sky as a drawing and a three-letter name.
-- **Phone Home: quieter Server and time cards.** The Server card's four
-  readings sit centered over the same thin bar, in plain ink, so the only
-  color on the card is a reading past its limit. The time and weather
-  card drops its clock, since a phone shows the time already: the date is
-  a small line over the sky, the temperature and today's range, and the
-  Current view sets the next hours under them, a figure every three. With
-  the weather off the clock shows as before.
-- **Settings, Look: App icon and Type.** App icon is one row of the icons
-  themselves with the chosen one named under it. The paragraph under it is
-  gone; one line about adding the app to the home screen again shows after
-  you change the icon. Type is five tiles, each set in the face it picks.
-- **Phone: one control for a choice.** On a phone, every set of choices
-  (sorts, filters, a page's views, Settings tabs, the options in a card's
-  sheet) is the control Server's part picker already was: one track with
-  the chosen one raised out of it. Stacks' four sorts fit one row instead
-  of two, and a page's views fill the row while they fit. On e-ink the
-  track is an outline with the chosen one inked, on Server too, where the
-  outline never drew, and Connections' chosen part keeps its underline
-  instead of turning into a black block. Tablets and desktops keep their
-  buttons. While arranging Home on a narrow phone, a card's bar stays one
-  row instead of dropping Remove onto the card.
-- **Wall boards fit smaller screens.** On a board too tall for its screen,
-  Weather folds its days onto one line once the lists have given all
-  they can, so Weather over Cameras fits a 720p screen. A wall board's top margin is
-  32 pixels, the same as its sides, instead of 46. Four cards (Clocks,
-  Weather, Sun and moon, Countdown) now fit an 800 by 480 panel. A wall
-  board that sat a few pixels past the bottom of the screen no longer
-  reads as fitting, and posters on a tight board may shrink to 96 pixels.
-- **Tablet Home: one row per app group.** With icons only on a
-  tablet-wide screen, each group is a row with its name on the left and
-  its icons on the right, instead of two columns that left a blank patch
-  under the shorter group. A troubled app's name sits in the gap under
-  its icon, so every row is the same height.
-- **Phone: calmer type and tighter pages.** Page titles, section headings,
-  the status line and stack names are a step smaller on a phone, so a
-  heading reads as a heading and not a second title. On Home, the Server
-  card is one row of numbers with their bars, and uptime sits beside the
-  title instead of alone on a second row. Apps under icons show no names
-  on a phone (an app in trouble still gets its name). On Server, the line
-  under the title is clear of Customize and of the part picker, and the
-  picker rides on a clean strip while the page scrolls under it. On Apps,
-  Add and Edit sit level with the title, tiles have room between them,
-  and "Running here, not listed yet" and "Also connected" are small whole
-  rows instead of a shelf that ran off the edge. Logs shows a dot only
-  for a container in trouble. A board's title in the bar is the board
-  alone ("Media"), and the first download client's line has room under
-  the heading's rule.
-- **Hide the name.** Settings, Look, Name: "Show the name in the top bar
-  on this browser". Hidden, a phone's bar names the board instead.
-- **The version left the board's foot.** It shows there only when there
-  is an update or something new to read; otherwise it is in Help and at
-  the foot of the More sheet.
+Every page was gone over for this one, phones first: fewer lines, quieter
+controls, and an e-ink look drawn for paper.
+
+- **A phone feels like a phone.** The tab bar shows each icon over its
+  label, with a pill behind the current one. Scroll past a page's title
+  and it moves into the top bar. Page titles and headings are a step
+  smaller, Home's lists stop at five rows (a limit you set yourself still
+  wins), and Server splits into Storage, Backups and Machine parts that
+  stay under the bar as you scroll.
+- **Phone: pick your tabs.** Settings, Look, Phone tabs: two to five pages
+  for the bar along the bottom, in a list you drag by its grip; the rest
+  sit under More. The More sheet has a grab handle and its pages as two
+  columns of tiles. Media, Downloads, Library, Requests, Logs and Ad
+  blocking have tab icons of their own.
+- **Phone: one control for a choice.** Sorts, filters, a page's views and
+  Settings tabs are one track with the chosen one raised out of it, and
+  the raised pill slides to the option you pick. Two or three views share
+  the track evenly. Tablets and desktops keep their buttons.
 - **Phone: hold to arrange.** Hold a card on a board, or a tile on Apps,
-  and the page goes into arranging, as a phone's home screen does. Hold
-  a section's heading on Server or Stacks and Customize opens. A
-  board's foot is one line on a phone: Header, Add widget, Arrange and
-  New board.
-- **Phone: pick your tabs.** Settings, Look, Phone tabs: choose two to
-  five pages for the bar along the bottom and put them in order; More
-  holds the rest. Kept with the browser's look. Media, Downloads,
-  Library, Requests, Logs and Ad blocking have tab icons of their own.
-- **Phone: Reading is a feed.** Under the lead story each topic is a
-  list of rows, the headline on the left and its picture on the right,
-  in place of cards to swipe sideways. Filter and Mark all read are
-  two quiet words on one line.
-- **Car: sharper drawings, whole tires.** The Model 3's side view was
-  cut a few pixels short and sliced the bottoms off its tires; it is
-  whole now. The front, rear and top views of both cars were a few
-  hundred pixels wide and went soft on a phone's screen; they are
-  redrawn at four times the size with firm lines. `npm run car-art`
-  does this for any view cut small from a sheet.
-- **A sweep for small things.** Every page was gone over on a phone and
-  on a wide screen:
-  - The chosen tab in a long row (Library's Subtitles, Indexers and Add,
-    Settings' Backup) scrolls into view, and the row fades at the edge
-    where more waits. Before, the highlight could sit off screen.
-  - A chosen tab is filled and thinly edged, like every other chosen
-    button; its heavy ring looked like keyboard focus.
-  - An app's page lights Stacks in the bar, where it lit nothing.
-  - The browser tab names Media, Downloads, Library, Requests and Ad
-    blocking, and a board by its name; they all read just "Patchboard".
-  - Phone: a block list's domains and a switched-off indexer's name sat
-    in a 48px column and broke a letter or a word to a line.
-  - Phone: Weather and a container's logs repeated their title in the
-    bar while it was in plain view under it.
-  - Phone: filter boxes on Downloads and Library are the page's width,
-    as on Apps and Logs. Apps tiles have no pencil each (Edit, or a
-    hold, edits); names no longer wrap around one.
-  - Ad blocking: what to show and which of it are two groups with a gap,
-    not four buttons in a row with two of them lit.
-  - Everything that opens in place (a runbook, release notes, "What's in
-    it", "Seasons and episodes", header sizes) has the same chevron.
-  - Buttons that move something one place carry a drawn arrow, centered,
-    in place of a text character that sat where the font put it.
-  - An app's page shows its light for trouble only, as Logs does.
-  - Apps on a wide screen: Add and Edit are the height of the sort
-    buttons beside them.
-  - Weather's next 24 hours draws a bar only for an hour with rain; a
-    dry hour had an empty track, and a dry day had 24 of them. A dry day
-    has no rain row.
-  - E-ink: a row that runs past the edge is cut clean there, not faded.
-  - Weather on a phone: the next 24 hours ends on half an hour, so it
-    reads as a row to swipe. On some phones eight hours fit exactly and
-    nothing showed that more waited.
-  - Editing Apps explains itself in one line instead of three sentences.
-  - Page titles start at the same height on every page. Stacks, Apps,
-    Reading and Logs sat a few pixels off, and Logs on a phone was set in
-    4px further than every other page.
-  - E-ink: app icons are ink on Home, Stacks and an app's page as they
-    are on Apps. Under a dark scheme they had stayed in color.
-  - E-ink: the small marks in Logs and on app icons are a square for down
-    and a ring for a warning, as the large ones are. Both were a black dot.
+  and the page goes into arranging, as a phone's home screen does. Hold a
+  section's heading on Server or Stacks and Customize opens. Holding does
+  not select the text under your finger.
 - **A phone keeps its own board order.** Arranging a board on a phone used
-  to rewrite the order, and pin the columns, that wider screens show. A
-  phone now saves an order of its own the first time you arrange there, and
-  a tablet or desktop keeps its layout as placed; neither undoes the other.
-  Cards, their settings and what's hidden are still one board. A card added
-  on a wide screen lands on the phone under the card it follows, one added
-  on the phone goes last there, and "Match the wide layout" under More
-  drops the phone's order.
-- **The fit check measures what was drawn.** It could measure a board in
-  the instant between new data arriving and the frame that gives a grown
-  card its room, and report cards lying over each other that never
-  appeared on screen: about one run in three on Home at tablet width. It
-  now waits two frames first.
-- **Hide the name, finished.** With the name hidden a phone's bar is 44px,
-  not 56px, and everything under it moves up; on a wide screen the first
-  page's word lines up with the page's edge.
-- **Settings, Look: less explaining.** Theme and Accent lost their notes
-  and the theme count; a theme's description is its tooltip. A phone
-  shows every theme at once, four across, with nothing to swipe.
-- **E-ink on a device set to dark.** Checkboxes, menus and the car's
-  drawing followed the device's dark preference onto white paper: empty
-  boxes drew filled and the car drew white on white. Paper is light
-  now whatever the device prefers.
-- **No cut-off app icons on a phone.** A group of apps wraps onto another
-  line instead of swiping sideways, so every icon is whole and on screen
-  and an app in trouble is never out of sight. Icons keep to one grid
-  across every group. The App icon choices in Settings wrap the same way,
-  three to a row. The fit check now fails on any icon cut by the edge of
-  its box.
-- **Compact look on a phone: the last status line can be tapped.** The
-  "more" button's tap area no longer covers the line above it.
-- **Upcoming's calendar fills the window and measures right at every
-  density.** Two weeks now take the whole height instead of two thirds of
-  it, so more releases show without "1 more". In the Large and Compact
-  densities a day cut its list in the wrong place: a sliver of the next
-  release showed under "1 more" and took its taps, or the last one was
-  cut short. In a narrow day the source goes under the time instead of
-  being clipped ("Sor").
-- **An app's page on a tablet: "What's new" can be tapped in the compact
-  look.** It sat under the tap areas of Dismiss and Hold.
-- **Fit no longer gives up on a slow first load.** On a busy first load,
-  a board that fits its screen could come up with every list at full
-  length and the page scrolling, or with one list cut to a row or two
-  for no reason. Fit now waits for the cards to settle into place before
-  each measure.
-- **Wall cameras line up with their card.** When the pictures on a tight
-  wall board come out a little narrower than the card, they spread to its
-  edges instead of sitting inset.
-- **E-ink wall boards run to the bottom.** With no card edge to keep clear
-  of, what's in the last card runs down to where its edge would be,
-  instead of stopping short.
-- **Downloads' filter shares the tabs' row on a tablet** instead of sitting
-  alone on a line under them.
-- **Media and Requests keep their rows to a readable width** on a wide
-  screen, so Stop and Approve sit near their titles.
-- **Fixed:** every card flashed an amber light for a moment as the page
-  loaded, before the live connection had opened. A card's light now means
-  the connection was refused or lost.
-- **Fixed:** in half of a small panel, a filled Sun and moon or Countdown
-  stacked as if the room were tall and spilled over the card's edge. They
-  stack only where the room is tall too, and a card whose room is far
-  under its own height keeps its own height.
-- **A wall board that can't quite fit keeps its lists short.** When a
-  fitted board was still too tall with every list at its shortest, the
-  lists went back to full length, which suits a page you scroll and not a
-  wall nobody does: on a 720p screen the Media board showed two cards and
-  hid the rest. On a wall board the lists now stay trimmed, so as much of
-  the board as can be is on screen.
-- **A short wall card grows level with its neighbor.** A short card beside
-  a taller one, above a card as wide as both, left a hole over the wide
-  card. It now grows down to its neighbor's bottom edge.
-- **Fixed:** a wall board with Cameras under other cards stopped well short
-  of the bottom of a TV. The board mistook the moment its cards were still
-  loading for room it didn't have, and never took the room back.
-- **Fixed:** cards lay over one another for a frame while Home loaded. A
-  card's place followed its new height one frame late; it now moves in the
-  same frame.
-- **Wall boards run to the bottom of the screen.** The board's links
-  (Edit header, Add widget, Arrange board) kept a strip of the screen even
-  while out of sight, which left about 80 pixels empty under the cards.
-  They now slide in as a bar across the bottom, with the top bar, when you
-  move the mouse or tap, and the cards reach to 16 pixels from the edge.
-- **The Weather display fills its wall card.** On a fitted wall board the
-  office-display Weather takes the whole room under its title, and runs
-  wider than 16:9 when the screen does, instead of a small sheet in the
-  middle of an 800 by 480 panel. Alone on its board, the card's title gives
-  way to the sheet's own place and time.
-- **Graphite's light grays lose their blue cast too,** to match the dark
-  ones: the same lightness, barely warm.
-- **Home's apps fill a tablet.** Icon-only app groups sat one per row on a
-  tablet and left the right half of the card empty; they now share two even
-  columns. On a TV, a filled Sun and moon or Countdown uses more of its
-  card's height.
-- **Activity on a phone leads with what happened,** with who and when on
-  one quiet line under it, and deleting a board reads "deleted a board".
-  Ad blocking's Pause label sits on the same line as its times on a phone.
-- **Fixed:** on an upright tablet or e-ink panel, a filled Sun and moon
-  card ran its daylight note into the moon's caption, and a filled
-  Countdown squeezed the name into a column one word wide. In a tall,
-  narrow card both now stack (times over the moon, days over the name) and
-  size by the card's width as well as its height.
-- **No stripe on a stream's preview.** The card that opens from a stream in
-  Right now lost the colored line along its top; the service's name already
-  carries its color.
-- **App tiles speak in one face.** A tile's second line ("2 streams",
-  "37 ms", "Stopped 2h ago") is in the text face like the rest of the page;
-  only a container or host name there stays monospace. On e-ink, Server's
-  part picker on a phone shows which part is chosen, and the agenda hangs
-  each day from a rule.
-- **The phone's More sheet reads like a phone's.** A grab handle, the
-  pages as two columns of tiles (ten pages are five rows, so the sheet
-  stops well short of the top), and Jump to anything, Help and feedback as
-  a quiet pair of lines under a rule. Settings' Connections keeps its four
-  parts on one line that slides, Edit on a working connection is quiet so
-  Set up is the only accent down the column, and the hints in Jump to are
-  in the text face.
-- **Fixed:** Settings, Alerts read the server's state in a different order
-  on its first draw than on later ones, which React reports as an error and
-  can leave the tab blank. It reads it once, up front.
-- **Markets fills a wall card.** On a fitted wall board, Markets with big
-  numbers shares the whole card among its tiles (three to a row, the last
-  row sharing its width), and each price and line grows with its tile,
-  instead of a short row of small tiles in a tall empty card.
-- **Weather's six facts never orphan one.** On a tablet they are three over
-  three, instead of five in a row with Sunset alone underneath.
-- **Lists keep their color for trouble.** On Downloads, Library, Requests,
-  Media and Ad blocking, the actions repeated on every row (Details,
-  Remove, Decline, Stop, Seasons and episodes) rest in quiet ink and take
-  their blue or red when you point at, focus or hold them, so a failed
-  download is the only red on the page. A blocked query's reason is plain
-  text instead of warning orange: blocking is the blocker doing its job.
-- **Phone: Library, Media and Downloads start higher.** Library's seven
-  views are one row that slides sideways instead of three wrapped lines,
-  Stop on Media sits beside its stream instead of alone under the poster,
-  and Downloads keeps the add form behind an Add a download button.
-- **Graphite's dark grays lean a hair warm.** The default dark theme lost
-  its faint blue cast: the page, cards, lines and text are the same
-  lightness as before, tinted barely toward warm, so it reads as graphite
-  and not as steel. The accent and the status colors are unchanged.
+  to rewrite the order that wider screens show. A phone now saves an order
+  of its own, and a tablet or desktop keeps its layout as placed. Cards,
+  their settings and what's hidden are still one board, and "Match the
+  wide layout" under More drops the phone's order.
+- **Phone Home.** The header card has no clock, since a phone shows the
+  time itself: the date is a small line over the sky, the temperature,
+  today's range and the next hours. The Server card is four readings over
+  thin bars in plain ink, so the only color is a reading past its limit.
+  A group of apps wraps instead of swiping sideways, so no icon is cut off.
+- **Phone lists are rows.** A stack is one 44-pixel row that opens. A
+  download is two lines; its row opens it and tapping the name again
+  closes it. In Library, Monitored and Search are quiet words at the end
+  of a row, and its views are one row that slides. Reading is a feed of
+  rows under the lead story, in place of cards to swipe.
+- **Settings on a phone.** A connection is one line: its name, On or Set
+  up, and a mark that it opens. Each group lists what is on and folds the
+  rest behind one line ("4 more to add: Emby, Kavita"). Where alerts go
+  uses the same rows, Activity is one line an entry, and every theme
+  shows at once, four across.
 - **E-ink is its own design, drawn for paper.** With E-ink on, the whole
   app reads as a printed page instead of the usual look with the color
-  taken out. Headings, the clock and the big figures are set in a serif,
-  with labels and units still in the text face. The sky gets fine line
-  icons (sun, moon, cloud, rain, snow, storm) beside each condition, on
-  Weather, the weather widget and the header's Today card. A day's
-  temperature range is a hairline with the range in solid ink and an open
-  ring for now. Charts are a thin line over a light fill; the hourly chance
-  of rain is an outlined tube filled with ink, and a dry hour is only a
-  tick. The moon is inked, with its lit part left as paper. Upcoming is a
-  planner page, each day hanging from a rule with today's date in an inked
-  circle. Figures stand still at their own widths, since e-ink never
-  animates.
+  taken out. Headings, the clock and the big figures are set in a serif.
+  The sky gets fine line icons, a day's temperature range is a hairline
+  with the range in solid ink, charts are a thin line over a light fill,
+  and Upcoming is a planner page with today's date in an inked circle.
+  App icons are ink everywhere, trouble is a square or a ring instead of
+  a colored dot, and paper stays light whatever the device prefers.
+- **One typeface, with monospace kept for machine names.** Times, counts,
+  labels and figures share the text face, with figures that still line up
+  in columns. Monospace is left for what a machine named: containers,
+  images, hosts, paths, logs and keys.
+- **Graphite leans a hair warm.** The default theme lost its faint blue
+  cast in dark and in light: the same lightness, tinted barely toward
+  warm. The accent and the status colors are unchanged.
+- **Time and weather, redone.** On a wide screen the header's third card
+  puts the time and the temperature on its top line, the date and the sky
+  under them, and today's low and high around a bar with a dot for now. A
+  weather alert takes one amber line, and the whole card opens Weather.
+- **Weather: the day as one line.** The next 24 hours are a single
+  temperature curve that fits the page, with rain under it as bars only
+  on a day that has some. A day's range is plain ink instead of blue
+  fading to orange, which read as a warning on every mild day.
+- **Home, This week: the day leads its row.** "Today", "Wed", "Thu" stand
+  at the left of each day's first release instead of taking a line of
+  their own. A release is its title over its episode with the time at the
+  far end.
+- **Wall boards own the screen.** On a computer or TV the navigation and
+  the board's links step out of sight on a wall board and slide back on a
+  mouse move, a tap or a key. A fitted wall board reaches the bottom of
+  the screen: the lowest card in each column grows to meet it, cameras
+  take the grid that makes each picture largest, and Sun and moon,
+  Countdown, Markets and the Weather display fill the room they are
+  given. Boards fit smaller screens too: Weather over Cameras fits 720p,
+  four cards fit an 800 by 480 panel, and a board that still can't fit
+  keeps its lists short instead of letting them run.
+- **Tablets.** A board arranged in three columns and shown in two puts
+  each card in the shorter column. With icons only, each app group on
+  Home is a row with its name on the left. An upright tablet uses the
+  phone's Storage, Backups and Machine parts on Server, and Downloads'
+  filter shares the tabs' row.
+- **Lists keep their color for trouble.** On Downloads, Library, Requests,
+  Media and Ad blocking, the actions repeated on every row (Details,
+  Pause, Remove, Decline, Stop) rest in quiet ink and take their color
+  when you point at, focus or hold them, so a failed download is the only
+  red on the page. A download's ratio is plain text, and a blocked
+  query's reason is no longer warning orange.
+- **Long lists stay pages.** Downloads and Ad blocking show 30 at a time
+  with Show more. On Downloads the tracker and Remove and delete files
+  moved into Details, so a row is name, progress, size and its actions.
+- **Readable widths on a wide screen.** Library, Downloads, Media and
+  Requests stop at 960 pixels, so a row's buttons sit beside its title.
+- **Media: "On the servers".** Media's second view was "Libraries", one
+  word away from the Library page. It is one card per server now: a
+  library is one row that opens, with Scan as quiet text at its end.
+- **Library: tighter show and film rows.** Whether a show is airing or
+  ended sits beside its name and year.
+- **Upcoming's calendar fills the window.** Two weeks take the whole
+  height, so more releases show without "1 more", and today is its date
+  in a filled circle.
+- **Settings, Look.** App icon is one row of the icons themselves, Type is
+  five tiles each set in the face it picks, and Theme and Accent lost
+  their notes. "Show the name in the top bar on this browser" hides the
+  name; a phone's bar then names the board. The version left the board's
+  foot unless there is an update; it is in Help and under More.
+- **Small motion, where it says something.** A page that is slow to load
+  draws a small outline with one stroke running round it. "Search
+  started" and the other confirmations open with a check that draws
+  itself. A row you drag lifts with a shadow under it, and a wrong
+  password shakes the sign-in field once. Paper and reduced motion keep
+  all of it still.
+- **A page that breaks says so calmly.** The error page has a smaller
+  title, Reload and a way Home; the raw message is folded under "What
+  broke".
 - **Self-signed certificates are trusted on first use, and only that one.**
   The reachability check on a private or Tailscale address no longer
   accepts any certificate. The first time an app shows a self-signed one,
   Patchboard reads it once and remembers it; every check after that is a
-  fully verified connection that trusts that certificate and no other. If a
-  different one turns up, the app raises "certificate changed" at once,
+  fully verified connection that trusts that certificate and no other. If
+  a different one turns up, the app raises "certificate changed" at once,
   and its page offers Trust the new certificate (a hold) for when you
   replaced it yourself. A check link with a user name or password in it
   never takes this path.
-- **Wall boards own the screen.** On a computer or TV the navigation and
-  the board's own links (Edit header, Arrange board) step out of sight on a
-  wall board and slide back on a mouse move, a tap or a key, as household
-  devices already did without them. A fitted wall board now reaches the
-  bottom of the screen: the lowest card in each column grows to meet it,
-  cameras take the grid that makes each picture largest (five on a TV become
-  three over two), a weather card with room shows the whole week, and a clock
-  or countdown sits in the middle of its card. On a TV-sized screen the board
-  draws larger for reading across the room, stepping back if that would
-  cost a row that fit before.
-- **Wall cards fill their room.** On a fitted wall board, Sun and moon and
-  Countdown grow with the height they're given (larger times, a larger
-  moon, the days in big type, centered) instead of sitting small in a tall
-  empty card.
-- **Time and weather, redone.** The header's third card no longer stacks
-  five centered lines. The time and the temperature share its top line at
-  the two edges, in the same face; the date and the sky sit under them;
-  today's low and high frame a bar with a dot for now, the same bar the
-  Weather page draws for each day; a weather alert takes one amber line.
-  The place moved into the tooltip, and the whole card opens Weather. On a
-  phone it spans the screen with larger figures.
-- **A phone feels like a phone.** The tab bar shows each icon over its
-  label, with a pill behind the current one. Scroll past a page's title
-  and it moves into the top bar. Server splits into Storage, Backups and
-  Machine segments that stay under the bar as you scroll. Reading's
-  topics, the themes and app icons in Settings, and Also connected and
-  Links on Apps become rows you swipe. Home's lists stop at five rows on a
-  phone (a limit you set yourself still wins), and an app group on Home is
-  one row you slide instead of a wrapped block. Server is about 2,000
-  pixels shorter, Reading 1,800, Apps 800.
-- **Blocking shows 30 queries at a time** with Show more, instead of the
-  whole log at once.
-- **One typeface, with monospace kept for machine names.** Times, counts,
-  section labels, app names under their icons, calendar days and figures
-  now share the text face, with figures that still line up in columns.
-  Monospace is left for what a machine named: containers, images, hosts,
-  paths, logs and keys. Figures in the header and on a container's page
-  are medium weight.
-- **Today on the calendar** is its date in a filled circle instead of a
-  colored stripe across the top of the day.
-- **Numbers lead, units follow.** In the header's Server card, a
-  container's resources and the storage figure on Server, a unit (GB, %,
-  d, h) is smaller and quieter than the figure and sits on its baseline.
-  On an upright tablet, Server uses the same Storage, Backups and Machine
-  segments as a phone.
-- **Books shows progress.** A book you're reading shows how far in you are,
-  and one without a cover shows its first letter instead of an empty frame.
-- **Downloads stays a page.** It shows 30 at a time with Show more, so a
-  long seeding list no longer runs to tens of thousands of pixels. Ratio
-  is plain text instead of green, amber or red, since a new seed isn't
-  trouble. The tracker and Remove and delete files moved into Details, so
-  each row reads as name, progress, size and one Remove. On a phone the
-  state filters are one row that slides sideways.
-- **Tablets balance their columns.** A board arranged in three columns and
-  shown in two puts each card in the shorter column, instead of piling
-  everything from the third column under the second.
-- **Smaller touches:** the phone header's server numbers sit three to a row;
-  the header's Server card says Storage, with the pool's name in its
-  tooltip; Changes and calendar rows are full 44-pixel taps on touch screens;
-  on a wide screen a stack's container names no longer push their history
-  halfway across the page. Right now keeps who is watching and the paused
-  or transcoding note on one line; a stack's totals line up with its
-  columns; Logs ends a long status with an ellipsis instead of wrapping;
-  drives in a narrow column use the two-line layout; an open stack's Hide is
-  gray until you point at the stack, so the names lead; the navigation no
-  longer flickers over the page when the live status changes.
-- **An icon you pick for an app you added now sticks.** A leftover icon
-  override saved under the app's name won over every later choice, so a new
-  upload showed in the editor and vanished after the save. Editing the app
-  now clears that override.
+- **Smaller things.** In the Server card and on Server, a unit (GB, %, d,
+  h) is smaller and quieter than its figure. Books shows how far into a
+  book you are. The car's drawings are redrawn sharper, with whole tires.
+  The chosen tab in a long row scrolls into view. The browser tab names
+  the page you are on. Everything that opens in place has the same
+  chevron. Requests' tab count follows the list under it.
+- **Fixed:**
+  - Every card flashed an amber light for a moment as the page loaded.
+  - Cards lay over one another for a frame while Home loaded.
+  - A board set to Fit could come up scrolling, or with a list cut short,
+    on a slow first load.
+  - Settings, Alerts could come up blank.
+  - An icon you picked for an app you added did not stick.
+  - Server said "Collecting history" for a few seconds while the history
+    was only loading.
+  - In the Large and Compact densities, a day on Upcoming cut its list in
+    the wrong place.
+  - In the compact look, "more" on a phone's status line and "What's new"
+    on an app's page could not be tapped.
+  - A wall board with Cameras under other cards stopped well short of the
+    bottom of a TV, and a filled Sun and moon or Countdown could spill
+    over its card in a small or narrow room.
 
 ## 1.28.1 (2026-12-06)
 
