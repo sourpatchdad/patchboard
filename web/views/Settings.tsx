@@ -203,8 +203,10 @@ export function Settings() {
         )}
       </Section>
 
-      <AppIconSection />
-
+      {/* Three columns on a wide screen, each a group that reads top to
+          bottom: how it looks, what a phone shows, where and how you read. */}
+      <div className="look-cols span-all">
+      <div className="look-col">
       <Section title="Type">
         {/* Each tile is set in the face it picks, the way a theme's card wears its colors. */}
         <div className="font-tiles" role="group" aria-label={tr(groupLabels.font ?? '')}>
@@ -230,8 +232,21 @@ export function Settings() {
         </div>
       </Section>
 
-      <PhoneTabs />
+      <Section title="Service icons">
+        <div className="choice-row">
+          {seg('icons', [
+            ['mono', msg('Grayscale')],
+            ['color', msg('Full color')],
+          ])}
+        </div>
+      </Section>
 
+      <AppIconSection />
+      </div>
+      <div className="look-col">
+      <PhoneTabs />
+      </div>
+      <div className="look-col">
       <Section title="Language and region">
         <div className="region-picks">
           <label>
@@ -307,6 +322,10 @@ export function Settings() {
         <p className="settings-note">{tr('? lists them. Turn them off for speech input; Ctrl K always works.')}</p>
       </Section>
 
+      <Portability />
+      </div>
+      </div>
+
       </>
       )}
       {tab === 'home' && (
@@ -329,17 +348,6 @@ export function Settings() {
 
       </>
       )}
-      {tab === 'look' && (
-      <Section title="Service icons">
-        <div className="choice-row">
-          {seg('icons', [
-            ['mono', msg('Grayscale')],
-            ['color', msg('Full color')],
-          ])}
-        </div>
-      </Section>
-      )}
-      {tab === 'look' && <Portability />}
       {tab === 'connections' && (
         <>
           <div className="seg settings-tabs settings-parts span-all" role="tablist" aria-label={tr('Connections')} onKeyDown={tabKeys}>

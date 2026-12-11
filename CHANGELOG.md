@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Settings holds together on a wide screen.** Look no longer spreads six
+  thin columns across a large monitor with two sections stranded below. It
+  stops at a readable width, and the smaller sections sit in three groups:
+  how it looks (Type, Density, Service icons, App icon), Phone tabs, and
+  Language and region with Keyboard and Carry these settings. The language
+  and region selects share their edges. Connections still uses the full width.
 - **Update all.** With image updates showing on Stacks, hold Update all and
   every waiting container updates in turn, on a phone or a wide screen. One
   card says where the run is, with a segment of track per container; each row
