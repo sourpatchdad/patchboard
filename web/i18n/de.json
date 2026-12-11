@@ -1495,5 +1495,6 @@
  "{n} more to add: {names}": "{n} weitere zum Hinzufügen: {names}",
  "Wall boards:": "Wandboards:",
  "Empty, the device stays on the page it last showed.": "Ist die Liste leer, bleibt das Gerät auf der zuletzt angezeigten Seite.",
- "A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.": "Ein Panel ohne Browser (TRMNL, Inky, ESP32) lädt ein Bild über seine eigene Adresse."
+ "A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.": "Ein Panel ohne Browser (TRMNL, Inky, ESP32) lädt ein Bild über seine eigene Adresse.",
+ "Match the wide layout": "Breites Layout übernehmen"
 }

@@ -30,6 +30,14 @@
   dot moved under the bowl so it no longer covers the letter. Home screen
   icons keep their tile. A saved bookmark may show the old icon until the
   browser refreshes it.
+- **Reading is a compact list on a phone.** Every story is a row: source,
+  age, headline and a small picture. The lead is the first row, not a picture
+  that fills the screen, and summaries are left to the article. A topic shows
+  five rows, and when there is only one topic the page lists it whole.
+- **A phone keeps its own Server sections.** Customize on a narrow screen
+  starts from the wide arrangement and saves apart from it, so hiding or
+  moving a section on the phone never changes the desktop, or the reverse.
+  Match the wide layout goes back to following it.
 
 ## 1.29.0 (2026-12-10)
 

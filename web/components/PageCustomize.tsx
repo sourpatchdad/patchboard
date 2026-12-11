@@ -36,7 +36,7 @@ export async function savePage(id: PageId, s: PageSettings): Promise<string | nu
 }
 
 /** The Customize button plus its panel. Hidden in read-only mode. */
-export function CustomizePage({ page, title, sections, lists }: { page: PageId; title: string; sections?: SectionDef[]; lists?: HideList[] }) {
+export function CustomizePage({ page, title, sections, lists, narrow = false }: { page: PageId; title: string; sections?: SectionDef[]; lists?: HideList[]; narrow?: boolean }) {
   const { snap } = useStore();
   const saved = usePage(page);
   const [open, setOpen] = useState(false);
@@ -50,17 +50,21 @@ export function CustomizePage({ page, title, sections, lists }: { page: PageId; 
       <button type="button" className="button button-quiet page-customize" ref={(b) => setPageEl(b?.closest<HTMLElement>('.page, .reader-layout') ?? null)} onClick={() => setOpen(true)}>
         {tr('Customize')}
       </button>
-      {open && <Panel page={page} title={title} sections={sections ?? []} lists={lists ?? []} saved={saved} onClose={() => setOpen(false)} />}
+      {open && <Panel page={page} title={title} sections={sections ?? []} lists={lists ?? []} saved={saved} narrow={narrow} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function Panel({ page, title, sections, lists, saved, onClose }: { page: PageId; title: string; sections: SectionDef[]; lists: HideList[]; saved: PageSettings; onClose: () => void }) {
+function Panel({ page, title, sections, lists, saved, narrow, onClose }: { page: PageId; title: string; sections: SectionDef[]; lists: HideList[]; saved: PageSettings; narrow: boolean; onClose: () => void }) {
   const modal = useModal<HTMLDivElement>(onClose);
   const ids = sections.map((s) => s.id);
-  const initialOrder = [...(saved.order ?? []).filter((x) => ids.includes(x)), ...ids.filter((x) => !(saved.order ?? []).includes(x))];
+  // A narrow screen arranges its own sections: it starts from the wide
+  // arrangement, and saving here never moves the wide one (or the reverse).
+  const own = narrow && sections.length > 0;
+  const from = own && saved.phone ? saved.phone : saved;
+  const initialOrder = [...(from.order ?? []).filter((x) => ids.includes(x)), ...ids.filter((x) => !(from.order ?? []).includes(x))];
   const [order, setOrder] = useState(initialOrder);
-  const [hidden, setHidden] = useState(new Set(saved.hidden ?? []));
+  const [hidden, setHidden] = useState(new Set(from.hidden ?? []));
   const [hides, setHides] = useState<Record<string, Set<string>>>(() => Object.fromEntries(lists.map((l) => [l.key, new Set(saved[l.key] ?? [])])));
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,9 +81,10 @@ function Panel({ page, title, sections, lists, saved, onClose }: { page: PageId;
       return moved(o, o.indexOf(id), o.indexOf(peers[j]));
     });
 
-  const done = async () => {
+  const done = async (matchWide = false) => {
     setBusy(true);
-    const next: PageSettings = { ...saved, order, hidden: [...hidden] };
+    const next: PageSettings = own ? { ...saved, phone: { order, hidden: [...hidden] } } : { ...saved, order, hidden: [...hidden] };
+    if (matchWide) delete next.phone;
     for (const l of lists) next[l.key] = [...hides[l.key]];
     const e = await savePage(page, next);
     setBusy(false);
@@ -173,6 +178,11 @@ function Panel({ page, title, sections, lists, saved, onClose }: { page: PageId;
           <button type="button" className="button board-save" disabled={busy} onClick={() => void done()}>
             {busy ? tr('Saving...') : tr('Save')}
           </button>
+          {own && saved.phone && (
+            <button type="button" className="text-button" disabled={busy} onClick={() => void done(true)}>
+              {tr('Match the wide layout')}
+            </button>
+          )}
           {err && <span className="crit-text" role="alert">{err}</span>}
         </div>
       </div>

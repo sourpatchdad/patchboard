@@ -105,7 +105,7 @@ export function Server() {
   if (host) return <OtherServer host={host} picker={picker} docker={docker} now={now} />;
   // Arriving at a section you've hidden (the header's CPU graph, say): say so, instead of landing nowhere.
   const wanted = decodeURIComponent(hash.slice(1)).replace(/^storage-.*/, 'storage');
-  const hiddenHere = (page.hidden ?? []).includes(wanted) ? SERVER_SECTIONS.find((x) => x.id === wanted)?.label : undefined;
+  const hiddenHere = ((phone && page.phone ? page.phone : page).hidden ?? []).includes(wanted) ? SERVER_SECTIONS.find((x) => x.id === wanted)?.label : undefined;
 
   const part = (id: string) => {
     switch (id) {
@@ -152,7 +152,7 @@ export function Server() {
           <h1 className="page-title">Server</h1>
           <p className="detail-ident">{[title !== 'Server' ? title : null, ...facts].filter(Boolean).join(', ')}</p>
         </div>
-        <CustomizePage page="server" title="Server" sections={SERVER_SECTIONS} />
+        <CustomizePage page="server" title="Server" sections={SERVER_SECTIONS} narrow={phone} />
       </header>
       {picker}
 
@@ -167,7 +167,7 @@ export function Server() {
             ))}
           </div>
           <div className="detail-main" role="tabpanel" aria-label={segLabel(seg)}>
-            {[...arrange(MAIN, page), ...arrange(SIDE, page)]
+            {[...arrange(MAIN, page, true), ...arrange(SIDE, page, true)]
               .filter((id) => SEG_OF[id] === seg)
               .map((id) => (
                 <Fragment key={id}>{part(id)}</Fragment>

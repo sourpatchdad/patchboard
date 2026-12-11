@@ -11264,9 +11264,10 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 }
 
-/* A phone reads like a feed reader: the lead story, then each topic as a list
-   of rows, the headline on the left and its picture on the right, every story
-   whole and one thumb-flick apart. No shelf to swipe sideways. */
+/* A phone reads like a feed reader: a list of rows, the headline on the left
+   and a small picture on the right, as many stories to a screen as fit. The
+   lead is the first row, a little stronger, not a picture that fills the
+   screen. No summaries, and no shelf to swipe sideways. */
 @media (max-width: 760px) {
   .edition {
     gap: 22px;
@@ -11277,15 +11278,44 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 
   .edition-lead {
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px 14px;
+    align-items: start;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .edition-lead:has(.edition-lead-img) {
+    grid-template-columns: minmax(0, 1fr) 64px;
+  }
+
+  .edition-lead-img {
+    grid-column: 2;
+    grid-row: 1;
+    width: 64px;
+    height: 64px;
+    margin-top: 2px;
+    aspect-ratio: auto;
+    border-radius: var(--radius);
   }
 
   .edition-lead-text {
-    gap: 6px;
+    grid-column: 1;
+    grid-row: 1;
+    gap: 4px;
+    align-content: start;
   }
 
-  .edition-lead .feed-card-text {
-    -webkit-line-clamp: 2;
+  .edition-lead-title {
+    font: 600 17px/1.26 var(--f-display);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .edition :is(.feed-card-text, .feed-card-time) {
+    display: none;
   }
 
   .edition-section {
@@ -11322,14 +11352,14 @@ html[data-eink] .car-callout.is-soft .car-num {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px 14px;
     height: auto;
-    padding: 13px 0;
+    padding: 11px 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
   }
 
   .edition .feed-card:has(.feed-card-img) {
-    grid-template-columns: minmax(0, 1fr) 76px;
+    grid-template-columns: minmax(0, 1fr) 64px;
   }
 
   .edition .feed-card:active {
@@ -11343,10 +11373,10 @@ html[data-eink] .car-callout.is-soft .car-num {
 
   .edition .feed-card-img {
     grid-column: 2;
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 2;
     align-self: start;
-    width: 76px;
-    height: 76px;
+    width: 64px;
+    height: 64px;
     margin: 2px 0 0;
     aspect-ratio: auto;
     border-radius: var(--radius);
@@ -11381,12 +11411,6 @@ html[data-eink] .car-callout.is-soft .car-num {
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-
-  .edition .feed-card-text {
-    font-size: 13.5px;
-    line-height: 1.4;
-    color: var(--ink-3);
   }
 
   /* Filter and Mark all read are words on one quiet line, not two boxes. */

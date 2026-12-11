@@ -1495,5 +1495,6 @@
  "{n} more to add: {names}": "Nog {n} om toe te voegen: {names}",
  "Wall boards:": "Wandborden:",
  "Empty, the device stays on the page it last showed.": "Is de lijst leeg, dan blijft het apparaat op de laatst getoonde pagina.",
- "A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.": "Een paneel zonder browser (TRMNL, Inky, ESP32) toont een afbeelding van een eigen adres."
+ "A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.": "Een paneel zonder browser (TRMNL, Inky, ESP32) toont een afbeelding van een eigen adres.",
+ "Match the wide layout": "Brede indeling overnemen"
 }

@@ -13,6 +13,7 @@ import type { FeedEntry, FeedsResponse } from '../../shared/types.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
 import { Ago, Empty } from '../components/ui.tsx';
 import { count } from '../lib/format.ts';
+import { usePhone } from '../lib/phone.ts';
 import { useNow, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { useEdgeFade } from '../lib/edge-fade.ts';
@@ -473,6 +474,7 @@ function Edition(props: {
   filtered: boolean;
 }) {
   const { entries, total, now, onPick, onCategory, single, filtered } = props;
+  const phone = usePhone();
   if (!entries.length)
     return (
       <p className="reader-hint">
@@ -481,11 +483,14 @@ function Edition(props: {
     );
   const lead = entries.find((e) => e.image) ?? entries[0];
   const rest = entries.filter((e) => e.id !== lead.id);
-  const whole = single || filtered;
+  // One topic is the whole list, not a section of three with the rest a tap away.
+  const whole = single || filtered || new Set(rest.map((e) => e.category)).size <= 1;
+  // A phone's rows are short, so a topic shows five of them where a wide screen shows three cards.
+  const each = phone ? 5 : 3;
   const sections: [string, FeedEntry[], number][] = whole
     ? [['', rest.slice(0, 12), 0]]
     : [...rest.reduce((m, e) => m.set(e.category, [...(m.get(e.category) ?? []), e]), new Map<string, FeedEntry[]>())].map(
-        ([c, list]) => [c, list.slice(0, 3), list.length] as [string, FeedEntry[], number],
+        ([c, list]) => [c, list.slice(0, each), list.length] as [string, FeedEntry[], number],
       );
   const more = whole ? rest.slice(12) : [];
   return (

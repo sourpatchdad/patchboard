@@ -1495,5 +1495,6 @@
  "{n} more to add: {names}": "Altri {n} da aggiungere: {names}",
  "Wall boards:": "Bacheche a parete:",
  "Empty, the device stays on the page it last showed.": "Se è vuota, il dispositivo resta sull'ultima pagina mostrata.",
- "A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.": "Un pannello senza browser (TRMNL, Inky, ESP32) mostra un'immagine dal proprio indirizzo."
+ "A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.": "Un pannello senza browser (TRMNL, Inky, ESP32) mostra un'immagine dal proprio indirizzo.",
+ "Match the wide layout": "Usa il layout largo"
 }
