@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.30.0 (2026-12-11)
 
 - **Empty lists say so the same way.** Devices with none set up and Media
   with nothing added yet use the plain sentence every other empty list
