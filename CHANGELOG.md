@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Empty lists say so the same way.** Devices with none set up and Media
+  with nothing added yet use the plain sentence every other empty list
+  uses; Devices loses its dashed box.
+- **A status that changes fades in.** During Update all, a row's status and
+  the card's line fade over a moment when they change. With motion turned
+  off they change at once.
 - **One bar everywhere.** Storage, memory, playback and download bars are
   the same 4px rounded track as Update all's. They were 3, 6 and 8px.
 - **Alerts on a wide screen.** Where alerts go and Weekly summary share a

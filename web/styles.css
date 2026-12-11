@@ -21444,6 +21444,33 @@ a.row-update-note:not(.crit-text):hover {
   }
 }
 
+/* A status that changes fades in over a moment; it never snaps. */
+.row-update-note,
+.batch-line {
+  animation: skel-in 200ms var(--ease-out) both;
+}
+
+.row-update-note,
+.batch-line {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-update-note,
+  .batch-line {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+/* An empty Devices list says so in the same plain sentence as every other
+   empty list, not in a dashed box. */
+.device-empty {
+  padding: 16px 0;
+  border: 0;
+  color: var(--ink-3);
+}
+
 /* Only the one that is working is bright. */
 .srow-act .row-update-note:not(.is-now, .crit-text, .ok-text) {
   color: var(--ink-2);

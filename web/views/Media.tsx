@@ -172,7 +172,7 @@ function LibraryPanel({ library: l }: { library: MediaLibrary }) {
         </div>
       )}
       {data.recent.length === 0 ? (
-        <p className="lib-total">{tr('Nothing added yet.')}</p>
+        <Empty>{tr('Nothing added yet.')}</Empty>
       ) : (
         <ul className="posters media-lib-posters" aria-label={tr('Added lately')}>
           {data.recent.map((r) => {

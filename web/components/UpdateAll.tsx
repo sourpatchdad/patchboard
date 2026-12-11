@@ -209,7 +209,7 @@ export function UpdateAllCard({ batch, error, onStop, onDismiss }: { batch: Upda
           </span>
         ))}
       </div>
-      <p className="batch-line">
+      <p className="batch-line" key={batch.active ? (running?.container ?? 'start') : 'end'}>
         {running ? (
           <>
             <b>{running.container}</b> <Step item={running} />
@@ -244,16 +244,16 @@ export function BatchRowStatus({ item }: { item: UpdateBatchItem }) {
   const to = `/c/${encodeURIComponent(item.container)}`;
   if (item.status === 'running')
     return (
-      <span className="row-update-note is-now" role="status">
+      <span className="row-update-note is-now" role="status" key="now">
         <span className="spin" aria-hidden />
         <span className="note-wide"><Step item={item} /></span>
         <span className="note-narrow">{tr('Updating')}</span>
       </span>
     );
-  if (item.status === 'queued') return <span className="row-update-note">{tr('Waiting')}</span>;
+  if (item.status === 'queued') return <span className="row-update-note" key="queued">{tr('Waiting')}</span>;
   if (item.status === 'done')
     return (
-      <span className="row-update-note is-done">
+      <span className="row-update-note is-done" key="done">
         <Check />
         {tr('Updated')}
       </span>
