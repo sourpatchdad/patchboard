@@ -80,17 +80,17 @@ export function AppTiles({
   );
 }
 
-/** What the marks on a tile mean. */
+/** What the marks on a tile mean. The stylesheet shows a line only while a tile carries its mark. */
 export function TileLegend() {
   return (
     <p className="tile-legend">
-      <span>
+      <span className="lg-line-warn">
         <i className="lg-dot lg-warn" /> needs a look
       </span>
-      <span>
+      <span className="lg-line-crit">
         <i className="lg-dot lg-crit" /> down
       </span>
-      <span>
+      <span className="lg-line-update">
         <b className="tile-update">↑</b> newer image available
       </span>
     </p>

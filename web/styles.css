@@ -11289,6 +11289,13 @@ html[data-eink] .car-callout.is-soft .car-num {
     grid-template-columns: minmax(0, 1fr) 64px;
   }
 
+  /* With no category heading under it, the lead is the first row of the
+     list: the same space below it as between any two rows. */
+  .edition-lead:has(+ .edition-section > .feed-cards:first-child) {
+    margin-bottom: -22px;
+    padding-bottom: 11px;
+  }
+
   .edition-lead-img {
     grid-column: 2;
     grid-row: 1;
@@ -21045,4 +21052,28 @@ html[data-name='off'] .topbar .wordmark {
   .int-more-mark {
     transition: none;
   }
+}
+
+/* A note is not a problem, and a light that is off says nothing. When every
+   line in the header is a note, they carry no light and sit flush with the
+   lines around them. Beside a real problem the space stays, so titles align. */
+.head-alert.alert-info .led {
+  visibility: hidden;
+}
+
+ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.alert-info .led {
+  display: none;
+}
+
+ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.alert-info .head-alert-detail {
+  padding-left: 0;
+}
+
+/* The legend explains only the marks on the page: with nothing down, no line
+   about "down"; with no marks at all, no legend. */
+.tiles:not(:has(.tile[data-tone='warn'])) .lg-line-warn,
+.tiles:not(:has(.tile[data-tone='crit'])) .lg-line-crit,
+.tiles:not(:has(.tile .tile-update)) .lg-line-update,
+.tiles:not(:has(.tile[data-tone='warn'], .tile[data-tone='crit'], .tile .tile-update)) .tile-legend {
+  display: none;
 }

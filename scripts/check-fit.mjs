@@ -227,8 +227,10 @@ try {
   assert(browser, 'Install Chrome/Chromium or set CHROMIUM_PATH');
 
   // A running install: sign in once, and share that session with every size.
+  // One with sign-in off has nothing to sign in to.
   let session;
-  if (live) {
+  const open = live && (await (await fetch(`${base}/api/session`)).json()).auth === 'none';
+  if (live && !open) {
     const ctx = await browser.newContext();
     const res = await ctx.request.post(`${base}/api/login`, { data: { password: process.env.FIT_PASSWORD ?? '' }, headers: { 'x-patchboard': 'action' } });
     assert(res.ok(), `sign-in at ${base} answered ${res.status()}`);

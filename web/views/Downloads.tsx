@@ -288,9 +288,10 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
       <div className="dlp-meta">
         {unfinished && <span className="dlp-pct">{Math.floor(r.progress * 100)}%</span>}
         <span>{unfinished && !torrent ? tr('{done} of {size}', { done: size(r.done), size: size(r.size) }) : size(r.size)}</span>
-        {torrent && (
+        {torrent && (unfinished || uploaded !== undefined) && (
           <span className="dlp-flows">
-            <Flow dir="down" label={tr('Downloaded')}>{size(r.done)}</Flow>
+            {/* Once it is all here, the size already says how much came down. */}
+            {unfinished && <Flow dir="down" label={tr('Downloaded')}>{size(r.done)}</Flow>}
             {uploaded !== undefined && <Flow dir="up" label={tr('Uploaded')}>{size(uploaded)}</Flow>}
           </span>
         )}

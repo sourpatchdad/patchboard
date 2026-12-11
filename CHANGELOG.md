@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **The Apps legend explains only the marks on the page.** With nothing down
+  there is no line about "down", and with no marks at all there is no legend.
+- **A finished download shows its size once.** The amount downloaded sat
+  beside the size and said the same thing; it now shows only while the
+  download is under way.
+- **Notes in the header carry no light.** A line such as "5 containers have
+  image updates" had an unlit light beside it that read as a smudge. When
+  every line is a note they sit flush with the text around them; beside a
+  real problem the space stays so titles line up.
+- **Reading on a phone: the first story sits in the list.** The gap under it
+  matches the gap between any two stories, and the date no longer ends in a
+  stray period.
+- **The layout check runs against an install with sign-in off.** It used to
+  stop at a sign-in that was not there.
 - **The layout check no longer fails on a frame nobody saw.** A live update
   landing between a drawn frame and the measurement could show one card over
   the next for an instant. A problem is now reported only when it is still
