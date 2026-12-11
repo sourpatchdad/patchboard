@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The layout check no longer fails on a frame nobody saw.** A live update
+  landing between a drawn frame and the measurement could show one card over
+  the next for an instant. A problem is now reported only when it is still
+  there a frame later.
 - **A held finger no longer highlights text.** On a touch screen nothing is
   selectable except what is worth copying: fields, logs, code, release notes
   and error text. The installed app also drops the link preview under a

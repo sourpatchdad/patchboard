@@ -272,6 +272,16 @@ try {
         await drawn();
       };
       page.on('pageerror', (e) => errors.push(e.message.split('\n')[0]));
+      // A live update can land between the drawn frame and the measurement,
+      // with a card's new height not yet given its rows. A real problem is
+      // still there a frame later; only those are reported.
+      const check = async (arg) => {
+        const bad = await page.evaluate(inspect, arg);
+        if (!bad.length) return bad;
+        await drawn();
+        const again = await page.evaluate(inspect, arg);
+        return bad.filter((p) => again.includes(p));
+      };
       const isTouch = !!size.hasTouch;
       for (const path of PAGES) {
         if (only && !only.split(',').includes(path)) continue;
@@ -283,7 +293,7 @@ try {
           continue;
         }
         await settle(900);
-        note(where, await page.evaluate(inspect, { scope: null, touch: isTouch }));
+        note(where, await check({ scope: null, touch: isTouch }));
 
         // Everything a button opens, one at a time, then closed again.
         const openers = await page.evaluate((skip) => {
@@ -326,9 +336,9 @@ try {
             return '[data-fit-panel]';
           });
           const at = `${where}, opened "${label}"`;
-          note(at, (await page.evaluate(inspect, { scope: null, touch: false })).filter((p) => p.startsWith('page')));
+          note(at, (await check({ scope: null, touch: false })).filter((p) => p.startsWith('page')));
           if (panel) {
-            note(at, await page.evaluate(inspect, { scope: panel, touch: isTouch }));
+            note(at, await check({ scope: panel, touch: isTouch }));
             await page.evaluate(() => document.querySelector('[data-fit-panel]')?.removeAttribute('data-fit-panel'));
           }
           if (page.url() !== before) {
@@ -358,7 +368,7 @@ try {
             await el.hover({ timeout: 2000 }).catch(() => {});
             await page.waitForTimeout(500);
             const label = ((await el.textContent().catch(() => '')) || '').trim().slice(0, 24);
-            note(`${where}, hovering "${label}"`, (await page.evaluate(inspect, { scope: null, touch: false })).filter((p) => !p.includes('cuts its text')));
+            note(`${where}, hovering "${label}"`, (await check({ scope: null, touch: false })).filter((p) => !p.includes('cuts its text')));
           }
           await page.mouse.move(0, 0);
         }
