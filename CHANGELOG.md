@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Library rows are quieter on a wide screen.** Monitored, Search, Test and
+  Turn off are plain words that take the accent on hover, as on a phone and
+  on Downloads, in place of a boxed button on every row.
 - **Connections say less.** A connection saved in Patchboard no longer says
   "Set up here" on its row; that is the usual case. One that comes from the
   environment still says so.

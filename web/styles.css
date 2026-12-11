@@ -21077,3 +21077,45 @@ ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.ale
 .tiles:not(:has(.tile[data-tone='warn'], .tile[data-tone='crit'], .tile .tile-update)) .tile-legend {
   display: none;
 }
+
+/* Library rows on a wide screen: Monitored, Search and the like are quiet
+   words that take the accent on hover, as on a phone and on Downloads. A box
+   around each, on every row, was the loudest thing on the page. */
+@media (min-width: 761px) {
+  :is(.lib-actions, .lib-season-actions) {
+    gap: 0 18px;
+  }
+
+  :is(.lib-actions, .lib-season-actions) .button-quiet,
+  :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed] {
+    min-height: 0;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+
+  :is(.lib-actions, .lib-season-actions) .button-quiet:is(:hover, :focus-visible):not(:disabled) {
+    color: var(--accent);
+  }
+
+  :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed='false'] {
+    color: var(--ink-3);
+  }
+}
+
+/* Under a finger the quiet words keep a full-size tap area. */
+@media (min-width: 761px) and (pointer: coarse) {
+  :is(.lib-actions, .lib-season-actions) {
+    gap: 0 6px;
+  }
+
+  :is(.lib-actions, .lib-season-actions) .button-quiet,
+  :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed] {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+}
