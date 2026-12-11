@@ -1080,7 +1080,6 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
           <span className={`integration-status tone-${st.tone}`}>
             {/* Off says nothing Set up doesn't. */}
             {st.on || st.why || !su ? (phone && st.tone === 'ok' && open !== i.id ? tr('On') : st.text) : ''}
-            {su?.fromUi && <small>{' '}{tr('Set up here')}</small>}
             {locked && st.on && <small>{' '}{tr('From the environment')}</small>}
           </span>
           {su ? (

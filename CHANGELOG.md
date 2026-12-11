@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Connections say less.** A connection saved in Patchboard no longer says
+  "Set up here" on its row; that is the usual case. One that comes from the
+  environment still says so.
 - **The Apps legend explains only the marks on the page.** With nothing down
   there is no line about "down", and with no marks at all there is no legend.
 - **A finished download shows its size once.** The amount downloaded sat
