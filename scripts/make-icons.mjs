@@ -30,6 +30,15 @@ export const iconSvg = (tone, { scale = 1, radius = 0 } = {}) => {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="${radius}" fill="${tile}"/>${grown}</svg>`;
 };
 
+/**
+ * The mark alone, for a browser's tab and bookmarks bar: no tile, so it sits
+ * on the bar's own color. Redrawn on a 16 pixel grid with the app icon's
+ * proportions, so every straight edge lands on a pixel at 16 and 32 pixels
+ * where a scaled-down app icon blurs.
+ */
+export const tabSvg = (ink) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="${ink}" d="M2 1H10A5 5 0 0 1 10 11H6V8H10A2 2 0 0 0 10 4H2Z"/><path fill="${BLUE}" d="M2 8H6V13L2 15Z"/></svg>`;
+
 const jobs = [
   // Home screens and the install manifest: a full square, as designed.
   ...[180, 192, 512].flatMap((size) => [
@@ -40,9 +49,12 @@ const jobs = [
   ]),
   { name: 'favicon-mono.png', svg: iconSvg('mono', { scale: 1.3, radius: 96 }), size: 64 },
   { name: 'favicon-mono-dark.png', svg: iconSvg('mono-dark', { scale: 1.3, radius: 96 }), size: 64 },
-  // The tab icon and the sizes inside favicon.ico: a rounded tile with the
-  // mark grown, so the P still reads at 16 pixels on light and dark tab bars.
-  { name: 'favicon.png', svg: iconSvg('dark', { scale: 1.3, radius: 96 }), size: 64 },
+  // The tab icon: the mark alone, in the ink that reads on the browser's
+  // bar. favicon.png is for a dark browser, favicon-light.png for a light one.
+  { name: 'favicon.png', svg: tabSvg(TILES.dark.ink), size: 64 },
+  { name: 'favicon-light.png', svg: tabSvg(TILES.light.ink), size: 64 },
+  // favicon.ico can't tell which bar it is on, so it keeps a rounded tile
+  // with the mark grown: it reads at 16 pixels on either.
   ...[16, 32, 48].map((size) => ({ name: `ico-${size}`, svg: iconSvg('dark', { scale: 1.3, radius: 96 }), size })),
 ];
 

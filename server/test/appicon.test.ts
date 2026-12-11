@@ -20,7 +20,7 @@ test('your own app icon answers at the P addresses until you go back to the P', 
   assert.match(String((saveAppIcon({ color: set(), mono: set(180) }) as { error: string }).error), /180px mono/);
   const r = saveAppIcon({ color: set(), mono: set() });
   assert.ok('icon' in r && r.icon === appIconVersion());
-  for (const [path, size] of [['/favicon.png', 64], ['/icon-180.png', 180], ['/icon-light-512.png', 512], ['/icon-mono-dark-192.png', 192], ['/favicon-mono.png', 64]] as const) {
+  for (const [path, size] of [['/favicon.png', 64], ['/favicon-light.png', 64], ['/icon-180.png', 180], ['/icon-light-512.png', 512], ['/icon-mono-dark-192.png', 192], ['/favicon-mono.png', 64]] as const) {
     assert.equal(appIconFor(path)?.readUInt32BE(16), size, path);
   }
   assert.equal(appIconFor('/icon-999.png'), null);

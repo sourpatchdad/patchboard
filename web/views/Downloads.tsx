@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConnectOne } from '../components/ConnectOne.tsx';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
+import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import type { DownloadClientId, DownloadEntry, DownloadList, DownloadState, EntryAction, FilePriority, TorrentDetail } from '../../shared/types.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter } from '../components/ui.tsx';
@@ -255,8 +256,10 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
   return (
     <li className={`dlp-row is-${r.state}${r.kind === 'torrent' ? ' has-details' : ''}${open ? ' is-open' : ''}`}>
       <div className="dlp-head" onClick={phone && r.kind === 'torrent' ? () => setOpen((o) => !o) : undefined}>
+        {/* "The Bear S04E04" and its picture size, not the whole release name: that opens with the row. */}
         <span className="dlp-name" title={r.name}>
-          {breakable(r.name)}
+          {breakable(releaseTitle(r.name))}
+          {releaseQuality(r.name) && <span className="dlp-q">{releaseQuality(r.name)}</span>}
         </span>
         {r.kind === 'torrent' && (
           <svg className="dlp-mark" viewBox="0 0 12 12" width="10" height="10" aria-hidden>
@@ -273,10 +276,7 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
           {unfinished ? (
             tr('{done} of {size}', { done: `${Math.floor(r.progress * 100)}%`, size: size(r.size) })
           ) : (
-            <>
-              {how}
-              {r.ratio !== undefined && torrent && <span className="dlp-ratio">{tr('ratio {n}', { n: r.ratio.toFixed(2) })}</span>}
-            </>
+            how
           )}
         </span>
         <span className="dlp-brief-end">
@@ -294,7 +294,6 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
             {uploaded !== undefined && <Flow dir="up" label={tr('Uploaded')}>{size(uploaded)}</Flow>}
           </span>
         )}
-        {r.ratio !== undefined && torrent && <span className="dlp-ratio">{tr('ratio {n}', { n: r.ratio.toFixed(2) })}</span>}
         {r.category && <span className="dlp-tag">{r.category}</span>}
         {many && <span>{r.client.label}</span>}
         {r.added && <span>{r.history ? tr('finished {when}', { when: agoLong(r.added) }) : tr('added {when}', { when: agoLong(r.added) })}</span>}
@@ -402,9 +401,15 @@ function TorrentPanel({ r, ro, onDelete }: { r: Row; ro: boolean; onDelete: () =
   const changed = bytes(down) !== data.limits.down || bytes(up) !== data.limits.up;
   return (
     <div className="dlp-panel">
-      {r.tracker && (
+      <p className="dlp-raw">{breakable(r.name)}</p>
+      {(r.tracker || r.ratio !== undefined) && (
         <p className="dlp-panel-facts">
-          <span>{tr('Tracker')}</span> {r.tracker}
+          {r.tracker && (
+            <>
+              <span>{tr('Tracker')}</span> {r.tracker}
+            </>
+          )}
+          {r.ratio !== undefined && <span className="dlp-ratio">{tr('ratio {n}', { n: r.ratio.toFixed(2) })}</span>}
         </p>
       )}
       <div className="dlp-settings">

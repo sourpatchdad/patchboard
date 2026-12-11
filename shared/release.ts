@@ -4,6 +4,13 @@
 
 const QUALITY = /\b(2160p|1080p|720p|480p|4k|uhd|web-?dl|webrip|web|bluray|blu-ray|bdrip|brrip|hdtv|dvdrip|remux|hdr|dv|x26[45]|h ?26[45]|hevc|avc|aac|ddp?\d?|atmos|amzn|nf|dsnp|atvp|hmax|hulu|pcok|proper|repack|multi)\b/i;
 
+/** The picture size a release name states, the one quality word worth a tag: "1080p". */
+export function releaseQuality(name: string): string {
+  const m = /(?:^|[\s._([-])(2160p|1080p|720p|480p|4k|uhd)(?=$|[\s._)\]-])/i.exec(name);
+  if (!m) return '';
+  return /^(4k|uhd)$/i.test(m[1]) ? '2160p' : m[1].toLowerCase();
+}
+
 export function releaseTitle(name: string): string {
   // Leading [group] tags, and dots or underscores used as spaces.
   const s = name.replace(/^(\[[^\]]*\]\s*)+/, '').replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();

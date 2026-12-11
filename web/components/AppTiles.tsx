@@ -89,12 +89,6 @@ export function TileLegend() {
       <span>
         <b className="tile-update">↑</b> newer image available
       </span>
-      <span>
-        <code>29 ms</code> how fast the app answered
-      </span>
-      <span>
-        <code>Up 6 days</code> no link to check, so uptime
-      </span>
     </p>
   );
 }
@@ -115,7 +109,7 @@ function Tile({ s, stat, onEdit }: { s: Service; stat: ReturnType<typeof appStat
           </span>
         )}
       </span>
-      <span className={`tile-stat ${stat.mono ? 'mono' : ''}`}>{stat.text}</span>
+      <span className="tile-stat">{stat.text}</span>
     </>
   );
   const main =

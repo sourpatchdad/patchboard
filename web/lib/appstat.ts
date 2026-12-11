@@ -42,8 +42,6 @@ export interface AppStat {
   text: string;
   /** Longer explanation for the tooltip and screen readers. */
   title: string;
-  /** Short identifier when the line is a number, rendered in mono. */
-  mono?: boolean;
   /** Diun reported a newer image. Shown as a marker, not in the line. */
   update?: boolean;
 }
@@ -207,13 +205,16 @@ export function appStat(s: Service, snap: Snapshot, containers: Map<string, Cont
   const title = [s.name, up, answers].filter(Boolean).join(', ');
   if (line) return withUpdate({ tone: 'ok', text: line, title });
 
-  // 5. Fallbacks: speed, then uptime.
-  if (ck?.ok) return withUpdate({ tone: 'ok', text: `${ck.ms} ms`, title, mono: true });
+  // 5. Fallbacks: a slow answer is worth saying, a quick one is not. Then
+  // uptime, then simply that it answers.
+  const SLOW_MS = 1000;
+  if (ck?.ok && ck.ms != null && ck.ms >= SLOW_MS) return withUpdate({ tone: 'ok', text: `Slow, ${ck.ms.toLocaleString()} ms`, title });
   if (ctr) {
     const cpu = (snap.sources.stats?.data as StatsData | null)?.containers[ctr.name]?.cpu;
     return withUpdate({ tone: 'ok', text: up, title: cpu != null ? `${title}, ${cpu.toFixed(1)}% CPU` : title });
   }
-  if (s.href) return { tone: 'none', text: new URL(s.href, 'http://x').host, title: s.href, mono: true };
+  if (ck?.ok) return withUpdate({ tone: 'ok', text: 'Online', title });
+  if (s.href) return { tone: 'none', text: new URL(s.href, 'http://x').host, title: s.href };
   return { tone: 'none', text: '', title: s.name };
 }
 

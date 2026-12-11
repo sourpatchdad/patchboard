@@ -177,19 +177,20 @@ export function Devices() {
               </div>
             </form>
           )}
-          <p className="settings-note">
-            {tr('A device opens its link once. It sees the boards and switches lights, but can\'t touch containers or open Settings.')}
-          </p>
+          {list.length === 0 && (
+            <p className="settings-note">
+              {tr('A device opens its link once. It sees the boards and switches lights, but can\'t touch containers or open Settings.')}
+            </p>
+          )}
           {wallBoards.length > 0 && (
             <p className="settings-note wall-boards">
-              {tr("Wall boards stay off Home's tabs. Edit one:")}{' '}
+              {tr('Wall boards:')}{' '}
               {wallBoards.map((b, i) => (
                 <span key={b.id}>
                   {i > 0 && ', '}
                   <Link to={`/b/${b.id}?arrange=1&back=${encodeURIComponent('/settings?tab=devices')}`}>{b.name}</Link>
                 </span>
               ))}
-              .
             </p>
           )}
           {auth === 'none' && list.length > 0 && (
@@ -332,7 +333,7 @@ function DeviceEditor({
           onBlur={() => name.trim() && name.trim() !== d.name && onSave({ name: name.trim() })}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
-        <span className="settings-note">{d.seen ? tr('Last checked in {when}.', { when: agoLong(d.seen) }) : tr('Link not opened yet.')} {tr('Changes reach it within a second.')}</span>
+        <span className="settings-note">{d.seen ? tr('Last checked in {when}.', { when: agoLong(d.seen) }) : tr('Link not opened yet.')}</span>
       </div>
       {err && (
         <p className="crit-text" role="alert">
@@ -359,9 +360,7 @@ function DeviceEditor({
 
       <section className="device-part" aria-labelledby={`pages-${d.id}`}>
         <h3 id={`pages-${d.id}`}>{tr('Pages')}</h3>
-        <p className="settings-note">
-          {tr('A swipe moves down the list. Empty, the device stays on the page it last showed.')}
-        </p>
+        {order.length === 0 && <p className="settings-note">{tr('Empty, the device stays on the page it last showed.')}</p>}
         <ol className="device-pages">
           {order.map((p, i) => (
             <li key={p}>
@@ -453,7 +452,6 @@ function DeviceEditor({
 
       <section className="device-part" aria-labelledby={`look-${d.id}`}>
         <h3 id={`look-${d.id}`}>{tr('Look')}</h3>
-        <p className="settings-note">{tr("As the device has it keeps the device's own setting.")}</p>
         <div className="device-grid">
           {lookSelect(
             'theme',
@@ -493,7 +491,7 @@ function DeviceEditor({
         <section className="device-part" aria-labelledby={`link-${d.id}`}>
           <h3 id={`link-${d.id}`}>{tr('Link')}</h3>
           <p className="settings-note">
-            {tr('A new link retires the old one. A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.')}
+            {tr('A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.')}
           </p>
           <div className="device-actions">
             <HoldButton className="button button-quiet" hint={tr('Hold to make a new link. The old one stops working.')} onConfirm={() => void newLink()}>

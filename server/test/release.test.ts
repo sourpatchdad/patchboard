@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { releaseTitle } from '../../shared/release.ts';
+import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 
 test('release names read as a person would say them', () => {
   assert.equal(releaseTitle('iCarly 2007 S06 1080p AMZN WEB-DL DDP5 1 H 264-Dooky'), 'iCarly S06');
@@ -13,4 +13,13 @@ test('release names read as a person would say them', () => {
   // Not a release name: left alone.
   assert.equal(releaseTitle('ubuntu-24.04-desktop-amd64.iso'), 'ubuntu-24.04-desktop-amd64.iso');
   assert.equal(releaseTitle('Family photos 2019'), 'Family photos 2019');
+});
+
+test('a release name gives up its picture size, and nothing else', () => {
+  assert.equal(releaseQuality('The.Bear.S04E04.720p.HULU.WEBRip.x264'), '720p');
+  assert.equal(releaseQuality('Blade Runner 2049 (2017) 2160p UHD BluRay REMUX'), '2160p');
+  assert.equal(releaseQuality('Spider-Man Across the Spider-Verse 2023 UHD Blu-ray Remux'), '2160p');
+  assert.equal(releaseQuality('[Spoony] Demon Slayer - Season 03 (WEB 1080p)'), '1080p');
+  assert.equal(releaseQuality('Galahad and the Grail - Malcolm Guite.m4b'), '');
+  assert.equal(releaseQuality('ubuntu-24.04-desktop-amd64.iso'), '');
 });

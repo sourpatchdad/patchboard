@@ -40,7 +40,6 @@ function PhoneTabsList({ snap }: { snap: Snapshot }) {
 
   return (
     <Section title="Phone tabs" count={t('{n} of {max}', { n: picked.length, max: PHONE_TABS_MAX })}>
-      <p className="settings-note">{t('The bar along the bottom of a phone: two to five pages, then More. A new phone starts from these.')}</p>
       <ul className="tab-pick">
         {picked.map((to, i) => (
           <li key={to} className={`tab-row is-in ${sort.dragging === to ? 'is-dragging' : ''}`} {...sort.bind(to)}>

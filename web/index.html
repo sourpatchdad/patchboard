@@ -25,6 +25,8 @@
           var fixed = choice === 'dark' || choice === 'light' || choice === 'mono' || choice === 'mono-dark', k = fixed ? choice : scheme, q = function (s) { return document.querySelector(s); };
           if (eink && k === 'light') k = 'mono';
           if (eink && k === 'dark') k = 'mono-dark';
+          // The tab icon has no tile: dark ink on a light browser's bar.
+          q('link[rel="icon"]').href = k.indexOf('mono') === 0 ? '/favicon-' + k + '.png' : light ? '/favicon-light.png' : '/favicon.png';
           q('link[rel="apple-touch-icon"]').href = k.indexOf('mono') === 0 ? '/icon-' + k + '-180.png' : k === 'light' ? '/icon-light-180.png' : '/icon-180.png';
           q('link[rel="manifest"]').href = k.indexOf('mono') === 0 ? '/manifest-' + k + '.webmanifest' : k === 'light' ? '/manifest-light.webmanifest' : '/manifest.webmanifest';
         }

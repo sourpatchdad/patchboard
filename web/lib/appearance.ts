@@ -266,7 +266,9 @@ export function iconFiles(choice: AppIcon, scheme: 'dark' | 'light', eink = fals
   const fixed = choice === 'dark' || choice === 'light';
   const v = fixed ? choice : scheme;
   return {
-    favicon: '/favicon.png',
+    // The tab icon has no tile, so its ink follows the browser's own bar,
+    // not the app's mode: dark ink on a light browser.
+    favicon: media?.matches ? '/favicon-light.png' : '/favicon.png',
     touch: v === 'light' ? '/icon-light-180.png' : '/icon-180.png',
     manifest: v === 'light' ? '/manifest-light.webmanifest' : '/manifest.webmanifest',
   };
@@ -326,7 +328,8 @@ async function statusIcon(level: 'critical' | 'warn', src = '/favicon.png'): Pro
   if (!g) throw new Error('no canvas');
   g.drawImage(img, 0, 0, 64, 64);
   g.beginPath();
-  g.arc(51, 13, 11, 0, Math.PI * 2);
+  // Under the bowl, where the mark is empty: over its top corner the dot would bite into the P.
+  g.arc(51, 53, 10, 0, Math.PI * 2);
   const styles = getComputedStyle(document.documentElement);
   g.fillStyle = styles.getPropertyValue(level === 'critical' ? '--crit' : '--warn').trim() || (level === 'critical' ? '#ef5b4c' : '#f0a43a');
   g.fill();
@@ -362,6 +365,7 @@ function applyIcon(choice: AppIcon, scheme: 'dark' | 'light', eink = false): voi
 }
 
 media?.addEventListener('change', () => {
+  applyIcon(current.appIcon, resolvedScheme(shown()), current.eink || einkOn());
   if (shown().scheme === 'auto') apply(current);
 });
 

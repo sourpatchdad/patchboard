@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+- **A held finger no longer highlights text.** On a touch screen nothing is
+  selectable except what is worth copying: fields, logs, code, release notes
+  and error text. The installed app also drops the link preview under a
+  hold. A mouse selects anything, as before.
+- **Six phone tabs show icons alone.** With five pages and More in the tab
+  bar, the labels step aside so no word has to shrink or clip. Five or fewer
+  keep their labels.
+- **One typeface, for names too.** Container, stack, disk and host names
+  read in the text face like any other name. Monospace is left for what gets
+  copied or typed exactly: logs, code, images, paths, and addresses or keys
+  in a field.
+- **App tiles say less.** A healthy tile shows its live number, or how long
+  it has been up. Response time shows only when an app takes a second or
+  more to answer, and stays on hover otherwise. The legend keeps only its
+  marks.
+- **Downloads reads like a list of things, not release names.** A row shows
+  "The Bear S04E04" with its picture size beside it. The full release name
+  and the ratio open with the row's details.
+- **Devices and Phone tabs explain less.** Notes that restated their labels
+  are gone, and the ones that matter show only when they apply: what a
+  device can do before the first one exists, and what an empty page list
+  means when it is empty.
+- **The tab icon lost its tile.** In a browser's tab and bookmarks bar the P
+  now sits on the bar itself, in dark ink on a light browser and light ink on
+  a dark one, redrawn so its edges stay sharp at bookmark size. The trouble
+  dot moved under the bowl so it no longer covers the letter. Home screen
+  icons keep their tile. A saved bookmark may show the old icon until the
+  browser refreshes it.
+
 ## 1.29.0 (2026-12-10)
 
 Every page was gone over for this one, phones first: fewer lines, quieter

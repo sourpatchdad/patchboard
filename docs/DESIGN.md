@@ -125,11 +125,12 @@ one click.
 - **Arriving at a section.** A link to part of a page scrolls there and
   marks the section's heading and rule in the accent, with no glow or
   fade, until you scroll, click or type.
-- **One typeface for people, monospace for machines.** Mono is for what a
-  machine named: a container, an image, a host, a path, a log line, a key to
-  press. Everything a person reads (times, counts, labels, episodes,
-  figures) is in the text face, with tabular figures so columns of numbers
-  still line up. Figures are medium weight; their units are smaller and
+- **One typeface.** Monospace is only for what gets copied or typed
+  exactly: a log line, code, an image or a path, an address or key in a
+  field, a key to press. Names (a container, a stack, a disk, a host) and
+  everything else a person reads (times, counts, labels, episodes, figures)
+  are in the text face, with tabular figures so columns of numbers still
+  line up. Figures are medium weight; their units are smaller and
   quieter. The wall Monitor page is the one exception: a terminal on
   purpose, all mono.
 - **A wall card grows into its room.** A card that shows one thing and was

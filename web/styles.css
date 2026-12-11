@@ -282,16 +282,24 @@ kbd {
   color: var(--ink-2);
 }
 
-/* Monospace is for what a machine named: a container, an image, a host, a
-   path, a log line, a key to press. What a person reads (a time, a count, a
-   label, an episode, a figure) stays in the text face, with tabular figures
-   so columns of numbers still line up. */
+/* One typeface. Monospace is only for what gets copied or typed exactly: a
+   log line, code, an image or a path, an address or key in a field, a key to
+   press. A name (a container, a stack, a disk, a host) reads in the text
+   face like any other name, with tabular figures so columns still line up. */
 .ident,
-.mono {
+.mono,
+.ep {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(input, textarea).mono,
+.mono.wrap,
+.mono.mount-src,
+.ledger-aside.mono {
   font-family: var(--f-mono);
   /* Labels shrink with their line, never below 11px. */
   font-size: max(11px, 0.88em);
-  font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
 
@@ -1991,7 +1999,7 @@ input[type='checkbox'] {
 }
 
 .ctr-name {
-  font: 400 13.5px/1.5 var(--f-mono);
+  font: 500 14.5px/1.5 var(--f-body);
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2024,7 +2032,7 @@ input[type='checkbox'] {
 }
 
 .logs-title h2 {
-  font: 400 22px/1.1 var(--f-mono);
+  font: 600 22px/1.1 var(--f-display);
   letter-spacing: -0.02em;
   color: var(--head);
 }
@@ -2194,14 +2202,33 @@ input[type='checkbox'] {
     white-space: nowrap;
   }
 
-  /* Six across: smaller words and a narrower pill, so each still reads whole. */
-  .nav[data-tabs='6'] > .nav-link {
-    font-size: 10.5px;
-    letter-spacing: -0.01em;
+  /* Six across: icons alone, a little larger, so no word has to shrink or
+     clip. Each tab keeps its name for a screen reader. */
+  .nav[data-tabs='6'] > .nav-link > span:not(.nav-badge, .nav-dot) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .nav[data-tabs='6'] .nav-link .nav-icon {
-    padding: 4px 13px;
+    width: 24px;
+    height: 24px;
+    padding: 6px 13px;
+  }
+
+  /* With no word under it, a count or a dot sits on the icon's shoulder. */
+  .nav[data-tabs='6'] .nav-badge {
+    top: 11px;
+    right: auto;
+    left: calc(50% + 9px);
+  }
+
+  .nav[data-tabs='6'] .nav-more .nav-dot {
+    top: 15px;
+    right: auto;
+    left: calc(50% + 12px);
   }
 
   .nav-link .nav-icon {
@@ -3099,7 +3126,7 @@ details[open] > summary::before,
 }
 
 .srow-name {
-  font: 400 14px/1.4 var(--f-mono);
+  font: 500 14.5px/1.4 var(--f-body);
   color: var(--head);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6115,21 +6142,38 @@ body.is-sorting * {
   -webkit-touch-callout: none;
 }
 
-/* Touch: where holding a finger still opens Arrange, the hold is not also
-   the start of a text selection or the browser's own menu. A phone's
-   installed app would otherwise highlight the word under the finger. Fields
-   keep their text selectable. */
+/* Touch: a held finger arranges things, the way it does in a phone's own
+   apps, so it never starts a text selection. Ruling out only the things that
+   can be held was not enough: a phone picks the nearest word that can still
+   be selected. What is worth copying stays selectable: fields, logs, code,
+   release notes and error text. A mouse selects anything, as before. */
 @media (pointer: coarse) {
-  [data-holds] :is(.cell, .section-head, .stack-head, .tile),
-  .tab-row {
+  html {
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  [data-holds] :is(.cell, .section-head, .stack-head, .tile),
+  .tab-row {
     -webkit-touch-callout: none;
   }
 
-  [data-holds] :is(input, textarea, [contenteditable]) {
+  :is(input, textarea, [contenteditable], pre, code, .mono, .logs-out, .log-tail, .dlp-raw, .whats-new-release, .releases, .section-error, .dns-error, .printer-error) {
     -webkit-user-select: text;
     user-select: text;
+  }
+
+  /* Inside something that can be held, the hold wins. */
+  [data-holds] :is(.cell, .section-head, .stack-head, .tile) :is(pre, code, .mono) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* Installed: no link preview or image menu under a held finger either. */
+@media (pointer: coarse) and (display-mode: standalone) {
+  html {
+    -webkit-touch-callout: none;
   }
 }
 
@@ -10173,7 +10217,7 @@ html[data-eink] .car-callout.is-soft .car-num {
 }
 
 .nas-name span {
-  font: 400 12px var(--f-mono);
+  font: 400 12.5px var(--f-body);
   color: var(--ink-3);
 }
 
@@ -13521,7 +13565,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  font: 400 13px/1.4 var(--f-mono);
+  font: 400 14px/1.4 var(--f-body);
   color: var(--ink);
 }
 
@@ -17749,7 +17793,7 @@ html[data-eink] .room-strip i {
 }
 
 .miner-name {
-  font: 600 14px/1.3 var(--f-mono);
+  font: 600 14.5px/1.3 var(--f-body);
   color: var(--head);
 }
 
@@ -19179,6 +19223,27 @@ html[data-eink] .media-lib-row {
 .dlp-panel-facts > span {
   color: var(--ink-3);
   margin-right: 6px;
+}
+
+.dlp-panel-facts > .dlp-ratio:not(:first-child) {
+  margin-left: 14px;
+}
+
+/* The release name as the client has it, for copying or searching. */
+.dlp-raw {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+  font: 400 12px/1.5 var(--f-mono);
+  color: var(--ink-2);
+}
+
+/* A release's picture size, quiet beside its title. */
+.dlp-q {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
 /* The one action that loses files sits apart, at the end of what it would remove. */
@@ -20713,12 +20778,6 @@ html[data-eink] .agenda-day:not(:first-child) :is(h2, h3) {
   padding-top: 10px;
 }
 
-/* A tile's second line is words and figures; a container or host name there
-   is still a machine's name and keeps the mono face. */
-.tile-stat.mono {
-  font-family: var(--f-mono);
-  letter-spacing: -0.01em;
-}
 
 /* A tall, narrow room (an upright tablet or e-ink panel): the sun's times
    over the moon, each with the full width, instead of side by side with the
