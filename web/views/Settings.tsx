@@ -378,8 +378,11 @@ export function Settings() {
       {tab === 'devices' && <Devices />}
       {tab === 'alerts' && (
         <>
-          <Integrations which="notify" />
-          <Digest />
+          {/* Where you hear about trouble, and the weekly note sent there, side by side. */}
+          <div className="alerts-top span-all">
+            <Integrations which="notify" />
+            <Digest />
+          </div>
           <Alerts />
         </>
       )}

@@ -147,7 +147,8 @@ const count = (b: UpdateBatch, ...s: UpdateBatchItem['status'][]) => b.items.fil
 
 /** "Updating 3 of 5", for the card and the pill. */
 function runningTitle(b: UpdateBatch): string {
-  const line = inLine(b);
+  // Once stopped, those left as they were no longer count: "3 of 3", not "3 of 5".
+  const line = inLine(b).filter((i) => i.status !== 'cancelled');
   const at = line.findIndex((i) => i.status === 'running');
   const n = at >= 0 ? at + 1 : Math.min(line.length, count(b, 'done', 'current', 'failed') + 1);
   return tr('Updating {n} of {total}', { n, total: line.length });

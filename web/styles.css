@@ -1248,8 +1248,9 @@ a.jack:focus-visible {
 
 .meter {
   display: block;
-  height: 6px;
-  border-radius: 3px;
+  /* One track for every bar in the app: 4px, rounded. */
+  height: 4px;
+  border-radius: 2px;
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line-soft);
   overflow: hidden;
@@ -2700,7 +2701,7 @@ ul.plain {
 
 .split {
   display: flex;
-  height: 8px;
+  height: 4px;
   gap: 2px;
   margin: 12px 0 4px;
 }
@@ -2708,7 +2709,7 @@ ul.plain {
 .split > span {
   display: block;
   min-width: 2px;
-  border-radius: 1px;
+  border-radius: 2px;
 }
 
 .split-ink {
@@ -3599,6 +3600,32 @@ details[open] > summary::before,
 /* Connections is a long list of short rows: it keeps every column it can get. */
 .settings-grid:has(> .settings-parts) {
   max-width: none;
+}
+
+/* Alerts: on a wide screen the channels take two of the page's columns and
+   the weekly summary the third, on the same columns as the limits below. */
+.alerts-top {
+  display: contents;
+}
+
+@media (min-width: 1100px) {
+  .settings-grid > .alerts-top > .section:first-child {
+    grid-column: span 2;
+  }
+
+  .settings-grid > .alerts-top > .section:last-child {
+    grid-column: auto;
+  }
+}
+
+/* One group of channels has no second column to share with. */
+#notifications .int-cols {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Activity: the time stays within reach of what happened. */
+.settings .audit {
+  max-width: 960px;
 }
 
 /* Look: the smaller sections in three columns, each one group. */
@@ -18536,7 +18563,7 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 /* A download's bar is a thin line under its name. */
 .dlp-row .meter,
 .dlp-row .meter > span {
-  height: 3px;
+  height: 4px;
   border-radius: 2px;
 }
 

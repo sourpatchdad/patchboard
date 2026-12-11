@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **One bar everywhere.** Storage, memory, playback and download bars are
+  the same 4px rounded track as Update all's. They were 3, 6 and 8px.
+- **Alerts on a wide screen.** Where alerts go and Weekly summary share a
+  row, on the same columns as the limits under them, and each channel's
+  description shows in full. Activity stops at a readable width, so the
+  time stays near what happened.
+- **Update all counts only what will run.** After "Stop after this one" the
+  title reads "Updating 3 of 3", not "3 of 5".
 - **Update on a Stacks row is a quiet word.** A column of solid buttons
   stood out from the rows and competed with Update all, which is now the
   page's one solid button. In a run, only the container being updated is
