@@ -13,7 +13,7 @@ import type { AddedApp, AppOrder } from '../../shared/order.ts';
 import { liveConfig, liveDraft, LiveNumberFields, saveKey } from './LiveNumber.tsx';
 import { AppConnection, ShowsUpIn } from './AppSheet.tsx';
 import { AddAppPicker } from './AddAppPicker.tsx';
-import { orderOf } from '../../shared/order.ts';
+import { orderOf, type PhoneOrder } from '../../shared/order.ts';
 import type { Bookmark, Catalog, DiscoveredService, Service } from '../../shared/types.ts';
 import { moved, useDragSort } from '../lib/dragsort.ts';
 import { Icon, Arrow } from './ui.tsx';
@@ -51,7 +51,7 @@ export function draftFrom(cat: Catalog, stats: Record<string, JsonWidgetConfig> 
 }
 
 /** The layout to save. */
-export function layoutOf(d: Draft, prevRenamed?: Record<string, string>): AppOrder {
+export function layoutOf(d: Draft, prevRenamed?: Record<string, string>, phone?: PhoneOrder): AppOrder {
   const groups = d.groups.map((g) => ({ ...g, name: g.name.trim() }));
   const base = orderOf(groups, prevRenamed);
   const keep = (s: Service, group: string): AddedApp => ({
@@ -74,7 +74,7 @@ export function layoutOf(d: Draft, prevRenamed?: Record<string, string>): AppOrd
   const hidden = [...d.hidden.map((h) => h.service.name), ...d.hiddenDock.map((b) => b.name)];
   const exists = new Set([...groups.flatMap((g) => g.services.map((s) => s.name)), ...d.hidden.map((h) => h.service.name)]);
   const stats = Object.fromEntries(Object.entries(d.stats).filter(([n]) => exists.has(n)));
-  return { ...base, hidden, icons: d.icons, added, ...(addedLinks.length ? { addedLinks } : {}), stats };
+  return { ...base, hidden, icons: d.icons, added, ...(addedLinks.length ? { addedLinks } : {}), stats, ...(phone ? { phone } : {}) };
 }
 
 /** Problems that would stop a save, in plain words. */

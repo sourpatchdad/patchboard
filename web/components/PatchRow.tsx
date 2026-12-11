@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { numberText, useAppNumbers } from '../lib/appstats.ts';
 import { useStore } from '../lib/store.tsx';
 import { usePhone } from '../lib/phone.ts';
+import { phoneCatalog } from '../../shared/order.ts';
 import { checkFor, checkText, containerMap, isExternal, jackState, isParked, jackStateText, tapeLabel } from '../lib/services.ts';
 import { Roving } from './Roving.tsx';
 import { Icon } from './ui.tsx';
@@ -17,7 +18,8 @@ import { alertLevelFor } from '../lib/attention.ts';
 export function PatchRow({ names: wantNames = false, groups }: { names?: boolean; groups?: string[] }) {
   // A phone has no room for a name under every icon: they crowd or cut off. The icon says
   // which app it is; an app in trouble still gets its name, as with icons alone.
-  const names = wantNames && !usePhone();
+  const phone = usePhone();
+  const names = wantNames && !phone;
   const { snap } = useStore();
   const nums = useAppNumbers();
   const id = useId();
@@ -26,7 +28,7 @@ export function PatchRow({ names: wantNames = false, groups }: { names?: boolean
   useEdgeFade(nav, '.bay-jacks');
   if (!snap) return <div className="patchrow patchrow-loading" aria-hidden />;
   const containers = containerMap(snap);
-  const shown = snap.catalog.groups.filter((g) => g.services.length && (!groups || groups.includes(g.name)));
+  const shown = (phone ? phoneCatalog(snap.catalog) : snap.catalog).groups.filter((g) => g.services.length && (!groups || groups.includes(g.name)));
   // No apps yet: nothing to draw. The welcome panel says how to add them.
   if (!shown.length) return null;
 

@@ -38,6 +38,12 @@
   starts from the wide arrangement and saves apart from it, so hiding or
   moving a section on the phone never changes the desktop, or the reverse.
   Match the wide layout goes back to following it.
+- **A phone keeps its own Apps order.** Edit apps on a phone arranges the
+  groups and the apps in each for that screen size only, on the Apps page
+  and in Home's app tiles and icon row. Which group an app is in, what is
+  hidden and what things are called stay the same everywhere. A phone
+  follows the wide order until you arrange it there, and Match the wide
+  layout goes back to that.
 
 ## 1.29.0 (2026-12-10)
 

@@ -16,6 +16,7 @@ import { Icon, Section } from '../components/ui.tsx';
 import { useJson } from '../lib/api.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
+import { keepWideOrder, phoneCatalog, renamePhoneOrder } from '../../shared/order.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useLongPress } from '../lib/longpress.ts';
 import { useUrlChoice } from '../lib/url.ts';
@@ -71,7 +72,7 @@ export function Apps() {
     const next = applyAppEdit(draftFrom(snap.catalog, stats), sheet, app, group, stat);
     const problem = draftProblem(next);
     if (problem) return setSheetErr(problem);
-    const res = await fetch('/api/app-order', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(layoutOf(next, snap.catalog.renamed)) });
+    const res = await fetch('/api/app-order', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(layoutOf(next, snap.catalog.renamed, snap.catalog.phoneOrder)) });
     if (!res.ok) return setSheetErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
     setSheet(null);
   };
@@ -86,7 +87,8 @@ export function Apps() {
     } catch {
       /* none yet */
     }
-    const start = draftFrom(snap.catalog, stats as Parameters<typeof draftFrom>[1]);
+    // A phone arranges its own order, so it starts from the order it shows.
+    const start = draftFrom(phone ? phoneCatalog(snap.catalog) : snap.catalog, stats as Parameters<typeof draftFrom>[1]);
     setBegan(JSON.stringify(start));
     setDraft(start);
     // The Edit apps button just went away: hand focus to the editing toolbar.
@@ -152,7 +154,17 @@ export function Apps() {
   }, [params, !!snap, !!audit.data]);
   if (!snap) return null;
 
-  const save = async (reset: boolean) => {
+  /**
+   * The layout to save. A phone saves its order apart: the groups and apps go
+   * back in the order a wide screen has them, and the phone's own order rides
+   * along. A wide screen leaves the phone's order as it is.
+   */
+  const layoutToSave = (d: Draft, matchWide: boolean) => {
+    if (!phone) return layoutOf(d, snap.catalog.renamed, renamePhoneOrder(snap.catalog.phoneOrder, d.groups));
+    const kept = keepWideOrder(d.groups, snap.catalog);
+    return layoutOf({ ...d, groups: kept.groups }, snap.catalog.renamed, matchWide ? undefined : kept.phone);
+  };
+  const save = async (reset: boolean, matchWide = false) => {
     setError('');
     if (!reset && draft) {
       const problem = draftProblem(draft);
@@ -162,7 +174,7 @@ export function Apps() {
     const res = await fetch('/api/app-order', {
       method: reset ? 'DELETE' : 'PUT',
       headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-      body: reset || !draft ? undefined : JSON.stringify(layoutOf(draft, snap.catalog.renamed)),
+      body: reset || !draft ? undefined : JSON.stringify(layoutToSave(draft, matchWide)),
     });
     setSaving(false);
     if (!res.ok) {
@@ -192,6 +204,11 @@ export function Apps() {
               <HoldButton className="text-button" danger hint="Hold to start over: order, groups, hidden apps and added apps all go" onConfirm={() => void save(true)}>
                 Start over
               </HoldButton>
+            )}
+            {phone && snap.catalog.phoneOrder && (
+              <button type="button" className="text-button" disabled={saving} onClick={() => void save(false, true)}>
+                {t('Match the wide layout')}
+              </button>
             )}
             <button type="button" className="button button-quiet" onClick={() => (setDraft(null), setOpenForm(null))}>
               Cancel

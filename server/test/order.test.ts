@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { applyOrder, orderOf, validateOrder } from '../../shared/order.ts';
+import { applyOrder, keepWideOrder, orderOf, phoneCatalog, renamePhoneOrder, validateOrder } from '../../shared/order.ts';
 import type { Catalog } from '../../shared/types.ts';
 
 const svc = (name: string) => ({ name });
@@ -147,4 +147,36 @@ test('icons can be site paths; one the layout cannot hold is dropped on copy ins
   assert.ok('order' in v, 'error' in v ? v.error : '');
   assert.equal(v.order.added!.find((a) => a.name === 'A')!.icon, '/icon.svg');
   assert.equal(v.order.added!.find((a) => a.name === 'B')!.icon, undefined);
+});
+
+test('a phone shows its own order, and anything it does not mention follows', () => {
+  assert.equal(phoneCatalog(cat), cat);
+  const out = phoneCatalog({ ...cat, phoneOrder: { groups: ['Infra', 'Media'], apps: { Media: ['Radarr'] } } });
+  assert.deepEqual(out.groups.map((g) => g.name), ['Infra', 'Media', 'Home']);
+  assert.deepEqual(out.groups[1].services.map((s) => s.name), ['Radarr', 'Plex', 'Sonarr']);
+});
+
+test('arranging on a phone keeps the wide order, both ways', () => {
+  // On the phone: Infra first, Radarr before Plex, and Media renamed.
+  const arranged = [
+    { name: 'Infra', from: 'Infra', services: [svc('Dozzle')] },
+    { name: 'Watch', from: 'Media', services: [svc('Radarr'), svc('Plex'), svc('Sonarr')] },
+    { name: 'Home', from: 'Home', services: [svc('Immich'), svc('Mealie')] },
+  ];
+  const kept = keepWideOrder(arranged, cat);
+  assert.deepEqual(kept.groups.map((g) => g.name), ['Watch', 'Home', 'Infra']);
+  assert.deepEqual(kept.groups[0].services.map((s) => s.name), ['Plex', 'Sonarr', 'Radarr']);
+  assert.deepEqual(kept.phone.groups, ['Infra', 'Watch', 'Home']);
+  assert.deepEqual(kept.phone.apps.Watch, ['Radarr', 'Plex', 'Sonarr']);
+  // Saved and applied: the wide screen is where it was (but for the new name), the phone as arranged.
+  const v = validateOrder({ ...orderOf(kept.groups), phone: kept.phone });
+  assert.ok('order' in v);
+  const wide = applyOrder(cat, v.order);
+  assert.deepEqual(wide.groups.map((g) => g.name), ['Watch', 'Home', 'Infra']);
+  assert.deepEqual(phoneCatalog(wide).groups.map((g) => g.name), ['Infra', 'Watch', 'Home']);
+  assert.deepEqual(phoneCatalog(wide).groups[1].services.map((s) => s.name), ['Radarr', 'Plex', 'Sonarr']);
+  // A wide rename carries into the phone's order.
+  assert.deepEqual(renamePhoneOrder(kept.phone, [{ name: 'Films', from: 'Watch' }])?.groups, ['Infra', 'Films', 'Home']);
+  assert.equal(renamePhoneOrder(undefined, []), undefined);
+  assert.ok('error' in validateOrder({ groups: [], apps: {}, phone: { groups: [1], apps: {} } }));
 });

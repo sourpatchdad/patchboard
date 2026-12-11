@@ -40,6 +40,65 @@ export interface AppOrder {
   addedLinks?: Bookmark[];
   /** App name -> where its live number comes from. */
   stats?: Record<string, JsonWidgetConfig>;
+  /**
+   * A phone's own order, once the apps are arranged on one: the groups, and
+   * the apps in each. Order only. Which group an app is in, what is hidden
+   * and what things are called are the same on every screen. Until it is
+   * set a phone follows the order above, and arranging either screen never
+   * moves the other.
+   */
+  phone?: PhoneOrder;
+}
+
+export interface PhoneOrder {
+  groups: string[];
+  apps: Record<string, string[]>;
+}
+
+/**
+ * The catalog as a phone shows it: the same groups and apps, in the phone's
+ * own order. Anything that order doesn't mention (an app added on a wide
+ * screen later) follows what it does, in the order it has there.
+ */
+export function phoneCatalog(cat: Catalog): Catalog {
+  const p = cat.phoneOrder;
+  if (!p) return cat;
+  const by = <T>(list: T[], name: (x: T) => string, order: string[]): T[] => {
+    const rank = (x: T, i: number) => {
+      const at = order.indexOf(name(x));
+      return at < 0 ? order.length + i : at;
+    };
+    return list.map((x, i) => [x, rank(x, i)] as const).sort((a, b) => a[1] - b[1]).map(([x]) => x);
+  };
+  return { ...cat, groups: by(cat.groups, (g) => g.name, p.groups).map((g) => ({ ...g, services: by(g.services, (s) => s.name, p.apps[g.name] ?? []) })) };
+}
+
+/**
+ * A layout arranged on a phone, split in two: the phone's order as arranged,
+ * and the layout itself with its groups and apps put back in the order a
+ * wide screen had (`wide`, the catalog as saved), so the phone's arranging
+ * doesn't move them there. Groups carry the name they had when editing began.
+ */
+export function keepWideOrder<G extends { name: string; from?: string; services: { name: string }[] }>(groups: G[], wide: Catalog): { groups: G[]; phone: PhoneOrder } {
+  const phone: PhoneOrder = { groups: groups.map((g) => g.name.trim()), apps: Object.fromEntries(groups.map((g) => [g.name.trim(), g.services.map((s) => s.name)])) };
+  const wideGroups = wide.groups.map((g) => g.name);
+  const sorted = <T>(list: T[], at: (x: T) => number): T[] =>
+    list.map((x, i) => [x, at(x) < 0 ? 1e6 + i : at(x)] as const).sort((a, b) => a[1] - b[1]).map(([x]) => x);
+  return {
+    phone,
+    groups: sorted(groups, (g) => wideGroups.indexOf(g.from ?? g.name)).map((g) => {
+      const was = (wide.groups.find((w) => w.name === (g.from ?? g.name))?.services ?? []).map((s) => s.name);
+      return { ...g, services: sorted(g.services, (s) => was.indexOf(s.name)) };
+    }),
+  };
+}
+
+/** A phone's order after a wide edit renamed groups: it follows the new names. */
+export function renamePhoneOrder(p: PhoneOrder | undefined, groups: { name: string; from?: string }[]): PhoneOrder | undefined {
+  if (!p) return undefined;
+  const now = new Map(groups.filter((g) => g.from && g.from !== g.name.trim()).map((g) => [g.from!, g.name.trim()]));
+  const to = (n: string) => now.get(n) ?? n;
+  return { groups: p.groups.map(to), apps: Object.fromEntries(Object.entries(p.apps).map(([g, list]) => [to(g), list])) };
 }
 
 const NAME_MAX = 120;
@@ -167,6 +226,18 @@ export function validateOrder(input: unknown): { order: AppOrder } | { error: st
     }
     if (links.length) order.addedLinks = links;
   }
+  if (raw.phone !== undefined && raw.phone !== null) {
+    const p = raw.phone;
+    if (!isMap(p) || !Array.isArray(p.groups) || p.groups.length > 100 || !p.groups.every(isName) || !isMap(p.apps)) return { error: 'Bad phone order' };
+    const lists = Object.entries(p.apps);
+    if (lists.length > 100) return { error: 'Bad phone order' };
+    const own: Record<string, string[]> = {};
+    for (const [g, list] of lists) {
+      if (!isName(g) || !Array.isArray(list) || list.length > 300 || !list.every(isName)) return { error: 'Bad phone order' };
+      own[g] = [...new Set(list as string[])];
+    }
+    order.phone = { groups: [...new Set(p.groups as string[])], apps: own };
+  }
   if (raw.stats !== undefined) {
     if (!isMap(raw.stats) || Object.keys(raw.stats).length > 200) return { error: 'Bad live numbers' };
     const stats: Record<string, JsonWidgetConfig> = {};
@@ -245,6 +316,7 @@ export function applyOrder(cat: Catalog, order: AppOrder | null | undefined): Ca
     hiddenDock,
     iconOverrides: order.icons,
     statApps: order.stats ? Object.keys(order.stats) : undefined,
+    phoneOrder: order.phone,
   };
 }
 

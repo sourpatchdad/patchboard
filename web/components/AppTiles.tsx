@@ -13,6 +13,8 @@ import { appStat } from '../lib/appstat.ts';
 import { numberText, useAppNumbers } from '../lib/appstats.ts';
 import { containerMap, isExternal } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
+import { usePhone } from '../lib/phone.ts';
+import { phoneCatalog } from '../../shared/order.ts';
 import { Icon } from './ui.tsx';
 import { alertLevelFor } from '../lib/attention.ts';
 
@@ -40,6 +42,8 @@ export function AppTiles({
 }) {
   const { snap } = useStore();
   const nums = useAppNumbers();
+  // A phone shows the apps in its own order, once arranged there.
+  const phone = usePhone();
   if (!snap) return <div className="tiles tiles-loading" aria-hidden />;
   const containers = containerMap(snap);
   const q = filter.trim().toLowerCase();
@@ -47,7 +51,7 @@ export function AppTiles({
 
   return (
     <div className={`tiles tiles-${size}`}>
-      {snap.catalog.groups.filter((g) => !groups || groups.includes(g.name)).map((g) => {
+      {(phone ? phoneCatalog(snap.catalog) : snap.catalog).groups.filter((g) => !groups || groups.includes(g.name)).map((g) => {
         const pairs = g.services.filter(match).map((s) => ({ s, st: appStat(s, snap, containers, numberText(nums[s.name])) }));
         if (!pairs.length) return null;
         // Catalog order is the default: positions stay put, so muscle memory works.

@@ -1707,6 +1707,8 @@ export interface Catalog {
   iconOverrides?: Record<string, string>;
   /** Apps with a live number set up in the UI. */
   statApps?: string[];
+  /** A phone's own order of the groups and the apps in each, once arranged there. */
+  phoneOrder?: { groups: string[]; apps: Record<string, string[]> };
 }
 
 export interface Links {
