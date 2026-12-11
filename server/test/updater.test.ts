@@ -15,7 +15,7 @@ import type { Container, UpdateJob } from '../../shared/types.ts';
 import { withConfig } from '../config.ts';
 import { clearUpdate, pendingUpdates, recordDiunNotice } from '../updates.ts';
 import { changesLink } from '../selfcheck.ts';
-import { checkSelfImage, eligibility, latestJobFor, rememberSameImage, selfCheckStatus, startRollback, startUpdate, useDockerForTests, watchJob } from '../updater.ts';
+import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchJob } from '../updater.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-update-'));
 const composeFile = join(dir, 'compose.yml');
@@ -371,5 +371,87 @@ test("a container's updates and rollbacks stay in its history, newest first, and
     assert.deepEqual([after[0].kind, after[0].status], ['update', 'done']);
     assert.equal(after[0].to, j.to);
     assert.ok(after.every((r, i) => i === 0 || r.at <= after[i - 1].at), 'newest first');
+  }
+});
+
+const more = (...names: string[]) => {
+  for (const n of names) containers[n] = { Name: `/${n}`, Image: OLD, Config: { Image: REF, Labels: labels(n) }, State: { Status: 'running', Health: { Status: 'healthy' } } };
+};
+const begin = (c: Container) => startUpdate(c, async () => true, () => {});
+const batchEnds = async () => {
+  for (let i = 0; i < 400 && getBatch()?.active; i++) await new Promise((r) => setTimeout(r, 20));
+  return getBatch()!;
+};
+
+test('Update all runs each one in turn, skips what it cannot update with the reason, and carries on', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  containers.plain = { Name: '/plain', Image: OLD, Config: { Image: REF, Labels: {} }, State: { Status: 'running' } };
+  await docker(async () => {
+    const started = await startBatch([ctr('sonarr'), ctr('plain'), ctr('radarr')], begin);
+    assert.equal(started.active, true);
+    assert.deepEqual(started.items.map((i) => i.status), ['running', 'skipped', 'queued']);
+    assert.equal(started.items[1].reason, 'Not started by Docker Compose.');
+    const again = await startBatch([ctr('sonarr')], begin);
+    assert.equal(again.id, started.id, 'a second press follows the run already going');
+    const end = await batchEnds();
+    assert.deepEqual(end.items.map((i) => i.status), ['done', 'skipped', 'done']);
+    assert.ok(end.finishedAt, 'it says when it ended');
+    assert.equal(containers.radarr.Image, NEW);
+    assert.equal(containers.plain.Image, OLD);
+  });
+});
+
+test('Update all says which step the running one is on, and "current" when a pull found nothing newer', async () => {
+  resetUpdaterForTests();
+  plan.pullTo = OLD;
+  await docker(async () => {
+    const started = await startBatch([ctr('sonarr')], begin);
+    assert.equal(started.items[0].step, 'pull');
+    assert.ok(started.items[0].stepStartedAt);
+    assert.deepEqual((await batchEnds()).items.map((i) => i.status), ['current']);
+  });
+});
+
+test('stopping Update all lets the running update finish and leaves the rest untouched', async () => {
+  resetUpdaterForTests();
+  more('radarr', 'lidarr');
+  plan.slowUp = 150;
+  await docker(async () => {
+    await startBatch([ctr('sonarr'), ctr('radarr'), ctr('lidarr')], begin);
+    const stopping = stopBatch()!;
+    assert.equal(stopping.stopping, true);
+    assert.deepEqual(stopping.items.map((i) => i.status), ['running', 'cancelled', 'cancelled']);
+    const end = await batchEnds();
+    assert.deepEqual(end.items.map((i) => i.status), ['done', 'cancelled', 'cancelled']);
+    assert.equal(containers.sonarr.Image, NEW);
+    assert.equal(containers.radarr.Image, OLD, 'never pulled');
+    assert.equal(latestJobFor('radarr'), undefined, 'a cancelled job is not its news');
+    const later = await settled(await begin(ctr('radarr')));
+    assert.equal(later.status, 'done', 'and it can be updated afterwards');
+  });
+});
+
+test('a rollback after an unhealthy update holds the line: the next update waits for it', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  plan.health = 'unhealthy';
+  useDockerForTests({ autoRollback: true });
+  try {
+    await docker(async () => {
+      const batch = await startBatch([ctr('sonarr'), ctr('radarr')], begin);
+      assert.deepEqual(batch.items.map((i) => i.status), ['running', 'queued']);
+      for (let i = 0; i < 300 && getBatch()!.items[0].status === 'running'; i++) await new Promise((r) => setTimeout(r, 10));
+      plan.health = 'healthy';
+      const end = await batchEnds();
+      assert.deepEqual(end.items.map((i) => i.status), ['failed', 'done']);
+      for (let i = 0; i < 300 && latestJobFor('sonarr')?.status === 'running'; i++) await new Promise((r) => setTimeout(r, 10));
+      const rb = latestJobFor('sonarr')!;
+      assert.deepEqual([rb.kind, rb.status], ['rollback', 'done'], rb.error ?? '');
+      assert.equal(containers.sonarr.Image, OLD, 'back on the image it ran before');
+      assert.ok(latestJobFor('radarr')!.startedAt >= rb.finishedAt!, 'the next one started after the rollback ended');
+    });
+  } finally {
+    useDockerForTests({ autoRollback: false });
   }
 });

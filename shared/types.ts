@@ -262,8 +262,8 @@ export interface UpdateJob {
   id: string;
   container: string;
   kind: 'update' | 'rollback';
-  /** `queued`: another update holds the slot; this one starts on its own when it ends. */
-  status: 'queued' | 'running' | 'done' | 'failed';
+  /** `queued`: another update holds the slot; this one starts on its own when it ends. `cancelled`: stopped while it waited, nothing changed. */
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   /** While queued: the container whose update runs first. */
   waitingFor?: string;
   steps: UpdateStep[];
@@ -276,6 +276,36 @@ export interface UpdateJob {
   from?: string;
   to?: string;
   error?: string;
+}
+
+/** One container in an Update all run. */
+export interface UpdateBatchItem {
+  container: string;
+  /**
+   * `current`: the pull found nothing newer. `skipped`: it can't be updated
+   * from here, and `reason` says why. `cancelled`: the run was stopped before
+   * its turn.
+   */
+  status: 'queued' | 'running' | 'done' | 'current' | 'failed' | 'skipped' | 'cancelled';
+  /** While running: the step it is on, and when that step began by the server's clock. */
+  step?: string;
+  stepStartedAt?: number;
+  /** Why it was skipped, or how it failed. */
+  reason?: string;
+}
+
+/** Update all: every waiting update, one after another. */
+export interface UpdateBatch {
+  id: string;
+  startedAt: number;
+  finishedAt?: number;
+  /** Something is still running or waiting. */
+  active: boolean;
+  /** Stop was asked: the running update finishes, the rest were let go. */
+  stopping?: boolean;
+  items: UpdateBatchItem[];
+  /** The server's clock when this copy was sent. */
+  serverNow: number;
 }
 
 /** Detail for one container, from `docker inspect`. Never includes env. */

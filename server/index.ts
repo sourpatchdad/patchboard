@@ -11,7 +11,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { Adapter } from './adapters/adapter.ts';
-import type { ArrData, CarData, ChecksData, ContainerDetail, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
+import type { ArrData, CarData, ChecksData, Container, ContainerDetail, UpdateJob, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
 import { cleanBrand } from '../shared/brand.ts';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
@@ -111,12 +111,12 @@ import { addHouseholdDevice, cleanLook, deviceByPanelToken, householdDevices, ho
 import { checkPassword, noteVisitor, currentUser, endAllSessions, hashPassword, hasSession, login, logout, passwordMatches, readOnlyGuard, requireAuth, securityHeaders, startSession } from './security.ts';
 import * as oidc from './oidc.ts';
 import { startDeviceFlow, traktDisconnect, traktStatus, whenTraktConnects } from './trakt-auth.ts';
-import { checkSelfImage, eligibility, getJob, latestJobFor, selfCheckStatus, startDemoRollback, startDemoUpdate, startRollback, startUpdate, watchJob } from './updater.ts';
+import { checkSelfImage, eligibility, getBatch, getJob, latestJobFor, selfCheckStatus, startBatch, startDemoRollback, startDemoUpdate, startRollback, startUpdate, stopBatch, watchJob, whoAmI } from './updater.ts';
 import { checkUrl, forgetPin } from './adapters/checks.ts';
 import { getCatalog, getYamlCatalog, setCatalogOrder } from './catalog.ts';
 import { catalogYaml } from '../shared/catalog-yaml.ts';
 import { poster } from './art.ts';
-import { clearUpdate, setHold } from './updates.ts';
+import { clearUpdate, heldContainers, pendingUpdates, setHold } from './updates.ts';
 import { adoptYaml, type AppOrder, validateOrder } from '../shared/order.ts';
 import { fromHomepage } from './homepage.ts';
 import { redact } from './redact.ts';
@@ -2169,6 +2169,17 @@ app.post('/api/containers/:name/update', async (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
   const ctr = hub.containers().find((x) => x.name === name);
   if (!ctr) return c.json({ error: 'No such container' }, 404);
+  recordAudit(who(c), 'container.update', name);
+  try {
+    return c.json(await beginUpdate(ctr));
+  } catch (err) {
+    return c.json({ error: (err as Error).message }, 409);
+  }
+});
+
+/** Begin one container's update, or throw with the reason it can't be updated from here. */
+async function beginUpdate(ctr: Container): Promise<UpdateJob> {
+  const name = ctr.name;
   const done = () => {
     hub.emitUpdates();
     void hub.pollNow('docker');
@@ -2176,7 +2187,10 @@ app.post('/api/containers/:name/update', async (c) => {
     hub.refreshChanges();
   };
   // An update recreates the container and starts it, stopped or not, as compose does.
-  if (config.demo) return c.json(startDemoUpdate(name, () => (demoContainerAction(name, 'start', 0), done())));
+  if (config.demo) {
+    if (name.includes('@')) throw new Error("Updates run on Patchboard's own host.");
+    return startDemoUpdate(name, () => (demoContainerAction(name, 'start', 0), done()));
+  }
   // "Answering" is checked live during the wait, not from the last minute's result.
   const svc = getCatalog().groups.flatMap((g) => g.services).find((s) => s.container === name);
   const url = svc ? checkUrl(svc) : null;
@@ -2190,12 +2204,39 @@ app.post('/api/containers/:name/update', async (c) => {
       return false;
     }
   };
-  recordAudit(who(c), 'container.update', name);
-  try {
-    return c.json(await startUpdate(ctr, answering, done));
-  } catch (err) {
-    return c.json({ error: (err as Error).message }, 409);
-  }
+  return startUpdate(ctr, answering, done);
+}
+
+// Update all: every container with an update waiting, one after another.
+// Held ones are left alone. Patchboard goes last, since its own update
+// restarts the server that is keeping count.
+app.get('/api/updates/batch', (c) => c.json(getBatch()));
+
+app.post('/api/updates/all', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  const going = getBatch();
+  if (going?.active) return c.json(going);
+  const pending = pendingUpdates();
+  const held = heldContainers();
+  const self = config.demo ? null : await whoAmI();
+  const list = hub
+    .containers()
+    .filter((x) => (pending[x.name] || x.staleImage) && !held.has(x.name))
+    .sort((a, b) => Number(a.name === self) - Number(b.name === self));
+  if (!list.length) return c.json({ error: 'Nothing is waiting for an update.' }, 409);
+  const user = who(c);
+  return c.json(
+    await startBatch(list, async (ctr) => {
+      const j = await beginUpdate(ctr);
+      recordAudit(user, 'container.update', ctr.name);
+      return j;
+    }),
+  );
+});
+
+app.post('/api/updates/batch/stop', (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  return c.json(stopBatch());
 });
 
 app.post('/api/jobs/:id/rollback', async (c) => {
@@ -2227,7 +2268,7 @@ app.get('/api/jobs/:id', (c) => {
     let finished = false;
     const stop = watchJob(id, (j) => {
       void stream.writeSSE({ data: JSON.stringify(j) });
-      if (j.status === 'done' || j.status === 'failed') finished = true;
+      if (j.status === 'done' || j.status === 'failed' || j.status === 'cancelled') finished = true;
     });
     await new Promise<void>((resolve) => {
       const t = setInterval(() => finished && resolve(), 500);

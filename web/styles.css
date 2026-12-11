@@ -13514,6 +13514,12 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 .stack-rows li.has-act > .srow {
   flex: 1 1 260px;
   min-width: 0;
+  /* The line under the row runs under its action too. */
+  border-bottom: 0;
+}
+
+.stack-rows li.has-act {
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .srow-act {
@@ -14500,10 +14506,12 @@ a.req-come:hover .req-title {
   background: var(--ok);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-7' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  animation: check-draw 0.32s cubic-bezier(0.3, 0.7, 0.2, 1) 0.05s both;
+  animation: check-wipe 0.32s cubic-bezier(0.3, 0.7, 0.2, 1) 0.05s both;
 }
 
-@keyframes check-draw {
+/* Its own name: a second check-draw here once replaced the stroke one above,
+   and the drawn check in Settings never appeared. */
+@keyframes check-wipe {
   from {
     clip-path: inset(0 100% 0 0);
   }
@@ -21117,5 +21125,189 @@ ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.ale
     min-width: 44px;
     min-height: 44px;
     padding: 0 6px;
+  }
+}
+
+/* ---------- Update all ----------
+   One card for the run: a title, one segment of the 4px track per container,
+   one line saying what is happening now. Rows carry each container's place. */
+.batch {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 18px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--card-bg);
+  box-shadow: var(--card-edge);
+}
+
+.batch-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.batch-title {
+  margin: 0;
+  font: var(--display-weight) 20px/1.2 var(--f-display);
+  letter-spacing: var(--display-tracking);
+  color: var(--head);
+}
+
+.batch-title small {
+  margin-left: 10px;
+  font: 400 13px/1 var(--f-body);
+  letter-spacing: 0;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-aside {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.batch-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.batch-seg {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.batch-seg i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 600ms var(--ease-out);
+}
+
+.batch-seg[data-status='failed'] i {
+  background: var(--crit);
+}
+
+.batch-seg[data-status='running'] i {
+  animation: batch-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes batch-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.batch-line {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.batch-line b {
+  color: var(--head);
+  font-weight: 500;
+}
+
+.batch-notes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line-soft);
+  list-style: none;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.batch-notes a {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.batch-notes a:hover {
+  color: var(--accent);
+}
+
+/* The small ring that means "working": rows, the pill, a busy button. */
+.spin {
+  flex: none;
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--line);
+  border-top-color: var(--head);
+  border-radius: 50%;
+  animation: ptr-spin 0.8s linear infinite;
+}
+
+.row-update-note:is(.is-now, .is-done) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.row-update-note.is-now {
+  color: var(--head);
+}
+
+.row-update-note.is-done {
+  color: var(--ink-2);
+}
+
+a.row-update-note:not(.crit-text) {
+  color: var(--ink-3);
+  text-decoration: none;
+}
+
+a.row-update-note:not(.crit-text):hover {
+  color: var(--accent);
+}
+
+/* A phone's row has room for the ring and one word; the card carries the step. */
+.note-narrow {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .note-wide {
+    display: none;
+  }
+
+  .note-narrow {
+    display: inline;
+  }
+}
+
+/* The run, in the top bar, on any page. */
+.update-pill {
+  border-style: solid;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--head);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-pill:hover {
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .batch-seg[data-status='running'] i {
+    animation: none;
+  }
+
+  .batch-seg i {
+    transition: none;
   }
 }

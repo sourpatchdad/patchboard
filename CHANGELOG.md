@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Update all.** With image updates showing on Stacks, hold Update all and
+  every waiting container updates in turn, on a phone or a wide screen. One
+  card says where the run is, with a segment of track per container; each row
+  says whether it is waiting, updating or done; and a pill in the top bar
+  follows the run to any page. "Stop after this one" lets the current update
+  finish and leaves the rest as they were. The server keeps the run, so a
+  reload or a second device picks it up where it is. Patchboard itself goes
+  last, and containers held back or not updatable from here are left out
+  and named.
+- **A rollback holds the line.** When an update came back unhealthy and
+  rolled itself back, the next queued update could start before the rollback
+  had finished. It now waits.
+- **The check that draws itself draws again.** A later animation of the same
+  name had replaced it, so the check after a saved setting simply appeared.
 - **Library rows are quieter on a wide screen.** Monitored, Search, Test and
   Turn off are plain words that take the accent on hover, as on a phone and
   on Downloads, in place of a boxed button on every row.

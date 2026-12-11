@@ -256,6 +256,8 @@ export function UpdatePanel({ job, error, onRollback, onDismiss }: { job: Update
   const summary =
     job.status === 'queued'
       ? `${job.waitingFor ? tr('Waiting for {name} to finish', { name: job.waitingFor }) : tr('Waiting its turn')}. ${tr('It starts on its own.')}`
+      : job.status === 'cancelled'
+      ? tr('Stopped before it started. Nothing changed.')
       : job.status === 'running'
       ? rollback
         ? tr('Rolling back...')

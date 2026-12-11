@@ -24,7 +24,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { existsSync } from 'node:fs';
 import { isAbsolute, normalize, resolve, sep } from 'node:path';
-import type { Container, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
+import type { Container, UpdateBatch, UpdateBatchItem, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
 import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
 import { kvGet, kvSet, recordEvent } from './db.ts';
@@ -277,7 +277,8 @@ export function watchJob(id: string, fn: (j: UpdateJob) => void): () => void {
 
 /** The newest job for a container, so a reloaded page can pick up where it was. */
 export function latestJobFor(container: string): UpdateJob | undefined {
-  const list = [...jobs.values()].filter((j) => j.container === container).sort((a, b) => b.startedAt - a.startedAt);
+  // A cancelled job changed nothing, so it is not this container's news.
+  const list = [...jobs.values()].filter((j) => j.container === container && j.status !== 'cancelled').sort((a, b) => b.startedAt - a.startedAt);
   return list[0] && publicJob(list[0]);
 }
 
@@ -454,12 +455,17 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       if (unhealthy && runner.autoRollback) j.log.push('Not healthy on the new image: putting the previous one back.');
       emit(j);
       onDone();
-      release();
-      if (unhealthy && runner.autoRollback)
+      if (unhealthy && runner.autoRollback) {
+        // The rollback takes the slot this update held, so the next one in
+        // line waits for it instead of starting on top of it.
+        running = null;
         void startRollback(j.id, onDone, true).catch((err) => {
           j.log.push(`Couldn't roll back on its own: ${(err as Error).message}`);
           emit(j);
+          // It never took the slot: hand it on.
+          if (!running) release();
         });
+      } else release();
     }
   });
   return publicJob(j);
@@ -542,6 +548,86 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
     }
   })();
   return publicJob(j);
+}
+
+/**
+ * Update all: every container handed in, one after another through the same
+ * line single updates wait in. One that can't be updated from here is skipped
+ * with its reason; one that fails doesn't stop the rest.
+ */
+let batch: { id: string; startedAt: number; preparing: boolean; stopping: boolean; entries: { container: string; jobId?: string; reason?: string }[] } | null = null;
+
+export function getBatch(): UpdateBatch | null {
+  if (!batch) return null;
+  const items: UpdateBatchItem[] = batch.entries.map((e) => {
+    const j = e.jobId ? jobs.get(e.jobId) : undefined;
+    if (!j) return { container: e.container, status: 'skipped', reason: e.reason };
+    if (j.status === 'done') return { container: e.container, status: j.to === j.from ? 'current' : 'done' };
+    if (j.status === 'failed') return { container: e.container, status: 'failed', reason: j.error };
+    if (j.status === 'running') {
+      const step = j.steps.find((x) => x.status === 'running');
+      return { container: e.container, status: 'running', step: step?.key, stepStartedAt: step?.startedAt ?? j.startedAt };
+    }
+    return { container: e.container, status: j.status };
+  });
+  const active = batch.preparing || items.some((i) => i.status === 'queued' || i.status === 'running');
+  const ends = batch.entries.map((e) => (e.jobId ? jobs.get(e.jobId)?.finishedAt : undefined)).filter((t): t is number => !!t);
+  return {
+    id: batch.id,
+    startedAt: batch.startedAt,
+    ...(!active ? { finishedAt: ends.length ? Math.max(...ends) : batch.startedAt } : {}),
+    active,
+    ...(batch.stopping && active ? { stopping: true } : {}),
+    items,
+    serverNow: Date.now(),
+  };
+}
+
+/** Start one. `start` begins a single container's update, or throws with the reason it can't. */
+export async function startBatch(list: Container[], start: (c: Container) => Promise<UpdateJob>): Promise<UpdateBatch> {
+  const now = getBatch();
+  if (now?.active) return now;
+  const mine = { id: randomUUID(), startedAt: Date.now(), preparing: true, stopping: false, entries: [] as { container: string; jobId?: string; reason?: string }[] };
+  batch = mine;
+  try {
+    for (const c of list) {
+      // Stopped while the line was still forming: the rest never join it.
+      if (mine.stopping) break;
+      try {
+        mine.entries.push({ container: c.name, jobId: (await start(c)).id });
+      } catch (err) {
+        mine.entries.push({ container: c.name, reason: (err as Error).message });
+      }
+    }
+  } finally {
+    mine.preparing = false;
+  }
+  return getBatch()!;
+}
+
+/** Stop after the update that is running: those still waiting are let go, unchanged. */
+export function stopBatch(): UpdateBatch | null {
+  if (!batch) return null;
+  batch.stopping = true;
+  const ids = new Set(batch.entries.map((e) => e.jobId));
+  for (let i = queue.length - 1; i >= 0; i--) {
+    const j = queue[i].j;
+    if (!ids.has(j.id)) continue;
+    queue.splice(i, 1);
+    j.status = 'cancelled';
+    j.waitingFor = undefined;
+    j.finishedAt = Date.now();
+    emit(j);
+  }
+  return getBatch();
+}
+
+/** Tests start from an empty line. */
+export function resetUpdaterForTests(): void {
+  jobs.clear();
+  queue.length = 0;
+  running = null;
+  batch = null;
 }
 
 /** Demo mode: a rollback with the same steps as the real one, timed. */

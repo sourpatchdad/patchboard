@@ -18,6 +18,7 @@ import { t } from '../lib/i18n.ts';
 import { adminPage, NAV, navPages, pickPhoneTabs } from '../lib/nav.ts';
 import { useTabStrips } from '../lib/strips.ts';
 import type { Snapshot } from '../../shared/types.ts';
+import { UpdatePill } from './UpdateAll.tsx';
 
 // On a phone the tab bar holds Home, Server, Stacks, then Reading once
 // Miniflux is set up (Upcoming until then), and More: every other page and
@@ -438,6 +439,7 @@ export function Shell() {
               </span>
             )
           )}
+          <UpdatePill />
           <span className={`live ${live ? 'live-on' : ''}`} title={live ? 'Receiving live updates' : 'Reconnecting'}>
             {live ? t('Live') : failed ? t('Offline') : t('Connecting')}
           </span>

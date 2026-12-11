@@ -15,6 +15,7 @@ import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
 import { RowUpdate } from '../components/Updater.tsx';
+import { BatchRowStatus, UpdateAllButton, UpdateAllCard, useUpdateBatch } from '../components/UpdateAll.tsx';
 
 const LOOSE = 'Standalone';
 /** Its stack: the compose project, with the host's name when it's another machine's. */
@@ -28,6 +29,7 @@ export function Stacks() {
   const [q, setQ] = useState('');
   const [params, setParams] = useSearchParams();
   const onlyUpdates = params.get('updates') === '1';
+  const run = useUpdateBatch();
   const [sort, setSort] = useUrlChoice<SortKey>('sort', ['problems', 'name', 'cpu', 'memory'], 'problems');
   const { hash } = useLocation();
   // Every stack folds. A phone starts with the healthy ones folded, a wider
@@ -54,9 +56,12 @@ export function Stacks() {
   const all = [...containerMap(snap).values()];
   // An update waiting, or a newer copy already pulled and not yet running: both are Update's job.
   const hasUpdate = (c: Container) => !!snap.updates[c.name] || !!c.staleImage;
+  const canUpdate = !snap.readOnly && !!snap.features?.includes('updates');
+  // A container in an Update all run keeps its row once updated, so the run reads whole.
+  const ran = new Set(run.batch?.items.map((i) => i.container));
   const match = (c: Container) => {
     const t = q.trim().toLowerCase();
-    if (onlyUpdates && !hasUpdate(c)) return false;
+    if (onlyUpdates && !hasUpdate(c) && !ran.has(c.name)) return false;
     return !t || c.name.includes(t) || (c.project ?? '').includes(t) || c.image.toLowerCase().includes(t);
   };
 
@@ -142,12 +147,16 @@ export function Stacks() {
             {onlyUpdates ? (updateCount ? `Showing ${plural(updateCount, 'image update')}` : 'Show every container') : `Show ${plural(updateCount, 'image update')}`}
           </button>
         )}
+        {/* Two or more waiting, and nothing running: one hold updates them all, in turn. */}
+        {onlyUpdates && canUpdate && updateCount > 1 && !run.batch?.active && <UpdateAllButton onStart={run.start} />}
         {ordered.length > 1 && (
           <button type="button" className="text-button stacks-fold" onClick={() => setAll(!anyOpen)}>
             {anyOpen ? 'Hide all' : 'Show all'}
           </button>
         )}
       </div>
+      {run.batch && (onlyUpdates || run.batch.active) && <UpdateAllCard batch={run.batch} error={run.error} onStop={run.stop} onDismiss={run.dismiss} />}
+      {!run.batch && run.error && <p className="crit-text" role="alert">{run.error}</p>}
       {/* A breadcrumb to a stack you've hidden says so, instead of landing nowhere. */}
       {hash && hiddenStacks.has(decodeURIComponent(hash.slice(1))) && (
         <p className="update-notice">The {decodeURIComponent(hash.slice(1))} stack is hidden on this page. Customize shows it again.</p>
@@ -204,7 +213,9 @@ export function Stacks() {
                 const st = ctrState(c, svc);
                 const load = s[c.name];
                 // Updating from the row, where the update is the reason the row is here.
-                const act = onlyUpdates && hasUpdate(c) && !snap.readOnly && !!snap.features?.includes('updates');
+                // In an Update all run, its place in the run; a cancelled one gets its own button back.
+                const inRun = run.batch?.items.find((i) => i.container === c.name && i.status !== 'cancelled');
+                const act = onlyUpdates && canUpdate && (hasUpdate(c) || !!inRun);
                 return (
                   <li key={c.name} className={act ? 'has-act' : undefined}>
                     <Link to={`/c/${c.name}`} className="srow" data-state={st}>
@@ -221,7 +232,7 @@ export function Stacks() {
                     </Link>
                     {act && (
                       <span className="srow-act">
-                        <RowUpdate name={c.name} />
+                        {inRun ? <BatchRowStatus item={inRun} /> : <RowUpdate name={c.name} />}
                       </span>
                     )}
                   </li>
