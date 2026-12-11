@@ -119,6 +119,12 @@ const clock = (ms: number) => {
   return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 };
 
+/** How long a run took: a run of a minute or more keeps its seconds ("1 m 38 s"). */
+const took = (ms: number) => {
+  const secs = Math.round(ms / 1000);
+  return secs < 60 || secs >= 3600 || secs % 60 === 0 ? duration(ms) : `${duration(ms)} ${duration((secs % 60) * 1000)}`;
+};
+
 /** The step a running item is on, with that step's clock. */
 function Step({ item }: { item: UpdateBatchItem }) {
   const now = useNow(1000);
@@ -177,7 +183,7 @@ export function UpdateAllCard({ batch, error, onStop, onDismiss }: { batch: Upda
       <div className="batch-head">
         <h2 className="batch-title" role="status">
           {title}
-          {!batch.active && batch.finishedAt && <small>{tr('in {time}', { time: duration(batch.finishedAt - batch.startedAt) })}</small>}
+          {!batch.active && batch.finishedAt && <small>{tr('in {time}', { time: took(batch.finishedAt - batch.startedAt) })}</small>}
         </h2>
         {batch.active ? (
           batch.stopping ? (

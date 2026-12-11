@@ -16,6 +16,7 @@ import { itemHref, type MediaServer, streamProps, useMediaServers } from '../lib
 import { StreamRow } from '../components/StreamRow.tsx';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 
 type View = 'watching' | 'libraries';
 const VIEWS: [View, string][] = [
@@ -38,7 +39,7 @@ export function Media() {
     setErr('');
   }, [view]);
 
-  if (!snap) return <div className="page media-page" aria-busy="true" />;
+  if (!snap) return <PageSkeleton className="media-page" title={tr('Media')} />;
   if (!configured)
     return (
       <div className="page media-page">

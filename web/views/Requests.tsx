@@ -13,6 +13,7 @@ import { msg, t as tr } from '../lib/i18n.ts';
 import { ACTION, call, useList } from '../lib/live-list.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 
 type View = 'waiting' | 'coming' | 'ask';
 const VIEWS: [View, string][] = [
@@ -49,7 +50,7 @@ export function Requests() {
     setErr('');
   }, [view]);
 
-  if (!snap) return <div className="page requests-page" aria-busy="true" />;
+  if (!snap) return <PageSkeleton className="requests-page" title={tr('Requests')} />;
   const seerr = snap.sources.overseerr;
   if (!seerr)
     return (

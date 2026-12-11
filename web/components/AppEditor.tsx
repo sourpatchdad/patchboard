@@ -17,6 +17,7 @@ import { orderOf, type PhoneOrder } from '../../shared/order.ts';
 import type { Bookmark, Catalog, DiscoveredService, Service } from '../../shared/types.ts';
 import { moved, useDragSort } from '../lib/dragsort.ts';
 import { Icon, Arrow } from './ui.tsx';
+import { Busy } from './Busy.tsx';
 
 export interface EditGroup {
   key: string;
@@ -726,7 +727,7 @@ export function AppForm({
                 onChange={(e) => setV({ ...v, icon: e.target.value || undefined })}
               />
               <button type="button" className="button button-quiet" disabled={busy} onClick={() => file.current?.click()}>
-                {busy ? 'Uploading...' : 'Upload'}
+                <Busy on={!!(busy)} word={'Uploading...'}>Upload</Busy>
               </button>
               <input
                 ref={file}

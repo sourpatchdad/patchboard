@@ -10,6 +10,7 @@ import type { PageId, PageSettings } from '../../shared/pages.ts';
 import { moved, useDragSort } from '../lib/dragsort.ts';
 import { useStore } from '../lib/store.tsx';
 import { t as tr } from '../lib/i18n.ts';
+import { Busy } from './Busy.tsx';
 
 export interface SectionDef {
   id: string;
@@ -176,7 +177,7 @@ function Panel({ page, title, sections, lists, saved, narrow, onClose }: { page:
 
         <div className="jw-actions">
           <button type="button" className="button board-save" disabled={busy} onClick={() => void done()}>
-            {busy ? tr('Saving...') : tr('Save')}
+            <Busy on={!!(busy)} word={tr('Saving...')}>{tr('Save')}</Busy>
           </button>
           {own && saved.phone && (
             <button type="button" className="text-button" disabled={busy} onClick={() => void done(true)}>

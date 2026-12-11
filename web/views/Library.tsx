@@ -18,6 +18,7 @@ import { ACTION, call, useList } from '../lib/live-list.ts';
 import { locale } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 
 const QUEUE_EVERY_MS = 5000;
 const PAGE = 60;
@@ -60,7 +61,7 @@ export function Library() {
     setErr('');
   }, [on, view]);
 
-  if (!snap) return <div className="page library-page" aria-busy="true" />;
+  if (!snap) return <PageSkeleton className="library-page" title={tr('Library')} />;
   if (!on)
     return (
       <div className="page library-page">

@@ -73,6 +73,7 @@ import { JsonEditor, JsonWidgetView, parseConfig } from './JsonWidget.tsx';
 import { Attention, Changes, FeedsBrief, Inbox, NextUp, NowPlaying, RecentlyAdded, UpcomingBrief } from '../views/Home.tsx';
 import { HomeAssistantWidget, WakeWidget, UptimeWidget, DnsWidget, SpeedWidget, PhotosWidget, ProxmoxWidget, DrivesWidget, SyncWidget, HostsWidget, PowerWidget, StorageWidget, DockerHostsWidget, NetworkWidget, CalendarWidget, NotesWidget, BooksWidget, RequestsWidget } from './HomeWidgets.tsx';
 import { locale } from '../lib/region.ts';
+import { Busy } from '../components/Busy.tsx';
 
 const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 const GAP_PX = 24;
@@ -1623,7 +1624,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
           })()}
           {error && <span className="crit-text" role="alert">{error}</span>}
           <button type="submit" className="button board-save" disabled={busy}>
-            {busy ? 'Creating...' : 'Create board'}
+            <Busy on={!!(busy)} word={'Creating...'}>Create board</Busy>
           </button>
         </footer>
       </form>

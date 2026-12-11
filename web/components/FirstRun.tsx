@@ -13,6 +13,7 @@ import { locale, REGIONS } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
 import { uploadAppIcon } from './AppIcon.tsx';
 import { Icon } from './ui.tsx';
+import { Busy } from './Busy.tsx';
 
 const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
@@ -320,7 +321,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
             </button>
             <input ref={restore} type="file" accept="application/json,.json,.yaml,.yml" hidden onChange={(e) => void restoreFile(e.currentTarget)} />
             <button type="submit" className="button board-save" aria-disabled={busy || undefined}>
-              {busy ? tr('Setting up...') : tr('Open Patchboard')}
+              <Busy on={!!(busy)} word={tr('Setting up...')}>{tr('Open Patchboard')}</Busy>
             </button>
           </div>
           {note('restore')}

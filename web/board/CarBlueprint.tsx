@@ -18,6 +18,7 @@ import { locale } from '../lib/region.ts';
 import { SIDE_PORT, SIDE_TIRES, SideDrawing, type TireReading } from './CarSketch.tsx';
 import { type CarCommand, OPENS_CAR } from '../../shared/car-commands.ts';
 import { HoldButton } from '../components/Hold.tsx';
+import { Busy } from '../components/Busy.tsx';
 
 /** A part of the car, as the sheet opens it: doors are one, tires are one. */
 type Pick = 'doors' | 'frunk' | 'trunk' | 'port' | 'glass' | 'body' | 'tires';
@@ -1063,7 +1064,7 @@ function PartPanel({ sheet, pick, onClose, onDetail }: { sheet: CarSheet; pick: 
         <div className="bp-part-acts">
           {offered.map(([cmd, word, hint]) => (
             <HoldButton key={cmd} className="bp-part-act" hint={hint} disabled={!!busy} onConfirm={() => void send(cmd)}>
-              {busy === cmd ? tr('Sending...') : word}
+              <Busy on={!!(busy === cmd)} word={tr('Sending...')}>{word}</Busy>
             </HoldButton>
           ))}
         </div>

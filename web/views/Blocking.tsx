@@ -13,6 +13,7 @@ import { locale } from '../lib/region.ts';
 import { ACTION, call, useList } from '../lib/live-list.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 
 type Id = 'pihole' | 'adguard';
 const NAMES: Record<Id, string> = { pihole: 'Pi-hole', adguard: 'AdGuard Home' };
@@ -58,7 +59,7 @@ export function Blocking() {
   const listed = useList<DnsLists>(ids.length ? `/api/dns/${on}/domains` : null);
   useEffect(() => setLists(listed.data), [listed.data]);
 
-  if (!snap) return <div className="page blocking-page" aria-busy="true" />;
+  if (!snap) return <PageSkeleton className="blocking-page" title={tr('Ad blocking')} />;
   if (!ids.length)
     return (
       <div className="page blocking-page">

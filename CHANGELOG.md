@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **Update on a Stacks row is a quiet word.** A column of solid buttons
+  stood out from the rows and competed with Update all, which is now the
+  page's one solid button. In a run, only the container being updated is
+  bright; those waiting or already newest step back.
+- **A finished Update all says what happened at a glance.** A container that
+  was checked and already ran the newest image gets a gray segment, not the
+  blue of one that was updated. A run of a minute or more shows its seconds
+  ("in 1 m 38 s"), and with no updates left the filter reads "Showing the
+  last update run".
+- **A busy button keeps its width.** Save, Test connection, Sign in and the
+  rest show a small ring and the working word in the space the label had, so
+  nothing beside them moves when they start or finish.
+- **A page opened cold shows where things will be.** Stacks, Server, Apps,
+  Library, Media, Requests and Ad blocking show their title and a few quiet
+  rows while the first data arrives, in place of a blank page. A quick load
+  shows nothing extra.
+- **Figures hold still.** Every number is set in fixed-width digits, so one
+  that changes never nudges the text beside it.
+- **Rows answer a finger.** On a touch screen a row that opens something
+  takes the raised tone while pressed, as it does under a pointer.
 - **Settings holds together on a wide screen.** Look no longer spreads six
   thin columns across a large monitor with two sections stranded below. It
   stops at a readable width, and the smaller sections sit in three groups:

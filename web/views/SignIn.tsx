@@ -3,6 +3,7 @@
 // signed you in, so it says so.
 
 import { useEffect, useRef, useState } from 'react';
+import { Busy } from '../components/Busy.tsx';
 
 export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' }) {
   const [password, setPassword] = useState('');
@@ -74,7 +75,7 @@ export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' }) {
         <input ref={field} className="field" type="password" aria-invalid={!!error || undefined} aria-describedby={error ? 'signin-error' : undefined} autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       <button type="submit" className="button board-save" disabled={busy || !password}>
-        {busy ? 'Signing in...' : 'Sign in'}
+        <Busy on={!!(busy)} word={'Signing in...'}>Sign in</Busy>
       </button>
       {error && (
         <p id="signin-error" className="crit-text" role="alert">

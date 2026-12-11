@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { FORMATS, type FieldFormat, type JsonField, type JsonWidgetConfig, toneFor } from '../../shared/jsonwidget.ts';
 import { ago, duration, size } from '../lib/format.ts';
 import { locale } from '../lib/region.ts';
+import { Busy } from '../components/Busy.tsx';
 
 interface Result {
   values: { label: string; value: unknown }[];
@@ -188,7 +189,7 @@ export function JsonEditor({ initial, onSave, onClose }: { initial: JsonWidgetCo
 
         <div className="jw-actions">
           <button type="button" className="button button-quiet" disabled={busy} onClick={() => void test()}>
-            {busy ? 'Testing...' : 'Test'}
+            <Busy on={!!(busy)} word={'Testing...'}>Test</Busy>
           </button>
           <button type="button" className="button board-save" onClick={() => onSave(JSON.stringify(full()))}>
             Apply

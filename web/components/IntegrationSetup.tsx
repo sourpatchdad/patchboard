@@ -14,6 +14,7 @@ import { sourceOf } from '../../shared/feeds.ts';
 import type { Snapshot } from '../../shared/types.ts';
 import { integrationOf } from '../lib/connect.ts';
 import { useStore } from '../lib/store.tsx';
+import { Busy } from './Busy.tsx';
 
 /**
  * Where this service already runs, from the app on Apps that stands for it:
@@ -171,7 +172,7 @@ export function IntegrationForm({
       {canFind && (
         <div className="setup-auto">
           <button type="button" className="button board-save" disabled={!!busy} onClick={() => void connectForMe()}>
-            {busy === 'find' ? tr('Connecting...') : tr('Connect {name} for me', { name: found!.name })}
+            <Busy on={!!(busy === 'find')} word={tr('Connecting...')}>{tr('Connect {name} for me', { name: found!.name })}</Busy>
           </button>
           <small>{tr('Reads its API key from its own settings through Docker. The key stays on this server. Or fill in the key below.')}</small>
         </div>
@@ -247,11 +248,11 @@ export function IntegrationForm({
       {demo && <p className="settings-note">{tr('Demo mode: Test checks the fields are filled in. Nothing connects or saves.')}</p>}
       <div className="setup-actions">
         <button type="button" className="button button-quiet setup-test" disabled={readOnly} aria-disabled={!!busy || undefined} onClick={() => !busy && void test()}>
-          {busy === 'test' ? tr('Testing...') : tr('Test connection')}
+          <Busy on={!!(busy === 'test')} word={tr('Testing...')}>{tr('Test connection')}</Busy>
         </button>
         {editable && (
           <button type="submit" className="button board-save" disabled={disabled} aria-disabled={!!busy || undefined}>
-            {busy === 'save' ? tr('Saving...') : tr('Save')}
+            <Busy on={!!(busy === 'save')} word={tr('Saving...')}>{tr('Save')}</Busy>
           </button>
         )}
         <button type="button" className="text-button" onClick={onClose}>

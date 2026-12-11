@@ -16,6 +16,7 @@ import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
 import { RowUpdate } from '../components/Updater.tsx';
 import { BatchRowStatus, UpdateAllButton, UpdateAllCard, useUpdateBatch } from '../components/UpdateAll.tsx';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 
 const LOOSE = 'Standalone';
 /** Its stack: the compose project, with the host's name when it's another machine's. */
@@ -52,7 +53,7 @@ export function Stacks() {
     document.getElementById(`stack-${decodeURIComponent(hash.slice(1))}`)?.scrollIntoView({ block: 'start' });
   }, [hash, !!snap]);
 
-  if (!snap) return null;
+  if (!snap) return <PageSkeleton className="stacks" title="Stacks" rows={8} />;
   const all = [...containerMap(snap).values()];
   // An update waiting, or a newer copy already pulled and not yet running: both are Update's job.
   const hasUpdate = (c: Container) => !!snap.updates[c.name] || !!c.staleImage;
@@ -144,7 +145,7 @@ export function Stacks() {
         {/* Stays while the filter is on, even with nothing left, so there's always a way out. */}
         {(updateCount > 0 || onlyUpdates) && (
           <button type="button" className="chip" aria-pressed={onlyUpdates} onClick={toggleUpdates}>
-            {onlyUpdates ? (updateCount ? `Showing ${plural(updateCount, 'image update')}` : 'Show every container') : `Show ${plural(updateCount, 'image update')}`}
+            {onlyUpdates ? (updateCount ? `Showing ${plural(updateCount, 'image update')}` : run.batch ? 'Showing the last update run' : 'Show every container') : `Show ${plural(updateCount, 'image update')}`}
           </button>
         )}
         {/* Two or more waiting, and nothing running: one hold updates them all, in turn. */}

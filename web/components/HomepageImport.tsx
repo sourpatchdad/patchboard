@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { t as tr, tn, tx } from '../lib/i18n.ts';
+import { Busy } from './Busy.tsx';
 
 interface Summary {
   groups: string[];
@@ -125,7 +126,7 @@ export function HomepageImport({ onClose }: { onClose: () => void }) {
                   {preview.groups.length > 0 && tr('Groups: {names}.', { names: preview.groups.join(', ') })}
                 </p>
                 <button type="button" className="button" disabled={busy || !(preview.apps || preview.links)} onClick={() => void add()}>
-                  {busy ? tr('Adding...') : tr('Add to Patchboard')}
+                  <Busy on={!!(busy)} word={tr('Adding...')}>{tr('Add to Patchboard')}</Busy>
                 </button>
               </div>
             )}

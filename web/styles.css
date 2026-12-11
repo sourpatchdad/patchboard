@@ -135,6 +135,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 400 15.5px/1.5 var(--f-body);
+  /* Every figure the same width, so a number that changes never nudges its neighbors. */
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -9489,7 +9491,7 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
 }
 
 :is(.bp-part-x, .bp-part-step, .bp-part-more, .bp-part .bp-part-act):focus-visible {
-  outline: 1.5px solid var(--accent);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -15618,6 +15620,14 @@ a.jack .jack-socket {
   transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
 }
 
+/* A finger has no hover: a row or tile that opens something shows the
+   press itself, in the same raised tone a pointer gets on hover. */
+@media (hover: none) and (pointer: coarse) {
+  :is(a.srow, a.more-link, a.feed-card, .agenda-compact .rel > a, a.lib-row, a.dlp-row, a.media-lib-row, a.ws-row, a.ledger-row):active {
+    background: var(--raised);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .button:active,
   .tile:has(> .tile-main:active),
@@ -21239,6 +21249,11 @@ ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.ale
   transition: width 600ms var(--ease-out);
 }
 
+/* Checked and already newest: it had its turn, but nothing was updated. */
+.batch-seg[data-status='current'] i {
+  background: var(--ink-3);
+}
+
 .batch-seg[data-status='failed'] i {
   background: var(--crit);
 }
@@ -21318,6 +21333,93 @@ a.row-update-note:not(.crit-text) {
 
 a.row-update-note:not(.crit-text):hover {
   color: var(--accent);
+}
+
+/* A page before its data: rows of the list's height, in the track's tone.
+   They hold off a beat so a quick load shows nothing at all. */
+.skel-rows {
+  display: grid;
+  max-width: 960px;
+  padding-top: 18px;
+  opacity: 0;
+  animation: skel-in 240ms var(--ease-out) 320ms forwards;
+}
+
+.skel-rows span {
+  height: 12px;
+  margin: 16px 0;
+  border-radius: 4px;
+  background: var(--line);
+  animation: batch-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes skel-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel-rows {
+    opacity: 1;
+    animation: none;
+  }
+
+  .skel-rows span {
+    animation: none;
+  }
+}
+
+/* A busy button: both labels share one cell, so its width is the wider of
+   the two from the start and nothing moves when it starts or stops. */
+.busy-swap {
+  display: inline-grid;
+}
+
+.busy-swap > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.busy-swap > [data-off] {
+  visibility: hidden;
+}
+
+.busy-swap .spin {
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+}
+
+/* A row's Update is a quiet word in the accent: Update all is the page's
+   one solid button, and a column of solid ones read as a wall. */
+.srow-act .button.board-save {
+  min-height: 30px;
+  padding: 0 2px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.srow-act .button.board-save:hover:not(:disabled) {
+  background: transparent;
+  color: var(--head);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .srow-act .button.board-save {
+    min-height: 44px;
+    padding: 0 6px;
+  }
+}
+
+/* Only the one that is working is bright. */
+.srow-act .row-update-note:not(.is-now, .crit-text, .ok-text) {
+  color: var(--ink-2);
 }
 
 /* A phone's row has room for the ring and one word; the card carries the step. */

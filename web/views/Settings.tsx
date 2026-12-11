@@ -45,6 +45,7 @@ import { LANGUAGES, msg, t as tr, tn, tx } from '../lib/i18n.ts';
 import { copyText } from '../lib/copy.ts';
 import { Devices } from '../components/Devices.tsx';
 import { tabKeys } from '../lib/tabs.ts';
+import { Busy } from '../components/Busy.tsx';
 
 type Tab = 'look' | 'home' | 'devices' | 'alerts' | 'connections' | 'activity';
 
@@ -472,7 +473,7 @@ function AppVersion() {
       <span className={newer ? 'warn-text' : undefined}>{status}</span>
       {!ro && (
         <button type="button" className="text-button" aria-disabled={busy || undefined} onClick={() => !busy && void checkNow()}>
-          {busy ? tr('Checking...') : tr('Check now')}
+          <Busy on={!!(busy)} word={tr('Checking...')}>{tr('Check now')}</Busy>
         </button>
       )}
       {/* Update shows when there is one, or when Patchboard can't tell; never beside "Up to date". */}
@@ -1162,7 +1163,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
             {tr('Save them in Patchboard, encrypted, and you can remove those lines. Nothing changes until you do; the .env keeps winning while it has them.')}
           </p>
           <button type="button" className="button" disabled={adopting} onClick={() => void adopt()}>
-            {adopting ? tr('Saving...') : tr('Save them in Patchboard')}
+            <Busy on={!!(adopting)} word={tr('Saving...')}>{tr('Save them in Patchboard')}</Busy>
           </button>
           {moveErr && <p className="crit-text" role="alert">{moveErr}</p>}
         </div>
@@ -1413,7 +1414,7 @@ function Digest() {
       </figure>
       {!ro && !none && (
         <button type="button" className="button button-quiet" disabled={busy} onClick={() => void sendNow()}>
-          {busy ? tr('Sending...') : tr('Send one now')}
+          <Busy on={!!(busy)} word={tr('Sending...')}>{tr('Send one now')}</Busy>
         </button>
       )}
       {note && (
@@ -1512,7 +1513,7 @@ function Alerts() {
       {!readOnly && (
         <div className="thresholds-save">
           <button type="button" className="button" disabled={!changed} aria-disabled={busy || undefined} onClick={() => !busy && void save()}>
-            {busy ? tr('Saving...') : tr('Save')}
+            <Busy on={!!(busy)} word={tr('Saving...')}>{tr('Save')}</Busy>
           </button>
           {changed && (
             <button type="button" className="text-button" onClick={() => take(state)}>

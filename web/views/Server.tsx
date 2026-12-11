@@ -21,6 +21,7 @@ import { t } from '../lib/i18n.ts';
 import { tabKeys } from '../lib/tabs.ts';
 import { ONE_COLUMN, useMedia } from '../lib/phone.ts';
 import { useUrlChoice } from '../lib/url.ts';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 
 const DAY = 86_400_000;
 
@@ -83,7 +84,7 @@ export function Server() {
   useEffect(() => {
     if (phone && linked && linked !== seg) setSeg(linked);
   }, [phone, linked]);
-  if (!snap) return null;
+  if (!snap) return <PageSkeleton className="server" title="Server" />;
   // Other Docker hosts (DOCKER_HOSTS) each get a view of their own: ?host=name.
   const others = (docker?.hosts ?? []).map((h) => h.name);
   const host = others.includes(params.get('host') ?? '') ? params.get('host')! : null;

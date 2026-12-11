@@ -22,6 +22,8 @@ import { useLongPress } from '../lib/longpress.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { useLeaveGuard } from '../lib/leave.ts';
 import { breakable } from '../lib/format.ts';
+import { Busy } from '../components/Busy.tsx';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 
 export function Apps() {
   const { snap } = useStore();
@@ -152,7 +154,7 @@ export function Apps() {
     for (const k of ['arrange', 'edit', 'adopt', 'connect']) next.delete(k);
     setParams(next, { replace: true });
   }, [params, !!snap, !!audit.data]);
-  if (!snap) return null;
+  if (!snap) return <PageSkeleton className="apps-page" title="Apps" />;
 
   /**
    * The layout to save. A phone saves its order apart: the groups and apps go
@@ -214,7 +216,7 @@ export function Apps() {
               Cancel
             </button>
             <button type="button" className="button board-save" disabled={saving} onClick={() => void save(false)}>
-              {saving ? 'Saving...' : 'Save'}
+              <Busy on={!!(saving)} word={'Saving...'}>Save</Busy>
             </button>
           </span>
         </div>

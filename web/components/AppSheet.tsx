@@ -16,6 +16,7 @@ import { t, tx } from '../lib/i18n.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { IntegrationForm } from './IntegrationSetup.tsx';
 import { Brief } from './ui.tsx';
+import { Busy } from './Busy.tsx';
 
 const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
@@ -168,7 +169,7 @@ export function ShowsUpIn(subject: Subject) {
               on &&
               !snap.readOnly && (
                 <button type="button" className="text-button" disabled={!home || adding !== null} onClick={() => void add(w)}>
-                  {adding === w ? t('Adding...') : t('Add to Home')}
+                  <Busy on={!!(adding === w)} word={t('Adding...')}>{t('Add to Home')}</Busy>
                 </button>
               )
             )}
