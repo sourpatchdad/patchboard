@@ -29,8 +29,8 @@ The site is [patchboard.run](https://patchboard.run).
   reach your phone through ntfy, Gotify, Pushover, Discord, email or a
   webhook, and again when they clear. A weekly summary says what updated,
   what broke and came back, and where storage is heading.
-- **You set it up in the app.** There is no YAML to write, with a
-  live gallery of every widget at the size it will be. `services.yaml`,
+- **You set it up in the app.** There is no YAML to write, and a
+  live gallery shows every widget at the size it will be. `services.yaml`,
   Docker labels and environment variables keep working, and Homepage's
   config imports in one step.
 - **Careful with the Docker socket.** Keys are encrypted at
