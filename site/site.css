@@ -23,12 +23,12 @@ h1{font-size:clamp(38px,6vw,72px);max-width:20ch}h2{font-size:clamp(28px,3.6vw,4
 .shot{margin:clamp(40px,7vh,72px) 0 0}.shot img{border-radius:12px;border:1px solid var(--line);width:100%}.crop{margin:0;overflow:hidden;border-radius:12px;border:1px solid var(--line);aspect-ratio:16/10;background:var(--raised)}.crop img{width:165%;max-width:none;margin-top:-5.2%}
 .moment{height:260vh;padding:0!important;--p:0;margin-top:clamp(40px,8vh,96px)}
 .stage{position:sticky;top:0;height:100vh;overflow:hidden;display:grid;place-items:center}
-.float{position:absolute;inset:0;display:grid;place-items:center}
-.float img{grid-area:1/1;width:44px;height:44px;--t:clamp(0,calc((var(--p) - var(--d)) / .6),1);transform:translate(calc(var(--x)*(1 - var(--t))),calc(var(--y)*(1 - var(--t)))) scale(calc(var(--s)*(1 - var(--t)*.85)));opacity:calc(1 - var(--t)*var(--t))}
+.float{position:absolute;inset:0;display:grid;grid-template:1fr/1fr;place-items:center}
+.float picture{display:contents}.float img{grid-area:1/1;width:44px;height:44px;--t:clamp(0,calc((var(--p) - var(--d)) / .6),1);transform:translate(calc(var(--x)*(1 - var(--t))),calc(var(--y)*(1 - var(--t)))) scale(calc(var(--s)*(1 - var(--t)*.85)));opacity:calc(1 - var(--t)*var(--t))}
 .say{position:relative;text-align:center;font-weight:600;letter-spacing:-.025em;color:var(--head);font-size:clamp(30px,5vw,60px);line-height:1.1;display:grid;place-items:center}
 .say p{margin:0;grid-area:1/1;padding:0 20px;text-wrap:balance}
 .say .a{opacity:calc(1 - var(--p)*2.4)}
-.say .b{display:flex;flex-direction:column;align-items:center;gap:clamp(20px,4vh,40px);opacity:calc((var(--p) - .62)*4);transform:scale(calc(.94 + .06*clamp(0,(var(--p) - .62)*4,1)))}.rack{margin:0;width:min(1100px,88vw);aspect-ratio:1920/800;max-height:56vh;overflow:hidden;border-radius:12px;border:1px solid var(--line)}.rack img{width:100%;margin-top:-14.5%}
+.say .b{grid-area:1/1;display:flex;flex-direction:column;align-items:center;gap:clamp(20px,4vh,40px);opacity:calc((var(--p) - .62)*4);transform:scale(calc(.94 + .06*clamp(0,(var(--p) - .62)*4,1)))}.rack{margin:0;width:min(1100px,88vw);aspect-ratio:1920/800;max-height:56vh;overflow:hidden;border-radius:12px;border:1px solid var(--line)}.rack img{width:100%;margin-top:-14.5%}
 .say .b b{color:var(--accent);font-weight:600}
 .feat{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(28px,5vw,72px);align-items:center;margin:clamp(72px,12vh,140px) 0}
 .feat.flip>div{order:2}.feat.flip{grid-template-columns:minmax(0,8fr) minmax(0,5fr)}
@@ -51,5 +51,6 @@ footer{display:flex;align-items:center;gap:14px;padding:32px max(20px,calc(50vw 
 @media (prefers-color-scheme:dark){.turn-d{filter:invert(1) hue-rotate(180deg)}}
 @media (prefers-color-scheme:light){.turn-l{filter:invert(1) hue-rotate(180deg)}}
 @media (max-width:900px){.feat,.feat.flip{grid-template-columns:1fr}.feat.flip>div{order:0}.feat p{max-width:58ch}}
-@media (max-width:760px){.stats{grid-template-columns:1fr 1fr;gap:40px 16px}.flow{display:none}.rack{aspect-ratio:10/6}.rack img{width:230%;max-width:none;margin-top:-33.5%}nav a:nth-child(-n+2){display:none}.float img{width:34px;height:34px}.hero{padding-top:32px}.hero .shot{align-self:center}.hero .shot img{width:min(300px,78vw);border-radius:28px}.cat ul{grid-template-columns:1fr 1fr;gap:0 12px}footer{flex-wrap:wrap}.foot-links{margin-left:0!important;flex-basis:100%}footer p:first-of-type{flex:1;min-width:0}}
+@media (max-width:760px){.stats{grid-template-columns:1fr 1fr;gap:40px 16px}.flow{display:none}.rack{aspect-ratio:10/6}.rack img{width:230%;max-width:none;margin-top:-33.5%}nav a:nth-child(-n+2){display:none}pre{white-space:pre-wrap;overflow-wrap:anywhere}.btn,.navbtn,.copy,.link{min-height:44px}.foot-links a{min-height:44px}.float img{width:34px;height:34px}.hero{padding-top:32px}.hero .shot{align-self:center}.hero .shot img{width:min(300px,78vw);border-radius:28px}.cat ul{grid-template-columns:1fr 1fr;gap:0 12px}footer{flex-wrap:wrap}.foot-links{margin-left:0!important;flex-basis:100%}footer p:first-of-type{flex:1;min-width:0}}
 @media (prefers-reduced-motion:reduce){.say .a{display:none}.moment{height:auto}.stage{position:static;height:auto;padding:96px 0}.float{display:none}}
+.navbtn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:8px;background:var(--head);color:var(--bg);font-weight:500;font-size:14px}.navbtn:hover{opacity:.9}.copy{min-width:64px}
