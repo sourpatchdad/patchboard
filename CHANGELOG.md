@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A redrawn mark.** The P keeps its shape, with one stroke weight all the
+  way round, a narrower blue stem, and a slanted fold where the stem meets
+  the bowl. Home screen icons and the tab icon are redrawn from it. An
+  installed app or a saved bookmark may show the old one until the device
+  refreshes it.
 - **Update all tells you when it is done.** With a notification channel set
   up, the end of a run sends one message: how many updated, which were
   already newest, anything that failed and why, and how long it took. With
