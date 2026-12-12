@@ -601,12 +601,18 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
   const [notice, setNotice] = useState('');
   // Said to a screen reader after a move or removal in Arrange board.
   const [said, setSaid] = useState('');
+  /** The card removed last while arranging, and where it sat, so one click puts it back. */
+  const [undo, setUndo] = useState<{ w: Widget; at: number } | null>(null);
   useEffect(() => {
     setDraft(null);
     setError('');
     setNotice('');
   }, [id]);
   const editing = draft !== null;
+  // Undo belongs to one round of arranging.
+  useEffect(() => {
+    if (!editing) setUndo(null);
+  }, [editing]);
   // Ask before discarding unsaved arranging: leaving the page, the
   // tab, or switching boards.
   const dirty = editing && !quick && JSON.stringify(draft) !== JSON.stringify(board);
@@ -764,6 +770,22 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
             <span className="board-bar-hint">Drag into a column, then above or below another card. Hover or focus for controls.</span>
             {error && <span className="crit-text" role="alert">{error}</span>}
             {notice && !error && <span className="drawer-note">{notice}</span>}
+            {undo && !draft.widgets.some((x) => x.id === undo.w.id) && (
+              <span className="drawer-note board-undo">
+                {undo.w.config?.title || WIDGET_INFO[undo.w.type].name} removed.{' '}
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    update((ws) => [...ws.slice(0, undo.at), undo.w, ...ws.slice(undo.at)]);
+                    setSaid(`${undo.w.config?.title || WIDGET_INFO[undo.w.type].name} is back.`);
+                    setUndo(null);
+                  }}
+                >
+                  Undo
+                </button>
+              </span>
+            )}
             {/* The everyday moves stay in this row; columns, fit, layouts and reset wait under More. */}
             <button type="button" className="button button-quiet board-add" onClick={() => setAdding(true)}>
               Add widget
@@ -930,6 +952,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               // Focus goes to the neighbor's controls, not the page.
               const at = peers.indexOf(w);
               const next = peers[at + 1] ?? peers[at - 1];
+              setUndo({ w, at: draft?.widgets.findIndex((x) => x.id === w.id) ?? 0 });
               update((ws) => ws.filter((x) => x.id !== w.id));
               setSaid(`${w.config?.title || WIDGET_INFO[w.type].name} removed.`);
               setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn') : document.querySelector<HTMLButtonElement>('.board-bar button'))?.focus(), 30);
@@ -1180,10 +1203,10 @@ function Cell(props: {
               ))}
             </span>
             <button type="button" className="cell-btn" disabled={index === 0} onClick={() => props.onMove(index, index - 1)} aria-label="Move earlier">
-              <Arrow to={props.cols === 1 ? 'up' : 'left'} />
+              <Arrow to={props.cols === 1 || w.column ? 'up' : 'left'} />
             </button>
             <button type="button" className="cell-btn" disabled={index === count - 1} onClick={() => props.onMove(index, index + 1)} aria-label="Move later">
-              <Arrow to={props.cols === 1 ? 'down' : 'right'} />
+              <Arrow to={props.cols === 1 || w.column ? 'down' : 'right'} />
             </button>
             {props.onConfigure && (
               <button type="button" className="cell-btn cell-settings" onClick={props.onConfigure} aria-label={`Edit ${info.name}`} title="Edit: name, width, items, look">

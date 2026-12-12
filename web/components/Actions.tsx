@@ -63,6 +63,37 @@ export function ContainerActions({ name, running, self, onSent, locked }: { name
   );
 }
 
+/** Start, beside a stopped container's line in Needs attention: one click, as on its page. */
+export function StartButton({ name }: { name: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/containers/${encodeURIComponent(name)}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
+        body: JSON.stringify({ action: 'start' }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      // Stays busy: the line leaves the list when the container is up.
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="text-button alert-ignore alert-start" aria-label={`${VERB.start[0]} ${name}`} aria-disabled={busy || undefined} onClick={() => !busy && void send()} aria-live="polite">
+        {busy ? `${VERB.start[1]}...` : VERB.start[0]}
+      </button>
+      {error && <span className="crit-text">{error}</span>}
+    </>
+  );
+}
+
 /**
  * Leave a stopped container out of Needs attention until it runs again, or take it back.
  * With `alert`, the same for that alert: an offline network device, until it is online again.

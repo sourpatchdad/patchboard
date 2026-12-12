@@ -21516,3 +21516,26 @@ a.row-update-note:not(.crit-text):hover {
     transition: none;
   }
 }
+
+/* Trouble shows on the card itself: a tinted outline, as DESIGN.md says of
+   any card in trouble. E-ink keeps its plain ink edge. */
+html:not([data-eink]) .home-header > .masthead-status.tone-crit { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 42%, transparent), var(--card-edge); }
+html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 34%, transparent), var(--card-edge); }
+/* Each problem reads as its own item, not a run-on line. */
+@media (min-width: 761px) {
+  .home-header .head-alerts { column-gap: 22px; }
+}
+/* On a phone each problem line is a full 44 pixel target, and so is its Start. */
+@media (max-width: 760px) and (pointer: coarse) {
+  .home-header .head-alerts { gap: 0; }
+  .home-header .head-alert > a,
+  .home-header .head-alert > button,
+  .home-header .head-alert .alert-start { padding-block: calc((44px - 1.35em) / 2); }
+  .home-header .head-alert a::after { inset: 0 -8px; }
+  .home-header .head-alert .alert-start { padding-inline: 8px; }
+  .home-header .head-alert-more .text-button { padding-block: calc((44px - 1.35em) / 2); }
+}
+/* A phone's arrange bar with More open holds every control without cutting the last one. */
+@media (max-width: 760px) {
+  .is-editing .board-bar:has(.board-bar-tools.is-open) { max-height: 62dvh; }
+}

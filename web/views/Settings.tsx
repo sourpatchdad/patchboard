@@ -568,16 +568,16 @@ function Portability() {
         >
           {tr('Copy settings')}
         </button>
-        <button
-          type="button"
-          className="button button-quiet"
-          onClick={() => {
+        <HoldButton
+          danger
+          hint={tr('Hold to reset')}
+          onConfirm={() => {
             resetAppearance();
             setMsg(tr('Back to the defaults.'));
           }}
         >
           {tr('Reset to defaults')}
-        </button>
+        </HoldButton>
       </div>
       <div className="import-row">
         <input className="field" placeholder={tr('Paste settings here')} aria-label={tr('Paste settings here')} value={text} onChange={(e) => setText(e.target.value)} />
@@ -594,7 +594,7 @@ function Portability() {
           {tr('Apply')}
         </button>
       </div>
-      {msg && <p className="settings-note">{msg}</p>}
+      {msg && <p className="settings-note" role="status">{msg}</p>}
     </Section>
   );
 }
@@ -1207,15 +1207,18 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
             // An open form stays put whatever the filter; search also knows the variable names (SONARR_KEY).
             .filter((r) => (show === 'here' ? isHere(r) : show === 'on' ? r.st.on : show === 'off' ? !r.st.on : true) || open === r.i.id)
             .filter((r) => !q || `${r.i.name} ${r.i.adds} ${[...r.i.env, ...(r.i.optional ?? [])].join(' ')}`.toLowerCase().includes(q) || open === r.i.id)
-            .sort((a, b) => a.i.name.localeCompare(b.i.name)),
+            // One Patchboard can't reach leads its group; the rest are A to Z.
+            .sort((a, b) => Number(b.st.tone === 'warn') - Number(a.st.tone === 'warn') || a.i.name.localeCompare(b.i.name)),
         })).filter((c) => c.list.length);
+        // With nothing filtered, a group shows what is on and folds the rest behind one line.
+        const folds = which === 'services' && show === 'all' && !q;
         // Balance by rows: each category goes to the shorter column, in order.
         const cols: (typeof cats)[] = [[], []];
         const size = [0, 0];
         for (const c of cats) {
           const k = size[0] <= size[1] ? 0 : 1;
           cols[k].push(c);
-          size[k] += c.list.length + 1;
+          size[k] += (folds ? c.list.filter((r) => r.st.on || open === r.i.id).length + 1 : c.list.length) + 1;
         }
         return (
           <div className="int-cols">
@@ -1229,8 +1232,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
                     </h3>
                   </li>,
                   ...(() => {
-                    // On a phone with nothing filtered, a group shows what is on and folds the rest away.
-                    if (!(phone && which === 'services' && show === 'all' && !q)) return list.map(row);
+                    if (!folds) return list.map(row);
                     const kept = list.filter((r) => r.st.on || open === r.i.id);
                     const rest = list.filter((r) => !(r.st.on || open === r.i.id));
                     if (!rest.length) return kept.map(row);

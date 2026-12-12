@@ -3,7 +3,7 @@
 
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useChartTip } from '../components/ChartTip.tsx';
-import { IgnoreButton } from '../components/Actions.tsx';
+import { IgnoreButton, StartButton } from '../components/Actions.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
@@ -386,7 +386,8 @@ function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
   // Problems first, worst first; then quiet notes, like an app Patchboard
   // can't reach, in gray.
   const list = byUrgency(alerts);
-  const SHOWN = 3;
+  // Three, or every critical one when there are more: the worst is never behind the link.
+  const SHOWN = Math.max(3, list.filter((a) => a.level === 'critical').length);
   const hidden = list.slice(SHOWN);
   // The rest open in a panel over the page, so the board below never moves.
   // Escape or a click elsewhere closes it, and focus goes back to the link.
@@ -450,6 +451,8 @@ function HeaderAlerts({ alerts, now }: { alerts: Alert[]; now: number }) {
           <span tabIndex={-1}>{body}</span>
         )}
         {!readOnly && a.subject && a.source === 'unifi' && <IgnoreButton name={a.subject} alert={a.id} ignored={false} compact />}
+        {/* A stopped container's fix is Start, so it sits in the sentence. One that keeps restarting needs its logs instead. */}
+        {!readOnly && a.subject && a.id === `ctr-down-${a.subject}` && a.say?.key === '{name} is not running' && <StartButton name={a.subject} />}
       </li>
     );
   };
@@ -1029,10 +1032,17 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
     const ctr = containerMap(snap).get(name);
     return !ctr || ctrState(ctr, serviceFor(snap, name)) !== 'down';
   };
+  const open = (c: ChangeEvent) => c.kind === 'container.stopped' && !over(c.subject);
+  // A short list keeps every stop that is still unexplained, then the newest of the rest,
+  // in the order they happened: trouble is the last thing a trimmed list drops.
+  const folded = foldChanges(changes);
+  const must = folded.filter((x) => open(x.c)).slice(0, limit);
+  const rest = folded.filter((x) => !must.includes(x)).slice(0, limit - must.length);
+  const rows = folded.filter((x) => must.includes(x) || rest.includes(x));
   return (
-    <Section title="Changes" className="changes-sec" count="last 48 hours">
+    <Section title="Changes" className="changes-sec" count="last 48 hours" action={{ label: 'Logs', to: '/logs' }}>
       <ul className="changes">
-        {foldChanges(changes).slice(0, limit).map(({ c, text, times }) => (
+        {rows.map(({ c, text, times }) => (
           <li key={c.id} className={`change change-${c.kind.split('.')[1]} ${c.kind === 'container.stopped' && over(c.subject) ? 'is-over' : ''}`}>
             <Link to={`/c/${c.subject}`}>
               <span className="change-text">

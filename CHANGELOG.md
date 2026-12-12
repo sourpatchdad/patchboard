@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- **Arranging is easier to take back.** Removing a card while arranging
+  shows Undo in the bar. A card pinned to a column has up and down arrows,
+  which is how it moves. Reset to defaults in Settings, Look is a press
+  and hold.
+- **Connections shows what is on.** Each group lists the connections you
+  use and folds the rest behind one line, as phones already did. A
+  connection Patchboard can't reach leads its group.
+- **Start a stopped container from Home.** A container that is not
+  running has Start beside its line in Needs attention, so the fix is one
+  click. One that keeps restarting still opens its logs.
+- **Trouble stays on the board.** The Needs attention card has a tinted
+  outline while something is wrong and shows every critical problem, not
+  only the first three. A shortened Changes list keeps the stops nobody
+  has explained and has a link to Logs. On a phone each problem line is a
+  full-height tap target.
 - **The app icon sits in the middle of its tile.** The redrawn P was
   centered by its edges, which left it looking high and to the left on a
   home screen. It now sits where its weight is. Remove and add the home

@@ -56,7 +56,7 @@ export function HeaderPanel({ onClose }: { onClose: () => void }) {
             {tr('Done')}
           </button>
         </header>
-        <p className="settings-note">{tr('This device only.')}</p>
+        <p className="settings-note">{tr('This browser only.')}</p>
         <HeaderSettings />
       </div>
     </div>
