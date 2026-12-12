@@ -1,0 +1,113 @@
+// Builds patchboard.run into site/dist: one landing page made from the
+// repository itself. The integration list and its count come from
+// shared/integrations.ts, the pictures from docs/screenshots, the numbers
+// from the changelog, the tests and the catalogs, so the site cannot say
+// something the app does not do.
+//
+//   npm run site            build into site/dist
+//
+// Icons come from the same two icon sets the app uses and are kept in
+// site/dist/icons between builds. Run from the repository root.
+import { mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { INTEGRATIONS, CATEGORIES } from '../shared/integrations.ts';
+const OUT = process.argv[2] ?? 'site/dist';
+for (const d of ['', '/img', '/icons', '/fonts']) mkdirSync(OUT + d, { recursive: true });
+for (const s of ['home', 'theme-graphite-light', 'stacks', 'server', 'upcoming', 'downloads', 'phone-home']) copyFileSync(`docs/screenshots/${s}.webp`, `${OUT}/img/${s}.webp`);
+copyFileSync('node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', `${OUT}/fonts/geist.woff2`);
+copyFileSync('web/public/favicon.png', `${OUT}/favicon.png`);
+copyFileSync('web/public/favicon-light.png', `${OUT}/favicon-light.png`);
+copyFileSync('web/public/icon-512.png', `${OUT}/icon-512.png`);
+copyFileSync('site/site.css', `${OUT}/site.css`);
+
+// Icon names as the app resolves them (web/lib/connect.ts), then both icon sets in turn.
+const SLUG = { qbit: 'qbittorrent', dockerhosts: 'docker', homeassistant: 'home-assistant', synology: 'synology', unifi: 'unifi', paperless: 'paperless-ngx', pbs: 'proxmox', pihole: 'pi-hole', adguard: 'adguard-home', uptimekuma: 'uptime-kuma', npm: 'nginx-proxy-manager', speedtest: 'speedtest-tracker', tessie: 'tesla', prometheus: 'prometheus', nut: 'nut', hardcover: 'hardcover', healthchecks: 'healthchecks' };
+// Things that are not a product: drawn here in the page's own ink, 24 grid, 1.75 stroke.
+const G = (d) => `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const GLYPH = {
+  weather: G('<circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7M9 19h8a4 4 0 0 0 0-8 5 5 0 0 0-9.6 1.5A3.3 3.3 0 0 0 9 19Z"/>'),
+  wake: G('<path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>'),
+  webhook: G('<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><circle cx="12" cy="6" r="2.5"/><path d="M12 8.5 8 15M8.5 17h7M13.5 8 17 14.8"/>'),
+  email: G('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>'),
+  calendar: G('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+  checks: G('<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>'),
+  backups: G('<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Z"/><path d="M4 7v10c0 1.700 3.6 3 8 3s8-1.300 8-3V7M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/>'),
+  updates: G('<path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 20h14"/>'),
+  runbook: G('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z"/><path d="M9 9h6M9 13h6"/>'),
+  system: G('<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01"/>'),
+};
+const by = new Map(INTEGRATIONS.map((i) => [i.id, i]));
+const have = {}, light = {}, miss = [];
+const MISS = `${OUT}/icons/_missing.json`;
+const missing = new Set(existsSync(MISS) ? JSON.parse(readFileSync(MISS, 'utf8')) : []);
+const grab = async (url, file) => {
+  if (existsSync(file)) return true;
+  if (missing.has(url)) return false;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) { if (r.status === 404) missing.add(url); return false; }
+    writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    return true;
+  } catch { return false; }
+};
+const DASH = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons', SELF = 'https://cdn.jsdelivr.net/gh/selfhst/icons';
+for (const i of INTEGRATIONS) {
+  if (GLYPH[i.id]) continue;
+  const slug = SLUG[i.id] ?? i.id;
+  for (const [url, ext] of [[`${DASH}/svg/${slug}.svg`, 'svg'], [`${SELF}/svg/${slug}.svg`, 'svg'], [`${DASH}/png/${slug}.png`, 'png'], [`${SELF}/png/${slug}.png`, 'png']]) {
+    if (await grab(url, `${OUT}/icons/${i.id}.${ext}`)) { have[i.id] = `${i.id}.${ext}`; break; }
+  }
+  if (!have[i.id]) { miss.push(i.id); continue; }
+  // A version drawn for dark backgrounds, where a set has one.
+  for (const url of [`${DASH}/svg/${slug}-light.svg`]) {
+    if (await grab(url, `${OUT}/icons/${i.id}-light.svg`)) { light[i.id] = `${i.id}-light.svg`; break; }
+  }
+}
+writeFileSync(MISS, JSON.stringify([...missing]));
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const first = (s) => esc(s.replace(/^Required\.\s*/, '').split(/(?<=\.)\s/)[0]);
+const pic = (i, attrs = '') => (light[i.id] ? `<picture><source media="(prefers-color-scheme: dark)" srcset="icons/${light[i.id]}"><img src="icons/${have[i.id]}" alt="" ${attrs}></picture>` : `<img src="icons/${have[i.id]}" alt="" ${attrs}>`);
+const icon = (i) => GLYPH[i.id] ?? (have[i.id] ? pic(i, 'loading="lazy"') : `<span class="mono">${esc(i.name[0])}</span>`);
+const MARK = `<svg class="mark" viewBox="0 0 300 334" aria-hidden="true"><path class="bowl" d="M0 12Q0 0 12 0H185A115 115 0 0 1 185 230H76L0 190V162H185A47 47 0 0 0 185 68H12Q0 68 0 56Z"/><path fill="#3b82f6" d="M0 190L76 230V290.98A5 5 0 0 1 73.33 295.41L7.33 330.14A5 5 0 0 1 0 325.72Z"/></svg>`;
+const withIcon = INTEGRATIONS.filter((i) => have[i.id]);
+// Scattered start places for the scroll moment: a ring-ish spread, set once so it never jumps.
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const float = withIcon.slice(0, 44).map((i, n) => { const a = (n / 44) * Math.PI * 2 + rnd() * 0.5; const r = 26 + rnd() * 22; return `<img src="icons/${light[i.id] ?? have[i.id]}" alt="" style="--x:${(Math.cos(a) * r * 1.5).toFixed(1)}vw;--y:${(Math.sin(a) * r).toFixed(1)}vh;--s:${(0.7 + rnd() * 0.9).toFixed(2)};--d:${(rnd() * 0.25).toFixed(2)}">`; }).join('');
+const cats = CATEGORIES.map(([name, ids]) => `<section class="cat"><h3>${name}</h3><ul>${ids.map((id) => by.get(id)).filter(Boolean).map((i) => `<li><a href="https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md">${icon(i)}<span><b>${esc(i.name)}</b><small>${first(i.adds)}</small></span></a></li>`).join('')}</ul></section>`).join('');
+const feature = (img, kicker, title, body, flip) => `<section class="feat${flip ? ' flip' : ''}"><div><p class="kicker">${kicker}</p><h2>${title}</h2><p>${body}</p></div><figure class="crop"><img src="img/${img}.webp" alt="" loading="lazy"></figure></section>`;
+// The numbers the open source section shows, counted from the repository at build time.
+const releases = (readFileSync('CHANGELOG.md', 'utf8').match(/^## \d/gm) ?? []).length;
+const tests = readdirSync('server/test').filter((f) => f.endsWith('.test.ts')).reduce((n, f) => n + (readFileSync(`server/test/${f}`, 'utf8').match(/^\s*test\(/gm) ?? []).length, 0);
+const languages = 1 + readdirSync('web/i18n').filter((f) => f.endsWith('.json')).length;
+let stars = 0;
+try { stars = (await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard', { signal: AbortSignal.timeout(8000) })).json()).stargazers_count ?? 0; } catch {}
+const GH = '<svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.170-.89-1.170-.73-.5.06-.49.06-.49.8.06 1.230.83 1.230.83.71 1.220 1.870.87 2.330.66.07-.52.28-.87.5-1.070-1.780-.2-3.640-.89-3.640-3.950 0-.87.31-1.590.82-2.150-.08-.2-.36-1.020.08-2.120 0 0 .67-.21 2.2.82a7.600 7.600 0 0 1 4 0c1.530-1.040 2.200-.82 2.200-.82.44 1.100.16 1.920.08 2.120.51.56.82 1.270.82 2.150 0 3.070-1.870 3.750-3.650 3.950.29.25.54.73.54 1.480v2.190c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>';
+const starChip = stars ? `<span class="chip">\u2605 ${stars}</span>` : '';
+// Sources flowing into the mark: one line per category, drawn once.
+const flow = (() => { const names = CATEGORIES.map(([n]) => n), H = 34, h = names.length * H; return `<svg class="flow" viewBox="0 0 420 ${h}" role="img" aria-label="Seven kinds of source feed one page">${names.map((n, i) => { const y = i * H + H / 2; return `<text x="0" y="${y + 4}">${n}</text><path d="M168 ${y}C260 ${y} 250 ${h / 2} 340 ${h / 2}"/>`; }).join('')}<g transform="translate(352 ${h / 2 - 29}) scale(0.175)"><path class="bowl" d="M0 12Q0 0 12 0H185A115 115 0 0 1 185 230H76L0 190V162H185A47 47 0 0 0 185 68H12Q0 68 0 56Z"/><path fill="#3b82f6" d="M0 190L76 230V290.98A5 5 0 0 1 73.33 295.41L7.33 330.14A5 5 0 0 1 0 325.72Z"/></g></svg>`; })();
+const N = INTEGRATIONS.length;
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patchboard: a self-hosted dashboard for your home server</title>
+<meta name="description" content="Patchboard is a free, open source, self-hosted dashboard and start page for a home server. It reads Docker, finds your apps and puts what is broken at the top. ${N} integrations.">
+<link rel="canonical" href="https://patchboard.run/"><meta property="og:title" content="Patchboard: a self-hosted dashboard for your home server"><meta property="og:description" content="Free and open source. It reads Docker, finds your apps and puts what is broken at the top."><meta property="og:image" content="https://patchboard.run/img/home.webp"><meta property="og:url" content="https://patchboard.run/"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="favicon.png" media="(prefers-color-scheme: dark)"><link rel="icon" href="favicon-light.png" media="(prefers-color-scheme: light)"><link rel="apple-touch-icon" href="icon-512.png"><link rel="stylesheet" href="site.css"></head><body>
+<header class="top"><a class="brand" href="#">${MARK}<span>Patchboard</span></a><nav><a href="#integrations">Integrations</a><a href="https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md">Docs</a><a class="ghlink" href="https://github.com/sourpatchdad/patchboard">${GH}GitHub${starChip}</a></nav></header>
+<main>
+<section class="hero"><h1>The dashboard that tells you what's broken.</h1><p class="lede">Patchboard is a free, self-hosted start page for a home server. It reads Docker, finds your apps, and puts a stopped container, a full pool or a stuck download at the top, one click from the fix.</p><p class="cta"><a class="btn solid" href="#install">Install</a><a class="btn" href="https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md">Take the tour</a></p><figure class="shot"><picture><source media="(prefers-color-scheme: light)" srcset="img/theme-graphite-light.webp"><img src="img/home.webp" alt="Patchboard's Home page: what needs you, the server, apps, what is playing, this week's releases"></picture></figure></section>
+<section class="moment" aria-label="${N} integrations on one page"><div class="stage"><div class="float">${float}</div><div class="say"><p class="a">Your server is thirty tabs.</p><div class="b"><p><b>${N}</b> integrations. One page.</p><figure class="rack"><img src="img/home.webp" alt=""></figure></div></div></div></section>
+${feature('stacks', 'Stacks', 'Update everything, and see it happen.', 'Hold Update all and every waiting container updates in turn. One that comes back unhealthy is rolled back by itself, and you get one message when the run ends.')}
+${feature('server', 'Server', 'Disks, pools and temperatures, read for you.', 'TrueNAS, Unraid, Synology, QNAP and Proxmox report into one page. A drive that runs hot or a pool that fills up becomes a line at the top of Home, not a graph to interpret.', 1)}
+${feature('upcoming', 'Media', 'What is playing, downloading and airing.', 'Plex, Jellyfin and Emby, the download clients and the *arr apps share one calm view: the week ahead, what is on now, and what is stuck.')}
+<section class="feat phone flip"><div><p class="kicker">Phone</p><h2>An app on your home screen.</h2><p>Add it to an iPhone or Android home screen and it opens like an app, with its own layout for a small screen and alerts through ntfy, Gotify, Pushover, Discord or email.</p></div><figure><img src="img/phone-home.webp" alt="" loading="lazy"></figure></section>
+<section id="integrations" class="ints"><div class="ints-head"><div><h2>${N} integrations</h2><p class="lede">Each one turns on with an address and a key. No YAML to write.</p></div>${flow}</div>${cats}</section>
+<section class="open"><p class="kicker">Open source</p><h2>Free, and staying that way.</h2><p class="lede">The code is public under AGPL-3.0. There is no account, no telemetry and no paid edition behind it.</p>
+<dl class="stats"><div><dt>${N}</dt><dd>integrations</dd></div><div><dt>${releases}</dt><dd>releases</dd></div><div><dt>${tests}</dt><dd>tests on every change</dd></div><div><dt>${languages}</dt><dd>languages</dd></div></dl>
+<p class="cta"><a class="btn" href="https://github.com/sourpatchdad/patchboard">${GH}Patchboard on GitHub${starChip}</a><a class="link" href="https://github.com/sourpatchdad/patchboard/blob/main/.github/CONTRIBUTING.md">Contributing</a><a class="link" href="https://github.com/sourpatchdad/patchboard/blob/main/CHANGELOG.md">Changelog</a><a class="link" href="https://github.com/sponsors/sourpatchdad">Sponsor</a></p></section>
+<section id="install" class="install"><h2>Run it</h2><p class="lede">One container. Try it with sample data first:</p><pre><code>docker run --rm -p 3200:3200 -e DEMO=1 ghcr.io/sourpatchdad/patchboard:latest</code></pre><p><a class="btn solid" href="https://github.com/sourpatchdad/patchboard#install">Install guide</a><a class="btn" href="https://github.com/sourpatchdad/patchboard">Source on GitHub</a></p></section>
+</main>
+<footer>${MARK}<p>Free and open source under AGPL-3.0. No account, no telemetry.</p><p class="foot-links"><a href="https://github.com/sourpatchdad/patchboard/discussions">Discussions</a><a href="https://github.com/sourpatchdad/patchboard/releases">Releases</a><a href="https://github.com/sponsors/sourpatchdad">Sponsor</a><a href="https://github.com/sourpatchdad/patchboard">GitHub</a></p></footer>
+<script>
+const m=document.querySelector('.moment'),still=matchMedia('(prefers-reduced-motion: reduce)');
+function tick(){const r=m.getBoundingClientRect(),p=still.matches?1:Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));m.style.setProperty('--p',p.toFixed(3));}
+addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
+</script></body></html>`;
+writeFileSync(`${OUT}/index.html`, html);
+console.log('icons', Object.keys(have).length, 'glyphs', Object.keys(GLYPH).length, 'light versions', Object.keys(light).length, 'of', N, '; missing:', miss.join(' '));

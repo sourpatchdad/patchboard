@@ -13,7 +13,7 @@ name: Edge
 on:
   push:
     branches: [main, dev]
-    paths-ignore: ['**.md', 'docs/**', 'examples/**']
+    paths-ignore: ['**.md', 'docs/**', 'examples/**', 'site/**']
 
 permissions:
   contents: read
