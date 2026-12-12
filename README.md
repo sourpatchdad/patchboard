@@ -8,6 +8,8 @@ A self-hosted homelab dashboard and start page that tells you what's broken.
 It reads the Docker socket, finds your apps, and puts a stopped container, a full pool or a stuck
 download at the top, one click from the fix.
 
+The site is [patchboard.run](https://patchboard.run).
+
 ![Patchboard's Home on one 1920 by 1080 screen: what needs you, the server, a rack of apps, Right now, the week's releases, reading and what changed](docs/screenshots/home.webp)
 
 ## Why Patchboard
