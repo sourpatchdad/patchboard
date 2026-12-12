@@ -29,7 +29,7 @@ copyFileSync('site/site.css', `${OUT}/site.css`);
 copyFileSync('docs/brand/social-preview.png', `${OUT}/social-preview.png`);
 
 // Icon names as the app resolves them (web/lib/connect.ts), then both icon sets in turn.
-const SLUG = { overseerr: 'seerr', qbit: 'qbittorrent', dockerhosts: 'docker', homeassistant: 'home-assistant', synology: 'synology', unifi: 'unifi', paperless: 'paperless-ngx', pbs: 'proxmox', pihole: 'pi-hole', adguard: 'adguard-home', uptimekuma: 'uptime-kuma', npm: 'nginx-proxy-manager', speedtest: 'speedtest-tracker', tessie: 'tesla', prometheus: 'prometheus', nut: 'nut', hardcover: 'hardcover', healthchecks: 'healthchecks' };
+const SLUG = { overseerr: 'seerr', qbit: 'qbittorrent', dockerhosts: 'docker', homeassistant: 'home-assistant', synology: 'synology-dsm', unifi: 'unifi', paperless: 'paperless-ngx', pbs: 'proxmox', pihole: 'pi-hole', adguard: 'adguard-home', uptimekuma: 'uptime-kuma', npm: 'nginx-proxy-manager', speedtest: 'speedtest-tracker', tessie: 'tesla', prometheus: 'prometheus', nut: 'nut', hardcover: 'hardcover', healthchecks: 'healthchecks' };
 // Things that are not a product: drawn here in the page's own ink, 24 grid, 1.75 stroke.
 const G = (d) => `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const GLYPH = {
@@ -81,13 +81,15 @@ await Promise.all(Array.from({ length: 8 }, async () => { for (let i = line.shif
 if (!CHECK) writeFileSync(MISS, JSON.stringify([...missing]));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const first = (s) => esc(s.replace(/^Required\.\s*/, '').split(/(?<=\.)\s/)[0]);
-const pic = (i, attrs = '') => (light[i.id] ? `<picture><source media="(prefers-color-scheme: dark)" srcset="icons/${light[i.id]}"><img src="icons/${have[i.id]}" alt="" ${attrs}></picture>` : `<img src="icons/${have[i.id]}" alt="" ${attrs}>`);
+// Drawn in one ink with no version for the other background: turned over there.
+const TURN = { portainer: 'turn-d', backrest: 'turn-d', sitewatcher: 'turn-d', healthchecks: 'turn-l' };
+const pic = (i, attrs0 = '') => { const attrs = attrs0 + (TURN[i.id] ? ` class="${TURN[i.id]}"` : ''); return light[i.id] && TURN[i.id] !== 'turn-d' ? `<picture><source media="(prefers-color-scheme: dark)" srcset="icons/${light[i.id]}"><img src="icons/${have[i.id]}" alt="" ${attrs}></picture>` : `<img src="icons/${have[i.id]}" alt="" ${attrs}>`; };
 const icon = (i) => GLYPH[i.id] ?? (have[i.id] ? pic(i, 'loading="lazy"') : `<span class="mono">${esc(i.name[0])}</span>`);
 const MARK = `<svg class="mark" viewBox="0 0 300 334" aria-hidden="true"><path class="bowl" d="M0 12Q0 0 12 0H185A115 115 0 0 1 185 230H76L0 190V162H185A47 47 0 0 0 185 68H12Q0 68 0 56Z"/><path fill="#3b82f6" d="M0 190L76 230V290.98A5 5 0 0 1 73.33 295.41L7.33 330.14A5 5 0 0 1 0 325.72Z"/></svg>`;
 const withIcon = INTEGRATIONS.filter((i) => have[i.id]);
 // Scattered start places for the scroll moment: a ring-ish spread, set once so it never jumps.
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const float = withIcon.slice(0, 44).map((i, n) => { const a = (n / 44) * Math.PI * 2 + rnd() * 0.5; const r = 26 + rnd() * 22; return `<img src="icons/${light[i.id] ?? have[i.id]}" alt="" style="--x:${(Math.cos(a) * r * 1.5).toFixed(1)}vw;--y:${(Math.sin(a) * r).toFixed(1)}vh;--s:${(0.7 + rnd() * 0.9).toFixed(2)};--d:${(rnd() * 0.25).toFixed(2)}">`; }).join('');
+const float = withIcon.slice(0, 44).map((i, n) => { const a = (n / 44) * Math.PI * 2 + rnd() * 0.5; const r = 26 + rnd() * 22; return `<img src="icons/${TURN[i.id] === 'turn-d' ? have[i.id] : (light[i.id] ?? have[i.id])}" alt=""${TURN[i.id] === 'turn-d' ? ' class="turn-d"' : ''} style="--x:${(Math.cos(a) * r * 1.5).toFixed(1)}vw;--y:${(Math.sin(a) * r).toFixed(1)}vh;--s:${(0.7 + rnd() * 0.9).toFixed(2)};--d:${(rnd() * 0.25).toFixed(2)}">`; }).join('');
 const cats = CATEGORIES.map(([name, ids]) => `<section class="cat"><h3>${name}</h3><ul>${ids.map((id) => by.get(id)).filter(Boolean).map((i) => `<li><a href="https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md" title="${first(i.adds).replace(/"/g, '&quot;')}">${icon(i)}<b>${esc(i.name)}</b></a></li>`).join('')}</ul></section>`).join('');
 const feature = (img, title, body, flip) => `<section class="feat${flip ? ' flip' : ''}"><div><h2>${title}</h2><p>${body}</p></div><figure class="crop"><img src="img/${img}.webp" alt="" loading="lazy"></figure></section>`;
 // The numbers the open source section shows, counted from the repository at build time.
