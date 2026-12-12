@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { forgetPin, pins, probe, trustsAnyCertificate } from '../adapters/checks.ts';
 
 test('service checks: private, tailnet and container names accept any certificate; public names do not', () => {
-  for (const host of ['192.168.1.10', '10.0.0.2', '100.112.9.9', 'nas.local', 'nas.tail1234.ts.net', 'frigate', 'localhost']) assert.equal(trustsAnyCertificate(host), true, host);
+  for (const host of ['192.168.1.10', '10.0.0.2', '100.64.0.10', 'nas.local', 'nas.tail1234.ts.net', 'frigate', 'localhost']) assert.equal(trustsAnyCertificate(host), true, host);
   for (const host of ['example.com', 'status.example.org', '8.8.8.8']) assert.equal(trustsAnyCertificate(host), false, host);
 });
 
