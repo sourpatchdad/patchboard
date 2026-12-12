@@ -9,3 +9,4 @@ config
 data-*
 docs
 site
+wrangler.jsonc
