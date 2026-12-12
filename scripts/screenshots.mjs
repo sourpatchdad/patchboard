@@ -223,6 +223,11 @@ try {
   }
   await go('/stacks');
   await shoot(page, 'stacks');
+  // The waiting image updates, with Update all beside them.
+  await page.getByRole('button', { name: /image update/ }).click();
+  await settle(page, 600);
+  await shoot(page, 'stacks-updates');
+  await page.getByRole('button', { name: /image update/ }).click();
   await go('/c/unpackerr');
   await shoot(page, 'container');
   await go('/upcoming');
@@ -438,6 +443,14 @@ try {
     await shoot(p, `theme-${theme}-${scheme}`);
     await ctx.close();
   }
+
+  // Needs attention on its own, at twice the size, for the site's hero.
+  const closeUp = await context(browser, { viewport: DESKTOP, deviceScaleFactor: 2, colorScheme: 'dark' });
+  const closePage = await closeUp.newPage();
+  await closePage.goto(demo.base + '/');
+  await settle(closePage, 3000);
+  await shootEl(closePage.locator('.masthead-status'), 'needs-you');
+  await closeUp.close();
 
   const cardContext = await context(browser, { viewport: DESKTOP, colorScheme: 'dark' }, { homeServer: 'card' });
   const cardPage = await cardContext.newPage();
