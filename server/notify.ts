@@ -5,7 +5,7 @@
 // doesn't resend everything still wrong, and one broken channel doesn't make
 // the others repeat themselves. Messages go only to the servers you set.
 
-import type { Alert } from '../shared/types.ts';
+import type { Alert, UpdateBatch } from '../shared/types.ts';
 import { config } from './config.ts';
 import { kvGet, kvSet } from './db.ts';
 import { request } from './http.ts';
@@ -219,5 +219,50 @@ export async function notifyAlerts(alerts: Alert[], now = Date.now()): Promise<v
     }
   } finally {
     sending = false;
+  }
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What to say when an Update all run ends, or null when it is not worth a
+ * message: nothing ran, or only critical problems are wanted and none failed.
+ */
+export function updateRunMessage(b: UpdateBatch, min: 'critical' | 'warn' = config.notify.level): Message | null {
+  const names = (status: string) => b.items.filter((i) => i.status === status).map((i) => i.container);
+  const done = names('done');
+  const current = names('current');
+  const failed = b.items.filter((i) => i.status === 'failed');
+  const left = [...names('cancelled'), ...names('skipped')];
+  if (!done.length && !current.length && !failed.length) return null;
+  if (min === 'critical' && !failed.length) return null;
+  const head = [
+    ...(done.length ? [`${done.length} updated`] : []),
+    ...(failed.length ? [`${failed.length} failed`] : []),
+    ...(!done.length && !failed.length ? ['nothing was newer'] : []),
+  ].join(', ');
+  const secs = Math.max(1, Math.round(((b.finishedAt ?? b.startedAt) - b.startedAt) / 1000));
+  const took = secs < 60 ? `${secs} s` : `${Math.floor(secs / 60)} m ${secs % 60} s`;
+  const lines = [
+    ...(done.length ? [`Updated: ${done.join(', ')}.`] : []),
+    ...failed.map((i) => `Failed: ${i.container}${i.reason ? ` (${i.reason.replace(/\.$/, '')})` : ''}.`),
+    ...(current.length ? [`Already newest: ${current.join(', ')}.`] : []),
+    ...(left.length ? [`Left as ${left.length === 1 ? 'it was' : 'they were'}: ${left.join(', ')}.`] : []),
+    `${count(done.length + current.length + failed.length, 'container', 'containers')} in ${took}.`,
+  ];
+  return { title: `Update all finished: ${head}`, body: lines.join('\n'), level: failed.length ? 'warn' : 'resolved', href: '/stacks' };
+}
+
+/** Tell every channel an Update all run ended. A channel that fails is logged and left; there is no second try. */
+export async function notifyUpdateRun(b: UpdateBatch): Promise<void> {
+  if (config.demo || !anyNotifier()) return;
+  const m = updateRunMessage(b);
+  if (!m) return;
+  for (const ch of channels()) {
+    try {
+      await send(m, ch);
+    } catch (err) {
+      console.warn(`notify: ${ch}: ${(err as Error).message}`);
+    }
   }
 }

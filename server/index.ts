@@ -52,7 +52,7 @@ import { audiobookshelfAdapter, audiobookshelfCover, navidromeAdapter } from './
 import { kavitaAdapter, kavitaCover, komgaAdapter, komgaCover } from './adapters/comics.ts';
 import { calendarAdapter } from './adapters/calendar.ts';
 import { booksAdapter } from './adapters/books.ts';
-import { anyNotifier, channels, send } from './notify.ts';
+import { anyNotifier, channels, notifyUpdateRun, send } from './notify.ts';
 import { pendingIds, type SeerrClient, seerrClient } from './adapters/seerr.ts';
 import { mediaControl, plexSections } from './adapters/media-control.ts';
 import { prowlarrControl } from './adapters/indexers.ts';
@@ -111,7 +111,7 @@ import { addHouseholdDevice, cleanLook, deviceByPanelToken, householdDevices, ho
 import { checkPassword, noteVisitor, currentUser, endAllSessions, hashPassword, hasSession, login, logout, passwordMatches, readOnlyGuard, requireAuth, securityHeaders, startSession } from './security.ts';
 import * as oidc from './oidc.ts';
 import { startDeviceFlow, traktDisconnect, traktStatus, whenTraktConnects } from './trakt-auth.ts';
-import { checkSelfImage, eligibility, getBatch, getJob, latestJobFor, selfCheckStatus, startBatch, startDemoRollback, startDemoUpdate, startRollback, startUpdate, stopBatch, watchJob, whoAmI } from './updater.ts';
+import { checkSelfImage, eligibility, getBatch, getJob, latestJobFor, selfCheckStatus, startBatch, startDemoRollback, startDemoUpdate, startRollback, startUpdate, stopBatch, watchBatchEnd, watchJob, whoAmI } from './updater.ts';
 import { checkUrl, forgetPin } from './adapters/checks.ts';
 import { getCatalog, getYamlCatalog, setCatalogOrder } from './catalog.ts';
 import { catalogYaml } from '../shared/catalog-yaml.ts';
@@ -2211,6 +2211,7 @@ async function beginUpdate(ctr: Container): Promise<UpdateJob> {
 // Held ones are left alone. Patchboard goes last, since its own update
 // restarts the server that is keeping count.
 app.get('/api/updates/batch', (c) => c.json(getBatch()));
+watchBatchEnd((b) => void notifyUpdateRun(b));
 
 app.post('/api/updates/all', async (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);

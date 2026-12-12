@@ -110,8 +110,8 @@ Good to know:
 | **Apps without config files:** drag, rename, hide; a tile can show a live number. | **Your machines:** hosts, pools, drives, UPS, Proxmox and the network. |
 
 - **Alerts that reach you:** ntfy, Gotify, Pushover, Discord, email or a
-  webhook when a problem lasts two minutes, again when it clears, and a
-  weekly summary.
+  webhook when a problem lasts two minutes, again when it clears, when an
+  Update all run ends, and a weekly summary.
 - **Your language:** English plus German, Spanish, French, Italian, Dutch
   and Brazilian Portuguese, with 28 regions' dates and numbers.
 - **Safe with the Docker socket:** keys encrypted on the server, a

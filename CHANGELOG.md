@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Update all tells you when it is done.** With a notification channel set
+  up, the end of a run sends one message: how many updated, which were
+  already newest, anything that failed and why, and how long it took. With
+  alerts set to critical only, it is sent only when something failed.
+
 ## 1.30.0 (2026-12-11)
 
 - **Empty lists say so the same way.** Devices with none set up and Media

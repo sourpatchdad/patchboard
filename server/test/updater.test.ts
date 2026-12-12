@@ -15,7 +15,7 @@ import type { Container, UpdateJob } from '../../shared/types.ts';
 import { withConfig } from '../config.ts';
 import { clearUpdate, pendingUpdates, recordDiunNotice } from '../updates.ts';
 import { changesLink } from '../selfcheck.ts';
-import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchJob } from '../updater.ts';
+import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchBatchEnd, watchJob } from '../updater.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-update-'));
 const composeFile = join(dir, 'compose.yml');
@@ -455,3 +455,20 @@ test('a rollback after an unhealthy update holds the line: the next update waits
     useDockerForTests({ autoRollback: false });
   }
 });
+
+test('an Update all run is announced once, when its last update ends', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  const told: string[][] = [];
+  watchBatchEnd((b) => told.push(b.items.map((i) => i.status)));
+  await docker(async () => {
+    await startBatch([ctr('sonarr'), ctr('radarr')], begin);
+    assert.equal(told.length, 0, 'not while one is running');
+    await batchEnds();
+    await new Promise((r) => setTimeout(r, 50));
+  });
+  assert.equal(told.length, 1);
+  assert.ok(told[0].every((s) => s === 'done' || s === 'current'));
+  watchBatchEnd(null);
+});
+

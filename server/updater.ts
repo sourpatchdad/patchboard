@@ -284,6 +284,7 @@ export function latestJobFor(container: string): UpdateJob | undefined {
 
 function emit(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }): void {
   for (const fn of j.listeners) fn(publicJob(j));
+  batchMaybeEnded();
 }
 
 function step(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, key: string, status: UpdateStep['status'], note?: string): void {
@@ -583,6 +584,23 @@ export function getBatch(): UpdateBatch | null {
   };
 }
 
+// An Update all run is told about once, when its last update ends.
+let onBatchEnd: ((b: UpdateBatch) => void) | null = null;
+let toldBatch = '';
+
+/** Call `fn` once for each Update all run, when nothing in it is running or waiting any more. */
+export function watchBatchEnd(fn: ((b: UpdateBatch) => void) | null): void {
+  onBatchEnd = fn;
+}
+
+function batchMaybeEnded(): void {
+  if (!batch || batch.id === toldBatch) return;
+  const b = getBatch()!;
+  if (b.active) return;
+  toldBatch = b.id;
+  onBatchEnd?.(b);
+}
+
 /** Start one. `start` begins a single container's update, or throws with the reason it can't. */
 export async function startBatch(list: Container[], start: (c: Container) => Promise<UpdateJob>): Promise<UpdateBatch> {
   const now = getBatch();
@@ -602,6 +620,7 @@ export async function startBatch(list: Container[], start: (c: Container) => Pro
   } finally {
     mine.preparing = false;
   }
+  batchMaybeEnded();
   return getBatch()!;
 }
 
@@ -628,6 +647,8 @@ export function resetUpdaterForTests(): void {
   queue.length = 0;
   running = null;
   batch = null;
+  toldBatch = '';
+  onBatchEnd = null;
 }
 
 /** Demo mode: a rollback with the same steps as the real one, timed. */

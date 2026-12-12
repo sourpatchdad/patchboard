@@ -127,3 +127,35 @@ test('an upgrade from the old shared record sends nothing twice', async () => {
   await fresh.notifyAlerts([], t0 + n.SETTLE_MS + 2);
   assert.equal(got.length, 3, 'and each channel says Fixed once when it clears');
 });
+
+const run = (items: { container: string; status: string; reason?: string }[], ms = 98_000) =>
+  ({ id: 'r', startedAt: 1000, finishedAt: 1000 + ms, active: false, items, serverNow: 0 }) as import('../../shared/types.ts').UpdateBatch;
+
+test('the end of an Update all run is one message that says what happened', () => {
+  const m = n.updateRunMessage(
+    run([
+      { container: 'sonarr', status: 'done' },
+      { container: 'radarr', status: 'done' },
+      { container: 'bazarr', status: 'current' },
+      { container: 'plex', status: 'failed', reason: 'Not healthy after 90 s.' },
+      { container: 'plain', status: 'skipped', reason: 'Not started by Docker Compose.' },
+    ]),
+    'warn',
+  )!;
+  assert.equal(m.title, 'Update all finished: 2 updated, 1 failed');
+  assert.equal(m.level, 'warn');
+  assert.equal(m.href, '/stacks');
+  assert.deepEqual(m.body.split('\n'), ['Updated: sonarr, radarr.', 'Failed: plex (Not healthy after 90 s).', 'Already newest: bazarr.', 'Left as it was: plain.', '4 containers in 1 m 38 s.']);
+});
+
+test('a clean Update all run is quiet, and silent when only critical problems are wanted', () => {
+  const clean = run([{ container: 'sonarr', status: 'done' }], 12_000);
+  const m = n.updateRunMessage(clean, 'warn')!;
+  assert.equal(m.title, 'Update all finished: 1 updated');
+  assert.equal(m.level, 'resolved');
+  assert.equal(m.body, 'Updated: sonarr.\n1 container in 12 s.');
+  assert.equal(n.updateRunMessage(clean, 'critical'), null);
+  assert.equal(n.updateRunMessage(run([{ container: 'bazarr', status: 'current' }]), 'warn')!.title, 'Update all finished: nothing was newer');
+  assert.equal(n.updateRunMessage(run([{ container: 'plain', status: 'skipped' }, { container: 'x', status: 'cancelled' }]), 'warn'), null, 'nothing ran, nothing to say');
+});
+
