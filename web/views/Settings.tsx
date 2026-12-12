@@ -1273,7 +1273,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
         {tx('More on each: {link}.', {
           link: (
             <a href="https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md" target="_blank" rel="noreferrer">
-              docs/INTEGRATIONS.md
+              {tr('the integrations guide')}
             </a>
           ),
         })}
@@ -1450,6 +1450,14 @@ function Alerts() {
   }, []);
   if (!state) return null;
   const changed = state.some((t) => !t.locked && (values[t.name] ?? '') !== t.value);
+  // A number outside its range is caught at the field, before Save.
+  const outside = (t: (typeof THRESHOLDS)[number]) => {
+    const v = (values[t.name] ?? '').trim();
+    if (t.kind !== 'number' || !v || state.find((x) => x.name === t.name)?.locked) return false;
+    const n = Number(v);
+    return !Number.isFinite(n) || (t.min !== undefined && n < t.min) || (t.max !== undefined && n > t.max);
+  };
+  const invalid = THRESHOLDS.some(outside);
   const save = async () => {
     setBusy(true);
     setMsg(null);
@@ -1498,6 +1506,7 @@ function Alerts() {
                           placeholder={t.kind === 'list' ? 'example.com' : t.default}
                           value={values[t.name] ?? ''}
                           disabled={readOnly}
+                          aria-invalid={outside(t) || undefined}
                           onChange={(e) => setValues({ ...values, [t.name]: e.target.value })}
                         />
                         {t.unit && <span className="threshold-unit">{tr(t.unit)}</span>}
@@ -1506,6 +1515,7 @@ function Alerts() {
                     )}
                   </span>
                   <small className="threshold-hint">
+                    {outside(t) && <span className="crit-text" role="alert">{tr('Between {min} and {max}.', { min: String(t.min), max: String(t.max) })} </span>}
                     {tr(t.hint)}
                     {t.kind === 'number' && !st.locked && ` ${tr('Default {value}.', { value: `${t.default}${t.unit === '°C' ? '°C' : t.unit?.startsWith('%') ? '%' : t.unit ? ` ${t.unit}` : ''}` })}`}
                   </small>
@@ -1517,7 +1527,7 @@ function Alerts() {
       ))}
       {!readOnly && (
         <div className="thresholds-save">
-          <button type="button" className="button" disabled={!changed} aria-disabled={busy || undefined} onClick={() => !busy && void save()}>
+          <button type="button" className="button" disabled={!changed || invalid} aria-disabled={busy || undefined} onClick={() => !busy && void save()}>
             <Busy on={!!(busy)} word={tr('Saving...')}>{tr('Save')}</Busy>
           </button>
           {changed && (

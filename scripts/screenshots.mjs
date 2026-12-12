@@ -474,6 +474,7 @@ try {
     ['/', 'phone-home'],
     ['/c/unpackerr', 'phone-container'],
     ['/upcoming', 'phone-upcoming'],
+    ['/stacks', 'phone-stacks'],
     ['/weather', 'phone-weather'],
     ['/server', 'phone-server'],
   ]) {

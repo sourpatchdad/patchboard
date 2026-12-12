@@ -353,7 +353,7 @@ export function Shell() {
   const overItems = nav.filter((n) => over.includes(n.to));
   const inOver = overItems.some((m) => here === m.to || here.startsWith(`${m.to}/`));
   // More carries a dot when a page inside it has a count, so nothing waits unseen.
-  const dot = (items: { to: string }[]) => (items.some((m) => badges[m.to] > 0) ? <span className="nav-dot" role="img" aria-label={t('something new inside')} /> : null);
+  const dot = (items: { to: string }[]) => (items.some((m) => badges[m.to] > 0) ? <span className="nav-dot" role="img" title={t('something new inside')} aria-label={t('something new inside')} /> : null);
   useEffect(() => {
     if (!overOpen) return;
     const away = (e: PointerEvent) => !(e.target as Element).closest?.('.nav-over') && setOverOpen(false);
@@ -427,7 +427,11 @@ export function Shell() {
           </div>
         )}
         <div className="topbar-end">
-          {snap?.demo && <span className="pill demo-pill">{t('Demo data')}</span>}
+          {snap?.demo && (
+            <a className="pill demo-pill" href="https://patchboard.run/#install" target="_blank" rel="noreferrer" title={t('Sample data. Install Patchboard from patchboard.run.')}>
+              {t('Demo data')}
+            </a>
+          )}
           {household ? (
             <span className="pill" title={`${snap?.household?.name}: this device can look, and switch lights and scenes, but not change the server`}>
               Household
@@ -478,7 +482,10 @@ export function Shell() {
         ) : failed && !snap ? (
           <div className="fatal">
             <h1>Can't reach the Patchboard server</h1>
-            <p>The page loaded, but /api/snapshot didn't answer. Check that the container is running, then reload.</p>
+            <p>The page loaded, but the server didn't answer. Check that the container is running. This page asks again every few seconds and fills in when it answers.</p>
+            <button type="button" className="button" onClick={() => window.location.reload()}>
+              Reload now
+            </button>
           </div>
         ) : household && adminPage(location.pathname) ? (
           <Navigate to="/" replace />

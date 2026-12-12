@@ -21540,3 +21540,44 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
   .is-editing .board-bar:has(.board-bar-tools.is-open) { max-height: 62dvh; }
 }
 .board-foot-hint { margin: 2px 0 0; text-align: center; font-size: 12.5px; color: var(--ink-3); }
+/* Arrange's More panel in three groups: layout, colors, starting over. A rule divides them. */
+.board-tools-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-width: 0; }
+.board-tools-group + .board-tools-group { padding-left: 16px; border-left: 1px solid var(--line); }
+.board-bar-tools > .board-tools-group:last-child { margin-left: auto; }
+@media (max-width: 760px) {
+  .board-tools-group { flex: 1 1 100%; }
+  .board-tools-group + .board-tools-group { padding-left: 0; border-left: 0; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+  /* Columns and fit are hidden on a phone, so the layout group shows only when it holds something else. */
+  .is-editing .board-tools-group:not(:has(> :not(.board-cols, .board-fit))) { display: none; }
+  .is-editing .board-tools-group:not(:has(> :not(.board-cols, .board-fit))) + .board-tools-group { padding-top: 0; border-top: 0; }
+  .board-bar-tools .board-tools-group .starter-pick { order: 0; }
+  .board-tools-group > :is(.hold, .text-button):last-child { margin-left: auto; }
+}
+/* Widget settings on a phone: Width and Column set the wide layout, so say so. */
+.ws-wide-note { display: none; margin: 0; font-size: 13px; color: var(--ink-3); }
+@media (max-width: 760px) { .ws-wide-note { display: block; } }
+.fatal .button { margin-top: 18px; }
+a.demo-pill { text-decoration: none; }
+a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
+/* Connections folds the rest of a group behind one line on every screen. */
+.int-more { border-bottom: 1px solid var(--line-soft); }
+.int-more button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.int-more button:hover { color: var(--ink); }
+.int-more button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.int-more-mark { flex: none; color: var(--ink-3); transition: transform 0.15s ease; }
+.int-more button[aria-expanded='true'] .int-more-mark { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .int-more-mark { transition: none; } }

@@ -830,6 +830,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
                 )}
               </Fragment>
             ))}
+            <div className="board-tools-group" role="group" aria-label="Layout">
             <span className="board-cols" role="group" aria-label="Columns">
               <span>Columns</span>
               <span className="seg">
@@ -863,7 +864,11 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
               <input type="checkbox" checked={!!draft.wall} onChange={(e) => setDraft((d) => (d ? { ...d, wall: e.target.checked || undefined } : d))} />
               For a wall screen
             </label>
+            </div>
+            <div className="board-tools-group" role="group" aria-label="Colors">
             <BoardColors look={draft.look} onChange={(look) => setDraft((d) => (d ? { ...d, look } : d))} />
+            </div>
+            <div className="board-tools-group" role="group" aria-label="Start over">
             <select
               className="field starter-pick"
               aria-label="Start over from a layout"
@@ -913,6 +918,7 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
                 Delete this board
               </HoldButton>
             )}
+            </div>
           </div>
         </div>
       )}

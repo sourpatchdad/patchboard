@@ -7,6 +7,15 @@
   which is how it moves. Reset to defaults in Settings, Look is a press
   and hold. On a phone the board's foot says that holding a card
   starts arranging, and More in the arrange bar shows every control.
+  More groups its controls: layout, then colors, then starting over. In a
+  widget's settings a phone says that Width and Column apply on wide
+  screens.
+- **Small fixes to errors.** When the server does not answer, the page
+  asks again every few seconds and has a Reload button. An alert
+  threshold outside its range says so at the field and Save waits for a
+  number that fits.
+- **The demo links to the install steps.** In demo mode the Demo data
+  label in the top bar opens patchboard.run.
 - **Connections shows what is on.** Each group lists the connections you
   use and folds the rest behind one line, as phones already did. A
   connection Patchboard can't reach leads its group.

@@ -118,6 +118,7 @@ export function WidgetOptions({
           </select>
         </label>
       )}
+      <p className="ws-wide-note">{t('Width and Column apply on wide screens.')}</p>
       {o.limit && (
         <label>
           <span>{t('Items to show, {min} to {max}', { min: String(o.limit[1]), max: String(o.limit[2]) })}</span>

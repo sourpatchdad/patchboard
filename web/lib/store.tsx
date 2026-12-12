@@ -55,7 +55,10 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let closed = false;
+    // With no answer, ask again every few seconds: a proxy's error page ends the event stream for good.
+    let again: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
+      clearTimeout(again);
       try {
         const res = await fetch('/api/snapshot');
         if (res.status === 401) {
@@ -71,7 +74,10 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
           setFailed(false);
         }
       } catch {
-        if (!closed) setFailed(true);
+        if (!closed) {
+          setFailed(true);
+          again = setTimeout(() => void load(), 5000);
+        }
       }
     };
 
@@ -104,6 +110,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     void load();
     return () => {
       closed = true;
+      clearTimeout(again);
       clearInterval(flush);
       es.close();
     };
