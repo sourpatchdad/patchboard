@@ -133,9 +133,9 @@ docker compose up -d</code></pre></div></div></div><p class="after">Then open <c
 const m=document.querySelector('.moment'),still=matchMedia('(prefers-reduced-motion: reduce)');
 function tick(){const r=m.getBoundingClientRect(),p=still.matches?1:Math.min(1,Math.max(0,-r.top/(r.height-innerHeight)));m.style.setProperty('--p',p.toFixed(3));}
 addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
-for(const b of document.querySelectorAll('.copy'))b.onclick=async()=>{await navigator.clipboard.writeText(b.closest('.run').querySelector('code').textContent);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500);};
+for(const b of document.querySelectorAll('.copy'))b.onclick=async()=>{await navigator.clipboard.writeText(b.closest('.run').querySelector('pre code').textContent);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500);};
 const find=document.querySelector('.find'),none=document.querySelector('.none');
-find.oninput=()=>{const q=find.value.trim().toLowerCase();let any=false;for(const c of document.querySelectorAll('.cat')){let n=0;for(const li of c.querySelectorAll('li')){const hit=li.textContent.toLowerCase().includes(q);li.hidden=!hit;if(hit)n++;}c.hidden=!n;if(n)any=true;}none.hidden=any;};
+const plain=(x)=>x.toLowerCase().replace(/[^a-z0-9]/g,'');find.oninput=()=>{const q=plain(find.value);let any=false;for(const c of document.querySelectorAll('.cat')){const head=plain(c.querySelector('h3').textContent);let n=0;for(const li of c.querySelectorAll('li')){const hit=!q||plain(li.textContent).includes(q)||head.includes(q)||plain(li.querySelector('a')?.title||'').includes(q);li.hidden=!hit;if(hit)n++;}c.hidden=!n;if(n)any=true;}none.hidden=any;};
 </script></body></html>`;
 writeFileSync(`${OUT}/index.html`, html);
 if (CHECK) {
@@ -144,6 +144,9 @@ if (CHECK) {
   for (const i of INTEGRATIONS) if (!html.includes(`<b>${esc(i.name)}</b>`)) wrong.push(`${i.name} is not on the page`);
   for (const [label, n] of [['releases', releases], ['tests', tests], ['languages', languages]]) if (!(n > 0)) wrong.push(`no ${label} counted`);
   if (/href="#"/.test(html)) wrong.push('a link goes nowhere');
+  // Each Copy button takes the commands in its own block, not a word from the sentence above them.
+  for (const run of html.split('<div class="run">').slice(1)) if (!/<pre><code>(docker|mkdir) /.test(run)) wrong.push('a Copy button has no command block to copy');
+  if (!html.includes("querySelector('pre code')")) wrong.push('Copy does not read the command block');
   if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
   console.log(`site: ${N} integrations, ${releases} releases, ${tests} tests, ${languages} languages; every integration is on the page.`);
 } else console.log('icons', Object.keys(have).length, 'glyphs', Object.keys(GLYPH).length, 'light versions', Object.keys(light).length, 'of', N, '; missing:', miss.join(' '));
