@@ -5,7 +5,8 @@
 - **Arranging is easier to take back.** Removing a card while arranging
   shows Undo in the bar. A card pinned to a column has up and down arrows,
   which is how it moves. Reset to defaults in Settings, Look is a press
-  and hold.
+  and hold. On a phone the board's foot says that holding a card
+  starts arranging, and More in the arrange bar shows every control.
 - **Connections shows what is on.** Each group lists the connections you
   use and folds the rest behind one line, as phones already did. A
   connection Patchboard can't reach leads its group.

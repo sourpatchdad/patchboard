@@ -1008,6 +1008,8 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
             {t('New board')}
           </button></>}
         </div>
+      {/* The faster way in on a phone, said once where the slower one sits. */}
+      {footPhone && !snap?.readOnly && !editing && <p className="board-foot-hint">{t('Hold a card to arrange.')}</p>}
 
       {headerOpen && <HeaderPanel onClose={() => setHeaderOpen(false)} />}
       {creating && <NewBoard onClose={() => setCreating(false)} />}
