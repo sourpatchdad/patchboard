@@ -1,0 +1,29 @@
+name: Site
+
+# Lighthouse against patchboard.run: after a change to the site, and once a
+# week. Cloudflare builds and deploys the site from dev by itself; this only
+# checks what it serves.
+
+on:
+  push:
+    branches: [dev]
+    paths: ['site/**', 'wrangler.jsonc', 'shared/integrations.ts', 'docs/screenshots/**']
+  schedule:
+    - cron: '0 14 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Wait for Cloudflare to deploy the push
+        if: github.event_name == 'push'
+        run: sleep 300
+      - run: node site/lighthouse.mjs

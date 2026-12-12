@@ -23,6 +23,7 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.ts",
     "icons": "node scripts/make-icons.mjs",
     "site": "node --disable-warning=ExperimentalWarning site/build.mjs",
+    "site:lighthouse": "node site/lighthouse.mjs",
     "site:check": "node --disable-warning=ExperimentalWarning site/build.mjs --check",
     "car-art": "node scripts/make-car-art.mjs",
     "docs": "node --disable-warning=ExperimentalWarning scripts/gen-docs.ts",
