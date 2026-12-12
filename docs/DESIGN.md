@@ -67,10 +67,12 @@ one click.
   footer height, and report any remaining overflow. Fit is a temporary view
   adjustment and never rewrites the saved board. If shorter lists aren't
   enough, artwork can shrink with its proportions intact; every poster stays
-  in the horizontal row. Right now folds first and can fold all the way,
-  each service to its heading and one line of titles, so the other lists
-  keep their rows. When nothing makes it fit, Fit gives every list its full
-  length back: a page that scrolls anyway shouldn't also be cut short.
+  in the horizontal row. Right now gives up its download rows first: each
+  client's heading already has the count and the speed. Its stream rows
+  keep their progress bars while another list has rows to spare, then fold
+  to a heading and one line of titles. When nothing makes it fit, Fit gives
+  every list its full length back: a page that scrolls anyway shouldn't
+  also be cut short.
 - **Wall boards own the screen.** On a wall board the navigation and the
   board's foot wait out of sight until a mouse move, a tap or a key (a
   household device drops them entirely). A fitted wall board ends at the

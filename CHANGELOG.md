@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Fit the window keeps the playback bars.** On a full board, Right now
+  used to fold to a line of titles before any other list lost a row. Now
+  its download rows fold first, since each client's heading has the count
+  and the speed, and the streams keep who is watching and how far in until
+  the other lists have no rows to spare.
+
 ## 1.31.0 (2026-12-11)
 
 - **Patchboard has a site.** [patchboard.run](https://patchboard.run) shows

@@ -399,8 +399,8 @@ start from a layout.
 - **Colors** gives a board its own theme, mode and accent everywhere, so
   the kitchen board stays light. E-ink keeps its ink.
 - **Fit the window** trims lists to end the board at the screen's bottom.
-  Recently added keeps posters in one row; Right now folds to a line per
-  service first. If that fails, lists stay full, the page scrolls, and
+  Recently added keeps posters in one row; Right now drops its download
+  rows first and folds to a line per service last. If that fails, lists stay full, the page scrolls, and
   Arrange board says by how much. Fit reruns on width or header changes.
 - **New board**, at any board's foot, starts empty or from a layout; tabs
   switch boards.

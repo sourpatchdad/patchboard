@@ -672,9 +672,11 @@ export function FeedsBrief({ now }: { now: number }) {
 export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
   // Rows per server or client, so a busy evening doesn't push the board down.
   // Each heading already gives the full count.
-  const { limit = 6 } = useWidget();
+  const { limit = 6, fitted } = useWidget();
   /** Fit took every row: each service is its heading and one line of titles. */
   const compact = limit === 0;
+  /** Fit is saving room: a download client is its heading, which already gives the count and the speed. */
+  const tight = compact || !!fitted;
   const { snap: nowSnap } = useStore();
   /** Audiobookshelf and Navidrome open in their app, as Plex and Jellyfin do, when it has an address. */
   const listenHref = (id: string) => {
@@ -797,7 +799,7 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
       )}
       {busyClients.map((d) => {
         return (
-        <div className="now-block" key={d.id}>
+        <div className="now-block now-dl" key={d.id}>
           {/* The heading says what's happening; its Pause sits beside it, not inside it. */}
           <div className="now-head">
             <h3>
@@ -813,6 +815,7 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
             <PauseButton client={d} />
           </div>
           {!d.data.paused &&
+            !tight &&
             d.data.active.slice(0, limit).map((t) => (
               <div className="stream" key={t.name}>
                 <div className="stream-line">
@@ -822,12 +825,12 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
                 <Meter label={`${t.name} download progress`} value={t.progress * 100} level="ok" />
               </div>
             ))}
-          {!compact && !d.data.paused && d.data.active.length > limit && (
+          {!tight && !d.data.paused && d.data.active.length > limit && (
             <p className="now-foot now-more">
               <AppLink container={d.container}>{d.data.active.length - limit} more in {d.label}</AppLink>
             </p>
           )}
-          {!compact && d.data.kind !== 'usenet' && !d.data.paused && (
+          {!tight && d.data.kind !== 'usenet' && !d.data.paused && (
             <p className="now-foot">
               Seeding {d.data.seeding}, uploading at {speed(d.data.up)}
               {d.data.stalled ? `. ${d.data.stalled} stalled` : ''}.

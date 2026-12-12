@@ -402,6 +402,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
         const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
         return c.dataset.filled !== undefined && !!body && body.getBoundingClientRect().height / zoom <= fill + 4;
       };
+      const spare = (x: { w: Widget; items: number; min: number }) => (x.w.type === 'now' ? x.items - 1 : x.items - x.min);
       const over = cells.filter((x) => x.r.bottom > floor && !asked(x.c)).sort((a, b) => b.r.bottom - a.r.bottom);
       for (const low of over) {
         // Anything sharing its columns, at or above it, can make room. The
@@ -421,16 +422,25 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
             const items = Math.max(1, Math.min(now, rows || now));
             // Height per row across the whole widget, for what a cut should save.
             const perRow = x.r.height / Math.max(1, blocks.length ? blocks.reduce((a, b) => a + b, 0) : rows || items);
+            // What Right now's download rows take, while Fit hasn't touched it yet: each
+            // client's heading already says how many and how fast, so they fold before anything else.
+            const fold = x.w!.type === 'now' && trim[x.w!.id] === undefined ? [...x.c.querySelectorAll('.now-dl .stream, .now-dl .now-foot:not(.crit-text)')].reduce((sum, row) => sum + row.getBoundingClientRect().height, 0) : 0;
             // Right now can go to no rows at all: each service folds to one line, its heading
             // and what's playing, which still answers who's watching.
-            return { ...x, w: x.w!, now, items, perRow, min: x.w!.type === 'now' || x.w!.type === 'weather' ? 0 : (lim?.[1] ?? Infinity) };
+            return { ...x, w: x.w!, now, items, perRow, fold, min: x.w!.type === 'now' || x.w!.type === 'weather' ? 0 : (lim?.[1] ?? Infinity) };
           })
-          .filter((x) => x.items > x.min)
-          // Right now folds first: one line per service still says who's
-          // watching, so the other lists keep their rows. Then the list with
-          // the most to spare; Weather's days only once the lists have given all they can.
-          .sort((a, b) => Number(b.w.type === 'now') - Number(a.w.type === 'now') || Number(a.w.type === 'weather') - Number(b.w.type === 'weather') || b.items - b.min - (a.items - a.min) || b.r.height - a.r.height)[0];
+          .filter((x) => x.fold > 0 || x.items > x.min)
+          // Right now's download rows fold first. Then the list with the most to
+          // spare, and Right now counts its last row per service as not spare: who is
+          // watching and how far in outlasts another list's sixth row, and folds to a
+          // line of titles only when the lists have nothing left. Weather's days go last.
+          .sort((a, b) => Number(b.fold > 0) - Number(a.fold > 0) || Number(a.w.type === 'weather') - Number(b.w.type === 'weather') || spare(b) - spare(a) || b.r.height - a.r.height)[0];
         if (!pick) continue;
+        if (pick.fold > 0) {
+          lastCut.current = { id: pick.w.id, before: undefined, height: pick.r.height, expect: pick.fold };
+          setTrim((t) => ({ ...t, [pick.w.id]: pick.now }));
+          return;
+        }
         const need = Math.ceil((low.r.bottom - floor) / pick.perRow);
         const step = Math.max(1, Math.min(need, Math.ceil((pick.items - pick.min) / 2)));
         lastCut.current = { id: pick.w.id, before: trim[pick.w.id], height: pick.r.height, expect: step * pick.perRow };
@@ -1268,6 +1278,7 @@ function settingsOf(w: Widget, fitLimit?: number, phone = false) {
     title: w.config?.title,
     // Compact: the top three, whatever the widget's own count.
     limit: w.config?.view === 'compact' ? Math.min(3, own ?? 3) : own,
+    fitted: fitLimit !== undefined,
     style: w.config?.style,
     view: w.config?.view,
     number: w.config?.number,

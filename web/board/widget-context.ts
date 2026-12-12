@@ -7,6 +7,8 @@ import { createContext, useContext } from 'react';
 export interface WidgetSettings {
   title?: string;
   limit?: number;
+  /** Fit the window has shortened this widget to keep the board on one screen. */
+  fitted?: boolean;
   style?: string;
   /** Compact or one number; empty shows the whole widget. */
   view?: string;
