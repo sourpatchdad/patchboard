@@ -5,12 +5,20 @@
 // something the app does not do.
 //
 //   npm run site            build into site/dist
+//   npm run site:check      build without the network into a temporary
+//                           folder and check the page says what the
+//                           repository says; CI runs this
 //
 // Icons come from the same two icon sets the app uses and are kept in
-// site/dist/icons between builds. Run from the repository root.
+// site/dist/icons between builds. An icon neither set draws goes in
+// site/icons as <integration id>.png or .svg and is used first. Run from the repository root.
 import { mkdirSync, writeFileSync, copyFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
 import { INTEGRATIONS, CATEGORIES } from '../shared/integrations.ts';
-const OUT = process.argv[2] ?? 'site/dist';
+const CHECK = process.argv.includes('--check');
+const OUT = CHECK ? mkdtempSync(join(tmpdir(), 'pb-site-')).replace(/\\/g, '/') : (process.argv[2] ?? 'site/dist');
 for (const d of ['', '/img', '/icons', '/fonts']) mkdirSync(OUT + d, { recursive: true });
 for (const s of ['home', 'theme-graphite-light', 'stacks', 'server', 'upcoming', 'downloads', 'phone-home']) copyFileSync(`docs/screenshots/${s}.webp`, `${OUT}/img/${s}.webp`);
 copyFileSync('node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2', `${OUT}/fonts/geist.woff2`);
@@ -41,6 +49,7 @@ const MISS = `${OUT}/icons/_missing.json`;
 const missing = new Set(existsSync(MISS) ? JSON.parse(readFileSync(MISS, 'utf8')) : []);
 const grab = async (url, file) => {
   if (existsSync(file)) return true;
+  if (CHECK) return false;
   if (missing.has(url)) return false;
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
@@ -50,8 +59,13 @@ const grab = async (url, file) => {
   } catch { return false; }
 };
 const DASH = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons', SELF = 'https://cdn.jsdelivr.net/gh/selfhst/icons';
+// Our own copies come first.
+for (const f of existsSync('site/icons') ? readdirSync('site/icons') : []) {
+  copyFileSync(`site/icons/${f}`, `${OUT}/icons/${f}`);
+  have[f.replace(/\.\w+$/, '')] = f;
+}
 for (const i of INTEGRATIONS) {
-  if (GLYPH[i.id]) continue;
+  if (GLYPH[i.id] || have[i.id]) continue;
   const slug = SLUG[i.id] ?? i.id;
   for (const [url, ext] of [[`${DASH}/svg/${slug}.svg`, 'svg'], [`${SELF}/svg/${slug}.svg`, 'svg'], [`${DASH}/png/${slug}.png`, 'png'], [`${SELF}/png/${slug}.png`, 'png']]) {
     if (await grab(url, `${OUT}/icons/${i.id}.${ext}`)) { have[i.id] = `${i.id}.${ext}`; break; }
@@ -62,7 +76,7 @@ for (const i of INTEGRATIONS) {
     if (await grab(url, `${OUT}/icons/${i.id}-light.svg`)) { light[i.id] = `${i.id}-light.svg`; break; }
   }
 }
-writeFileSync(MISS, JSON.stringify([...missing]));
+if (!CHECK) writeFileSync(MISS, JSON.stringify([...missing]));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const first = (s) => esc(s.replace(/^Required\.\s*/, '').split(/(?<=\.)\s/)[0]);
 const pic = (i, attrs = '') => (light[i.id] ? `<picture><source media="(prefers-color-scheme: dark)" srcset="icons/${light[i.id]}"><img src="icons/${have[i.id]}" alt="" ${attrs}></picture>` : `<img src="icons/${have[i.id]}" alt="" ${attrs}>`);
@@ -79,7 +93,7 @@ const releases = (readFileSync('CHANGELOG.md', 'utf8').match(/^## \d/gm) ?? []).
 const tests = readdirSync('server/test').filter((f) => f.endsWith('.test.ts')).reduce((n, f) => n + (readFileSync(`server/test/${f}`, 'utf8').match(/^\s*test\(/gm) ?? []).length, 0);
 const languages = 1 + readdirSync('web/i18n').filter((f) => f.endsWith('.json')).length;
 let stars = 0;
-try { stars = (await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard', { signal: AbortSignal.timeout(8000) })).json()).stargazers_count ?? 0; } catch {}
+if (!CHECK) try { stars = (await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard', { signal: AbortSignal.timeout(8000) })).json()).stargazers_count ?? 0; } catch {}
 const GH = '<svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.170-.89-1.170-.73-.5.06-.49.06-.49.8.06 1.230.83 1.230.83.71 1.220 1.870.87 2.330.66.07-.52.28-.87.5-1.070-1.780-.2-3.640-.89-3.640-3.950 0-.87.31-1.590.82-2.150-.08-.2-.36-1.020.08-2.120 0 0 .67-.21 2.2.82a7.600 7.600 0 0 1 4 0c1.530-1.040 2.200-.82 2.200-.82.44 1.100.16 1.920.08 2.120.51.56.82 1.270.82 2.150 0 3.070-1.870 3.750-3.650 3.950.29.25.54.73.54 1.480v2.190c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>';
 const starChip = stars ? `<span class="chip">\u2605 ${stars}</span>` : '';
 // Sources flowing into the mark: one line per category, drawn once.
@@ -89,7 +103,7 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <title>Patchboard: a self-hosted dashboard for your home server</title>
 <meta name="description" content="Patchboard is a free, open source, self-hosted dashboard and start page for a home server. It reads Docker, finds your apps and puts what is broken at the top. ${N} integrations.">
 <link rel="canonical" href="https://patchboard.run/"><meta property="og:title" content="Patchboard: a self-hosted dashboard for your home server"><meta property="og:description" content="Free and open source. It reads Docker, finds your apps and puts what is broken at the top."><meta property="og:image" content="https://patchboard.run/img/home.webp"><meta property="og:url" content="https://patchboard.run/"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="favicon.png" media="(prefers-color-scheme: dark)"><link rel="icon" href="favicon-light.png" media="(prefers-color-scheme: light)"><link rel="apple-touch-icon" href="icon-512.png"><link rel="stylesheet" href="site.css"></head><body>
-<header class="top"><a class="brand" href="#">${MARK}<span>Patchboard</span></a><nav><a href="#integrations">Integrations</a><a href="https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md">Docs</a><a class="ghlink" href="https://github.com/sourpatchdad/patchboard">${GH}GitHub${starChip}</a></nav></header>
+<header class="top"><a class="brand" href="/">${MARK}<span>Patchboard</span></a><nav><a href="#integrations">Integrations</a><a href="https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md">Docs</a><a class="ghlink" href="https://github.com/sourpatchdad/patchboard">${GH}GitHub${starChip}</a></nav></header>
 <main>
 <section class="hero"><h1>The dashboard that tells you what's broken.</h1><p class="lede">Patchboard is a free, self-hosted start page for a home server. It reads Docker, finds your apps, and puts a stopped container, a full pool or a stuck download at the top, one click from the fix.</p><p class="cta"><a class="btn solid" href="#install">Install</a><a class="btn" href="https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md">Take the tour</a></p><figure class="shot"><picture><source media="(prefers-color-scheme: light)" srcset="img/theme-graphite-light.webp"><img src="img/home.webp" alt="Patchboard's Home page: what needs you, the server, apps, what is playing, this week's releases"></picture></figure></section>
 <section class="moment" aria-label="${N} integrations on one page"><div class="stage"><div class="float">${float}</div><div class="say"><p class="a">Your server is thirty tabs.</p><div class="b"><p><b>${N}</b> integrations. One page.</p><figure class="rack"><img src="img/home.webp" alt=""></figure></div></div></div></section>
@@ -110,4 +124,12 @@ function tick(){const r=m.getBoundingClientRect(),p=still.matches?1:Math.min(1,M
 addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);tick();
 </script></body></html>`;
 writeFileSync(`${OUT}/index.html`, html);
-console.log('icons', Object.keys(have).length, 'glyphs', Object.keys(GLYPH).length, 'light versions', Object.keys(light).length, 'of', N, '; missing:', miss.join(' '));
+if (CHECK) {
+  const wrong = [];
+  if (!html.includes(`<h2>${N} integrations</h2>`)) wrong.push('the integrations heading does not carry the count');
+  for (const i of INTEGRATIONS) if (!html.includes(`<b>${esc(i.name)}</b>`)) wrong.push(`${i.name} is not on the page`);
+  for (const [label, n] of [['releases', releases], ['tests', tests], ['languages', languages]]) if (!(n > 0)) wrong.push(`no ${label} counted`);
+  if (/href="#"/.test(html)) wrong.push('a link goes nowhere');
+  if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
+  console.log(`site: ${N} integrations, ${releases} releases, ${tests} tests, ${languages} languages; every integration is on the page.`);
+} else console.log('icons', Object.keys(have).length, 'glyphs', Object.keys(GLYPH).length, 'light versions', Object.keys(light).length, 'of', N, '; missing:', miss.join(' '));
