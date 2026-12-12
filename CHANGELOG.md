@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The app icon sits in the middle of its tile.** The redrawn P was
+  centered by its edges, which left it looking high and to the left on a
+  home screen. It now sits where its weight is. Remove and add the home
+  screen icon again to get it on an iPhone.
 - **Fit the window keeps the playback bars.** On a full board, Right now
   used to fold to a line of titles before any other list lost a row. Now
   its download rows fold first, since each client's heading has the count

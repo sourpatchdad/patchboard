@@ -4,7 +4,9 @@
 // The mark is a P drawn on its own 300 by 334 grid: an open bowl in the
 // tile's ink, one stroke of 68 all the way round, and a blue stem 76 wide
 // that meets the bowl on a slant and ends in a foot slanted the other way.
-// It is set on the 512 tile 290 tall and centered. Dark and light share the
+// It is set on the 512 tile 290 tall, 8 right and 18 below the middle of its
+// own box: the bowl carries most of the weight, top left, and a mark centered
+// by its edges reads as sitting high and left. Dark and light share the
 // geometry; only the tile and the ink change. Mono is for e-ink and comes in
 // two: black on white for a light phone, white on black for a dark one, the
 // tab a quiet gray instead of blue. The whole
@@ -17,7 +19,7 @@ import { chromium } from 'playwright-core';
 const BOWL = 'M0 12Q0 0 12 0H185A115 115 0 0 1 185 230H76L0 190V162H185A47 47 0 0 0 185 68H12Q0 68 0 56Z';
 const TAB = 'M0 190L76 230V290.98A5 5 0 0 1 73.33 295.41L7.33 330.14A5 5 0 0 1 0 325.72Z';
 /** Where the mark's own grid sits on the 512 tile. */
-const PLACE = 'translate(125.76 111) scale(0.86826)';
+const PLACE = 'translate(133.76 129) scale(0.86826)';
 const BLUE = '#3b82f6';
 const TILES = {
   dark: { tile: '#0b0c0e', ink: '#f1e2cc' },
