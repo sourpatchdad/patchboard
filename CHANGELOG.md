@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.31.0 (2026-12-12)
 
 - **Arranging is easier to take back.** Removing a card while arranging
   shows Undo in the bar. A card pinned to a column has up and down arrows,
@@ -32,18 +32,11 @@
   only the first three. A shortened Changes list keeps the stops nobody
   has explained and has a link to Logs. On a phone each problem line is a
   full-height tap target.
-- **The app icon sits in the middle of its tile.** The redrawn P was
-  centered by its edges, which left it looking high and to the left on a
-  home screen. It now sits where its weight is. Remove and add the home
-  screen icon again to get it on an iPhone.
 - **Fit the window keeps the playback bars.** On a full board, Right now
   used to fold to a line of titles before any other list lost a row. Now
   its download rows fold first, since each client's heading has the count
   and the speed, and the streams keep who is watching and how far in until
   the other lists have no rows to spare.
-
-## 1.31.0 (2026-12-11)
-
 - **Patchboard has a site.** [patchboard.run](https://patchboard.run) shows
   what the app does and lists every integration. The repository has a
   Sponsor button.
@@ -53,9 +46,10 @@
   Overseerr and Jellyseerr still work.
 - **A redrawn mark.** The P keeps its shape, with one stroke weight all the
   way round, a narrower blue stem, and a slanted fold where the stem meets
-  the bowl. Home screen icons and the tab icon are redrawn from it. An
+  the bowl. Home screen icons and the tab icon are redrawn from it, with
+  the P placed where its weight is so it looks centered on its tile. An
   installed app or a saved bookmark may show the old one until the device
-  refreshes it.
+  refreshes it. On an iPhone, remove the home screen icon and add it again.
 - **Update all tells you when it is done.** With a notification channel set
   up, the end of a run sends one message: how many updated, which were
   already newest, anything that failed and why, and how long it took. With
