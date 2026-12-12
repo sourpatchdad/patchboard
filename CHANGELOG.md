@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.31.0 (2026-12-11)
 
+- **Patchboard has a site.** [patchboard.run](https://patchboard.run) shows
+  what the app does and lists every integration. The repository has a
+  Sponsor button.
 - **Overseerr or Jellyseerr is now Seerr.** The two projects merged, so
   Settings, the Requests page and the docs use the one name. Nothing
   changes in your setup: `OVERSEERR_URL` and `OVERSEERR_KEY` stay, and
