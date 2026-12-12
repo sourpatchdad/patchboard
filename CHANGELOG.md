@@ -12,8 +12,13 @@
   screens.
 - **Small fixes to errors.** When the server does not answer, the page
   asks again every few seconds and has a Reload button. An alert
-  threshold outside its range says so at the field and Save waits for a
-  number that fits.
+  threshold outside its range, or a warning at or above its alarm, says
+  so at the field and Save waits for a number that fits. Save stays in
+  view while numbers are unsaved, and they survive a look at another tab.
+- **Smaller things.** Escape leaves Arrange when nothing has changed.
+  The page tells the browser which language it is in, so a screen reader
+  pronounces it right. Jump to finds Settings, Alerts by "threshold".
+  On a phone the undo line after a removal has its own row.
 - **The demo links to the install steps.** In demo mode the Demo data
   label in the top bar opens patchboard.run.
 - **Connections shows what is on.** Each group lists the connections you

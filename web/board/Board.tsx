@@ -617,6 +617,18 @@ export function Board({ id = HOME_ID, now, onWidgets }: { id?: string; now: numb
   // tab, or switching boards.
   const dirty = editing && !quick && JSON.stringify(draft) !== JSON.stringify(board);
   useLeaveGuard(dirty, 'Leave without saving your changes to this board?');
+  // Escape leaves Arrange when there is nothing to lose, as it closes every sheet.
+  const leave = useRef(doneArranging);
+  leave.current = doneArranging;
+  useEffect(() => {
+    if (!editing || quick || dirty) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      leave.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing, quick, dirty]);
   const shown = draft ?? board;
   // The board's colors while it's on screen, and a draft's while arranging.
   const lookKey = JSON.stringify(shown?.look ?? null);

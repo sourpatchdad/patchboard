@@ -585,6 +585,7 @@
  "Hold to remove. The device stops working as a household device.": "Zum Entfernen gedrückt halten. Das Gerät kann danach nicht mehr als gemeinsames Gerät verwendet werden.",
  "Hold to replace": "Zum Ersetzen gedrückt halten",
  "Hold to reset": "Zum Zurücksetzen gedrückt halten",
+ "Lower than the alarm.": "Niedriger als der Alarm.",
  "Sample data. Install Patchboard from patchboard.run.": "Beispieldaten. Installiere Patchboard von patchboard.run.",
  "Between {min} and {max}.": "Zwischen {min} und {max}.",
  "Width and Column apply on wide screens.": "Breite und Spalte gelten auf breiten Bildschirmen.",

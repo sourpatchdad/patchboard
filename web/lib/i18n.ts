@@ -35,6 +35,11 @@ export function lang(): string {
   return CATALOGS[browser] ? browser : 'en';
 }
 
+/** Tell the browser and a screen reader which language the page is in. */
+export function markLang(): void {
+  if (typeof document !== 'undefined' && document.documentElement.lang !== lang()) document.documentElement.lang = lang();
+}
+
 /** The words in this device's language, with {name} filled in from `vars`. */
 export function t(english: string, vars?: Record<string, string | number>): string {
   const said = CATALOGS[lang()]?.[english] ?? english;

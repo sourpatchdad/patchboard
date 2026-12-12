@@ -14,7 +14,7 @@ import { needsYou } from '../lib/attention.ts';
 import { serviceFor } from '../lib/services.ts';
 import { useFollowOpens, useNightDim } from '../lib/household.ts';
 import { WallPages } from './WallPages.tsx';
-import { t } from '../lib/i18n.ts';
+import { markLang, t } from '../lib/i18n.ts';
 import { adminPage, NAV, navPages, pickPhoneTabs } from '../lib/nav.ts';
 import { useTabStrips } from '../lib/strips.ts';
 import type { Snapshot } from '../../shared/types.ts';
@@ -59,6 +59,8 @@ const isTyping = (el: EventTarget | null) =>
 
 export function Shell() {
   const { snap, live, failed, auth } = useStore();
+  // The page's language follows this device's choice.
+  useEffect(() => markLang());
   const [palette, setPalette] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [help, setHelp] = useState(false);

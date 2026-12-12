@@ -119,7 +119,7 @@ export const INTEGRATIONS: Integration[] = [
     adds: 'Who is watching, the moment it changes, recently added, Next up, what you watched lately and how big the library is, with posters that open the item in Jellyfin.',
     env: ['JELLYFIN_URL', 'JELLYFIN_KEY'],
     optional: ['JELLYFIN_USER'],
-    where: 'Jellyfin: Dashboard, API Keys, +. JELLYFIN_USER picks whose Next up to show; blank uses the first admin.',
+    where: 'Jellyfin: Dashboard, API Keys, +. Whose library (JELLYFIN_USER) picks whose Next up to show; blank uses the first admin.',
     source: true,
   },
   {
@@ -128,7 +128,7 @@ export const INTEGRATIONS: Integration[] = [
     adds: 'Who is watching, recently added, Next up, what you watched lately and how big the library is, with posters that open the item in Emby.',
     env: ['EMBY_URL', 'EMBY_KEY'],
     optional: ['EMBY_USER'],
-    where: 'Emby: Settings, Advanced, API Keys, New API Key. EMBY_USER works as it does for Jellyfin.',
+    where: 'Emby: Settings, Advanced, API Keys, New API Key. Whose library (EMBY_USER) works as it does for Jellyfin.',
     source: true,
   },
   {

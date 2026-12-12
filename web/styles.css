@@ -21581,3 +21581,19 @@ a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
 .int-more-mark { flex: none; color: var(--ink-3); transition: transform 0.15s ease; }
 .int-more button[aria-expanded='true'] .int-more-mark { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .int-more-mark { transition: none; } }
+/* Unsaved alert numbers keep Save in view. */
+.thresholds-save.is-changed {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line-soft);
+}
+@media (max-width: 760px) {
+  .thresholds-save.is-changed { bottom: var(--tabbar-h, 60px); }
+  /* After a removal the undo line takes its own row, so the board name keeps its width. */
+  .is-editing .board-bar .board-bar-row:first-child:has(.board-undo) { flex-wrap: wrap; }
+  .is-editing .board-bar .board-undo { flex: 1 1 100%; order: -1; }
+}
+.field[aria-invalid='true'] { border-color: var(--crit); }

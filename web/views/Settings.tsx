@@ -1431,22 +1431,31 @@ function Digest() {
   );
 }
 
+// Numbers typed but not saved, kept while you look at another tab.
+let alertsDraft: Record<string, string> | null = null;
+
 function Alerts() {
   const { snap } = useStore();
   const readOnly = !!snap?.readOnly;
   const { temp: unit } = useAppearance();
   const [state, setState] = useState<ThresholdState[] | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValuesNow] = useState<Record<string, string>>({});
+  const setValues = (v: Record<string, string>) => {
+    alertsDraft = v;
+    setValuesNow(v);
+  };
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const take = (list: ThresholdState[]) => {
+  const take = (list: ThresholdState[], keep?: Record<string, string> | null) => {
     setState(list);
-    setValues(Object.fromEntries(list.map((t) => [t.name, t.value])));
+    alertsDraft = null;
+    setValuesNow({ ...Object.fromEntries(list.map((t) => [t.name, t.value])), ...keep });
+    if (keep) alertsDraft = keep;
   };
   useEffect(() => {
     void fetch('/api/setup/thresholds')
       .then((r) => r.json())
-      .then((b) => take(b.thresholds as ThresholdState[]));
+      .then((b) => take(b.thresholds as ThresholdState[], alertsDraft));
   }, []);
   if (!state) return null;
   const changed = state.some((t) => !t.locked && (values[t.name] ?? '') !== t.value);
@@ -1457,7 +1466,15 @@ function Alerts() {
     const n = Number(v);
     return !Number.isFinite(n) || (t.min !== undefined && n < t.min) || (t.max !== undefined && n > t.max);
   };
-  const invalid = THRESHOLDS.some(outside);
+  // A warning at or above its alarm would never show: say so at the warning.
+  const above = (t: (typeof THRESHOLDS)[number]) => {
+    if (!t.name.includes('_WARN')) return false;
+    const pair = THRESHOLDS.find((x) => x.name === t.name.replace('_WARN', '_CRIT'));
+    if (!pair || outside(t) || outside(pair)) return false;
+    const num = (x: (typeof THRESHOLDS)[number]) => Number((values[x.name] ?? '').trim() || x.default);
+    return num(t) >= num(pair);
+  };
+  const invalid = THRESHOLDS.some((t) => outside(t) || above(t));
   const save = async () => {
     setBusy(true);
     setMsg(null);
@@ -1506,7 +1523,8 @@ function Alerts() {
                           placeholder={t.kind === 'list' ? 'example.com' : t.default}
                           value={values[t.name] ?? ''}
                           disabled={readOnly}
-                          aria-invalid={outside(t) || undefined}
+                          aria-invalid={outside(t) || above(t) || undefined}
+                          aria-describedby={`hint-${t.name}`}
                           onChange={(e) => setValues({ ...values, [t.name]: e.target.value })}
                         />
                         {t.unit && <span className="threshold-unit">{tr(t.unit)}</span>}
@@ -1514,8 +1532,9 @@ function Alerts() {
                       </>
                     )}
                   </span>
-                  <small className="threshold-hint">
+                  <small className="threshold-hint" id={`hint-${t.name}`}>
                     {outside(t) && <span className="crit-text" role="alert">{tr('Between {min} and {max}.', { min: String(t.min), max: String(t.max) })} </span>}
+                    {above(t) && <span className="crit-text" role="alert">{tr('Lower than the alarm.')} </span>}
                     {tr(t.hint)}
                     {t.kind === 'number' && !st.locked && ` ${tr('Default {value}.', { value: `${t.default}${t.unit === '°C' ? '°C' : t.unit?.startsWith('%') ? '%' : t.unit ? ` ${t.unit}` : ''}` })}`}
                   </small>
@@ -1526,7 +1545,7 @@ function Alerts() {
         </Section>
       ))}
       {!readOnly && (
-        <div className="thresholds-save">
+        <div className={`thresholds-save${changed ? ' is-changed' : ''}`}>
           <button type="button" className="button" disabled={!changed || invalid} aria-disabled={busy || undefined} onClick={() => !busy && void save()}>
             <Busy on={!!(busy)} word={tr('Saving...')}>{tr('Save')}</Busy>
           </button>
