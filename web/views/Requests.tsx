@@ -59,7 +59,7 @@ export function Requests() {
           <h1 className="page-title">{tr('Requests')}</h1>
         </div>
         <Empty>
-          {tr('Overseerr or Jellyseerr is not set up.')} <ConnectOne sources={PAGE_SOURCES['/requests']} />
+          {tr('Seerr is not set up.')} <ConnectOne sources={PAGE_SOURCES['/requests']} />
         </Empty>
       </div>
     );

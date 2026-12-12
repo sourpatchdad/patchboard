@@ -45,7 +45,7 @@ export function isConnected(snap: Snapshot, i: Integration): boolean {
  * Integration ids whose icon goes by another name in the icon sets. An empty
  * name: neither set draws one, so the lettered mark shows without asking.
  */
-const ICON_NAMES: Record<string, string> = { weather: '', wake: '', tessie: '', bitaxe: '', qbit: 'qbittorrent', dockerhosts: 'docker', overseerr: 'overseerr', gitea: 'gitea', unifi: 'unifi', nut: 'nut', hardcover: 'hardcover', speedtest: 'speedtest-tracker.png', uptimekuma: 'uptime-kuma', adguard: 'adguard-home', homeassistant: 'home-assistant', synology: 'synology', truenas: 'truenas' };
+const ICON_NAMES: Record<string, string> = { weather: '', wake: '', tessie: '', bitaxe: '', qbit: 'qbittorrent', dockerhosts: 'docker', overseerr: 'seerr', gitea: 'gitea', unifi: 'unifi', nut: 'nut', hardcover: 'hardcover', speedtest: 'speedtest-tracker.png', uptimekuma: 'uptime-kuma', adguard: 'adguard-home', homeassistant: 'home-assistant', synology: 'synology', truenas: 'truenas' };
 
 /** The icon to draw for an integration: its id, as the icon sets name most apps. */
 export const iconFor = (i: Integration): string => ICON_NAMES[i.id] ?? i.id;

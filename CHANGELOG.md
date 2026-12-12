@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Overseerr or Jellyseerr is now Seerr.** The two projects merged, so
+  Settings, the Requests page and the docs use the one name. Nothing
+  changes in your setup: `OVERSEERR_URL` and `OVERSEERR_KEY` stay, and
+  Overseerr and Jellyseerr still work.
 - **A redrawn mark.** The P keeps its shape, with one stroke weight all the
   way round, a narrower blue stem, and a slanted fold where the stem meets
   the bowl. Home screen icons and the tab icon are redrawn from it. An

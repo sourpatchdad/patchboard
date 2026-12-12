@@ -131,7 +131,7 @@ Good to know:
 | **Downloads** | Every torrent and NZB in every client: pause, resume, remove, add. |
 | **Library** | Sonarr and Radarr: monitor, search, the queue and history; Bazarr and Prowlarr too. |
 | **Ad blocking** | Pi-hole or AdGuard Home: the query log, allow or block, pause. |
-| **Requests** | Overseerr or Jellyseerr: approve, decline, request something new. |
+| **Requests** | Seerr (or Overseerr, Jellyseerr): approve, decline, request something new. |
 | **Weather** | The next 24 hours, the week, sunrise and sunset, US weather alerts. |
 | **Logs** | Live container logs, with a hand-off to Dozzle. |
 

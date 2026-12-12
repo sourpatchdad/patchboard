@@ -28,7 +28,7 @@ copyFileSync('web/public/icon-512.png', `${OUT}/icon-512.png`);
 copyFileSync('site/site.css', `${OUT}/site.css`);
 
 // Icon names as the app resolves them (web/lib/connect.ts), then both icon sets in turn.
-const SLUG = { qbit: 'qbittorrent', dockerhosts: 'docker', homeassistant: 'home-assistant', synology: 'synology', unifi: 'unifi', paperless: 'paperless-ngx', pbs: 'proxmox', pihole: 'pi-hole', adguard: 'adguard-home', uptimekuma: 'uptime-kuma', npm: 'nginx-proxy-manager', speedtest: 'speedtest-tracker', tessie: 'tesla', prometheus: 'prometheus', nut: 'nut', hardcover: 'hardcover', healthchecks: 'healthchecks' };
+const SLUG = { overseerr: 'seerr', qbit: 'qbittorrent', dockerhosts: 'docker', homeassistant: 'home-assistant', synology: 'synology', unifi: 'unifi', paperless: 'paperless-ngx', pbs: 'proxmox', pihole: 'pi-hole', adguard: 'adguard-home', uptimekuma: 'uptime-kuma', npm: 'nginx-proxy-manager', speedtest: 'speedtest-tracker', tessie: 'tesla', prometheus: 'prometheus', nut: 'nut', hardcover: 'hardcover', healthchecks: 'healthchecks' };
 // Things that are not a product: drawn here in the page's own ink, 24 grid, 1.75 stroke.
 const G = (d) => `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const GLYPH = {

@@ -99,8 +99,8 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | **Kavita** | Your On Deck shelf in the Books widget: each series you are part-way through, with its cover and how far along. | `KAVITA_URL`, `KAVITA_KEY` | In Kavita: your user settings, under API Key (Auth Keys on newer versions). The shelf is that user's. |
 | **Komga** | The books you are part-way through in the Books widget, latest first, with covers and how far along. | `KOMGA_URL`, `KOMGA_KEY` | In Komga: Account settings, API Keys, and generate one. The books are that user's. |
 | **Navidrome** | Who is listening and to which track, in Right now, and albums played lately in Listening. | `NAVIDROME_URL`, `NAVIDROME_USERNAME`, `NAVIDROME_PASSWORD` | Any Navidrome user; an admin sees everyone who is listening. |
-| **Overseerr or Jellyseerr** | A Requests widget: what people asked for, with posters, and Approve or Decline on each. | `OVERSEERR_URL`, `OVERSEERR_KEY` | Settings, General, API Key, in Overseerr or Jellyseerr. |
 | **Plex** | Right now, Recently added and Watched straight from Plex, with no Tautulli needed. | `PLEX_URL`, `PLEX_TOKEN` | Plex Web: open any title, the three dots, Get Info, View XML; the address ends in X-Plex-Token=. Copy what follows it. |
+| **Seerr** | A Requests widget: what people asked for, with posters, and Approve or Decline on each. | `OVERSEERR_URL`, `OVERSEERR_KEY` | Settings, General, API Key, in Seerr. Overseerr and Jellyseerr work the same way. |
 | **Tautulli (Plex)** | Who is watching Plex right now, recently added posters, what was watched lately and by whom, and how big the library is. | `TAUTULLI_URL`, `TAUTULLI_KEY` | Tautulli: Settings, Web Interface, API Key. |
 | **Tracearr** | Needs attention hears from Tracearr: a Plex, Jellyfin or Emby server it sees as down, and each violation nobody has handled yet, such as a shared account or impossible travel, linked to its page in Tracearr. | `TRACEARR_URL`, `TRACEARR_KEY` | Tracearr: Settings, API, Generate key. The key starts with trr_pub_. |
 | **Trakt** | Your Trakt calendar for shows and films Sonarr and Radarr don’t track, merged without doubles. | `TRAKT_CLIENT_ID` | Create an app at app.trakt.tv/settings/apps and copy its Client ID. Then sign in under Settings, Connections, Signed-in accounts, with the code it shows. |
@@ -215,7 +215,7 @@ Patchboard suggests the preset that matches the app's name.
 | **Jellyfin** | movies, series, episodes, songs | Dashboard, API Keys, + |
 | **Immich** | photos, videos, stored | An admin account: Account Settings, API Keys, New API Key |
 | **Paperless-ngx** | documents, in the inbox | Your profile (top right), Auth token, Create |
-| **Overseerr or Jellyseerr** | pending, processing, requests | Settings, General, API Key |
+| **Seerr** | pending, processing, requests | Settings, General, API Key |
 | **Tautulli** | streams, Mbps out | Settings, Web Interface, API Key |
 | **Sonarr or Radarr** | queued, with errors | Settings, General, API Key |
 | **Lidarr, Readarr or Prowlarr** | health warnings | Settings, General, API Key |

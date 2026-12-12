@@ -69,7 +69,7 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'seerr',
-    name: 'Overseerr or Jellyseerr',
+    name: 'Seerr',
     match: ['overseerr', 'jellyseerr', 'seerr'],
     path: '/api/v1/request/count',
     auth: { kind: 'header', header: 'X-Api-Key', value: '{key}' },

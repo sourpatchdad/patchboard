@@ -535,10 +535,10 @@ export const INTEGRATIONS: Integration[] = [
   },
   {
     id: 'overseerr',
-    name: 'Overseerr or Jellyseerr',
+    name: 'Seerr',
     adds: 'A Requests widget: what people asked for, with posters, and Approve or Decline on each. The Requests page lists every request and asks for something new.',
     env: ['OVERSEERR_URL', 'OVERSEERR_KEY'],
-    where: 'Settings, General, API Key, in Overseerr or Jellyseerr.',
+    where: 'Settings, General, API Key, in Seerr. Overseerr and Jellyseerr work the same way.',
     source: true,
   },
   {

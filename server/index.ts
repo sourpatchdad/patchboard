@@ -1504,7 +1504,7 @@ app.post('/api/dns/:id/domains/:action', async (c) => {
 // Overseerr or Jellyseerr. The Requests page reads its lists straight from
 // the app while open, and acts only on what it was last sent.
 const requestsApi = () => (config.demo ? demoRequestsApi : seerrApi);
-const NO_SEERR = 'Overseerr or Jellyseerr is not set up';
+const NO_SEERR = 'Seerr is not set up';
 
 app.get('/api/requests/find', async (c) => {
   const api = requestsApi();
