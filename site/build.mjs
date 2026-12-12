@@ -64,18 +64,19 @@ for (const f of existsSync('site/icons') ? readdirSync('site/icons') : []) {
   copyFileSync(`site/icons/${f}`, `${OUT}/icons/${f}`);
   have[f.replace(/\.\w+$/, '')] = f;
 }
-for (const i of INTEGRATIONS) {
-  if (GLYPH[i.id] || have[i.id]) continue;
+// Eight at a time: a cold build asks for a few hundred small files.
+const fetchIcon = async (i) => {
+  if (GLYPH[i.id] || have[i.id]) return;
   const slug = SLUG[i.id] ?? i.id;
   for (const [url, ext] of [[`${DASH}/svg/${slug}.svg`, 'svg'], [`${SELF}/svg/${slug}.svg`, 'svg'], [`${DASH}/png/${slug}.png`, 'png'], [`${SELF}/png/${slug}.png`, 'png']]) {
     if (await grab(url, `${OUT}/icons/${i.id}.${ext}`)) { have[i.id] = `${i.id}.${ext}`; break; }
   }
-  if (!have[i.id]) { miss.push(i.id); continue; }
+  if (!have[i.id]) { miss.push(i.id); return; }
   // A version drawn for dark backgrounds, where a set has one.
-  for (const url of [`${DASH}/svg/${slug}-light.svg`]) {
-    if (await grab(url, `${OUT}/icons/${i.id}-light.svg`)) { light[i.id] = `${i.id}-light.svg`; break; }
-  }
-}
+  if (await grab(`${DASH}/svg/${slug}-light.svg`, `${OUT}/icons/${i.id}-light.svg`)) light[i.id] = `${i.id}-light.svg`;
+};
+const line = [...INTEGRATIONS];
+await Promise.all(Array.from({ length: 8 }, async () => { for (let i = line.shift(); i; i = line.shift()) await fetchIcon(i); }));
 if (!CHECK) writeFileSync(MISS, JSON.stringify([...missing]));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const first = (s) => esc(s.replace(/^Required\.\s*/, '').split(/(?<=\.)\s/)[0]);
@@ -112,7 +113,7 @@ ${feature('server', 'Server', 'Disks, pools and temperatures, read for you.', 'T
 ${feature('upcoming', 'Media', 'What is playing, downloading and airing.', 'Plex, Jellyfin and Emby, the download clients and the *arr apps share one calm view: the week ahead, what is on now, and what is stuck.')}
 <section class="feat phone flip"><div><p class="kicker">Phone</p><h2>An app on your home screen.</h2><p>Add it to an iPhone or Android home screen and it opens like an app, with its own layout for a small screen and alerts through ntfy, Gotify, Pushover, Discord or email.</p></div><figure><img src="img/phone-home.webp" alt="" loading="lazy"></figure></section>
 <section id="integrations" class="ints"><div class="ints-head"><div><h2>${N} integrations</h2><p class="lede">Each one turns on with an address and a key. No YAML to write.</p></div>${flow}</div>${cats}</section>
-<section class="open"><p class="kicker">Open source</p><h2>Free, and staying that way.</h2><p class="lede">The code is public under AGPL-3.0. There is no account, no telemetry and no paid edition behind it.</p>
+<section class="open"><p class="kicker">Open source</p><h2>Nothing is held back.</h2><p class="lede">Patchboard is licensed AGPL-3.0 and all of it is on GitHub. It asks for no account, sends nothing home, and has no paid version.</p>
 <dl class="stats"><div><dt>${N}</dt><dd>integrations</dd></div><div><dt>${releases}</dt><dd>releases</dd></div><div><dt>${tests}</dt><dd>tests on every change</dd></div><div><dt>${languages}</dt><dd>languages</dd></div></dl>
 <p class="cta"><a class="btn" href="https://github.com/sourpatchdad/patchboard">${GH}Patchboard on GitHub${starChip}</a><a class="link" href="https://github.com/sourpatchdad/patchboard/blob/main/.github/CONTRIBUTING.md">Contributing</a><a class="link" href="https://github.com/sourpatchdad/patchboard/blob/main/CHANGELOG.md">Changelog</a><a class="link" href="https://github.com/sponsors/sourpatchdad">Sponsor</a></p></section>
 <section id="install" class="install"><h2>Run it</h2><p class="lede">One container. Try it with sample data first:</p><pre><code>docker run --rm -p 3200:3200 -e DEMO=1 ghcr.io/sourpatchdad/patchboard:latest</code></pre><p><a class="btn solid" href="https://github.com/sourpatchdad/patchboard#install">Install guide</a><a class="btn" href="https://github.com/sourpatchdad/patchboard">Source on GitHub</a></p></section>
