@@ -5,6 +5,7 @@
 //
 //   npm run screenshots
 //   npm run screenshots -- --walls   only the wall tablet pictures
+//   npm run screenshots -- --update-run   only Update all part way through
 //
 // It uses an installed Chrome or Edge. Without either, run
 // `npx playwright install chromium` once.
@@ -209,6 +210,21 @@ async function wallSet(browser) {
   await at(late, '22-7', async (open) => shoot(await open({ width: 960, height: 600 }), 'wall-night'));
 }
 
+/** Update all part way through a run: one container done, the next one pulling. It
+ *  updates for real in the demo, so it runs last, after every page that shows the
+ *  waiting updates. */
+async function updateRun(browser, base) {
+  const ctx = await context(browser, { viewport: DESKTOP, colorScheme: 'dark' });
+  const up = await ctx.newPage();
+  await up.goto(base + '/stacks');
+  await settle(up);
+  await up.evaluate(() => fetch('/api/updates/all', { method: 'POST', headers: { 'X-Patchboard': 'action' } }));
+  // A demo update takes about six seconds; this lands inside the second one.
+  await up.waitForTimeout(7500);
+  await shoot(up, 'stacks-running');
+  await ctx.close();
+}
+
 console.log('Building the UI...');
 execSync('npx vite build', { stdio: 'ignore' });
 mkdirSync(OUT, { recursive: true });
@@ -219,6 +235,16 @@ if (process.argv.includes('--walls')) {
     await wallSet(browser);
   } finally {
     await browser.close();
+  }
+  process.exit(0);
+}
+if (process.argv.includes('--update-run')) {
+  const demo = await server(3290);
+  try {
+    await updateRun(browser, demo.base);
+  } finally {
+    await browser.close();
+    await demo.stop();
   }
   process.exit(0);
 }
@@ -589,6 +615,8 @@ try {
   await shoot(bp, 'home-basic', { fullPage: true });
   console.log('Wall tablets');
   await wallSet(browser);
+  console.log('Update all');
+  await updateRun(browser, demo.base);
 } finally {
   await browser.close();
   await Promise.all([demo.stop(), fresh.stop()]);

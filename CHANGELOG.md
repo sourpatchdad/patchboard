@@ -5,6 +5,9 @@
 - **Hono 5.** The server runs on Hono 5.0.2, up from 4.13.23. Two
   settings routes now name the shape of the body they read, which Hono 5
   asks for.
+- **A screenshot of Update all part way through.** `npm run screenshots`
+  now also captures Stacks while Update all runs, and `-- --update-run`
+  takes only that one.
 
 ## 1.33.0 (2026-12-15)
 
