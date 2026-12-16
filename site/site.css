@@ -20,7 +20,7 @@ h1{font-size:clamp(38px,6vw,72px);max-width:20ch}h2{font-size:clamp(28px,3.6vw,4
 .btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--edge);color:var(--head);font-weight:500;font-size:15px}
 .btn:hover{background:var(--raised)}.btn.solid{background:var(--head);color:var(--bg);border-color:var(--head)}.btn.solid:hover{opacity:.9}
 .shot{margin:clamp(40px,7vh,72px) 0 0}.shot img{border-radius:12px;border:1px solid var(--line);width:100%}.crop{margin:0;overflow:hidden;border-radius:12px;border:1px solid var(--line);aspect-ratio:16/10;background:var(--raised)}.crop img{width:165%;max-width:none;margin-top:-5.2%}
-.moment{height:260vh;padding:0!important;--p:0;margin-top:clamp(40px,8vh,96px)}
+.moment{height:190vh;padding:0!important;--p:0;margin-top:clamp(40px,8vh,96px)}
 .stage{position:sticky;top:0;height:100vh;overflow:hidden;display:grid;place-items:center}
 .float{position:absolute;inset:0;display:grid;grid-template:1fr/1fr;place-items:center}
 .float picture{display:contents}.float img{grid-area:1/1;width:52px;height:52px;padding:9px;border-radius:12px;background:var(--raised);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.45);object-fit:contain;--t:clamp(0,calc((var(--p) - var(--d)) / .6),1);transform:translate(calc(var(--x)*var(--kx,1)*(1 - var(--t))),calc(var(--y)*var(--ky,1)*(1 - var(--t)))) rotate(calc(var(--r,0deg)*(1 - var(--t)))) scale(calc(var(--s)*(1 - var(--t)*.85)));opacity:calc(1 - var(--t)*var(--t))}
@@ -101,3 +101,8 @@ main{overflow-x:clip}
 html:not(.js) .seg{display:none}
 @media (max-width:900px){.slide{grid-template-columns:1fr}.slide p{max-width:58ch}}
 @media (max-width:760px){.track{grid-auto-columns:86%;gap:12px;margin:0 -20px;padding:0 20px;scroll-padding:0 20px}.slide{scroll-snap-align:start;padding:8px 8px 48px}.seg button{padding:0 12px}.moment+.tour-x{margin-top:var(--gap)}}
+/* The footer's mark and license share one line. */
+.foot-id{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:10px}.foot-id>p:not(.foot-icons){margin:0}.foot-id .foot-icons{flex-basis:100%}
+/* Wide screens show one row per category until Show all, as phones do. */
+@media (min-width:761px){.cat ul{grid-template-columns:repeat(5,minmax(0,1fr))}html.js .ints:not(.all) .cat li:nth-child(n+6){display:none}html.js .ints:not(.all) .more{display:flex;justify-content:center;width:max-content;margin:40px auto 0;background:none;font-family:inherit;cursor:pointer}}
+@media (min-width:761px) and (max-width:999px){.cat ul{grid-template-columns:repeat(4,minmax(0,1fr))}html.js .ints:not(.all) .cat li:nth-child(5){display:none}}
