@@ -47,7 +47,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "hono": "^4.13.23",
-    "ws": "^8.23.1",
+    "ws": "^8.23.2",
     "yaml": "^2.6.1"
   },
   "devDependencies": {
@@ -57,7 +57,7 @@
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/dm-mono": "^5.3.1",
     "@fontsource/dm-serif-display": "^5.3.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.2",
     "@types/ws": "^8.18.2",
@@ -66,7 +66,7 @@
     "cross-env": "^10.1.0",
     "dompurify": "^3.5.1",
     "marked": "^18.4.1",
-    "playwright-core": "^1.65.2",
+    "playwright-core": "^1.66.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
