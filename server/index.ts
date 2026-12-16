@@ -1878,7 +1878,7 @@ app.post('/api/setup/integrations/:id/test', async (c) => {
   if (!i) return c.json({ error: 'That integration is set up in the environment only' }, 404);
   // One test per integration every two seconds: enough for a person, useless for a port scan.
   if (Date.now() - (lastTest.get(i.id) ?? 0) < 2000) return c.json({ error: 'One test at a time. Try again in a moment.' }, 429);
-  const checked = checkValues(i, (await c.req.json().catch(() => null))?.values ?? {});
+  const checked = checkValues(i, (await c.req.json<{ values?: unknown }>().catch(() => null))?.values ?? {});
   if ('error' in checked) return c.json({ ok: false, error: checked.error });
   const gaps = missing(i, checked.values);
   if (gaps.length) return c.json({ ok: false, error: fillIn(gaps) });
@@ -1907,7 +1907,7 @@ app.put('/api/setup/integrations/:id', async (c) => {
   const i = setupIntegration(c.req.param('id'));
   if (!i) return c.json({ error: 'That integration is set up in the environment only' }, 404);
   if (config.demo) return c.json({ error: "Demo mode doesn't save integration settings." }, 400);
-  const checked = checkValues(i, (await c.req.json().catch(() => null))?.values ?? {});
+  const checked = checkValues(i, (await c.req.json<{ values?: unknown }>().catch(() => null))?.values ?? {});
   if ('error' in checked) return c.json({ error: checked.error }, 400);
   const gaps = missing(i, checked.values);
   if (gaps.length) return c.json({ error: fillIn(gaps) }, 400);
