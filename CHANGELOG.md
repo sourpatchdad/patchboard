@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Hono 5.** The server runs on Hono 5.0.2, up from 4.13.23. Two
+  settings routes now name the shape of the body they read, which Hono 5
+  asks for.
+
 ## 1.33.0 (2026-12-15)
 
 This release puts an old tablet back to work. Wall boards, and every page a
