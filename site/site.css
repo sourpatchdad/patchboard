@@ -144,3 +144,6 @@ html:not(.js) .arrows{display:none}
 .foot-id{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:6px;align-items:center}.foot-id .foot-icons{grid-column:2;flex-basis:auto;margin-left:-10px!important}
 @media (max-width:760px){.foot-id .foot-icons{margin-left:-12px!important}}
 @media (min-width:761px){.slide{padding-left:0}}
+footer>.foot-id{grid-row:1;grid-column:1}footer>.foot-icons{grid-row:1;grid-column:2/-1;margin:-8px 0 -8px -10px!important}footer>.foot-col{grid-row:2}footer{row-gap:20px}
+@media (max-width:760px){footer>.foot-id{grid-column:1/-1}footer>.foot-icons{grid-row:2;grid-column:1/-1;margin:-8px 0 0 -12px!important}footer>.foot-col{grid-row:3}}
+@media (min-width:761px){footer>.foot-col:nth-last-child(2){grid-column:2}footer>.foot-col:last-child{grid-column:3}}
