@@ -5,7 +5,10 @@
 // 3. An icon the icon sets draw for its app's name, its own name or its
 //    image's name, matched whole (never by its first word alone).
 // 4. For a container built for one app, such as its API or worker, the icon
-//    of another container in the same stack.
+//    of a container named for the same app: immich-machine-learning takes
+//    immich-server's, patchboard-demo takes patchboard's. Its own stack is
+//    searched first. A stack alone is not enough: one compose project can
+//    hold several apps.
 // 5. Otherwise the lettered mark, given as ''.
 
 import type { Container, Service } from './types.ts';
@@ -35,6 +38,12 @@ export function engineIcon(image: string): string | undefined {
   return ENGINES.find(([re]) => re.test(name))?.[1];
 }
 
+/** The app a container is named for: the first word of its name, when that word is more than a couple of letters. */
+function family(name: string): string | undefined {
+  const word = name.toLowerCase().split(/[-_.@]/)[0];
+  return word.length > 2 ? word : undefined;
+}
+
 /** The names worth asking the icon sets about for this container. */
 export function iconAsks(c: Container, svc?: Service): string[] {
   if (svc?.icon || engineIcon(c.image)) return [];
@@ -58,13 +67,14 @@ export function containerIcon(c: Container, all: Container[], svcOf: (name: stri
   };
   const mine = own(c);
   if (mine) return mine;
-  // A container with no stack has no app to borrow from.
-  if (!c.project) return '';
-  const stack = all.filter((x) => x !== c && x.project === c.project && x.host === c.host && !engineIcon(x.image));
-  // An app on the board first, then any container in the stack the icon sets know.
-  const board = stack.find((x) => svcOf(x.name)?.icon);
+  const app = family(c.name);
+  if (!app) return '';
+  const near = (x: Container) => (x.project === c.project && x.host === c.host ? 0 : 1);
+  const kin = all.filter((x) => x !== c && !engineIcon(x.image) && family(x.name) === app).sort((a, b) => near(a) - near(b));
+  // An app on the board first, then any of them the icon sets know.
+  const board = kin.find((x) => svcOf(x.name)?.icon);
   if (board) return svcOf(board.name)!.icon!;
-  for (const x of stack) {
+  for (const x of kin) {
     const got = iconAsks(x, svcOf(x.name)).find((n) => known(n));
     if (got) return `${got}.png`;
   }

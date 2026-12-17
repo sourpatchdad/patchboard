@@ -38,28 +38,35 @@ test('each container gets the icon its place calls for', () => {
     ctr('finance-web', 'finance-finance-web', 'finance'),
     ctr('finance-api', 'finance-finance-api', 'finance'),
     ctr('finance-postgres', 'postgres:16-alpine', 'finance'),
-    ctr('immich-server', 'ghcr.io/immich-app/immich-server:release', 'immich'),
-    ctr('immich-machine-learning', 'ghcr.io/immich-app/immich-machine-learning:release', 'immich'),
-    ctr('immich-redis', 'valkey/valkey:9.0.0', 'immich'),
+    // One compose project can hold several apps.
+    ctr('dozzle', 'amir20/dozzle:latest', 'monitoring'),
+    ctr('immich-server', 'ghcr.io/immich-app/immich-server:release', 'monitoring'),
+    ctr('immich-machine-learning', 'ghcr.io/immich-app/immich-machine-learning:release', 'monitoring'),
+    ctr('immich-redis', 'valkey/valkey:9.0.0', 'monitoring'),
+    ctr('patchboard', 'ghcr.io/sourpatchdad/patchboard:dev', 'patchboard'),
+    ctr('patchboard-demo', 'ghcr.io/sourpatchdad/patchboard:latest-slim', 'patchboard-demo'),
     ctr('tracearr', 'ghcr.io/connorgallopo/tracearr:latest', 'tracearr'),
     ctr('tracearr-worker', 'ghcr.io/connorgallopo/tracearr-worker:latest', 'tracearr'),
     ctr('my-script', 'my-script'),
   ];
   const board: Record<string, Service> = {
     'finance-web': { id: 'finance', name: 'Finance', container: 'finance-web', icon: '/api/icons/abc.png' } as Service,
+    dozzle: { id: 'dozzle', name: 'Dozzle', container: 'dozzle', icon: 'dozzle' } as Service,
     'immich-server': { id: 'immich', name: 'Immich', container: 'immich-server', icon: 'immich' } as Service,
+    patchboard: { id: 'patchboard', name: 'Patchboard', container: 'patchboard', icon: '/api/icons/pb.ico' } as Service,
   };
   const svcOf = (n: string) => board[n];
   const known = (n: string) => n === 'tracearr';
   const icon = (n: string) => containerIcon(all.find((c) => c.name === n)!, all, svcOf, known);
   assert.equal(icon('finance-web'), '/api/icons/abc.png', 'its board app');
   assert.equal(icon('finance-postgres'), 'postgres', 'its engine');
-  assert.equal(icon('finance-api'), '/api/icons/abc.png', 'the board app in its stack, not an app called Finance');
+  assert.equal(icon('finance-api'), '/api/icons/abc.png', 'the board app it is named for, not an app called Finance');
   assert.equal(icon('immich-redis'), 'valkey');
-  assert.equal(icon('immich-machine-learning'), 'immich');
+  assert.equal(icon('immich-machine-learning'), 'immich', 'the app it is named for, not the first app in its stack');
+  assert.equal(icon('patchboard-demo'), '/api/icons/pb.ico', 'the app it is named for, from another stack');
   assert.equal(icon('tracearr'), 'tracearr.png', 'its own name');
-  assert.equal(icon('tracearr-worker'), 'tracearr.png', 'a known name in its stack');
-  assert.equal(icon('my-script'), '', 'no stack, no icon: the letter');
+  assert.equal(icon('tracearr-worker'), 'tracearr.png', 'a known name in its family');
+  assert.equal(icon('my-script'), '', 'nothing named like it: the letter');
   // Nothing is asked about a container whose icon is already settled.
   assert.deepEqual(iconAsks(all[2]), []);
   assert.deepEqual(iconAsks(all[1]), ['finance-api', 'finance-finance-api']);

@@ -8,7 +8,7 @@
 - **A screenshot of Update all part way through.** `npm run screenshots`
   now also captures Stacks while Update all runs, wide and on a phone,
   and `-- --update-run` takes only those.
-- **Stacks shows a database as its engine.** A Postgres, Redis, Valkey, MariaDB, MySQL or MongoDB container shows that engine's icon, read from its image, so a stack's database stands out from its app. A container built for one app, such as its API, borrows the icon of the app in the same stack. Stacks no longer guesses an icon from the first word of a name, which gave a container called finance-api the icon of an unrelated app called Finance.
+- **Stacks shows a database as its engine.** A Postgres, Redis, Valkey, MariaDB, MySQL or MongoDB container shows that engine's icon, read from its image, so a stack's database stands out from its app. A container built for one app, such as its API or worker, borrows the icon of the app it is named for: immich-machine-learning takes Immich's, even in a compose project shared with other apps. Stacks no longer guesses an icon from the first word of a name, which gave a container called finance-api the icon of an unrelated app called Finance.
 - **Trakt shows in the demo have posters**, as they do on a real install, where Patchboard finds them on TVmaze. The Trakt episode that had none is now Shōgun.
 - **The demo's stopped app is Immich.** Immich lost its database during an
   update and exited two hours ago, so it leads what needs you, with a
