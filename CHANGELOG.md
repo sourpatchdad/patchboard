@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Patchboard is in the TrueNAS app catalog,** in the community train. The
+  README, the TrueNAS page on patchboard.run and `examples/truenas.yml` now
+  start there, and Install via YAML stays for a tag the catalog doesn't
+  offer. The roadmap item is done.
 - **Hono 5.** The server runs on Hono 5.0.2, up from 4.13.23. Two
   settings routes now name the shape of the body they read, which Hono 5
   asks for.
