@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Counts in the navigation read cleanly.** Reading's unread count, and
+  the counts on Downloads and Requests, sit in a small gray pill beside
+  the page's name instead of loose blue figures. On a phone's tab bar
+  the pill sits beside the icon, never on it, and shows 99+ past 99, so
+  1,058 no longer runs across the Reading icon; a screen reader still
+  hears the exact number. E-ink draws the pill as a black ring. The dot
+  on More, which says a page inside has news, is gray to match.
 - **Patchboard is in the TrueNAS app catalog,** in the community train. The
   README, the TrueNAS page on patchboard.run and `examples/truenas.yml` now
   start there, and Install via YAML stays for a tag the catalog doesn't

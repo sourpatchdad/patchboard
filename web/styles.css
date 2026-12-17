@@ -423,10 +423,26 @@ a.ident:hover,
   transform: scaleX(1);
 }
 
+/* A page's count beside its name: a quiet pill, since a count is news, not
+   trouble. Wide screens show the exact number. */
 .nav-badge {
-  font: 400 11.5px/1 var(--f-body);
-  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 12%, transparent);
+  color: var(--ink-2);
+  font: 600 11px/1 var(--f-body);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.nav-badge-short {
+  display: none;
 }
 
 .nav-dot {
@@ -435,7 +451,7 @@ a.ident:hover,
   height: 6px;
   margin-left: 4px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--ink-2);
   vertical-align: super;
 }
 
@@ -2167,10 +2183,32 @@ input[type='checkbox'] {
     right: 22%;
   }
 
-  .nav-badge {
+  /* On the tab bar the count sits on the icon's shoulder, starting just right
+     of the glyph, so no number covers the icon or the word under it. Three
+     characters at most: 99+, and a screen reader still hears the exact count. */
+  .nav > .nav-link .nav-badge {
     position: absolute;
-    top: 9px;
-    right: 14%;
+    top: 3px;
+    left: calc(50% + 9px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4.5px;
+    font-size: 10.5px;
+    background: color-mix(in oklab, var(--ink) 16%, var(--raised));
+    box-shadow: 0 0 0 2px var(--raised);
+  }
+
+  .nav > .nav-link .nav-badge-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .nav > .nav-link .nav-badge-short {
+    display: inline;
   }
 
   .nav-more .nav-dot {
@@ -2221,11 +2259,10 @@ input[type='checkbox'] {
     padding: 6px 13px;
   }
 
-  /* With no word under it, a count or a dot sits on the icon's shoulder. */
-  .nav[data-tabs='6'] .nav-badge {
-    top: 11px;
-    right: auto;
-    left: calc(50% + 9px);
+  /* With no word under it, a count or a dot sits on the larger icon's shoulder. */
+  .nav[data-tabs='6'] > .nav-link .nav-badge {
+    top: 8px;
+    left: calc(50% + 10px);
   }
 
   .nav[data-tabs='6'] .nav-more .nav-dot {
@@ -12022,11 +12059,6 @@ html[data-eink] .car-callout.is-soft .car-num {
     display: block;
   }
 
-  .nav .nav-badge {
-    top: 6px;
-    right: calc(50% - 24px);
-  }
-
   /* Settings tabs share the width, each as wide as its label needs. */
   /* Six tabs: two rows of three on a phone, none cut off. */
   .settings-tabs {
@@ -17354,6 +17386,15 @@ html[data-eink] :is(.topbar, .nav) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border-color: #000;
+}
+
+/* A count on paper: a hairline ring, black figures. A border, since e-ink
+   draws no shadows. */
+html[data-eink] .nav-badge,
+html[data-eink] .nav > .nav-link .nav-badge {
+  background: #fff;
+  color: #000;
+  border: 1px solid #000;
 }
 
 /* Every app icon is ink, whatever the icon and scheme settings say for a

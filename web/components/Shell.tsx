@@ -250,7 +250,7 @@ export function Shell() {
     return n + (d ? (d.downloading ?? 0) + (d.stalled ?? 0) : 0);
   }, 0);
   const badges: Record<string, number> = { '/reading': unreadFeeds, '/downloads': unfinished, '/requests': liveData<{ pending?: number }>('overseerr')?.pending ?? 0 };
-  const badge = (to: string) => (badges[to] > 0 ? <span className="nav-badge">{count(badges[to])}</span> : null);
+  const badge = (to: string) => <NavBadge n={badges[to]} />;
   // Downloads, Library, Requests, Media and Ad blocking appear once something feeds them (shared/feeds.ts).
   const nav = navPages(snap, household);
   // The phone's bar: the pages picked in Settings, Look (this browser), or Home, Server,
@@ -512,6 +512,21 @@ export function Shell() {
   );
 }
 
+/** A page's count beside its name. The tab bar has room for three characters on
+ *  the icon's shoulder, so it shows 99+ there; a screen reader and every wider
+ *  place read the exact number. */
+function NavBadge({ n }: { n: number | undefined }) {
+  if (!n || n <= 0) return null;
+  return (
+    <span className="nav-badge">
+      <span className="nav-badge-full">{count(n)}</span>
+      <span className="nav-badge-short" aria-hidden>
+        {n > 99 ? `${count(99)}+` : count(n)}
+      </span>
+    </span>
+  );
+}
+
 /** The phone's More tab: every page the tab bar has no room for, and Settings. */
 function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: string; label: string }[]; badges: Record<string, number>; feedback?: { version?: string; path: string }; onJump: () => void; onClose: () => void }) {
   const modal = useModal<HTMLDivElement>(onClose);
@@ -522,7 +537,7 @@ function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: 
           {items.map((m) => (
             <NavLink key={m.to} to={m.to} className="more-link" onClick={onClose}>
               <span>{t(m.label)}</span>
-              {badges[m.to] > 0 && <span className="nav-badge">{count(badges[m.to])}</span>}
+              <NavBadge n={badges[m.to]} />
             </NavLink>
           ))}
           {/* What isn't a page: smaller, under a rule, so the pages read first. */}
