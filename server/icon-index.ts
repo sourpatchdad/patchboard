@@ -27,8 +27,12 @@ export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const PREFIX = /^(docker|linuxserver|lscr|ghcr|the)[-_.]/;
 const SUFFIX = /[-_.](ce|ee|oss|server|web|webui|ui|app|frontend|backend|docker|community|official|ngx|core|io|hq)$/;
 
-/** A name, then the same name with the extra words taken off, one at a time. */
-export function variants(name: string): string[] {
+/**
+ * A name, then the same name with the extra words taken off, one at a time.
+ * Last comes its first word, unless strict: "finance-api" would otherwise
+ * find an unrelated app called Finance.
+ */
+export function variants(name: string, strict = false): string[] {
   const out: string[] = [];
   let s = name.toLowerCase().trim();
   for (let i = 0; i < 4 && s; i++) {
@@ -38,7 +42,7 @@ export function variants(name: string): string[] {
     s = next;
   }
   const first = s.split(/[-_.\s]/)[0];
-  if (first && first.length > 2) out.push(first);
+  if (!strict && first && first.length > 2) out.push(first);
   return [...new Set(out)];
 }
 
@@ -72,8 +76,8 @@ export function buildIndex(dash: unknown, selfhst: unknown): Map<string, IconRef
 }
 
 /** The first of these names that either set draws. */
-export function resolveIn(index: Map<string, IconRef>, names: string[]): IconRef | null {
-  for (const n of names) for (const v of variants(n)) {
+export function resolveIn(index: Map<string, IconRef>, names: string[], strict = false): IconRef | null {
+  for (const n of names) for (const v of variants(n, strict)) {
     const hit = index.get(norm(v));
     if (hit) return hit;
   }
@@ -123,9 +127,9 @@ export function iconIndex(dir: string, offline = false) {
 
   return {
     /** The icon for the first of these names either set draws, or null. */
-    async resolve(names: string[]): Promise<IconRef | null> {
+    async resolve(names: string[], strict = false): Promise<IconRef | null> {
       if (!index) await load().catch(() => {});
-      return index ? resolveIn(index, names) : null;
+      return index ? resolveIn(index, names, strict) : null;
     },
   };
 }

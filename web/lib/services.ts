@@ -152,7 +152,8 @@ const knownIcons = new Map<string, boolean>();
 /**
  * Which of these names the icon sets draw, asked once and remembered for the
  * session: an unknown one gets the lettered mark without a request that fails.
- * Until the answer arrives, nothing is asked for at all.
+ * Until the answer arrives, nothing is asked for at all. A name counts only
+ * whole, never by its first word (see shared/container-icon.ts).
  */
 export function useKnownIcons(names: string[]): (name: string) => boolean | undefined {
   const want = [...new Set(names.map(iconName))].filter((n) => n.length > 1 && !knownIcons.has(n)).sort();
@@ -161,7 +162,7 @@ export function useKnownIcons(names: string[]): (name: string) => boolean | unde
   useEffect(() => {
     if (!key) return;
     let gone = false;
-    fetch(`/api/icon-names?names=${encodeURIComponent(key)}`)
+    fetch(`/api/icon-names?strict=1&names=${encodeURIComponent(key)}`)
       .then((r) => (r.ok ? r.json() : { known: [] }))
       .then((b: { known: string[] }) => {
         const yes = new Set(b.known);
