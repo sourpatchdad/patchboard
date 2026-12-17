@@ -1,3 +1,5 @@
+# Patchboard is in the TrueNAS app catalog: Apps, Discover Apps, Patchboard.
+# Use this file instead for a tag the catalog doesn't offer, such as edge.
 # TrueNAS SCALE: Apps, Discover Apps, the three dots, Install via YAML.
 # Name it patchboard, paste this, change tank to your pool, and Save.
 # TrueNAS updates it from Apps; Patchboard leaves its own update to TrueNAS.

@@ -78,9 +78,13 @@ running, addresses filled in: Sonarr, Radarr, Prowlarr, Lidarr and Readarr
 connect with one press, most others with one pasted key.
 [81 integrations](docs/INTEGRATIONS.md).
 
-- **TrueNAS SCALE:** Apps, Discover Apps, the three dots, Install via YAML,
-  then paste [examples/truenas.yml](examples/truenas.yml) with your pool's
-  name in place of `tank`.
+- **TrueNAS:** it's in the app catalog. Apps, Discover Apps, search for
+  Patchboard, Install. Paste a TrueNAS API key into the form (a user with the
+  Readonly Admin role) and it connects TrueNAS for you. It opens on the port
+  the form shows, 30675 unless you change it, and TrueNAS updates it from
+  Apps. For a tag the catalog doesn't offer, such as `edge`: Install via
+  YAML, then paste [examples/truenas.yml](examples/truenas.yml) with your
+  pool's name in place of `tank`.
 - **Unraid:** fetch the template, then Docker, Add Container, Patchboard,
   Apply:
   ```sh

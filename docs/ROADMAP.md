@@ -21,8 +21,6 @@ by part. Next for it:
 
 ### Running it anywhere
 
-- [ ] Patchboard in the TrueNAS app catalog. The catalog entry is written and
-  passes TrueNAS's own tests, and the request to add it is open with them
 - [ ] Patchboard in Unraid's Community Applications
 - [ ] A Proxmox LXC script, and running from Node without Docker
 
