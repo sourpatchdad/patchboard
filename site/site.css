@@ -68,7 +68,7 @@ nav .navbtn{position:relative;align-self:center;min-height:0;height:32px;margin-
 @media (max-width:900px){.faq{grid-template-columns:1fr;gap:20px}}
 .page .hero h1{max-width:22ch}.hero .crop{align-self:stretch;margin-top:clamp(40px,7vh,72px)}
 .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:center;margin:var(--gap) 0}.split.flip>div{order:2}.split.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.split p{color:var(--ink-2);margin:16px 0 0;max-width:52ch;text-wrap:pretty}.split pre{margin:0;max-width:none}
-.prose{margin:var(--gap) 0}.prose>p{color:var(--ink-2);max-width:68ch;margin:16px 0 0;text-wrap:pretty}
+.prose{margin:var(--gap) 0}.prose>p{color:var(--ink-2);max-width:34em;margin:16px 0 0;text-wrap:pretty}
 .prose p a,.split p a,.feat p a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .need{width:100%;max-width:960px;border-collapse:collapse;margin:28px 0 8px;font-size:15px}.need th,.need td{text-align:left;vertical-align:top;padding:14px 24px 14px 0;border-top:1px solid var(--soft)}.need tbody th{color:var(--head);font-weight:500;width:36%}.need td{color:var(--ink-2)}.need thead th{color:var(--ink-3);font-weight:500;font-size:14px;border-top:0;padding-top:0}
 @media (max-width:900px){.split,.split.flip{grid-template-columns:1fr}.split.flip>div{order:0}}
