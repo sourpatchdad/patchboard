@@ -168,7 +168,7 @@ footer.bar{display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding-
 
 /* The moment ends on the whole Home page; the pile flies into its app grid. */
 @media (min-width:761px){.rack{width:min(1100px,88vw,calc((100vh - 210px)*16/9));border-radius:12px;box-shadow:0 0 0 8px var(--bezel),0 0 0 9px var(--rim),0 30px 80px -25px rgba(0,0,0,.85)}.rack img{border-radius:12px}}
-@media (min-width:761px) and (prefers-reduced-motion:no-preference){html.js .moment{height:140vh}.float img{transform:translate(calc(var(--x)*var(--kx,1)*(1 - var(--t)) + (var(--gx,0px) + var(--u)*var(--gw,0px))*var(--t)),calc(var(--y)*var(--ky,1)*(1 - var(--t)) + (var(--gy,0px) + var(--v)*var(--gh,0px))*var(--t))) rotate(calc(var(--r,0deg)*(1 - var(--t)))) scale(calc(var(--s) + (var(--gs,.5) - var(--s))*var(--t)))}.say .b{opacity:clamp(0,calc((var(--p) - .36) * 5),1);transform:scale(calc(.97 + .03*clamp(0,(var(--p) - .36)*5,1)))}}
+@media (min-width:761px) and (prefers-reduced-motion:no-preference){html.js .moment{height:140vh}.float img{transform:translate(calc(var(--x)*var(--kx,1)*(1 - var(--t)) + (var(--gx,0px) + var(--u)*var(--gw,0px))*var(--t)),calc(var(--y)*var(--ky,1)*(1 - var(--t)) + (var(--gy,0px) + var(--v)*var(--gh,0px))*var(--t))) rotate(calc(var(--r,0deg)*(1 - var(--t)))) scale(calc(var(--s) + (var(--gs,.5) - var(--s))*var(--t)))}.say .b{opacity:clamp(0,calc((var(--p) - .3) * 8),1);transform:scale(calc(.97 + .03*clamp(0,(var(--p) - .3)*8,1)))}}
 /* Desktop slides crop to the part of the page their text is about. */
 @media (min-width:761px){.slide .crop img{width:calc(var(--z,1.65)*100%);margin-left:calc(var(--cx,0)*var(--z,1.65)*-100%);margin-top:calc(var(--cy,.056)*var(--z,1.65)*-56.25%)}}
 /* Hero: Immich's page at full width, from its name to the end of the first runbook section and the log's last line. */
@@ -198,3 +198,15 @@ footer.bar{display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding-
 .trio .ph{flex:1 1 0;min-width:0;max-width:260px;aspect-ratio:402/780;overflow:hidden;border-radius:24px;box-shadow:0 0 0 6px var(--bezel),0 0 0 7px var(--rim),0 24px 60px -24px rgba(0,0,0,.85)}
 .trio .ph img{display:block;width:100%;height:auto;max-width:none;border:0;border-radius:0;box-shadow:none;margin:0}
 @media (max-width:760px){.trio .ph:not(:first-child){display:none}.trio .ph{flex:none;width:min(270px,72vw);max-width:none;border-radius:28px;box-shadow:0 0 0 7px var(--bezel),0 0 0 8px var(--rim),0 30px 70px -25px rgba(0,0,0,.85)}}
+/* Integration rows open and close, so they carry a chevron, not a plus that reads as add. */
+.cat summary::after{content:'';width:7px;height:7px;flex:none;margin:0 6px 3px auto;border:solid var(--ink-3);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s}
+.cat details[open] summary::after{content:'';transform:translate(0,4px) rotate(-135deg)}
+/* The carousel is as tall as the slide on screen, so a short slide leaves no gap under it. */
+.track{overflow-y:hidden;transition:height .3s ease}
+@media (prefers-reduced-motion:reduce){.track{transition:none}}
+/* Flow labels jump to their category. */
+.flow a text{transition:fill .15s}
+.flow a:hover text,.flow a:focus-visible text{fill:var(--head);text-decoration:underline}
+.cat{scroll-margin-top:80px}
+/* On a phone the neighbors peek in, so they fade out where the track cuts them. */
+@media (max-width:760px){.slide:not(.on){-webkit-mask-image:linear-gradient(to bottom,#000 75%,transparent);mask-image:linear-gradient(to bottom,#000 75%,transparent)}}
