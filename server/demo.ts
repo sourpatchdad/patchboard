@@ -160,7 +160,7 @@ export const demoCatalog: Catalog = {
 
 /** When the demo started: stops are dated from here, so every page agrees. */
 const DEMO_BOOT = Date.now();
-export const demoStoppedAt: Record<string, number> = { unpackerr: DEMO_BOOT - 2 * H - 5 * 60_000, recyclarr: DEMO_BOOT - 9 * H - 5 * 60_000 };
+export const demoStoppedAt: Record<string, number> = { 'immich-server': DEMO_BOOT - 2 * H - 5 * 60_000, recyclarr: DEMO_BOOT - 9 * H - 5 * 60_000 };
 
 /** Start, stop and restart in demo mode change what the demo shows. */
 const demoActed = new Map<string, { state: 'running' | 'exited'; at: number }>();
@@ -198,12 +198,13 @@ export function demoContainers(): Container[] {
         created: Date.now() - (name === 'plex' ? 4 * H : 6 * D),
       };
       const acted = demoActed.get(name);
-      if (acted?.state === 'running' && (name === 'unpackerr' || name === 'recyclarr'))
-        return { id: name === 'unpackerr' ? 'a1b2c3d4e5f6' : 'f6e5d4c3b2a1', name, image: name === 'unpackerr' ? `golift/${name}:latest` : `recyclarr/${name}:7`, state: 'running', status: 'Up Less than a second', health: null, ...meta };
+      if (acted?.state === 'running' && name === 'recyclarr')
+        return { id: 'f6e5d4c3b2a1', name, image: `recyclarr/${name}:7`, state: 'running', status: 'Up Less than a second', health: null, ...meta };
       if (acted?.state === 'exited')
         return { id: Math.abs(hash(name)).toString(16).padStart(12, '0').slice(0, 12), name, image: IMAGES[name] ?? `lscr.io/linuxserver/${name}:latest`, state: 'exited', status: `Exited (0) ${sinceText(acted.at)}`, health: null, ...meta };
-      if (name === 'unpackerr')
-        return { id: 'a1b2c3d4e5f6', name, image: `golift/${name}:latest`, state: 'exited', status: `Exited (1) ${sinceText(demoStoppedAt.unpackerr)}`, health: null, ...meta };
+      // Immich crashed two hours ago, after its database restarted under it: the demo's one stopped app.
+      if (name === 'immich-server' && acted?.state !== 'running')
+        return { id: Math.abs(hash(name)).toString(16).padStart(12, '0').slice(0, 12), name, image: IMAGES[name], state: 'exited', status: `Exited (1) ${sinceText(demoStoppedAt['immich-server'])}`, health: null, ...meta };
       if (name === 'recyclarr')
         return { id: 'f6e5d4c3b2a1', name, image: `recyclarr/${name}:7`, state: 'exited', status: `Exited (0) ${sinceText(demoStoppedAt.recyclarr)}`, health: null, ...meta };
       const healthy = ['immich-server', 'immich-postgres', 'vaultwarden', 'paperless', 'plex', 'frigate'].includes(name);
@@ -1578,12 +1579,12 @@ export function demoLogs(
   const lines = linesFor(name);
   for (let i = n; i > 0; i--) {
     onLine({ stream: 'out', text: `${stamp(end + i * 41_000)} [${name}] ${lines[(i * 3 + i * i) % lines.length]}` });
-    if (name === 'unpackerr' && i === Math.ceil(n / 3)) {
-      onLine({ stream: 'err', text: `${stamp(end + i * 41_000 - 5_000)} [unpackerr] ERROR open /downloads/complete: permission denied` });
+    if (name === 'immich-server' && i === Math.ceil(n / 3)) {
+      onLine({ stream: 'err', text: `${stamp(end + i * 41_000 - 5_000)} [immich-server] ERROR Database connection failed: connect ECONNREFUSED 172.19.0.3:5432, retrying` });
     }
   }
-  // Unpackerr crashed: its last word is the error the runbook sends you to.
-  if (!running && name === 'unpackerr' && !demoStopped(name)) onLine({ stream: 'err', text: `${stamp(end)} [unpackerr] FATAL open /downloads/complete: permission denied, exiting` });
+  // Immich crashed: its last word is the error the runbook sends you to.
+  if (!running && name === 'immich-server' && !demoStopped(name)) onLine({ stream: 'err', text: `${stamp(end)} [immich-server] FATAL Could not connect to the database at immich-postgres:5432, exiting` });
   if (!running) return Promise.resolve();
   return new Promise((resolve) => {
     const t = setInterval(() => {
@@ -1627,6 +1628,16 @@ export function demoReleases(repos: string[]): import('../shared/types.ts').Rele
 export function demoNotes(name: string): { repo: string; running: string; releases: import('../shared/types.ts').ReleaseNote[] } {
   const day = 86_400_000;
   const app = name.replace(/@.*$/, '');
+  // Immich is the demo's stopped app: its versions match the Releases card (v2.2.3), its notes a photo library.
+  if (app.startsWith('immich'))
+    return {
+      repo: `example/${app}`,
+      running: '2.2.1',
+      releases: [
+        { version: 'v2.2.3', at: Date.now() - 2 * day, url: `https://github.com/example/${app}/releases`, prerelease: false, body: '### Fixed\n- Thumbnails for portrait videos come out the right way up\n- Search finds faces again after a library rescan\n\n### Changed\n- Faster startup on large libraries' },
+        { version: 'v2.2.2', at: Date.now() - 9 * day, url: `https://github.com/example/${app}/releases`, prerelease: false, body: '### Security\n- Updated a dependency with a known vulnerability (CVE-2026-0000)\n\n### Fixed\n- Shared links open on phones without signing in' },
+      ],
+    };
   return {
     repo: `example/${app}`,
     running: '4.0.10',
@@ -1643,7 +1654,7 @@ export function demoDigestInput(live: { name: string; running: number; alerts: i
   const e = (id: number, kind: import('../shared/types.ts').ChangeEvent['kind'], subject: string, detail?: string) => ({ id, at: at + id * 3_600_000, kind, subject, detail });
   return {
     ...live,
-    events: [e(1, 'container.restarted', 'sonarr', 'updated'), e(2, 'container.restarted', 'immich', 'updated'), e(3, 'container.stopped', 'unpackerr'), e(4, 'container.started', 'unpackerr'), e(5, 'container.stopped', 'unpackerr')],
+    events: [e(1, 'container.restarted', 'sonarr', 'updated'), e(2, 'container.restarted', 'immich', 'updated'), e(3, 'container.stopped', 'immich-server'), e(4, 'container.started', 'immich-server'), e(5, 'container.stopped', 'immich-server')],
     pool: { now: 87.2, weekAgo: 85.4 },
   };
 }

@@ -6,8 +6,12 @@
   settings routes now name the shape of the body they read, which Hono 5
   asks for.
 - **A screenshot of Update all part way through.** `npm run screenshots`
-  now also captures Stacks while Update all runs, and `-- --update-run`
-  takes only that one.
+  now also captures Stacks while Update all runs, wide and on a phone,
+  and `-- --update-run` takes only those.
+- **The demo's stopped app is Immich.** Immich lost its database during an
+  update and exited two hours ago, so it leads what needs you, with a
+  runbook on its page that checks Postgres and starts it again. Unpackerr,
+  which stopped before, now runs.
 
 ## 1.33.0 (2026-12-15)
 

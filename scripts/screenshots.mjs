@@ -5,7 +5,7 @@
 //
 //   npm run screenshots
 //   npm run screenshots -- --walls   only the wall tablet pictures
-//   npm run screenshots -- --update-run   only Update all part way through
+//   npm run screenshots -- --update-run   only Update all part way through, wide and phone
 //
 // It uses an installed Chrome or Edge. Without either, run
 // `npx playwright install chromium` once.
@@ -222,6 +222,13 @@ async function updateRun(browser, base) {
   // A demo update takes about six seconds; this lands inside the second one.
   await up.waitForTimeout(7500);
   await shoot(up, 'stacks-running');
+  // The same run on a phone, a moment later: the pill in the top bar and the run's card.
+  const ph = await context(browser, { viewport: PHONE, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: 'dark' });
+  const pp = await ph.newPage();
+  await pp.goto(base + '/stacks');
+  await settle(pp);
+  await shoot(pp, 'phone-stacks-running');
+  await ph.close();
   await ctx.close();
 }
 
@@ -352,7 +359,7 @@ try {
   await settle(page, 600);
   await shoot(page, 'stacks-updates');
   await page.getByRole('button', { name: /image update/ }).click();
-  await go('/c/unpackerr');
+  await go('/c/immich-server');
   await shoot(page, 'container');
   await go('/upcoming');
   await shoot(page, 'upcoming');
@@ -596,7 +603,7 @@ try {
   const pp = await phone.newPage();
   for (const [path, name] of [
     ['/', 'phone-home'],
-    ['/c/unpackerr', 'phone-container'],
+    ['/c/immich-server', 'phone-container'],
     ['/upcoming', 'phone-upcoming'],
     ['/stacks', 'phone-stacks'],
     ['/weather', 'phone-weather'],

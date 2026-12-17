@@ -160,9 +160,9 @@ export function demoInspect(name: string, all: Container[]): ContainerDetail | n
     created: c.created ?? Date.now() - 6 * D,
     startedAt: running ? (demoStartedAt[name] ?? c.created ?? Date.now() - 6 * D) : null,
     finishedAt: running ? null : (demoStoppedAt[name] ?? Date.now() - 9 * H),
-    // A stop from the demo exits cleanly; unpackerr's own crash keeps its code 1.
-    exitCode: running ? null : name === 'unpackerr' && !demoStopped(name) ? 1 : 0,
-    restartCount: name === 'unpackerr' ? 3 : 0,
+    // A stop from the demo exits cleanly; Immich's own crash keeps its code 1.
+    exitCode: running ? null : name === 'immich-server' && !demoStopped(name) ? 1 : 0,
+    restartCount: name === 'immich-server' ? 3 : 0,
     restartPolicy: name === 'recyclarr' ? 'no' : 'unless-stopped',
     state: c.state,
     health: c.health,
@@ -184,23 +184,22 @@ export function demoInspect(name: string, all: Container[]): ContainerDetail | n
 
 const RUNBOOK: RunbookSection[] = [
   {
-    title: 'Unpackerr Not Running',
+    title: 'Immich Not Running',
     markdown: [
-      "Unpackerr exits when it can't read the download folder. The usual cause is a permissions change after a qBittorrent update.",
+      "Immich exits when it can't reach its database on start. The usual cause is Postgres restarting during an update while Immich is still connected.",
       '',
       '```bash',
       '# Check the last error',
-      'sudo docker logs --tail 50 unpackerr',
+      'sudo docker logs --tail 50 immich-server',
       '',
-      '# Confirm the download folder is readable by the container user',
-      'sudo ls -ld /mnt/sourpatchnas/media/downloads/complete',
+      '# Confirm Postgres is up and taking connections',
+      'sudo docker exec immich-postgres pg_isready -U postgres',
       '',
-      '# Fix ownership, then start it again',
-      'sudo chown -R apps:apps /mnt/sourpatchnas/media/downloads/complete',
-      'sudo docker start unpackerr',
+      '# Start Immich again once Postgres answers',
+      'sudo docker start immich-server',
       '```',
       '',
-      'If it exits again within a minute, check that **Sonarr** and **Radarr** are both up: Unpackerr polls both on start.',
+      'If it exits again within a minute, check that **immich-postgres** and **immich-redis** are both up: Immich connects to both on start.',
     ].join('\n'),
   },
   {
@@ -305,7 +304,7 @@ export function demoChecks(catalog: Catalog): ChecksData {
       services[s.name] = { name: s.name, target: `10.0.0.20:${port}`, ok: false, status: 502, ms: 41, at: Date.now(), fails: 4, error: 'HTTP 502' };
       continue;
     }
-    if (s.container === 'unpackerr' || s.container === 'recyclarr') continue;
+    if (s.container === 'immich-server' || s.container === 'recyclarr') continue;
     services[s.name] = { name: s.name, target: `10.0.0.20:${port}`, ok: true, status: 200, ms: Math.round(jitter(8 + (h % 40), 4)), at: Date.now(), fails: 0 };
   }
   return { services };

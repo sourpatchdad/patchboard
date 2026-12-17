@@ -478,11 +478,11 @@ export function seedDemoHistory(): void {
   recordEvent('container.unhealthy', 'immich-server', 'Up 6 days (unhealthy)', t - 11 * H);
   recordEvent('container.recovered', 'immich-server', undefined, t - 10.6 * H);
   recordEvent('container.stopped', 'recyclarr', 'Exited (0)', t - 9 * H);
-  recordEvent('container.stopped', 'unpackerr', 'Exited (1)', t - 2 * H);
+  recordEvent('container.stopped', 'immich-server', 'Exited (1)', t - 2 * H);
   // Older history, so the health grids have something to show.
   const D = 24 * H;
-  recordEvent('container.stopped', 'unpackerr', 'Exited (1)', t - 9 * D);
-  recordEvent('container.started', 'unpackerr', 'Up', t - 9 * D + 3 * H);
+  recordEvent('container.stopped', 'immich-server', 'Exited (1)', t - 9 * D);
+  recordEvent('container.started', 'immich-server', 'Up', t - 9 * D + 3 * H);
   recordEvent('container.unhealthy', 'immich-server', 'Up (unhealthy)', t - 4 * D);
   recordEvent('container.recovered', 'immich-server', undefined, t - 4 * D + 40 * 60_000);
   recordEvent('container.stopped', 'plex', 'Exited (0)', t - 16 * D);
