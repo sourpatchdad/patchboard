@@ -177,3 +177,15 @@ footer.bar{display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding-
 @media (prefers-reduced-motion:reduce) and (min-width:761px){html.js .moment,.moment{height:auto}.stage{position:static;height:auto;display:block;padding:96px 0 0;overflow:visible}.float{position:static;display:flex;flex-wrap:wrap;justify-content:center;gap:14px 16px;width:min(440px,80vw);margin:0 auto 32px}.float img{width:44px;height:44px;padding:8px;transform:none;opacity:1}.float>:nth-child(n+15){display:none}.say{display:block}.say .a{display:block;opacity:1;margin:0 auto 12px;font-size:20px;font-weight:400;letter-spacing:0;line-height:1.5;color:var(--ink-2)}.say .b{opacity:1;transform:none}.rack{display:block}}
 /* Phone: text sits on the left edge like the rest of the page. */
 @media (max-width:760px){.hero{align-items:stretch;text-align:left}.hero .cta{justify-content:flex-start}.hero .lede{text-wrap:pretty}.say{text-align:left}.say p{padding:0 20px}.say .b{align-items:flex-start}.float{justify-content:flex-start;margin:0 20px 28px}}
+
+/* Names break at a dot, never mid-word. */
+.cat b{overflow-wrap:break-word;hyphens:manual}
+/* The hero's floor band fades out, so no hard edge runs through the moment's pile. */
+.hero .shot::before{-webkit-mask-image:linear-gradient(to bottom,#000 55%,transparent);mask-image:linear-gradient(to bottom,#000 55%,transparent);border-bottom:0}
+@media (max-width:760px){.hero .shot::before{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 30%,#000 60%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 30%,#000 60%,transparent);border-top:0}}
+/* Reduced motion: the still moment keeps its gap to the carousel and shows one whale. */
+@media (prefers-reduced-motion:reduce) and (min-width:761px){.moment+.tour-x{margin-top:var(--gap)}.float>:first-child{display:none}.float>:nth-child(n+16){display:none}.float>:nth-child(15){display:block}}
+/* The e-ink panel sits low enough that it covers no widget on the tablet. */
+.slide .pair{padding-bottom:22%}
+/* Phone: the nav Install button gets a 44px target. */
+@media (max-width:760px){nav .navbtn::after{inset:-6px -4px}nav .navbtn{height:34px}nav .navbtn::after{top:-5px;bottom:-5px}}
