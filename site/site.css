@@ -165,3 +165,15 @@ footer.bar{display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding-
 .run .heads-up{margin-top:6px;color:var(--head)}
 @media (min-width:901px){.faq .qs{max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(40px,5vw,72px);align-items:start}}
 @media (max-width:900px){.faq .qs>div:first-child details:last-child{border-bottom:0}}
+
+/* The moment ends on the whole Home page; the pile flies into its app grid. */
+@media (min-width:761px){.rack{width:min(1100px,88vw,calc((100vh - 210px)*16/9));border-radius:12px;box-shadow:0 0 0 8px var(--bezel),0 0 0 9px var(--rim),0 30px 80px -25px rgba(0,0,0,.85)}.rack img{border-radius:12px}}
+@media (min-width:761px) and (prefers-reduced-motion:no-preference){html.js .moment{height:140vh}.float img{transform:translate(calc(var(--x)*var(--kx,1)*(1 - var(--t)) + (var(--gx,0px) + var(--u)*var(--gw,0px))*var(--t)),calc(var(--y)*var(--ky,1)*(1 - var(--t)) + (var(--gy,0px) + var(--v)*var(--gh,0px))*var(--t))) rotate(calc(var(--r,0deg)*(1 - var(--t)))) scale(calc(var(--s) + (var(--gs,.5) - var(--s))*var(--t)))}.say .b{opacity:clamp(0,calc((var(--p) - .36) * 5),1);transform:scale(calc(.97 + .03*clamp(0,(var(--p) - .36)*5,1)))}}
+/* Desktop slides crop to the part of the page their text is about. */
+@media (min-width:761px){.slide .crop img{width:calc(var(--z,1.65)*100%);margin-left:calc(var(--cx,0)*var(--z,1.65)*-100%);margin-top:calc(var(--cy,.056)*var(--z,1.65)*-56.25%)}}
+/* Hero: crop at the gap after Storage, so no value is cut in half. */
+@media (min-width:761px){.hero .shot>picture{aspect-ratio:1225/505}.hero .shot>picture img{width:156.8%}}
+/* Reduced motion on desktop: the still phone version, icons, both lines and the page. */
+@media (prefers-reduced-motion:reduce) and (min-width:761px){html.js .moment,.moment{height:auto}.stage{position:static;height:auto;display:block;padding:96px 0 0;overflow:visible}.float{position:static;display:flex;flex-wrap:wrap;justify-content:center;gap:14px 16px;width:min(440px,80vw);margin:0 auto 32px}.float img{width:44px;height:44px;padding:8px;transform:none;opacity:1}.float>:nth-child(n+15){display:none}.say{display:block}.say .a{display:block;opacity:1;margin:0 auto 12px;font-size:20px;font-weight:400;letter-spacing:0;line-height:1.5;color:var(--ink-2)}.say .b{opacity:1;transform:none}.rack{display:block}}
+/* Phone: text sits on the left edge like the rest of the page. */
+@media (max-width:760px){.hero{align-items:stretch;text-align:left}.hero .cta{justify-content:flex-start}.hero .lede{text-wrap:pretty}.say{text-align:left}.say p{padding:0 20px}.say .b{align-items:flex-start}.float{justify-content:flex-start;margin:0 20px 28px}}
