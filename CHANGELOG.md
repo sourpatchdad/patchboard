@@ -8,6 +8,7 @@
 - **A screenshot of Update all part way through.** `npm run screenshots`
   now also captures Stacks while Update all runs, wide and on a phone,
   and `-- --update-run` takes only those.
+- **Trakt shows in the demo have posters**, as they do on a real install, where Patchboard finds them on TVmaze. The Trakt episode that had none is now Shōgun.
 - **The demo's stopped app is Immich.** Immich lost its database during an
   update and exited two hours ago, so it leads what needs you, with a
   runbook on its page that checks Postgres and starts it again. Unpackerr,

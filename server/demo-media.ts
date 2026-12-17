@@ -29,5 +29,5 @@ const FILMS: Record<string, string> = {
   'Spider-Man: Across the Spider-Verse': 'https://upload.wikimedia.org/wikipedia/en/b/b4/Spider-Man-_Across_the_Spider-Verse_poster.jpg',
 };
 
-/** The poster for a demo title, or undefined (Trakt-only items have none, as on a real install). */
+/** The poster for a demo title, or undefined. Trakt shows get theirs from TVmaze on a real install, so the demo gives them one too. */
 export const poster = (title: string): string | undefined => SHOWS[title] ?? FILMS[title];

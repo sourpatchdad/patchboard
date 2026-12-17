@@ -300,8 +300,8 @@ const traktUpcoming = (): ReleaseItem[] => [
   { id: 'trakt-us', source: 'trakt', kind: 'episode', title: 'Slow Horses (2022)', subtitle: 'S05E01', when: dayAt(3, 21, 30), url: tmdb('Slow Horses (2022)', 'tv'), key: 'tv:0:5:1', alt: [episodeKey('Slow Horses (2022)', 5, 1)] },
   // A film Radarr has as a digital release, which Trakt calls just "Release".
   { id: 'trakt-mv', source: 'trakt', kind: 'movie', title: 'Sinners', subtitle: 'Release', when: dayAt(2, 12), url: tmdb('Sinners', 'movie'), key: 'mv:1:Release', alt: ['mv:1'] },
-  { id: 't1', source: 'trakt', kind: 'episode', title: 'Andor', subtitle: 'S03E02', when: dayAt(2, 20), url: tmdb('Andor', 'tv'), key: 'ep:andor:3:2' },
-  { id: 't2', source: 'trakt', kind: 'episode', title: 'The Pitt', subtitle: 'S02E01', when: dayAt(5, 21), url: tmdb('The Pitt', 'tv'), key: 'ep:pitt:2:1' },
+  { id: 't1', source: 'trakt', kind: 'episode', title: 'Shōgun', art: poster('Shōgun'), subtitle: 'S02E02', when: dayAt(2, 20), url: tmdb('Shōgun', 'tv'), key: 'ep:shogun:2:2' },
+  { id: 't2', source: 'trakt', kind: 'episode', title: 'The Pitt', art: poster('The Pitt'), subtitle: 'S02E01', when: dayAt(5, 21), url: tmdb('The Pitt', 'tv'), key: 'ep:pitt:2:1' },
 ];
 
 /** Entries marked read during this demo session. */
