@@ -421,7 +421,7 @@ export class Hub {
       feedMutes: kvGet<FeedMute[]>(FEED_MUTES) ?? [],
       poolHistory: kvGet<string>(POOL_HISTORY) ?? null,
       self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
-      limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi },
+      limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi, syncQuietDays: config.syncQuietDays, syncDeviceDays: config.syncDeviceDays },
       pages: kvGet('pages') ?? {},
       brand: withIcon(kvGet('brand') ?? {}),
       boards: boardList(),

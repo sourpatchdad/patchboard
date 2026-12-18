@@ -1322,6 +1322,10 @@ export interface Limits {
   tireLowPsi?: number;
   /** A tire this many psi under the fullest is low; 0 turns the check off. */
   tireSpreadPsi?: number;
+  /** Days a Syncthing device may go without syncing; 0 turns the check off. */
+  syncQuietDays?: number;
+  /** The same, per device: lowercase name or device ID to days (shared/sync.ts). */
+  syncDeviceDays?: Record<string, number>;
 }
 
 /** A drive's warning and alarm temperatures: the SSD pair for a solid-state drive, the hard drive pair for the rest, including a drive of unknown kind. */

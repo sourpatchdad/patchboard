@@ -579,7 +579,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'syncthing',
     name: 'Syncthing',
-    adds: 'A Sync widget: each folder up to date or how far along, and when each device last checked in. A folder with files it can’t sync, or a device quiet for over a day, shows in Needs attention.',
+    adds: 'A Sync widget: each folder up to date or how far along, and when each device last checked in. A folder with files it can’t sync, or a device quiet for longer than you allow (a day unless you set Settings, Alerts, Sync), shows in Needs attention.',
     env: ['SYNCTHING_URL', 'SYNCTHING_KEY'],
     optional: ['SYNCTHING_VERIFY_TLS'],
     where: 'Syncthing: Actions, Settings, General, API Key. The address is the web GUI, port 8384.',

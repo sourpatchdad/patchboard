@@ -93,6 +93,8 @@ show there as locked.
 | `DISK_CRIT_C` | `58` | Hard drive temperature that raises an alarm. |
 | `SSD_WARN_C` | `65` | SSD and NVMe drive temperature that raises a warning. TrueNAS, Unraid (API 4.8 and later) and Synology say which drives are SSDs; on QNAP, "SSD" or "NVMe" in the model name decides. |
 | `SSD_CRIT_C` | `75` | SSD and NVMe drive temperature that raises an alarm. |
+| `SYNC_QUIET_DAYS` | `1` | Days a Syncthing device can go without syncing before it warns. `0` turns it off. |
+| `SYNC_DEVICE_DAYS` | empty | Exceptions for single devices: name and days, comma-separated, such as `Laptop=7, Cold backup=30`. A device matches by its name or its device ID. `0` turns its warning off. |
 | `TIRE_LOW_PSI` | `38` | A tire under this pressure warns. `0` turns it off. |
 | `TIRE_SPREAD_PSI` | `3` | A tire this far under the fullest one warns. `0` turns it off. |
 | `CHECK_DOMAINS` | empty | Your own domains, comma-separated. Patchboard checks app links on them, as well as private and Tailscale addresses. |
