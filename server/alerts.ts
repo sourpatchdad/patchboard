@@ -20,6 +20,7 @@ import type {
   ProxmoxData,
   ScrutinyData,
   SyncthingData,
+  AutobrrData,
   TracearrData,
   ReadMeABookData,
   Alert,
@@ -513,6 +514,46 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
       since: r.at,
       href: `${rb!.webUrl}/requests`,
       source: 'readmeabook',
+    });
+  }
+
+  // Autobrr: an IRC network it can't reach, or where it isn't in the announce
+  // channels, stops grabbing without a word. A reconnect takes seconds, so a
+  // network says so only once it has stayed that way (AUTOBRR_GRACE_MS). A feed
+  // that hasn't read for three of its intervals is failing: Autobrr keeps only
+  // its last good read.
+  const ab = data<AutobrrData>(sources, 'autobrr');
+  const words = (state: string) => state.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
+  const told = (errors: string[]) => (errors.length ? `${errors.map((e) => e.replace(/\.$/, '')).join('. ')}. ` : '');
+  for (const n of ab?.networks ?? []) {
+    if (!n.down) continue;
+    const out = n.channels.filter((c) => !c.monitoring);
+    alerts.push({
+      id: `autobrr-irc-${n.id}`,
+      level: 'warn',
+      subject: n.name,
+      ...(!n.connected
+        ? say("Autobrr isn't connected to {name}", { name: n.name })
+        : out.length
+          ? say("Autobrr isn't watching {channels} on {name}", { channels: list(out.map((c) => c.name)), name: n.name })
+          : say('Autobrr reports a problem on {name}', { name: n.name })),
+      detail: `${n.connected ? out.filter((c) => c.state && c.state !== 'Idle').map((c) => `${c.name}: ${words(c.state)}. `).join('') : ''}${told(n.errors)}Nothing announced there is grabbed until it's back. Seen by Autobrr.`,
+      since: n.since,
+      href: `${ab!.webUrl}/settings/irc`,
+      source: 'autobrr',
+    });
+  }
+  for (const f of ab?.staleFeeds ?? []) {
+    alerts.push({
+      id: `autobrr-feed-${f.id}`,
+      level: 'warn',
+      subject: f.name,
+      ...say("Autobrr can't read the {name} feed", { name: f.name }),
+      detail: `${f.lastRun ? `It runs every ${f.intervalMin} minutes, and no read has worked since.` : `It runs every ${f.intervalMin} minutes, and no read has worked yet.`} Autobrr's logs say why. Seen by Autobrr.`,
+      since: f.lastRun,
+      href: `${ab!.webUrl}/settings/feeds`,
+      source: 'autobrr',
     });
   }
 

@@ -25,6 +25,7 @@ import type {
   NextcloudData,
   SeerrData,
   TracearrData,
+  AutobrrData,
   ReadMeABookData,
   RunbookSection,
   StatsData,
@@ -643,6 +644,7 @@ function AppPanel({ name }: { name: string }) {
   const abs = useSource<ListeningData>('audiobookshelf').data;
   const navi = useSource<ListeningData>('navidrome').data;
   const seerr = useSource<SeerrData>('overseerr').data;
+  const autobrr = useSource<AutobrrData>('autobrr').data;
   const tracearr = useSource<TracearrData>('tracearr').data;
   const rmab = useSource<ReadMeABookData>('readmeabook').data;
 
@@ -819,6 +821,55 @@ function AppPanel({ name }: { name: string }) {
           <Row k="Failed">{rmab.failed ? <span title={rmab.failedList.map((r) => `${r.title}: ${r.error ?? 'no reason given'}`).join('\n')}>{titles(rmab.failedList, rmab.failed)}</span> : 'None'}</Row>
           {last && <Row k="Last arrived">{`${last.title}${last.at ? `, ${agoLong(last.at, Date.now())}` : ''}`}</Row>}
           {rmab.health && <Row k="Health">{rmab.health === 'healthy' ? 'Healthy' : <span className="crit-text">{rmab.issues?.join('. ') || rmab.health}</span>}</Row>}
+        </dl>
+      </Section>
+    );
+  }
+  if (name === 'autobrr' && autobrr) {
+    const now = Date.now();
+    const words = (state: string) => state.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    return (
+      <Section title="In Autobrr" action={{ label: 'Open Autobrr', href: autobrr.webUrl }}>
+        <dl className="ledger">
+          {autobrr.networks.map((n) => {
+            const out = n.channels.filter((c) => !c.monitoring);
+            const watching = n.channels.filter((c) => c.monitoring).map((c) => c.name);
+            return (
+              <Row key={n.id} k={n.name}>
+                {!n.connected ? (
+                  <span className={n.down ? 'crit-text' : undefined} title={n.errors.join('\n') || undefined}>
+                    {n.down ? 'Not connected' : 'Connecting'}
+                    {n.since ? `, since ${agoLong(n.since, now)}` : ''}
+                  </span>
+                ) : out.length ? (
+                  <span className={n.down ? 'crit-text' : undefined} title={n.errors.join('\n') || undefined}>
+                    {`Connected, but not in ${out.map((c) => `${c.name}${c.state ? ` (${words(c.state)})` : ''}`).join(', ')}`}
+                  </span>
+                ) : (
+                  `Connected${watching.length ? `, watching ${watching.join(', ')}` : ''}`
+                )}
+              </Row>
+            );
+          })}
+          <Row k="Filters">{autobrr.filters ? `${autobrr.filters} on` : 'None on'}</Row>
+          {autobrr.feeds > 0 && (
+            <Row k="Feeds">
+              {autobrr.staleFeeds.length ? (
+                <span className="crit-text">{`Not reading: ${autobrr.staleFeeds.map((f) => `${f.name}${f.lastRun ? `, last read ${agoLong(f.lastRun, now)}` : ''}`).join('; ')}`}</span>
+              ) : (
+                `${plural(autobrr.feeds, 'feed')}, all reading`
+              )}
+            </Row>
+          )}
+          {autobrr.recent.length ? (
+            autobrr.recent.map((p) => (
+              <Row key={p.id} k={p.at ? agoLong(p.at, now) : 'Grabbed'}>
+                {`${p.name}${p.client ? `, to ${p.client}` : ''}`}
+              </Row>
+            ))
+          ) : (
+            <Row k="Grabbed">Nothing yet</Row>
+          )}
         </dl>
       </Section>
     );

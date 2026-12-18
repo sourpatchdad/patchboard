@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (13) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (16) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (13) · [Downloads](#downloads) (12) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (16) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -110,6 +110,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 
 | | What it adds | Turn on with | Where to find it |
 |---|---|---|---|
+| <a id="autobrr"></a>**Autobrr** | Its app tile says when an IRC network is down, or else how many releases it grabbed today. | `AUTOBRR_URL`, `AUTOBRR_KEY` | Autobrr: Settings, API keys, Add new. Under Permissions, read access to IRC, Feeds, Filters and Releases is all it needs. |
 | <a id="bazarr"></a>**Bazarr** | Subtitles on the Library page: what still lacks subtitles and in which languages, with Search. | `BAZARR_URL`, `BAZARR_KEY` | Settings, General, Security, API Key. |
 | <a id="deluge"></a>**Deluge** | Downloads in progress, seeding, errors, and a Pause button for the whole session. | `DELUGE_URL`, `DELUGE_PASSWORD` | The Web UI address, port 8112, and its password. Patchboard connects the Web UI to its daemon when it isn’t. |
 | <a id="lidarr"></a>**Lidarr** | The queue on the Lidarr tile and the Media managers widget, and downloads it cannot import or health errors in Needs attention. | `LIDARR_URL`, `LIDARR_KEY` | Settings, General, API Key. |

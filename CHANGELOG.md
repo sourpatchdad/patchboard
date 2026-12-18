@@ -4,6 +4,9 @@
 
 ### New
 
+- **Autobrr.** Patchboard tells you when an IRC network drops or a
+  feed stops reading, since Autobrr then quietly grabs nothing.
+  [Setup](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#autobrr)
 - **ReadMeABook.** Its tile and page show audiobook requests waiting,
   downloading and failed, and a failure from the last week shows in Needs
   attention. [Setup](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#readmeabook)

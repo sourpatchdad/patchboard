@@ -1,0 +1,150 @@
+[
+ {
+  "id": 2,
+  "name": "BrokenRSS",
+  "indexer": {
+   "id": 2,
+   "name": "BrokenRSS",
+   "identifier": "rss-brokenrss",
+   "identifier_external": "BrokenRSS"
+  },
+  "type": "RSS",
+  "enabled": true,
+  "url": "http://feed.example.invalid/rss?passkey=example",
+  "interval": 15,
+  "timeout": 10,
+  "max_age": 0,
+  "categories": null,
+  "capabilities": {
+   "server": {
+    "version": "",
+    "title": "",
+    "strapline": "",
+    "email": "",
+    "url": "",
+    "image": ""
+   },
+   "limits": {
+    "max": 0,
+    "default": 0
+   },
+   "categories": null,
+   "searching": {
+    "search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    },
+    "tv-search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    },
+    "movie-search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    },
+    "audio-search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    },
+    "book-search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    }
+   }
+  },
+  "user_agent": "",
+  "tls_skip_verify": false,
+  "settings": {
+   "download_type": "MAGNET",
+   "cache_ttl_days": 0,
+   "max_pages": 0,
+   "process_order": ""
+  },
+  "created_at": "2026-12-18T16:08:35Z",
+  "updated_at": "2026-12-18T16:08:35Z",
+  "last_run": "0001-01-01T00:00:00Z",
+  "last_run_data": "",
+  "next_run": "2026-12-18T16:28:30Z",
+  "api_key": "",
+  "cookie": ""
+ },
+ {
+  "id": 1,
+  "name": "ExampleRSS",
+  "indexer": {
+   "id": 1,
+   "name": "ExampleRSS",
+   "identifier": "rss-examplerss",
+   "identifier_external": "ExampleRSS"
+  },
+  "type": "RSS",
+  "enabled": true,
+  "url": "http://feeds.example/rss.xml",
+  "interval": 15,
+  "timeout": 60,
+  "max_age": 0,
+  "categories": null,
+  "capabilities": {
+   "server": {
+    "version": "",
+    "title": "",
+    "strapline": "",
+    "email": "",
+    "url": "",
+    "image": ""
+   },
+   "limits": {
+    "max": 0,
+    "default": 0
+   },
+   "categories": null,
+   "searching": {
+    "search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    },
+    "tv-search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    },
+    "movie-search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    },
+    "audio-search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    },
+    "book-search": {
+     "available": "",
+     "supportedParams": "",
+     "searchEngine": ""
+    }
+   }
+  },
+  "user_agent": "",
+  "tls_skip_verify": false,
+  "settings": {
+   "download_type": "MAGNET",
+   "cache_ttl_days": 0,
+   "max_pages": 0,
+   "process_order": ""
+  },
+  "created_at": "2026-12-18T16:08:35Z",
+  "updated_at": "2026-12-18T16:08:35Z",
+  "last_run": "2026-12-18T16:10:59Z",
+  "last_run_data": "",
+  "next_run": "2026-12-18T16:25:31Z",
+  "api_key": "",
+  "cookie": ""
+ }
+]

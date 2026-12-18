@@ -28,6 +28,7 @@ import type {
   SpeedData,
   SyncthingData,
   TracearrData,
+  AutobrrData,
   ReadMeABookData,
   UptimeKumaData,
 } from '../../shared/types.ts';
@@ -118,6 +119,13 @@ function integrationLine(snap: Snapshot, s: Service): string | null {
   if (c === 'readmeabook') {
     const r = data<ReadMeABookData>(snap, 'readmeabook');
     return r ? (r.waiting ? `${r.waiting} waiting` : r.active ? `${r.active} downloading` : 'Nothing waiting') : null;
+  }
+  if (c === 'autobrr') {
+    const a = data<AutobrrData>(snap, 'autobrr');
+    if (!a) return null;
+    const down = a.networks.filter((n) => n.down).length;
+    if (down) return down === a.networks.length ? 'IRC down' : `${down} ${down === 1 ? 'network' : 'networks'} down`;
+    return a.grabbedToday ? `${a.grabbedToday}${a.grabbedMore ? '+' : ''} grabbed today` : 'Nothing grabbed today';
   }
   if (c === 'tracearr') {
     const t = data<TracearrData>(snap, 'tracearr');

@@ -132,6 +132,14 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'autobrr',
+    name: 'Autobrr',
+    adds: 'Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.',
+    env: ['AUTOBRR_URL', 'AUTOBRR_KEY'],
+    where: 'Autobrr: Settings, API keys, Add new. Under Permissions, read access to IRC, Feeds, Filters and Releases is all it needs.',
+    source: true,
+  },
+  {
     id: 'qbit',
     name: 'qBittorrent',
     adds: 'Downloads in progress with time left, seeding and stalled torrents. Pause, resume or remove one torrent (its files stay) or pause them all, and turn the alternative speed limits on or off.',
@@ -719,7 +727,7 @@ export const INTEGRATIONS: Integration[] = [
 /** How Settings groups the list, in this order. Every integration sits in exactly one. */
 export const CATEGORIES: [name: string, ids: string[]][] = [
   ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'readmeabook', 'navidrome', 'kavita', 'komga']],
-  ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
+  ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'autobrr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'pbs', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'backrest', 'sitewatcher', 'diun', 'updates', 'runbook', 'dozzle']],
   ['Network', ['unifi', 'tailscale', 'traefik', 'npm', 'authentik', 'pihole', 'adguard', 'wake']],
