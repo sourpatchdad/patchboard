@@ -12,7 +12,7 @@
 
 - **Syncthing devices can sync on their own schedule.** Set how many
   days each device may go quiet before it warns, in Settings, Alerts,
-  Sync. [More](docs/CONFIGURATION.md) (#33)
+  Sync. [More](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md) (#33)
 - **What's new reads in a minute.** Each release opens with a sentence,
   then short lines grouped under New, Better and Fixed.
 - **Unread counts sit in a small gray pill.** On a phone it sits beside
