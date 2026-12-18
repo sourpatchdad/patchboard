@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.34.0 (2026-12-18)
+
+Four more apps join the board: Linkding, Maintainerr, Autobrr and
+ReadMeABook, which makes 85. Syncthing devices that sync less often stop
+raising false alarms, and these notes now read in a minute.
 
 ### New
 
