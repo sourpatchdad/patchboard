@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Better
+
+- **Setup closes itself once it connects.** After Save shows the check,
+  the form folds away and the row reads On. Typing in it first keeps it
+  open.
+
+### Fixed
+
+- **E-ink shows the check after a save.** It stayed blank there,
+  because e-ink stops the animation that draws it.
+
 ## 1.34.0 (2026-12-18)
 
 Four more apps join the board: Linkding, Maintainerr, Autobrr and

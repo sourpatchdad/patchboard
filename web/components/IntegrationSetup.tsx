@@ -5,7 +5,7 @@
 
 import { PlacePicker } from './FirstRun.tsx';
 import { HoldButton } from './Hold.tsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Integration } from '../../shared/integrations.ts';
 import { CHOICES, KEY_FIND_APPS, type SetupIntegration } from '../../shared/setup.ts';
 import { DEFAULT_ON } from '../../shared/setup.ts';
@@ -35,6 +35,12 @@ export function foundAt(integration: Integration, snap: Snapshot | null): { name
   return null;
 }
 
+/** What a test or save said. done: it saved and connected, so the form folds shut after a beat. */
+export type SetupResult = { ok: boolean; text: string; done?: boolean };
+
+/** Long enough to read the check and the summary under it. */
+const DONE_PAUSE = 1400;
+
 async function call(url: string, method: string, body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, {
     method,
@@ -61,10 +67,11 @@ export function IntegrationForm({
   demo: boolean;
   readOnly: boolean;
   onSaved: (all: SetupIntegration[]) => void;
-  onClose: () => void;
+  /** focus: false when you were busy elsewhere as it folded, so focus stays where you are. */
+  onClose: (opts?: { focus: boolean }) => void;
   /** Kept by the list, so the message survives the row moving when it turns on. */
-  result: { ok: boolean; text: string } | null;
-  setResult: (r: { ok: boolean; text: string } | null) => void;
+  result: SetupResult | null;
+  setResult: (r: SetupResult | null) => void;
 }) {
   const { snap } = useStore();
   // Not set up yet and running here: its address is already known.
@@ -82,6 +89,36 @@ export function IntegrationForm({
     });
   }, [setup]);
   const [busy, setBusy] = useState<'test' | 'save' | 'remove' | 'find' | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Saved and connected: leave the check up for a beat, then fold the form
+  // away. Typing or pressing anything in it first keeps it open.
+  useEffect(() => {
+    if (!result?.done) return;
+    let fold: Animation | undefined;
+    const timer = setTimeout(() => {
+      const form = formRef.current;
+      if (!form) return;
+      const focus = form.contains(document.activeElement) || document.activeElement === document.body;
+      const box = (form.parentElement ?? form) as HTMLElement;
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-eink');
+      if (still || !box.animate) return onClose({ focus });
+      box.style.overflow = 'hidden';
+      fold = box.animate(
+        [
+          { height: `${box.offsetHeight}px`, opacity: 1, marginTop: getComputedStyle(box).marginTop },
+          { height: '0px', opacity: 0, marginTop: '0px' },
+        ],
+        { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+      );
+      fold.onfinish = () => onClose({ focus });
+    }, DONE_PAUSE);
+    return () => {
+      clearTimeout(timer);
+      fold?.cancel();
+    };
+  }, [result?.done]);
+  /** You went back to the form: it stays open. */
+  const stay = () => result?.done && setResult({ ...result, done: false });
   // Running here, and an app whose key Patchboard can read from its own settings.
   const canFind = !!found?.container && !readOnly && !demo && (KEY_FIND_APPS as readonly string[]).includes(integration.id);
 
@@ -94,7 +131,7 @@ export function IntegrationForm({
       const r = await call(`/api/setup/integrations/${integration.id}/find-key`, 'POST', { container: found.container });
       onSaved(r.integrations as SetupIntegration[]);
       const check = r.check as { text: string } | undefined;
-      setResult({ ok: true, text: tr('Connected with the key from its own settings. {summary}', { summary: check?.text ?? '' }).trim() });
+      setResult({ ok: true, text: tr('Connected with the key from its own settings. {summary}', { summary: check?.text ?? '' }).trim(), done: true });
     } catch (err) {
       setResult({ ok: false, text: (err as Error).message });
     } finally {
@@ -133,9 +170,9 @@ export function IntegrationForm({
       const check = r.check as { ok: boolean; text: string } | undefined;
       setResult(
         !check
-          ? { ok: true, text: tr('Saved.') }
+          ? { ok: true, text: tr('Saved.'), done: true }
           : check.ok
-            ? { ok: true, text: tr('Saved and connected. {summary}', { summary: check.text }) }
+            ? { ok: true, text: tr('Saved and connected. {summary}', { summary: check.text }), done: true }
             : { ok: false, text: tr('Saved, but it doesn’t connect yet: {error}', { error: check.text }) },
       );
     } catch (err) {
@@ -163,7 +200,11 @@ export function IntegrationForm({
 
   return (
     <form
+      ref={formRef}
       className="setup-form"
+      onPointerDown={stay}
+      onKeyDown={stay}
+      onInput={stay}
       onSubmit={(e) => {
         e.preventDefault();
         if (!busy) void save();
@@ -255,7 +296,7 @@ export function IntegrationForm({
             <Busy on={!!(busy === 'save')} word={tr('Saving...')}>{tr('Save')}</Busy>
           </button>
         )}
-        <button type="button" className="text-button" onClick={onClose}>
+        <button type="button" className="text-button" onClick={() => onClose()}>
           {tr('Cancel')}
         </button>
         {setup.fromUi && !disabled && (

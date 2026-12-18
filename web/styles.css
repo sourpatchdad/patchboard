@@ -14850,6 +14850,11 @@ html[data-eink] .req-done::before {
   animation: none;
 }
 
+/* E-ink stops every animation, so the drawn check starts drawn. */
+html[data-eink] .check-draw path {
+  stroke-dashoffset: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .req-done::before {
     animation: none;

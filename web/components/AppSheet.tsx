@@ -14,7 +14,7 @@ import type { HomeAssistantData, Service, Snapshot } from '../../shared/types.ts
 import { integrationOf, isConnected } from '../lib/connect.ts';
 import { t, tx } from '../lib/i18n.ts';
 import { useSource, useStore } from '../lib/store.tsx';
-import { IntegrationForm } from './IntegrationSetup.tsx';
+import { IntegrationForm, type SetupResult } from './IntegrationSetup.tsx';
 import { Brief } from './ui.tsx';
 import { Busy } from './Busy.tsx';
 
@@ -68,7 +68,7 @@ export function AppConnection({ startOpen = false, about = true, onChange, ...su
   const { snap } = useStore();
   const { integration, setup, setSetup } = useAppIntegration(subject as Subject);
   const [open, setOpen] = useState(startOpen);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [result, setResult] = useState<SetupResult | null>(null);
   const su = integration && setup?.integrations.find((x) => x.id === integration.id);
   if (!integration || !snap || !setup || !su) return null;
   const on = isConnected(snap, integration);
@@ -92,7 +92,11 @@ export function AppConnection({ startOpen = false, about = true, onChange, ...su
             demo={setup.demo}
             readOnly={!!snap.readOnly}
             onSaved={(all) => (setSetup({ ...setup, integrations: all }), onChange())}
-            onClose={() => (setOpen(false), setResult(null))}
+            onClose={({ focus } = { focus: true }) => {
+              setOpen(false);
+              setResult(null);
+              if (focus) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.app-conn-state .text-button')?.focus());
+            }}
             result={result}
             setResult={setResult}
           />

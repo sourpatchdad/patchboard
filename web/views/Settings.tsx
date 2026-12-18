@@ -16,7 +16,7 @@ import { useUrlChoice } from '../lib/url.ts';
 import { land, useLanding } from '../lib/landing.ts';
 import type { CatalogAudit, RegistryCheckSummary, SelfCheck } from '../../shared/types.ts';
 import { opening, Section } from '../components/ui.tsx';
-import { IntegrationForm } from '../components/IntegrationSetup.tsx';
+import { IntegrationForm, type SetupResult } from '../components/IntegrationSetup.tsx';
 import { HomepageImport } from '../components/HomepageImport.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { BrandName } from '../components/BrandName.tsx';
@@ -1059,7 +1059,11 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
   // A link from elsewhere (an empty page, a storage note) opens one integration.
   const wanted = new URLSearchParams(useLocation().search).get('setup');
   const [open, setOpen] = useState<string | null>(wanted);
-  const [results, setResults] = useState<Record<string, { ok: boolean; text: string } | null>>({});
+  const [results, setResults] = useState<Record<string, SetupResult | null>>({});
+  // Saved this visit: its row stays in view while its first reading comes in,
+  // instead of folding back into "more to add" as the form closes.
+  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  const held = (id: string) => open === id || saved.has(id);
   useEffect(() => {
     fetch('/api/setup/integrations')
       .then((r) => r.json())
@@ -1153,13 +1157,16 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
               readOnly={!!snap.readOnly}
               onSaved={(all) => setSetup({ ...setup, integrations: all })}
               // Closing clears its message with its typed values, and focus goes back to the row's link, as Escape does.
-              onClose={() => {
+              onClose={({ focus } = { focus: true }) => {
                 setOpen(null);
                 setResults((prev) => ({ ...prev, [i.id]: null }));
-                requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus());
+                if (focus) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus());
               }}
               result={results[i.id] ?? null}
-              setResult={(r) => setResults((prev) => ({ ...prev, [i.id]: r }))}
+              setResult={(r) => {
+                setResults((prev) => ({ ...prev, [i.id]: r }));
+                if (r?.done) setSaved((prev) => new Set(prev).add(i.id));
+              }}
             />
           </div>
         )}
@@ -1236,8 +1243,8 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
           list: rows
             .filter((r) => ids.includes(r.i.id))
             // An open form stays put whatever the filter; search also knows the variable names (SONARR_KEY).
-            .filter((r) => (show === 'here' ? isHere(r) : show === 'on' ? r.st.on : show === 'off' ? !r.st.on : true) || open === r.i.id)
-            .filter((r) => !q || `${r.i.name} ${r.i.adds} ${[...r.i.env, ...(r.i.optional ?? [])].join(' ')}`.toLowerCase().includes(q) || open === r.i.id)
+            .filter((r) => (show === 'here' ? isHere(r) : show === 'on' ? r.st.on : show === 'off' ? !r.st.on : true) || held(r.i.id))
+            .filter((r) => !q || `${r.i.name} ${r.i.adds} ${[...r.i.env, ...(r.i.optional ?? [])].join(' ')}`.toLowerCase().includes(q) || held(r.i.id))
             // One Patchboard can't reach leads its group; the rest are A to Z.
             .sort((a, b) => Number(b.st.tone === 'warn') - Number(a.st.tone === 'warn') || a.i.name.localeCompare(b.i.name)),
         })).filter((c) => c.list.length);
@@ -1249,7 +1256,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
         for (const c of cats) {
           const k = size[0] <= size[1] ? 0 : 1;
           cols[k].push(c);
-          size[k] += (folds ? c.list.filter((r) => r.st.on || open === r.i.id).length + 1 : c.list.length) + 1;
+          size[k] += (folds ? c.list.filter((r) => r.st.on || held(r.i.id)).length + 1 : c.list.length) + 1;
         }
         return (
           <div className="int-cols">
@@ -1264,8 +1271,8 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
                   </li>,
                   ...(() => {
                     if (!folds) return list.map(row);
-                    const kept = list.filter((r) => r.st.on || open === r.i.id);
-                    const rest = list.filter((r) => !(r.st.on || open === r.i.id));
+                    const kept = list.filter((r) => r.st.on || held(r.i.id));
+                    const rest = list.filter((r) => !(r.st.on || held(r.i.id)));
                     if (!rest.length) return kept.map(row);
                     const opened = more.has(cat);
                     return [
