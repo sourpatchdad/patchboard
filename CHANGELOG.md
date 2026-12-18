@@ -4,6 +4,9 @@
 
 ### New
 
+- **Maintainerr.** See what it deletes next and save it in time: its tile
+  counts what leaves this week, and Needs attention names a collection due
+  in 3 days. [Connect it](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#maintainerr).
 - **Autobrr.** Patchboard tells you when an IRC network drops or a
   feed stops reading, since Autobrr then quietly grabs nothing.
   [Setup](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#autobrr)

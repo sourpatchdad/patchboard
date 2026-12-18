@@ -20,6 +20,7 @@ import type {
   ProxmoxData,
   ScrutinyData,
   SyncthingData,
+  MaintainerrData,
   AutobrrData,
   TracearrData,
   ReadMeABookData,
@@ -42,7 +43,7 @@ import type {
   SpeedData,
 } from '../shared/types.ts';
 import { config } from './config.ts';
-import { driveLimits, NAS_SOURCES } from '../shared/types.ts';
+import { daysUntil, driveLimits, NAS_SOURCES } from '../shared/types.ts';
 import { INTEGRATIONS } from '../shared/integrations.ts';
 import { kvGet, kvSet, lastEventAt } from './db.ts';
 import { settling, sickening, type Track } from './transitions.ts';
@@ -554,6 +555,45 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
       since: f.lastRun,
       href: `${ab!.webUrl}/settings/feeds`,
       source: 'autobrr',
+    });
+  }
+
+  // Maintainerr: one note per collection that deletes something in the next
+  // 3 days (today, tomorrow, the day after), so there's time to save it. A
+  // day already past counts as today: it goes on Maintainerr's next run.
+  const mt = data<MaintainerrData>(sources, 'maintainerr');
+  for (const c of mt?.collections ?? []) {
+    const soon = c.days.filter((d) => daysUntil(d.on, now) <= 2);
+    if (!soon.length) continue;
+    const n = soon.reduce((sum, d) => sum + d.n, 0);
+    const first = Math.max(0, daysUntil(soon[0].on, now));
+    const last = Math.max(0, daysUntil(soon[soon.length - 1].on, now));
+    const titles = c.next.filter((x) => daysUntil(x.on, now) <= 2).map((x) => x.title);
+    const name = c.title;
+    const title = titles[0] ?? 'an item';
+    // Written out in full, so each wording reaches the translations.
+    const said =
+      n === 1
+        ? first === 0
+          ? say('{name} deletes {title} today', { name, title })
+          : first === 1
+            ? say('{name} deletes {title} tomorrow', { name, title })
+            : say('{name} deletes {title} in {days} days', { name, title, days: first })
+        : first !== last
+          ? say('{name} deletes {n} items in the next {days} days', { name, n, days: last + 1 })
+          : first === 0
+            ? say('{name} deletes {n} items today', { name, n })
+            : first === 1
+              ? say('{name} deletes {n} items tomorrow', { name, n })
+              : say('{name} deletes {n} items in {days} days', { name, n, days: first });
+    alerts.push({
+      id: `maintainerr-${c.id}`,
+      level: 'info',
+      subject: c.title,
+      ...said,
+      detail: `${n > 1 && titles.length ? `${titles.join(', ')}${n > titles.length ? `, and ${n - titles.length} more` : ''}. ` : ''}Seen by Maintainerr.`,
+      href: `${mt!.webUrl}/collections/${c.id}`,
+      source: 'maintainerr',
     });
   }
 

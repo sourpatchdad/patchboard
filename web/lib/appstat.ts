@@ -30,8 +30,10 @@ import type {
   TracearrData,
   AutobrrData,
   ReadMeABookData,
+  MaintainerrData,
   UptimeKumaData,
 } from '../../shared/types.ts';
+import { daysUntil } from '../../shared/types.ts';
 import { plural, speed } from './format.ts';
 import { shortStatus } from './services.ts';
 import { locale } from './region.ts';
@@ -126,6 +128,12 @@ function integrationLine(snap: Snapshot, s: Service): string | null {
     const down = a.networks.filter((n) => n.down).length;
     if (down) return down === a.networks.length ? 'IRC down' : `${down} ${down === 1 ? 'network' : 'networks'} down`;
     return a.grabbedToday ? `${a.grabbedToday}${a.grabbedMore ? '+' : ''} grabbed today` : 'Nothing grabbed today';
+  }
+  if (c === 'maintainerr') {
+    const m = data<MaintainerrData>(snap, 'maintainerr');
+    if (!m) return null;
+    const week = m.collections.reduce((n, x) => n + x.days.filter((d) => daysUntil(d.on) <= 6).reduce((k, d) => k + d.n, 0), 0);
+    return week ? `${week.toLocaleString(locale())} leaving this week` : 'Nothing leaving soon';
   }
   if (c === 'tracearr') {
     const t = data<TracearrData>(snap, 'tracearr');

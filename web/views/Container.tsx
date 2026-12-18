@@ -27,11 +27,13 @@ import type {
   TracearrData,
   AutobrrData,
   ReadMeABookData,
+  MaintainerrData,
   RunbookSection,
   StatsData,
   UptimeData,
   UpdateRecord,
 } from '../../shared/types.ts';
+import { daysUntil } from '../../shared/types.ts';
 import { HealthStrip } from '../components/Squares.tsx';
 import { copyText } from '../lib/copy.ts';
 import { type Action, ContainerActions, IgnoreButton, VERB } from '../components/Actions.tsx';
@@ -645,6 +647,7 @@ function AppPanel({ name }: { name: string }) {
   const navi = useSource<ListeningData>('navidrome').data;
   const seerr = useSource<SeerrData>('overseerr').data;
   const autobrr = useSource<AutobrrData>('autobrr').data;
+  const mt = useSource<MaintainerrData>('maintainerr').data;
   const tracearr = useSource<TracearrData>('tracearr').data;
   const rmab = useSource<ReadMeABookData>('readmeabook').data;
 
@@ -870,6 +873,26 @@ function AppPanel({ name }: { name: string }) {
           ) : (
             <Row k="Grabbed">Nothing yet</Row>
           )}
+        </dl>
+      </Section>
+    );
+  }
+  if (name === 'maintainerr' && mt) {
+    // A day already past goes on Maintainerr's next run, so it reads as today.
+    const when = (on: string) => {
+      const d = daysUntil(on);
+      return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`;
+    };
+    return (
+      <Section title="In Maintainerr" action={{ label: 'Open Maintainerr', href: `${mt.webUrl}/collections` }}>
+        <dl className="ledger">
+          {mt.collections.map((c) => (
+            <Row key={c.id} k={c.title}>
+              {c.items ? `${plural(c.items, 'item')}${c.days[0] ? `, the next deletes ${when(c.days[0].on)}` : ''}` : 'Empty'}
+            </Row>
+          ))}
+          {!mt.collections.length && <Row k="Collections">None active that delete</Row>}
+          {mt.leaving.length > 0 && <Row k="Leaving first">{mt.leaving.map((x) => `${x.title}, deletes ${when(x.on)}`).join('; ')}</Row>}
         </dl>
       </Section>
     );

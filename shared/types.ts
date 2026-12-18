@@ -34,6 +34,7 @@ export type SourceId =
   | 'beszel'
   | 'syncthing'
   | 'tracearr'
+  | 'maintainerr'
   | 'autobrr'
   | 'readmeabook'
   | 'pihole'
@@ -1221,6 +1222,41 @@ export interface AutobrrData {
   grabbedMore?: boolean;
   /** The latest releases sent, newest first. */
   recent: AutobrrPush[];
+}
+
+/** Something Maintainerr is about to delete. on is the calendar day, YYYY-MM-DD. */
+export interface LeavingItem {
+  title: string;
+  /** The collection it leaves with. */
+  collection: string;
+  on: string;
+}
+
+/** A Maintainerr collection that deletes what it holds after a set number of days. */
+export interface MaintainerrCollection {
+  id: number;
+  title: string;
+  /** Everything in it now. */
+  items: number;
+  /** How many go on each day, soonest first. */
+  days: { on: string; n: number }[];
+  /** The first few to go, with their titles, soonest first. */
+  next: LeavingItem[];
+}
+
+/** Maintainerr: its active collections that delete, and what goes soonest. */
+export interface MaintainerrData {
+  webUrl: string;
+  collections: MaintainerrCollection[];
+  /** The soonest few across every collection. */
+  leaving: LeavingItem[];
+}
+
+/** Whole days from today (local time) to a YYYY-MM-DD day: 0 today, 1 tomorrow, below 0 overdue. */
+export function daysUntil(on: string, now = Date.now()): number {
+  const [y, m, d] = on.split('-').map(Number);
+  const t = new Date(now);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 86_400_000);
 }
 
 /** A Syncthing folder. failing counts files it can't sync. */

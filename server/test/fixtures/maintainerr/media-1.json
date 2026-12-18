@@ -1,0 +1,44 @@
+[
+ {
+  "id": 1,
+  "collectionId": 1,
+  "mediaServerId": "60e35034adc627c93f78dafb9bbccc8a",
+  "tmdbId": null,
+  "tvdbId": null,
+  "addDate": "2026-12-18T00:00:00.000Z",
+  "image_path": null,
+  "isManual": false,
+  "includedByRule": true,
+  "manualMembershipSource": null,
+  "sizeBytes": null,
+  "ruleEvaluationFailed": false
+ },
+ {
+  "id": 2,
+  "collectionId": 1,
+  "mediaServerId": "44c2d863245e6d29ba6da9d2d2a6fa70",
+  "tmdbId": null,
+  "tvdbId": null,
+  "addDate": "2026-12-18T00:00:00.000Z",
+  "image_path": null,
+  "isManual": false,
+  "includedByRule": true,
+  "manualMembershipSource": null,
+  "sizeBytes": null,
+  "ruleEvaluationFailed": false
+ },
+ {
+  "id": 9,
+  "collectionId": 1,
+  "mediaServerId": "99999999999999999999999999999999",
+  "tmdbId": null,
+  "tvdbId": null,
+  "addDate": "2026-12-18T00:00:00.000Z",
+  "image_path": null,
+  "isManual": false,
+  "includedByRule": true,
+  "manualMembershipSource": null,
+  "sizeBytes": null,
+  "ruleEvaluationFailed": true
+ }
+]

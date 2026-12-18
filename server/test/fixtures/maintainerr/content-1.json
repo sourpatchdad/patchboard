@@ -1,0 +1,79 @@
+{
+ "totalSize": 2,
+ "items": [
+  {
+   "id": 1,
+   "collectionId": 1,
+   "mediaServerId": "60e35034adc627c93f78dafb9bbccc8a",
+   "tmdbId": null,
+   "tvdbId": null,
+   "addDate": "2026-12-18T00:00:00.000Z",
+   "image_path": null,
+   "isManual": false,
+   "includedByRule": true,
+   "manualMembershipSource": null,
+   "sizeBytes": null,
+   "ruleEvaluationFailed": false,
+   "mediaData": {
+    "id": "60e35034adc627c93f78dafb9bbccc8a",
+    "title": "The Lighthouse Ledger",
+    "guid": "60e35034adc627c93f78dafb9bbccc8a",
+    "type": "movie",
+    "addedAt": "2026-12-18T16:08:34.859Z",
+    "providerIds": {
+     "imdb": [],
+     "tmdb": [],
+     "tvdb": [],
+     "sportarr": []
+    },
+    "mediaSources": [],
+    "path": "/media/movies/The Lighthouse Ledger/The Lighthouse Ledger.mkv",
+    "library": {
+     "id": "",
+     "title": ""
+    },
+    "year": 2015,
+    "ratings": [],
+    "genres": [],
+    "actors": []
+   }
+  },
+  {
+   "id": 2,
+   "collectionId": 1,
+   "mediaServerId": "44c2d863245e6d29ba6da9d2d2a6fa70",
+   "tmdbId": null,
+   "tvdbId": null,
+   "addDate": "2026-12-18T00:00:00.000Z",
+   "image_path": null,
+   "isManual": false,
+   "includedByRule": true,
+   "manualMembershipSource": null,
+   "sizeBytes": null,
+   "ruleEvaluationFailed": false,
+   "mediaData": {
+    "id": "44c2d863245e6d29ba6da9d2d2a6fa70",
+    "title": "Salt and Static",
+    "guid": "44c2d863245e6d29ba6da9d2d2a6fa70",
+    "type": "movie",
+    "addedAt": "2026-12-18T16:08:34.859Z",
+    "providerIds": {
+     "imdb": [],
+     "tmdb": [],
+     "tvdb": [],
+     "sportarr": []
+    },
+    "mediaSources": [],
+    "path": "/media/movies/Salt and Static/Salt and Static.mkv",
+    "library": {
+     "id": "",
+     "title": ""
+    },
+    "year": 2017,
+    "ratings": [],
+    "genres": [],
+    "actors": []
+   }
+  }
+ ]
+}
