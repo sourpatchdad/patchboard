@@ -1221,6 +1221,10 @@ export interface AutobrrData {
   grabbedToday: number;
   /** grabbedToday hit the page size, so there were at least that many. */
   grabbedMore?: boolean;
+  /** Releases sent to a client in the last 48 hours, for Changes. */
+  grabbedTwoDays?: number;
+  /** grabbedTwoDays hit the page size, so there were at least that many. */
+  grabbedTwoDaysMore?: boolean;
   /** The latest releases sent, newest first. */
   recent: AutobrrPush[];
 }

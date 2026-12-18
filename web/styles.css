@@ -11972,6 +11972,11 @@ html[data-eink] .car-callout.is-soft .car-num {
   color: var(--ink-3);
 }
 
+/* Changes: a release Autobrr grabbed is the news in its line, like a container's name. */
+.change-grab .mono {
+  color: var(--head);
+}
+
 /* Connect for me: the one-press way in, above the fields it replaces. */
 .setup-auto {
   display: grid;

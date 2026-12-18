@@ -1419,7 +1419,8 @@ export function demoAdapters(): Adapter[] {
       };
     }),
     // Autobrr: both IRC networks connected and watching, one RSS feed reading,
-    // and a few releases sent to qBittorrent today.
+    // and a few releases sent to qBittorrent in the last two days, which
+    // Changes on Home lists beside the container events.
     demo<AutobrrData>('autobrr', 'Autobrr', 60 * SECOND, () => {
       const H = 3600_000;
       const now = Date.now();
@@ -1433,11 +1434,13 @@ export function demoAdapters(): Adapter[] {
         feeds: 1,
         staleFeeds: [],
         grabbedToday: 4,
+        grabbedTwoDays: 5,
         recent: [
           { id: 104, name: 'Harbor.Lights.S02E07.1080p.WEB.h264-QUAY', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 0.6 * H },
           { id: 103, name: 'The.Paper.Garden.2025.1080p.BluRay.x264-LEAF', client: 'qBittorrent', filter: 'Movies', indexer: 'Orchard', at: now - 3.2 * H },
           { id: 102, name: 'Harbor.Lights.S02E06.1080p.WEB.h264-QUAY', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 9 * H },
           { id: 101, name: 'Quiet.Machines.S01E03.720p.WEB.h264-COIL', client: 'qBittorrent', filter: 'Shows', indexer: 'Orchard', at: now - 20 * H },
+          { id: 100, name: 'Lowland.Radio.S03E01.1080p.WEB.h264-REED', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 31 * H },
         ],
       };
     }),
