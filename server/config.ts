@@ -10,6 +10,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync } from 'node:fs';
 import { parseDevices } from './wake.ts';
+import { parseDeviceDays } from '../shared/sync.ts';
 
 const env = process.env;
 
@@ -154,6 +155,8 @@ function build(str: Lookup) {
     ssdCritC: Number(str('SSD_CRIT_C') ?? 75),
     tireLowPsi: Number(str('TIRE_LOW_PSI') ?? 38),
     tireSpreadPsi: Number(str('TIRE_SPREAD_PSI') ?? 3),
+    syncQuietDays: ((n) => (Number.isFinite(n) && n >= 0 ? n : 1))(Number(str('SYNC_QUIET_DAYS') ?? 1)),
+    syncDeviceDays: parseDeviceDays(str('SYNC_DEVICE_DAYS')),
 
     /**
      * Hostnames the API answers to besides IP addresses and localhost, e.g. the

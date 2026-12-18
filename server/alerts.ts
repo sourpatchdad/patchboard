@@ -4,6 +4,7 @@
 import { HOME_ID, type WidgetType } from '../shared/board.ts';
 import { getBoard, savedBoards } from './boards.ts';
 import { PSI, softTires } from '../shared/car.ts';
+import { isQuiet } from '../shared/sync.ts';
 import { MINER_HOT_C, MINER_WARM_C } from '../shared/types.ts';
 import type {
   GlancesData,
@@ -487,7 +488,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   }
 
   // Syncthing: a folder with files it can't sync, or stopped on an error; a
-  // device that hasn't checked in for a day. Syncing and paused stay quiet.
+  // device that hasn't checked in for longer than Settings, Alerts allows it
+  // (a day unless you change it). Syncing and paused stay quiet.
   const st = data<SyncthingData>(sources, 'syncthing');
   for (const f of st?.folders ?? []) {
     if (f.state !== 'error' && f.state !== 'failing') continue;
@@ -502,7 +504,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     });
   }
   for (const d of st?.devices ?? []) {
-    if (d.connected || d.paused || !d.lastSeen || now - d.lastSeen < 86_400_000) continue;
+    if (!d.lastSeen || !isQuiet(d, now, config)) continue;
     alerts.push({
       id: `sync-device-${d.id}`,
       level: 'warn',

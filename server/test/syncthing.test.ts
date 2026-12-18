@@ -63,3 +63,29 @@ test('Syncthing alerts: failing folders and devices quiet for a day; syncing and
   );
   assert.deepEqual(alerts.map((a) => a.title).sort(), ["Photos has 2 files it can't sync", "laptop hasn't synced in 3 days"]);
 });
+
+test('Syncthing quiet days: one number for every device, exceptions by name or ID, 0 turns one off', async () => {
+  const { isQuiet, parseDeviceDays, quietDays } = await import('../../shared/sync.ts');
+  const now = Date.now();
+  const dev = (id: string, name: string, days: number) => ({ id, name, connected: false, paused: false, lastSeen: now - days * DAY });
+  const limits = { syncQuietDays: 2, syncDeviceDays: parseDeviceDays('Work Laptop=7, cold backup = 0, ABCDEFG=30, junk') };
+  assert.deepEqual(limits.syncDeviceDays, { 'work laptop': 7, 'cold backup': 0, abcdefg: 30 });
+  assert.equal(quietDays(dev('X', 'work laptop', 0), limits), 7);
+  assert.equal(quietDays(dev('ABCDEFG-HIJKLMN', 'nas2', 0), limits), 30);
+  assert.equal(quietDays(dev('Y', 'phone', 0), limits), 2);
+  assert.equal(quietDays(dev('Y', 'phone', 0)), 1);
+  assert.equal(isQuiet(dev('X', 'Work Laptop', 3), now, limits), false);
+  assert.equal(isQuiet(dev('X', 'Work Laptop', 8), now, limits), true);
+  assert.equal(isQuiet(dev('Z', 'Cold Backup', 300), now, limits), false);
+  assert.equal(isQuiet(dev('Y', 'phone', 1), now, limits), false);
+  assert.equal(isQuiet(dev('Y', 'phone', 2), now, limits), true);
+  assert.equal(isQuiet(dev('Y', 'phone', 9), now, { syncQuietDays: 0 }), false);
+});
+
+test('Syncthing quiet days: Settings, Alerts accepts name=days pairs and refuses the rest', async () => {
+  const { checkThresholds } = await import('../setup.ts');
+  assert.deepEqual(checkThresholds({ SYNC_DEVICE_DAYS: ' Laptop = 7 ,Cold backup=0 ' }), { values: { SYNC_DEVICE_DAYS: 'Laptop=7, Cold backup=0' } });
+  assert.deepEqual(checkThresholds({ SYNC_QUIET_DAYS: '3' }), { values: { SYNC_QUIET_DAYS: '3' } });
+  for (const bad of ['Laptop', 'Laptop=seven', 'Laptop=400', '=7']) assert.ok('error' in checkThresholds({ SYNC_DEVICE_DAYS: bad }), bad);
+  assert.ok('error' in checkThresholds({ SYNC_QUIET_DAYS: '-1' }));
+});

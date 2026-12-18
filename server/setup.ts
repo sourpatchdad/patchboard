@@ -206,6 +206,11 @@ export function checkThresholds(input: unknown): { error: string } | { values: R
       const n = Number(v);
       if (!Number.isFinite(n) || (t.min != null && n < t.min) || (t.max != null && n > t.max)) return { error: `${t.label} must be between ${t.min} and ${t.max}` };
       values[name] = String(n);
+    } else if (t.kind === 'pairs') {
+      const parts = v.split(',').map((p) => p.trim()).filter(Boolean);
+      const ok = parts.length <= 100 && parts.every((p) => /^[^=]{1,100}?\s*=\s*\d{1,3}$/.test(p) && Number(p.split('=').pop()) <= 365);
+      if (!ok) return { error: `${t.label}: write each one as name=days, comma-separated, e.g. Laptop=7. Days run 0 to 365.` };
+      values[name] = parts.map((p) => p.split('=').map((x) => x.trim()).join('=')).join(', ');
     } else {
       const list = v.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
       if (list.length > 50 || !list.every((d) => /^[a-z0-9.-]{1,253}$/.test(d))) return { error: 'Domains are names like example.com, comma-separated' };

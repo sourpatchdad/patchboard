@@ -6,6 +6,7 @@ import { HoldButton } from '../components/Hold.tsx';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { haActionFor, HA_WIDGETS, parseEntities } from '../../shared/ha.ts';
+import { isQuiet } from '../../shared/sync.ts';
 import type { WidgetType } from '../../shared/board.ts';
 import { NAS_SOURCES } from '../../shared/types.ts';
 import type { BooksData, CalendarData, CarData, DnsData, GlancesData, NasSystem, NutData, PortainerData, TailnetData, UnifiData, HaEntity, ImmichData, ProxmoxData, ScrutinyData, SeerrData, SpeedData, SyncDevice, SyncFolder, SyncthingData, HomeAssistantData, KumaMonitor, KumaState, SourceState, UptimeKumaData } from '../../shared/types.ts';
@@ -1001,9 +1002,10 @@ const SYNC_RANK = { error: 0, failing: 1, syncing: 2, paused: 3, idle: 4 } as co
 export function SyncWidget({ now }: { now: number }) {
   const { state, data } = useSource<SyncthingData>('syncthing');
   const { limit = 8 } = useWidget();
+  const limits = useLimits();
   if (!state || !data) return null;
   const folders = [...data.folders].sort((a, b) => SYNC_RANK[a.state] - SYNC_RANK[b.state] || a.label.localeCompare(b.label));
-  const quiet = (d: SyncDevice) => !d.connected && !d.paused && d.lastSeen != null && now - d.lastSeen >= 86_400_000;
+  const quiet = (d: SyncDevice) => isQuiet(d, now, limits);
   const devices = [...data.devices].sort((a, b) => Number(quiet(b)) - Number(quiet(a)) || Number(b.connected) - Number(a.connected) || a.name.localeCompare(b.name));
   const bad = folders.filter((f) => f.state === 'error' || f.state === 'failing').length + devices.filter(quiet).length;
   const syncing = folders.filter((f) => f.state === 'syncing').length;

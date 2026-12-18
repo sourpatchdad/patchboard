@@ -1526,7 +1526,7 @@ function Alerts() {
   const asF = (c: string) => (c && Number.isFinite(Number(c)) ? `${Math.round(Number(c) * 1.8 + 32)}°F` : '');
   // Thresholds for things this server has: no tire pressures without a car.
   const has = (ids: string[]) => ids.some((id) => !!snap?.sources[id as keyof NonNullable<typeof snap>['sources']]);
-  const shown = (g: string) => (g === 'Car' ? has(['tessie']) : g === 'Drives' ? has(['truenas', 'scrutiny', 'unraid', 'synology', 'qnap']) : true);
+  const shown = (g: string) => (g === 'Car' ? has(['tessie']) : g === 'Sync' ? has(['syncthing']) : g === 'Drives' ? has(['truenas', 'scrutiny', 'unraid', 'synology', 'qnap']) : true);
   const groups = [...new Set(THRESHOLDS.map((t) => t.group))].filter(shown);
   return (
     <>
@@ -1551,7 +1551,7 @@ function Alerts() {
                           inputMode={t.kind === 'number' ? 'numeric' : undefined}
                           min={t.min}
                           max={t.max}
-                          placeholder={t.kind === 'list' ? 'example.com' : t.default}
+                          placeholder={t.kind === 'list' ? 'example.com' : t.kind === 'pairs' ? 'Laptop=7' : t.default}
                           value={values[t.name] ?? ''}
                           disabled={readOnly}
                           aria-invalid={outside(t) || above(t) || undefined}
@@ -1567,7 +1567,7 @@ function Alerts() {
                     {outside(t) && <span className="crit-text" role="alert">{tr('Between {min} and {max}.', { min: String(t.min), max: String(t.max) })} </span>}
                     {above(t) && <span className="crit-text" role="alert">{tr('Lower than the alarm.')} </span>}
                     {tr(t.hint)}
-                    {t.kind === 'number' && !st.locked && ` ${tr('Default {value}.', { value: `${t.default}${t.unit === '°C' ? '°C' : t.unit?.startsWith('%') ? '%' : t.unit ? ` ${t.unit}` : ''}` })}`}
+                    {t.kind === 'number' && !st.locked && ` ${tr('Default {value}.', { value: `${t.default}${t.unit === '°C' ? '°C' : t.unit?.startsWith('%') ? '%' : t.unit === 'days' && t.default === '1' ? ` ${tr('day')}` : t.unit ? ` ${tr(t.unit)}` : ''}` })}`}
                   </small>
                 </label>
               );
