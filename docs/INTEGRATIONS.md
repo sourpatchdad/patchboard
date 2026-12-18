@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (12) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (16) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (13) · [Downloads](#downloads) (11) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (16) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -100,6 +100,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | <a id="komga"></a>**Komga** | The books you are part-way through in the Books widget, latest first, with covers and how far along. | `KOMGA_URL`, `KOMGA_KEY` | In Komga: Account settings, API Keys, and generate one. The books are that user's. |
 | <a id="navidrome"></a>**Navidrome** | Who is listening and to which track, in Right now, and albums played lately in Listening. | `NAVIDROME_URL`, `NAVIDROME_USERNAME`, `NAVIDROME_PASSWORD` | Any Navidrome user; an admin sees everyone who is listening. |
 | <a id="plex"></a>**Plex** | Right now, Recently added and Watched straight from Plex, with no Tautulli needed. | `PLEX_URL`, `PLEX_TOKEN` | Plex Web: open any title, the three dots, Get Info, View XML; the address ends in X-Plex-Token=. Copy what follows it. |
+| <a id="readmeabook"></a>**ReadMeABook** | Audiobook requests on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. | `READMEABOOK_URL`, `READMEABOOK_KEY` | ReadMeABook: Profile, API Tokens, Create Token. The token starts with rmab_. An admin's token also brings its health check. |
 | <a id="overseerr"></a>**Seerr** | A Requests widget: what people asked for, with posters, and Approve or Decline on each. | `OVERSEERR_URL`, `OVERSEERR_KEY` | Settings, General, API Key, in Seerr. Overseerr and Jellyseerr work the same way. |
 | <a id="tautulli"></a>**Tautulli (Plex)** | Who is watching Plex right now, recently added posters, what was watched lately and by whom, and how big the library is. | `TAUTULLI_URL`, `TAUTULLI_KEY` | Tautulli: Settings, Web Interface, API Key. |
 | <a id="tracearr"></a>**Tracearr** | Needs attention hears from Tracearr: a Plex, Jellyfin or Emby server it sees as down, and each violation nobody has handled yet, such as a shared account or impossible travel, linked to its page in Tracearr. | `TRACEARR_URL`, `TRACEARR_KEY` | Tracearr: Settings, API, Generate key. The key starts with trr_pub_. |

@@ -28,6 +28,7 @@ import type {
   SpeedData,
   SyncthingData,
   TracearrData,
+  ReadMeABookData,
   UptimeKumaData,
 } from '../../shared/types.ts';
 import { plural, speed } from './format.ts';
@@ -113,6 +114,10 @@ function integrationLine(snap: Snapshot, s: Service): string | null {
   if (c === 'homeassistant' || c === 'home-assistant') {
     const h = data<HomeAssistantData>(snap, 'homeassistant');
     return h ? `${h.total.toLocaleString(locale())} entities` : null;
+  }
+  if (c === 'readmeabook') {
+    const r = data<ReadMeABookData>(snap, 'readmeabook');
+    return r ? (r.waiting ? `${r.waiting} waiting` : r.active ? `${r.active} downloading` : 'Nothing waiting') : null;
   }
   if (c === 'tracearr') {
     const t = data<TracearrData>(snap, 'tracearr');

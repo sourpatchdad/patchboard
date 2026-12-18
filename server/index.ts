@@ -38,6 +38,7 @@ import { authentikAdapter, backrestAdapter, gatusAdapter, healthchecksAdapter, m
 import { beszelAdapter, beszelHostDetail } from './adapters/beszel.ts';
 import { syncthingAdapter } from './adapters/syncthing.ts';
 import { tracearrAdapter } from './adapters/tracearr.ts';
+import { readmeabookAdapter } from './adapters/readmeabook.ts';
 import { glancesAdapter } from './adapters/glances.ts';
 import { bitaxeAdapter } from './adapters/bitaxe.ts';
 import { nutAdapter } from './adapters/nut.ts';
@@ -194,6 +195,7 @@ const FACTORIES: Record<string, () => Made | null> = {
   beszel: () => (config.beszel ? { adapter: beszelAdapter() } : null),
   syncthing: () => (config.syncthing ? { adapter: syncthingAdapter() } : null),
   tracearr: () => (config.tracearr ? { adapter: tracearrAdapter() } : null),
+  readmeabook: () => (config.readmeabook ? { adapter: readmeabookAdapter() } : null),
   glances: () => (config.glances ? { adapter: glancesAdapter() } : null),
   bitaxe: () => (config.bitaxe?.urls.length ? { adapter: bitaxeAdapter() } : null),
   nut: () => (config.nut ? { adapter: nutAdapter() } : null),

@@ -31,6 +31,7 @@ import type {
   ProxmoxData,
   ScrutinyData,
   SyncthingData,
+  ReadMeABookData,
   GlancesData,
   NutData,
   NasSystem,
@@ -1392,6 +1393,25 @@ export function demoAdapters(): Adapter[] {
           { url: 'http://pi.local:61208', ok: true, name: 'raspberrypi', os: 'Debian 12', cpuPct: wave(6, 3, 26_000), cores: 4, load: 0.3, memPct: 41, memUsed: 1.6 * G, memTotal: 4 * G, disks: [{ mount: '/', used: 0.019 * T, size: 0.064 * T, pct: 30 }], rx: wave(0.2e6, 0.1e6, 18_000), tx: wave(0.05e6, 0.02e6, 21_000), tempC: 48, uptime: '41 days, 2:01:55' },
           { url: 'http://backup.local:61208', ok: true, name: 'backup-box', os: 'Debian 12', cpuPct: wave(3, 2, 33_000), cores: 4, load: 0.1, memPct: 22, memUsed: 1.8 * G, memTotal: 8 * G, disks: [{ mount: '/mnt/backup', used: 3.5 * T, size: 4 * T, pct: 88 }, { mount: '/', used: 0.04 * T, size: 0.25 * T, pct: 16 }], rx: 0.1e6, tx: 0.02e6, tempC: 39, uptime: '9 days, 22:40:01' },
         ],
+      };
+    }),
+    // ReadMeABook: one request waiting for approval, one downloading, one
+    // that failed yesterday on a busy indexer, and the last to arrive.
+    demo<ReadMeABookData>('readmeabook', 'ReadMeABook', 60 * SECOND, () => {
+      const H = 3600_000;
+      const now = Date.now();
+      return {
+        webUrl: 'http://books.local:3030',
+        waiting: 1,
+        active: 1,
+        failed: 1,
+        completed: 41,
+        waitingList: [{ id: 'w1', title: 'The Lighthouse Ledger', author: 'Mara Quill', by: 'jamie', status: 'awaiting_approval', at: now - 3 * H }],
+        activeList: [{ id: 'a1', title: 'Salt and Static', author: 'Oren Vale', by: 'sam', status: 'downloading', at: now - 0.4 * H, progress: 62 }],
+        failedList: [{ id: 'f1', title: 'A Field Guide to Small Moons', author: 'Ines Okafor', by: 'sam', status: 'failed', at: now - 26 * H, error: 'Grab failed: the indexer returned HTTP 429' }],
+        arrived: [{ id: 'c1', title: 'Northbound Quiet', author: 'Theo Marsh', by: 'jamie', status: 'available', at: now - 20 * H }],
+        health: 'healthy',
+        issues: [],
       };
     }),
     // Syncthing: everything in sync but one folder catching up after a trip.
