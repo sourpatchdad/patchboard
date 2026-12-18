@@ -1,0 +1,237 @@
+{
+ "data": [
+  {
+   "id": 3,
+   "filter_status": "FILTER_APPROVED",
+   "rejections": [],
+   "indexer": {
+    "id": 1,
+    "name": "ExampleRSS",
+    "identifier": "rss-examplerss",
+    "identifier_external": "ExampleRSS"
+   },
+   "filter": "Shows",
+   "protocol": "torrent",
+   "implementation": "",
+   "timestamp": "2026-12-18T16:10:59Z",
+   "announce_type": "NEW",
+   "type": 6,
+   "info_url": "",
+   "download_url": "",
+   "group_id": "",
+   "torrent_id": "",
+   "name": "Example.Show.S01E05.1080p.WEB.h264-GRP",
+   "normalized_hash": "7ad2c7b9ba4ace5751bc2216cc42b5aa",
+   "size": 1500000000,
+   "title": "Example Show",
+   "sub_title": "",
+   "category": "",
+   "season": 1,
+   "episode": 5,
+   "year": 0,
+   "month": 0,
+   "day": 0,
+   "resolution": "1080p",
+   "source": "WEB",
+   "codec": [
+    "H.264"
+   ],
+   "container": "",
+   "hdr": [
+    ""
+   ],
+   "group": "GRP",
+   "proper": false,
+   "repack": false,
+   "website": "",
+   "hybrid": false,
+   "edition": [
+    ""
+   ],
+   "cut": [
+    ""
+   ],
+   "media_processing": "",
+   "origin": "",
+   "uploader": "",
+   "record_label": "",
+   "pre_time": "",
+   "action_status": [
+    {
+     "id": 4,
+     "status": "PUSH_APPROVED",
+     "action": "test",
+     "action_id": 1,
+     "type": "TEST",
+     "client": "",
+     "filter": "Shows",
+     "filter_id": 1,
+     "rejections": [],
+     "release_id": 3,
+     "timestamp": "2026-12-18T16:10:59Z"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "filter_status": "FILTER_APPROVED",
+   "rejections": [],
+   "indexer": {
+    "id": 1,
+    "name": "ExampleRSS",
+    "identifier": "rss-examplerss",
+    "identifier_external": "ExampleRSS"
+   },
+   "filter": "Everything else",
+   "protocol": "torrent",
+   "implementation": "",
+   "timestamp": "2026-12-18T16:10:59Z",
+   "announce_type": "NEW",
+   "type": 9,
+   "info_url": "",
+   "download_url": "",
+   "group_id": "",
+   "torrent_id": "",
+   "name": "Example.Movie.2028.1080p.BluRay.x264-GRP",
+   "normalized_hash": "d500ad6ca951feb6035f288ce8263b88",
+   "size": 1500000001,
+   "title": "Example Movie",
+   "sub_title": "",
+   "category": "",
+   "season": 0,
+   "episode": 0,
+   "year": 2028,
+   "month": 0,
+   "day": 0,
+   "resolution": "1080p",
+   "source": "BluRay",
+   "codec": [
+    "x264"
+   ],
+   "container": "",
+   "hdr": [
+    ""
+   ],
+   "group": "GRP",
+   "proper": false,
+   "repack": false,
+   "website": "",
+   "hybrid": false,
+   "edition": [
+    ""
+   ],
+   "cut": [
+    ""
+   ],
+   "media_processing": "",
+   "origin": "",
+   "uploader": "",
+   "record_label": "",
+   "pre_time": "",
+   "action_status": [
+    {
+     "id": 2,
+     "status": "PUSH_ERROR",
+     "action": "to qbit",
+     "action_id": 2,
+     "type": "QBITTORRENT",
+     "client": "",
+     "filter": "Everything else",
+     "filter_id": 2,
+     "rejections": [
+      "could not add torrent magnet:?xt=urn:btih:nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn&dn=Example.Movie.2028.1080p.BluRay.x264-GRP to client: qBit: could not add torrent; url: magnet:?xt=urn:btih:nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn&dn=Example.Movie.2028.1080p.BluRay.x264-GRP: qbit re-login failed: login error: error making post request: http://127.0.0.1:9/api/v2/auth/login: Post \"http://127.0.0.1:9/api/v2/auth/login\": dial tcp 127.0.0.1:9: connect: connection refused"
+     ],
+     "release_id": 2,
+     "timestamp": "2026-12-18T16:10:59Z"
+    },
+    {
+     "id": 3,
+     "status": "PUSH_APPROVED",
+     "action": "test2",
+     "action_id": 3,
+     "type": "TEST",
+     "client": "",
+     "filter": "Everything else",
+     "filter_id": 2,
+     "rejections": [],
+     "release_id": 2,
+     "timestamp": "2026-12-18T16:10:59Z"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "filter_status": "FILTER_APPROVED",
+   "rejections": [],
+   "indexer": {
+    "id": 1,
+    "name": "ExampleRSS",
+    "identifier": "rss-examplerss",
+    "identifier_external": "ExampleRSS"
+   },
+   "filter": "Shows",
+   "protocol": "torrent",
+   "implementation": "",
+   "timestamp": "2026-12-18T16:10:59Z",
+   "announce_type": "NEW",
+   "type": 6,
+   "info_url": "",
+   "download_url": "",
+   "group_id": "",
+   "torrent_id": "",
+   "name": "Another.Show.S02E09.720p.HDTV.x264-GRP",
+   "normalized_hash": "438a66316262c4ff1a914a50c6bf9247",
+   "size": 1500000002,
+   "title": "Another Show",
+   "sub_title": "",
+   "category": "",
+   "season": 2,
+   "episode": 9,
+   "year": 0,
+   "month": 0,
+   "day": 0,
+   "resolution": "720p",
+   "source": "HDTV",
+   "codec": [
+    "x264"
+   ],
+   "container": "",
+   "hdr": [
+    ""
+   ],
+   "group": "GRP",
+   "proper": false,
+   "repack": false,
+   "website": "",
+   "hybrid": false,
+   "edition": [
+    ""
+   ],
+   "cut": [
+    ""
+   ],
+   "media_processing": "",
+   "origin": "",
+   "uploader": "",
+   "record_label": "",
+   "pre_time": "",
+   "action_status": [
+    {
+     "id": 1,
+     "status": "PUSH_APPROVED",
+     "action": "test",
+     "action_id": 1,
+     "type": "TEST",
+     "client": "",
+     "filter": "Shows",
+     "filter_id": 1,
+     "rejections": [],
+     "release_id": 1,
+     "timestamp": "2026-12-18T16:10:59Z"
+    }
+   ]
+  }
+ ],
+ "count": 3,
+ "next_cursor": 1
+}

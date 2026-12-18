@@ -76,7 +76,7 @@ done.
 Then connect what you run. Settings, Connections opens on the apps it found
 running, addresses filled in: Sonarr, Radarr, Prowlarr, Lidarr and Readarr
 connect with one press, most others with one pasted key.
-[82 integrations](docs/INTEGRATIONS.md).
+[83 integrations](docs/INTEGRATIONS.md).
 
 - **TrueNAS:** it's in the app catalog. Apps, Discover Apps, search for
   Patchboard, Install. Paste a TrueNAS API key into the form (a user with the

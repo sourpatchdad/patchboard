@@ -1634,5 +1634,12 @@
  "{name} didn't download": "{name} is niet gedownload",
  "In ReadMeABook": "In ReadMeABook",
  "Open ReadMeABook": "ReadMeABook openen",
- "ReadMeABook reports a problem": "ReadMeABook meldt een probleem"
+ "ReadMeABook reports a problem": "ReadMeABook meldt een probleem",
+ "Autobrr can't read the {name} feed": "Autobrr kan de feed {name} niet lezen",
+ "Autobrr isn't connected to {name}": "Autobrr is niet verbonden met {name}",
+ "Autobrr isn't watching {channels} on {name}": "Autobrr volgt {channels} op {name} niet",
+ "Autobrr reports a problem on {name}": "Autobrr meldt een probleem met {name}",
+ "In Autobrr": "In Autobrr",
+ "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.": "De app-tegel zegt wanneer een IRC-netwerk plat ligt, en anders hoeveel releases er vandaag zijn binnengehaald. De pagina toont elk netwerk met zijn kanalen, de actieve filters, een feed die niet meer gelezen wordt en de laatst verstuurde releases. Een netwerk of feed dat stopt, verschijnt in Vraagt aandacht.",
+ "Open Autobrr": "Autobrr openen"
 }

@@ -1634,5 +1634,12 @@
  "{name} didn't download": "{name} ne s'est pas téléchargé",
  "In ReadMeABook": "Dans ReadMeABook",
  "Open ReadMeABook": "Ouvrir ReadMeABook",
- "ReadMeABook reports a problem": "ReadMeABook signale un problème"
+ "ReadMeABook reports a problem": "ReadMeABook signale un problème",
+ "Autobrr can't read the {name} feed": "Autobrr ne peut pas lire le flux {name}",
+ "Autobrr isn't connected to {name}": "Autobrr n'est pas connecté à {name}",
+ "Autobrr isn't watching {channels} on {name}": "Autobrr ne surveille pas {channels} sur {name}",
+ "Autobrr reports a problem on {name}": "Autobrr signale un problème sur {name}",
+ "In Autobrr": "Dans Autobrr",
+ "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.": "Sa tuile indique quand un réseau IRC est en panne, sinon combien de releases il a récupérées aujourd'hui. Sa page montre chaque réseau et ses canaux, les filtres actifs, un flux qui ne se lit plus et les dernières releases envoyées. Un réseau ou un flux qui s'arrête apparaît dans À traiter.",
+ "Open Autobrr": "Ouvrir Autobrr"
 }

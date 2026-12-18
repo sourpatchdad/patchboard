@@ -31,6 +31,7 @@ import type {
   ProxmoxData,
   ScrutinyData,
   SyncthingData,
+  AutobrrData,
   ReadMeABookData,
   GlancesData,
   NutData,
@@ -1412,6 +1413,29 @@ export function demoAdapters(): Adapter[] {
         arrived: [{ id: 'c1', title: 'Northbound Quiet', author: 'Theo Marsh', by: 'jamie', status: 'available', at: now - 20 * H }],
         health: 'healthy',
         issues: [],
+      };
+    }),
+    // Autobrr: both IRC networks connected and watching, one RSS feed reading,
+    // and a few releases sent to qBittorrent today.
+    demo<AutobrrData>('autobrr', 'Autobrr', 60 * SECOND, () => {
+      const H = 3600_000;
+      const now = Date.now();
+      return {
+        webUrl: 'http://autobrr.local:7474',
+        networks: [
+          { id: 1, name: 'LanternNet', connected: true, healthy: true, down: false, since: now - 52 * H, channels: [{ name: '#lantern-announce', state: 'Monitoring', monitoring: true }], errors: [] },
+          { id: 2, name: 'Orchard IRC', connected: true, healthy: true, down: false, since: now - 52 * H, channels: [{ name: '#announce', state: 'Monitoring', monitoring: true }], errors: [] },
+        ],
+        filters: 6,
+        feeds: 1,
+        staleFeeds: [],
+        grabbedToday: 4,
+        recent: [
+          { id: 104, name: 'Harbor.Lights.S02E07.1080p.WEB.h264-QUAY', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 0.6 * H },
+          { id: 103, name: 'The.Paper.Garden.2025.1080p.BluRay.x264-LEAF', client: 'qBittorrent', filter: 'Movies', indexer: 'Orchard', at: now - 3.2 * H },
+          { id: 102, name: 'Harbor.Lights.S02E06.1080p.WEB.h264-QUAY', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 9 * H },
+          { id: 101, name: 'Quiet.Machines.S01E03.720p.WEB.h264-COIL', client: 'qBittorrent', filter: 'Shows', indexer: 'Orchard', at: now - 20 * H },
+        ],
       };
     }),
     // Syncthing: everything in sync but one folder catching up after a trip.

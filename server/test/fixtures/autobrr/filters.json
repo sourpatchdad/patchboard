@@ -1,0 +1,76 @@
+[
+ {
+  "id": 3,
+  "name": "Disabled one",
+  "enabled": false,
+  "created_at": "2026-12-18T16:08:57Z",
+  "updated_at": "2026-12-18T16:08:57Z",
+  "priority": 0,
+  "max_downloads_period": 1,
+  "max_downloads_window_type": "FIXED",
+  "smart_episode": false,
+  "actions_count": 0,
+  "actions_enabled_count": 0,
+  "is_auto_updated": false,
+  "indexers": [],
+  "release_profile_duplicate": null
+ },
+ {
+  "id": 2,
+  "name": "Everything else",
+  "enabled": true,
+  "created_at": "2026-12-18T16:08:57Z",
+  "updated_at": "2026-12-18T16:10:51Z",
+  "priority": 0,
+  "max_downloads_period": 1,
+  "max_downloads_window_type": "FIXED",
+  "smart_episode": false,
+  "actions_count": 2,
+  "actions_enabled_count": 2,
+  "is_auto_updated": false,
+  "indexers": [
+   {
+    "id": 1,
+    "name": "ExampleRSS",
+    "identifier": "rss-examplerss",
+    "identifier_external": "ExampleRSS",
+    "enabled": true,
+    "implementation": "",
+    "use_proxy": false,
+    "proxy": null,
+    "proxy_id": 0,
+    "archived": false
+   }
+  ],
+  "release_profile_duplicate": null
+ },
+ {
+  "id": 1,
+  "name": "Shows",
+  "enabled": true,
+  "created_at": "2026-12-18T16:08:57Z",
+  "updated_at": "2026-12-18T16:10:51Z",
+  "priority": 0,
+  "max_downloads_period": 1,
+  "max_downloads_window_type": "FIXED",
+  "smart_episode": false,
+  "actions_count": 1,
+  "actions_enabled_count": 1,
+  "is_auto_updated": false,
+  "indexers": [
+   {
+    "id": 1,
+    "name": "ExampleRSS",
+    "identifier": "rss-examplerss",
+    "identifier_external": "ExampleRSS",
+    "enabled": true,
+    "implementation": "",
+    "use_proxy": false,
+    "proxy": null,
+    "proxy_id": 0,
+    "archived": false
+   }
+  ],
+  "release_profile_duplicate": null
+ }
+]

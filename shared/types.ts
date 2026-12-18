@@ -34,6 +34,7 @@ export type SourceId =
   | 'beszel'
   | 'syncthing'
   | 'tracearr'
+  | 'autobrr'
   | 'readmeabook'
   | 'pihole'
   | 'adguard'
@@ -1174,6 +1175,52 @@ export interface ReadMeABookData {
   /** Its own health check, with an admin's token. */
   health?: 'healthy' | 'degraded' | 'unhealthy';
   issues?: string[];
+}
+
+/** An IRC network Autobrr listens on for announces. Only enabled ones are kept. */
+export interface AutobrrNetwork {
+  id: number;
+  name: string;
+  connected: boolean;
+  /** Autobrr's own verdict: connected, and watching its announce channels. */
+  healthy: boolean;
+  /** Not healthy for longer than a reconnect takes, so worth saying. */
+  down: boolean;
+  /** Connected since, or else when Patchboard first saw it unhealthy. */
+  since?: number;
+  /** Its enabled channels, with Autobrr's state for each (Monitoring, Joining, InviteFailed and so on). */
+  channels: { name: string; state: string; monitoring: boolean }[];
+  /** Autobrr's own words for what went wrong, links, hosts and keys left out. */
+  errors: string[];
+}
+
+/** A release Autobrr sent to a download client. */
+export interface AutobrrPush {
+  id: number;
+  name: string;
+  /** The download client, or else the action's name. */
+  client?: string;
+  filter?: string;
+  indexer?: string;
+  at: number;
+}
+
+/** Autobrr: IRC networks and feeds it reads, and what it grabbed. */
+export interface AutobrrData {
+  webUrl: string;
+  networks: AutobrrNetwork[];
+  /** Enabled filters. */
+  filters: number;
+  /** Enabled feeds that Autobrr runs. */
+  feeds: number;
+  /** Feeds that haven't been read for several of their intervals: Autobrr only notes a good read. */
+  staleFeeds: { id: number; name: string; intervalMin: number; lastRun?: number }[];
+  /** Releases sent to a client in the last 24 hours. */
+  grabbedToday: number;
+  /** grabbedToday hit the page size, so there were at least that many. */
+  grabbedMore?: boolean;
+  /** The latest releases sent, newest first. */
+  recent: AutobrrPush[];
 }
 
 /** A Syncthing folder. failing counts files it can't sync. */

@@ -1,0 +1,86 @@
+[
+ {
+  "id": 1,
+  "name": "ExampleNet",
+  "enabled": true,
+  "server": "irc.example.invalid",
+  "port": 6697,
+  "tls": true,
+  "tls_skip_verify": false,
+  "nick": "pbtester",
+  "auth": {
+   "mechanism": "NONE"
+  },
+  "invite_command": "",
+  "use_bouncer": false,
+  "bouncer_addr": "",
+  "bouncer_replay": true,
+  "bot_mode": false,
+  "current_nick": "",
+  "preferred_nick": "pbtester",
+  "use_proxy": false,
+  "proxy_id": 0,
+  "proxy": null,
+  "channels": [
+   {
+    "id": 1,
+    "enabled": true,
+    "name": "#announce",
+    "detached": false,
+    "state": "Idle",
+    "monitoring": false,
+    "monitoring_since": "0001-01-01T00:00:00Z",
+    "last_announce": "0001-01-01T00:00:00Z",
+    "connection_errors": [],
+    "password": ""
+   }
+  ],
+  "connected": false,
+  "connected_since": "0001-01-01T00:00:00Z",
+  "connection_errors": [],
+  "healthy": false,
+  "pass": ""
+ },
+ {
+  "id": 2,
+  "name": "OldNet",
+  "enabled": false,
+  "server": "irc.old.invalid",
+  "port": 6667,
+  "tls": false,
+  "tls_skip_verify": false,
+  "nick": "pbtester",
+  "auth": {
+   "mechanism": "NONE"
+  },
+  "invite_command": "",
+  "use_bouncer": false,
+  "bouncer_addr": "",
+  "bouncer_replay": true,
+  "bot_mode": false,
+  "current_nick": "",
+  "preferred_nick": "",
+  "use_proxy": false,
+  "proxy_id": 0,
+  "proxy": null,
+  "channels": [
+   {
+    "id": 2,
+    "enabled": true,
+    "name": "#old-announce",
+    "detached": false,
+    "state": "",
+    "monitoring": false,
+    "monitoring_since": "0001-01-01T00:00:00Z",
+    "last_announce": "0001-01-01T00:00:00Z",
+    "connection_errors": [],
+    "password": ""
+   }
+  ],
+  "connected": false,
+  "connected_since": "0001-01-01T00:00:00Z",
+  "connection_errors": [],
+  "healthy": false,
+  "pass": ""
+ }
+]
