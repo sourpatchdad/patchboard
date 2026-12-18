@@ -31,6 +31,7 @@ import type {
   ProxmoxData,
   ScrutinyData,
   SyncthingData,
+  MaintainerrData,
   AutobrrData,
   ReadMeABookData,
   GlancesData,
@@ -1435,6 +1436,45 @@ export function demoAdapters(): Adapter[] {
           { id: 103, name: 'The.Paper.Garden.2025.1080p.BluRay.x264-LEAF', client: 'qBittorrent', filter: 'Movies', indexer: 'Orchard', at: now - 3.2 * H },
           { id: 102, name: 'Harbor.Lights.S02E06.1080p.WEB.h264-QUAY', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 9 * H },
           { id: 101, name: 'Quiet.Machines.S01E03.720p.WEB.h264-COIL', client: 'qBittorrent', filter: 'Shows', indexer: 'Orchard', at: now - 20 * H },
+        ],
+      };
+    }),
+    // Maintainerr: a film collection with two titles going tomorrow, and a
+    // slower one for old seasons with nothing due for a fortnight.
+    demo<MaintainerrData>('maintainerr', 'Maintainerr', 5 * MINUTE, () => {
+      const day = (n: number) => {
+        const d = new Date();
+        return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + n)).toISOString().slice(0, 10);
+      };
+      const films = 'Watched films, 30 days';
+      const seasons = 'Finished seasons';
+      return {
+        webUrl: 'http://maintainerr.local:6246',
+        collections: [
+          {
+            id: 1,
+            title: films,
+            items: 9,
+            days: [{ on: day(1), n: 2 }, { on: day(4), n: 1 }, { on: day(11), n: 6 }],
+            next: [
+              { title: 'The Lighthouse Ledger', collection: films, on: day(1) },
+              { title: 'Salt and Static', collection: films, on: day(1) },
+              { title: 'Northbound Quiet', collection: films, on: day(4) },
+            ],
+          },
+          {
+            id: 2,
+            title: seasons,
+            items: 4,
+            days: [{ on: day(15), n: 4 }],
+            next: [{ title: 'Harbor Lights S2', collection: seasons, on: day(15) }],
+          },
+        ],
+        leaving: [
+          { title: 'The Lighthouse Ledger', collection: films, on: day(1) },
+          { title: 'Salt and Static', collection: films, on: day(1) },
+          { title: 'Northbound Quiet', collection: films, on: day(4) },
+          { title: 'Harbor Lights S2', collection: seasons, on: day(15) },
         ],
       };
     }),

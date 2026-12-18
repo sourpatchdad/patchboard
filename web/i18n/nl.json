@@ -1641,5 +1641,15 @@
  "Autobrr reports a problem on {name}": "Autobrr meldt een probleem met {name}",
  "In Autobrr": "In Autobrr",
  "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.": "De app-tegel zegt wanneer een IRC-netwerk plat ligt, en anders hoeveel releases er vandaag zijn binnengehaald. De pagina toont elk netwerk met zijn kanalen, de actieve filters, een feed die niet meer gelezen wordt en de laatst verstuurde releases. Een netwerk of feed dat stopt, verschijnt in Vraagt aandacht.",
- "Open Autobrr": "Autobrr openen"
+ "Open Autobrr": "Autobrr openen",
+ "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, and its page lists each collection and the first titles to go. A collection that deletes something in the next 3 days shows in Needs attention.": "Wat Maintainerr straks verwijdert, zodat je het op tijd kunt redden: de app-tegel telt wat deze week verdwijnt, en de pagina toont elke collectie en de eerste titels die gaan. Een collectie die in de komende 3 dagen iets verwijdert, verschijnt in Vraagt aandacht.",
+ "{name} deletes {n} items in {days} days": "{name} verwijdert {n} items over {days} dagen",
+ "{name} deletes {n} items in the next {days} days": "{name} verwijdert {n} items in de komende {days} dagen",
+ "{name} deletes {n} items today": "{name} verwijdert vandaag {n} items",
+ "{name} deletes {n} items tomorrow": "{name} verwijdert morgen {n} items",
+ "{name} deletes {title} in {days} days": "{name} verwijdert {title} over {days} dagen",
+ "{name} deletes {title} today": "{name} verwijdert vandaag {title}",
+ "{name} deletes {title} tomorrow": "{name} verwijdert morgen {title}",
+ "In Maintainerr": "In Maintainerr",
+ "Open Maintainerr": "Maintainerr openen"
 }

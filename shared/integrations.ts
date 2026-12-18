@@ -593,6 +593,15 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'maintainerr',
+    name: 'Maintainerr',
+    adds: 'What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, and its page lists each collection and the first titles to go. A collection that deletes something in the next 3 days shows in Needs attention.',
+    env: ['MAINTAINERR_URL'],
+    optional: ['MAINTAINERR_KEY'],
+    where: 'The address of Maintainerr itself. Its API asks for no key today. MAINTAINERR_KEY, the API key under Settings, General Settings, is sent along for when it does.',
+    source: true,
+  },
+  {
     id: 'syncthing',
     name: 'Syncthing',
     adds: 'A Sync widget: each folder up to date or how far along, and when each device last checked in. A folder with files it can’t sync, or a device quiet for longer than you allow (a day unless you set Settings, Alerts, Sync), shows in Needs attention.',
@@ -726,7 +735,7 @@ export const INTEGRATIONS: Integration[] = [
 
 /** How Settings groups the list, in this order. Every integration sits in exactly one. */
 export const CATEGORIES: [name: string, ids: string[]][] = [
-  ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'readmeabook', 'navidrome', 'kavita', 'komga']],
+  ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'maintainerr', 'immich', 'audiobookshelf', 'readmeabook', 'navidrome', 'kavita', 'komga']],
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'autobrr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'pbs', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'backrest', 'sitewatcher', 'diun', 'updates', 'runbook', 'dozzle']],

@@ -1641,5 +1641,15 @@
  "Autobrr reports a problem on {name}": "Autobrr signale un problème sur {name}",
  "In Autobrr": "Dans Autobrr",
  "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.": "Sa tuile indique quand un réseau IRC est en panne, sinon combien de releases il a récupérées aujourd'hui. Sa page montre chaque réseau et ses canaux, les filtres actifs, un flux qui ne se lit plus et les dernières releases envoyées. Un réseau ou un flux qui s'arrête apparaît dans À traiter.",
- "Open Autobrr": "Ouvrir Autobrr"
+ "Open Autobrr": "Ouvrir Autobrr",
+ "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, and its page lists each collection and the first titles to go. A collection that deletes something in the next 3 days shows in Needs attention.": "Ce que Maintainerr supprime ensuite, pour le sauver à temps : sa tuile compte ce qui part cette semaine, et sa page liste chaque collection et les premiers titres à partir. Une collection qui supprime quelque chose dans les 3 prochains jours apparaît dans À traiter.",
+ "{name} deletes {n} items in {days} days": "{name} supprime {n} éléments dans {days} jours",
+ "{name} deletes {n} items in the next {days} days": "{name} supprime {n} éléments dans les {days} prochains jours",
+ "{name} deletes {n} items today": "{name} supprime {n} éléments aujourd'hui",
+ "{name} deletes {n} items tomorrow": "{name} supprime {n} éléments demain",
+ "{name} deletes {title} in {days} days": "{name} supprime {title} dans {days} jours",
+ "{name} deletes {title} today": "{name} supprime {title} aujourd'hui",
+ "{name} deletes {title} tomorrow": "{name} supprime {title} demain",
+ "In Maintainerr": "Dans Maintainerr",
+ "Open Maintainerr": "Ouvrir Maintainerr"
 }
