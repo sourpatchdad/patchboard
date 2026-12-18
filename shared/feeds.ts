@@ -26,6 +26,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   proxmox: ['proxmox'],
   drives: ['scrutiny'],
   sync: ['syncthing'],
+  linkding: ['linkding'],
   hosts: ['glances', 'beszel'],
   power: ['nut'],
   storage: [...NAS_SOURCES],

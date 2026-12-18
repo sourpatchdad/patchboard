@@ -2,6 +2,7 @@
 // logs, how it's wired, what changed, and the runbook section that applies.
 // When something is wrong, the runbook moves to the top.
 
+import { tidyTitles } from '../../shared/bookmarks.ts';
 import { Roll } from '../components/Roll.tsx';
 import { CertChanged } from '../components/CertTrust.tsx';
 import { useAppearance } from '../lib/appearance.ts';
@@ -10,7 +11,7 @@ import { QUEUE_NAMES } from '../board/HomeWidgets.tsx';
 import { numberText, useAppNumbers } from '../lib/appstats.ts';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { streamProps, useMediaServers } from '../lib/media.ts';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { PauseButton, useDownloadClients } from '../lib/downloads.tsx';
@@ -25,6 +26,7 @@ import type {
   NextcloudData,
   SeerrData,
   TracearrData,
+  LinkdingData,
   AutobrrData,
   ReadMeABookData,
   MaintainerrData,
@@ -643,6 +645,7 @@ function AppPanel({ name }: { name: string }) {
   const nextcloud = useSource<NextcloudData>('nextcloud').data;
   const bazarr = useSource<ArrData>('bazarr').data;
   const prowlarr = useSource<ArrData>('prowlarr').data;
+  const linkding = useSource<LinkdingData>('linkding').data;
   const abs = useSource<ListeningData>('audiobookshelf').data;
   const navi = useSource<ListeningData>('navidrome').data;
   const seerr = useSource<SeerrData>('overseerr').data;
@@ -893,6 +896,31 @@ function AppPanel({ name }: { name: string }) {
           ))}
           {!mt.collections.length && <Row k="Collections">None active that delete</Row>}
           {mt.leaving.length > 0 && <Row k="Leaving first">{mt.leaving.map((x) => `${x.title}, deletes ${when(x.on)}`).join('; ')}</Row>}
+        </dl>
+      </Section>
+    );
+  }
+  if (name === 'linkding' && linkding) {
+    const latest = tidyTitles(linkding.latest).slice(0, 5);
+    return (
+      <Section title="In Linkding" action={{ label: 'Open Linkding', href: linkding.webUrl }}>
+        <dl className="ledger">
+          <Row k="Bookmarks">{linkding.bookmarks.toLocaleString(locale())}</Row>
+          <Row k="Unread">{linkding.unread ? linkding.unread.toLocaleString(locale()) : 'None'}</Row>
+          {latest.length > 0 && (
+            <Row k="Latest">
+              <span>
+                {latest.map((b, i) => (
+                  <Fragment key={b.id}>
+                    {i > 0 && ', '}
+                    <a href={b.url} target="_blank" rel="noopener noreferrer">
+                      {b.title}
+                    </a>
+                  </Fragment>
+                ))}
+              </span>
+            </Row>
+          )}
         </dl>
       </Section>
     );

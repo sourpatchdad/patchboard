@@ -1651,5 +1651,9 @@
  "{name} deletes {title} today": "{name} elimina {title} oggi",
  "{name} deletes {title} tomorrow": "{name} elimina {title} domani",
  "In Maintainerr": "In Maintainerr",
- "Open Maintainerr": "Apri Maintainerr"
+ "Open Maintainerr": "Apri Maintainerr",
+ "Bookmarks": "Segnalibri",
+ "In Linkding": "In Linkding",
+ "Open Linkding": "Apri Linkding",
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "I tuoi segnalibri in Vai a, trovati per titolo, indirizzo, descrizione o tag, e un widget Segnalibri con gli ultimi o quelli di un tag. Il suo riquadro app li conta."
 }

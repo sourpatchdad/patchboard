@@ -11,6 +11,8 @@ export function useWidgetData<T>(path: string, ms: number, settings = ''): { dat
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    // No path: the widget has nothing to ask for now.
+    if (!path) return setData(null);
     let gone = false;
     const load = () =>
       fetch(path)

@@ -1651,5 +1651,9 @@
  "{name} deletes {title} today": "{name} verwijdert vandaag {title}",
  "{name} deletes {title} tomorrow": "{name} verwijdert morgen {title}",
  "In Maintainerr": "In Maintainerr",
- "Open Maintainerr": "Maintainerr openen"
+ "Open Maintainerr": "Maintainerr openen",
+ "Bookmarks": "Bladwijzers",
+ "In Linkding": "In Linkding",
+ "Open Linkding": "Linkding openen",
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Je bladwijzers in Ga naar, gevonden op titel, adres, beschrijving of tag, en een Bladwijzers-widget met de nieuwste of die met één tag. De app-tegel telt ze."
 }

@@ -28,6 +28,7 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   proxmox: { label: 'Proxmox', setup: 'proxmox' },
   drives: { label: 'Scrutiny', setup: 'scrutiny' },
   sync: { label: 'Syncthing', setup: 'syncthing' },
+  linkding: { label: 'Linkding', setup: 'linkding' },
   hosts: { label: 'Glances or Beszel', setup: 'glances' },
   power: { label: 'NUT', setup: 'nut' },
   storage: { label: 'Unraid, Synology or QNAP', setup: 'unraid' },

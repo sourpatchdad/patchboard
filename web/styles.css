@@ -14024,6 +14024,66 @@ a.play:hover .play-title {
   text-decoration-color: var(--ink-3);
 }
 
+/* Linkding bookmarks: favicon or letter, the title in two lines at most, and its site. */
+.lk-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lk {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 0 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: inherit;
+  text-decoration: none;
+}
+
+.lk-list li:last-child .lk {
+  border-bottom: 0;
+}
+
+.lk-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: contain;
+  font-size: 11px;
+}
+
+.lk-text {
+  display: grid;
+  min-width: 0;
+}
+
+.lk-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.lk-site {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.lk:hover .lk-title {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--ink-3);
+}
+
 /* Search: one field, the width of its card. */
 .search-widget .field {
   width: 100%;

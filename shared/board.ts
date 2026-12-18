@@ -5,7 +5,7 @@
 // Runtime code is fine here: no Node or DOM use.
 
 import { HA_WIDGETS, parseEntities } from './ha.ts';
-import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, type WidgetField, zonesField } from './fields.ts';
+import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, tagField, type WidgetField, zonesField } from './fields.ts';
 import { validateJsonConfig } from './jsonwidget.ts';
 
 export type WidgetType =
@@ -44,6 +44,7 @@ export type WidgetType =
   | 'watched'
   | 'listening'
   | 'bookmarks'
+  | 'linkding'
   | 'search'
   | 'clocks'
   | 'rss'
@@ -403,6 +404,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   proxmox: { name: 'Proxmox', about: 'Proxmox VE: each node and every VM and container, running or stopped.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 1, 40] } },
   photos: { name: 'Photos', about: 'Immich: photos, videos and library size, and what Immich is working on.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
   bookmarks: { name: 'Links', about: 'The links in Edit apps, or brought over from Homepage, grouped as you keep them.', size: 'm', sizes: ANY, removable: true, multiple: false, options: {} },
+  linkding: { name: 'Bookmarks', about: 'Linkding: your latest bookmarks, or those with one tag, each with its site.', size: 's', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 1, 30], fields: [tagField] } },
   search: { name: 'Search', about: 'A search box for DuckDuckGo, Google, Bing, Kagi, Startpage or any site you name, with ! shortcuts: !yt, !w, your own apps such as !sonarr, and any you add. Opens the results in a new tab.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { title: false, fields: [engineField, searchUrlField, bangsField] } },
   clocks: {
     name: 'Clocks',

@@ -4,6 +4,8 @@
 
 ### New
 
+- **Linkding.** Jump to finds your bookmarks by title, address, description
+  or tag, and a Bookmarks widget shows the latest or one tag's.
 - **Maintainerr.** See what it deletes next and save it in time: its tile
   counts what leaves this week, and Needs attention names a collection due
   in 3 days. [Connect it](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#maintainerr).

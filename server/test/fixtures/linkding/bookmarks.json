@@ -1,0 +1,130 @@
+{
+  "count": 11,
+  "next": "http://127.0.0.1:19090/api/bookmarks/?limit=6&offset=6",
+  "previous": null,
+  "results": [
+    {
+      "id": 11,
+      "url": "https://example.com/notes/<script>alert(1)</script>",
+      "title": "A title with <b>markup</b> & ampersand",
+      "description": "",
+      "notes": "",
+      "web_archive_snapshot_url": "https://web.archive.org/web/20261218160851/https://example.com/notes/<script>alert(1)</script>",
+      "favicon_url": "http://127.0.0.1:19090/static/https_example_com.png",
+      "preview_image_url": null,
+      "is_archived": false,
+      "unread": false,
+      "shared": false,
+      "tag_names": [
+        "test"
+      ],
+      "date_added": "2026-12-18T16:08:51.769765Z",
+      "date_modified": "2026-12-18T16:08:51.769769Z",
+      "website_title": null,
+      "website_description": null
+    },
+    {
+      "id": 10,
+      "url": "https://github.com/sissbruecker/linkding",
+      "title": "GitHub - sissbruecker/linkding: Self-hosted bookmark manager that is designed be to be minimal, fast, and easy to set up using Docker. · GitHub",
+      "description": "Self-hosted bookmark manager that is designed be to be minimal, fast, and easy to set up using Docker. - sissbruecker/linkding",
+      "notes": "",
+      "web_archive_snapshot_url": "https://web.archive.org/web/20261218160850/https://github.com/sissbruecker/linkding",
+      "favicon_url": "http://127.0.0.1:19090/static/https_github_com.png",
+      "preview_image_url": null,
+      "is_archived": false,
+      "unread": false,
+      "shared": false,
+      "tag_names": [
+        "homelab",
+        "selfhosted"
+      ],
+      "date_added": "2026-12-18T16:08:50.927289Z",
+      "date_modified": "2026-12-18T16:08:50.927292Z",
+      "website_title": null,
+      "website_description": null
+    },
+    {
+      "id": 9,
+      "url": "https://www.postgresql.org/docs/current/indexes.html",
+      "title": "PostgreSQL indexes",
+      "description": "Chapter&nbsp;11.&nbsp;Indexes Table of Contents 11.1. Introduction 11.2. Index Types 11.2.1. B-Tree 11.2.2. Hash 11.2.3. GiST 11.2.4. SP-GiST 11.2.5. GIN 11.2.6. …",
+      "notes": "",
+      "web_archive_snapshot_url": "https://web.archive.org/web/20261218160850/https://www.postgresql.org/docs/current/indexes.html",
+      "favicon_url": "http://127.0.0.1:19090/static/https_www_postgresql_org.png",
+      "preview_image_url": null,
+      "is_archived": false,
+      "unread": false,
+      "shared": false,
+      "tag_names": [
+        "databases",
+        "docs"
+      ],
+      "date_added": "2026-12-18T16:08:50.412915Z",
+      "date_modified": "2026-12-18T16:08:50.412920Z",
+      "website_title": null,
+      "website_description": null
+    },
+    {
+      "id": 8,
+      "url": "https://example.net/garden/tomatoes",
+      "title": "Pruning tomato plants",
+      "description": "Suckers, staking and when to stop",
+      "notes": "",
+      "web_archive_snapshot_url": "https://web.archive.org/web/20261218160850/https://example.net/garden/tomatoes",
+      "favicon_url": "http://127.0.0.1:19090/static/https_example_net.png",
+      "preview_image_url": null,
+      "is_archived": false,
+      "unread": false,
+      "shared": false,
+      "tag_names": [
+        "garden"
+      ],
+      "date_added": "2026-12-18T16:08:50.153009Z",
+      "date_modified": "2026-12-18T16:08:50.153012Z",
+      "website_title": null,
+      "website_description": null
+    },
+    {
+      "id": 7,
+      "url": "https://nodejs.org/en/blog",
+      "title": "Node.js blog",
+      "description": "Node.js® is a free, open-source, cross-platform JavaScript runtime environment that lets developers create servers, web apps, command line tools and scripts.",
+      "notes": "",
+      "web_archive_snapshot_url": "https://web.archive.org/web/20261218160849/https://nodejs.org/en/blog",
+      "favicon_url": "http://127.0.0.1:19090/static/https_nodejs_org.png",
+      "preview_image_url": null,
+      "is_archived": false,
+      "unread": false,
+      "shared": false,
+      "tag_names": [
+        "javascript"
+      ],
+      "date_added": "2026-12-18T16:08:49.731964Z",
+      "date_modified": "2026-12-18T16:08:49.731967Z",
+      "website_title": null,
+      "website_description": null
+    },
+    {
+      "id": 6,
+      "url": "https://www.rust-lang.org/learn",
+      "title": "Learn Rust",
+      "description": "A language empowering everyone to build reliable and efficient software.",
+      "notes": "",
+      "web_archive_snapshot_url": "https://web.archive.org/web/20261218160849/https://www.rust-lang.org/learn",
+      "favicon_url": "http://127.0.0.1:19090/static/https_www_rust_lang_org.png",
+      "preview_image_url": null,
+      "is_archived": false,
+      "unread": true,
+      "shared": false,
+      "tag_names": [
+        "rust",
+        "to-read"
+      ],
+      "date_added": "2026-12-18T16:08:49.037153Z",
+      "date_modified": "2026-12-18T16:08:49.037155Z",
+      "website_title": null,
+      "website_description": null
+    }
+  ]
+}

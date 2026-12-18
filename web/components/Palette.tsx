@@ -1,10 +1,11 @@
 // Command palette (Ctrl/Cmd+K or "/"). One input that reaches every app,
-// view, container log, unread article and inbox message, with web search as
-// the fallback. Empty, it offers what needs attention and what you picked
+// view, container log, unread article, inbox message and Linkding bookmark,
+// with web search as the fallback. Empty, it offers what needs attention and what you picked
 // last. Each app is one row: Enter opens it, the right arrow reaches its
 // details and logs.
 
 import { INTEGRATIONS } from '../../shared/integrations.ts';
+import { tidyTitles } from '../../shared/bookmarks.ts';
 import { WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
 import { isConnected } from '../lib/connect.ts';
 import { NEEDS } from '../board/ready.ts';
@@ -13,7 +14,7 @@ import { HELP } from '../lib/docs.ts';
 import { useModal } from '../lib/modal.ts';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { FastmailData, MinifluxData } from '../../shared/types.ts';
+import type { FastmailData, LinkdingBookmark, MinifluxData } from '../../shared/types.ts';
 import { setAppearance, THEMES } from '../lib/appearance.ts';
 import { useStore } from '../lib/store.tsx';
 import { alertTitle, needsYou } from '../lib/attention.ts';
@@ -101,6 +102,9 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
   const [part, setPart] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  /** Linkding bookmarks for what's typed, from its own search on the server. */
+  const [marks, setMarks] = useState<{ q: string; list: LinkdingBookmark[] }>({ q: '', list: [] });
+  const searchMarks = !!snap?.sources.linkding && !snap.household;
 
   // Cleared as it closes, so the next open starts empty before you type.
   useEffect(() => {
@@ -226,6 +230,24 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
     return out;
   }, [snap, navigate]);
 
+  // Asked as you type, a moment after the last key, so a collection of any
+  // size is searched where it lives. An answer for older words is dropped.
+  useEffect(() => {
+    const words = q.trim();
+    if (!open || !searchMarks || words.length < 2) return setMarks({ q: '', list: [] });
+    const ask = new AbortController();
+    const t = setTimeout(() => {
+      fetch(`/api/linkding/search?q=${encodeURIComponent(words)}`, { signal: ask.signal })
+        .then((r) => (r.ok ? (r.json() as Promise<{ bookmarks: LinkdingBookmark[] }>) : Promise.reject()))
+        .then((d) => setMarks({ q: words, list: d.bookmarks }))
+        .catch(() => undefined);
+    }, 180);
+    return () => {
+      clearTimeout(t);
+      ask.abort();
+    };
+  }, [q, open, searchMarks]);
+
   const results = useMemo(() => {
     // Nothing typed: what needs you, what you picked last, then the pages.
     if (!q.trim()) {
@@ -294,6 +316,13 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       .sort((a, b) => a.tier - b.tier || b.s - a.s || a.it.label.localeCompare(b.it.label))
       .slice(0, 9)
       .map((r) => r.it);
+    // Linkding found these already: they follow the rest, in its order.
+    if (marks.q === q.trim()) {
+      for (const b of tidyTitles(marks.list.filter((m) => /^https?:\/\//i.test(m.url)))) {
+        if (!b.site) continue;
+        ranked.push({ id: `lk-${b.id}`, label: b.title, hint: `Linkding, ${b.site}`, run: () => window.open(b.url, '_blank', 'noopener,noreferrer') });
+      }
+    }
     if (q.trim()) {
       if (!ranked.length) ranked.push({ id: 'none', label: `Nothing here matches "${q.trim()}"`, hint: '', run: () => undefined });
       ranked.push({
@@ -304,13 +333,13 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       });
     }
     return ranked;
-  }, [items, q, snap, navigate]);
+  }, [items, q, snap, navigate, marks]);
 
   useEffect(() => {
     // Nothing of yours matches: no default, so Enter can't send the words to a search engine.
     setSel(results[0]?.id === 'none' ? -1 : 0);
     setArmed(null);
-  }, [q]);
+  }, [q, results[0]?.id === 'none']);
   // Keyed on the row, not the list: live updates rebuild the list every few seconds.
   const selId = results[sel]?.id;
   useEffect(() => {
@@ -327,7 +356,8 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
     if (it.confirm && armed !== it.id) return setArmed(it.id);
     onClose();
     // Opening things is worth remembering; actions and one-off alerts aren't.
-    if (!it.confirm && !it.id.startsWith('a-') && !it.id.startsWith('al-') && it.id !== 'web') remember(it.id);
+    // Bookmarks come from a search, so they can't be offered again from memory.
+    if (!it.confirm && !it.id.startsWith('a-') && !it.id.startsWith('al-') && !it.id.startsWith('lk-') && it.id !== 'web') remember(it.id);
     const sub = p > 0 ? it.subs?.[p - 1] : undefined;
     (sub ?? it).run();
   };
