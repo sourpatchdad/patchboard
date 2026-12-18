@@ -1640,7 +1640,7 @@
  "Autobrr isn't watching {channels} on {name}": "Autobrr no está vigilando {channels} en {name}",
  "Autobrr reports a problem on {name}": "Autobrr informa de un problema en {name}",
  "In Autobrr": "En Autobrr",
- "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.": "Su icono de app dice cuándo una red IRC está caída o, si no, cuántos lanzamientos capturó hoy. Su página muestra cada red y sus canales, los filtros activos, un feed que dejó de leerse y los últimos lanzamientos enviados. Una red o un feed que se detiene aparece en Requiere atención.",
+ "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last two days.": "Su icono de app dice cuándo una red IRC está caída o, si no, cuántos lanzamientos capturó hoy. Su página muestra cada red y sus canales, los filtros activos, un feed que dejó de leerse y los últimos lanzamientos enviados. Una red o un feed que se detiene aparece en Requiere atención. Cambios en Inicio muestra lo que capturó en los últimos dos días.",
  "Open Autobrr": "Abrir Autobrr",
  "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, and its page lists each collection and the first titles to go. A collection that deletes something in the next 3 days shows in Needs attention.": "Lo próximo que borrará Maintainerr, para que puedas salvarlo a tiempo: su icono de app cuenta lo que se va esta semana, y su página muestra cada colección y los primeros títulos en irse. Una colección que borra algo en los próximos 3 días aparece en Requiere atención.",
  "{name} deletes {n} items in {days} days": "{name} borra {n} elementos dentro de {days} días",
@@ -1655,5 +1655,10 @@
  "Bookmarks": "Marcadores",
  "In Linkding": "En Linkding",
  "Open Linkding": "Abrir Linkding",
- "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Tus marcadores en Ir a, por título, dirección, descripción o etiqueta, y un widget de Marcadores con los más recientes o los de una etiqueta. Su ficha de app los cuenta."
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Tus marcadores en Ir a, por título, dirección, descripción o etiqueta, y un widget de Marcadores con los más recientes o los de una etiqueta. Su ficha de app los cuenta.",
+ "Autobrr grabbed {release}": "Autobrr capturó {release}",
+ "Autobrr grabbed {n} release": "Autobrr capturó {n} lanzamiento",
+ "Autobrr grabbed {n} releases": "Autobrr capturó {n} lanzamientos",
+ "and {n} more grab": "y {n} captura más",
+ "and {n} more grabs": "y {n} capturas más"
 }

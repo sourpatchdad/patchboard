@@ -134,7 +134,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'autobrr',
     name: 'Autobrr',
-    adds: 'Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.',
+    adds: 'Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last two days.',
     env: ['AUTOBRR_URL', 'AUTOBRR_KEY'],
     where: 'Autobrr: Settings, API keys, Add new. Under Permissions, read access to IRC, Feeds, Filters and Releases is all it needs.',
     source: true,

@@ -152,6 +152,9 @@ export function toAutobrr(webUrl: string, input: { networks: AbNetwork[]; filter
   }
   pushes.sort((a, b) => b.at - a.at);
   const today = pushes.filter((p) => now - p.at < DAY).length;
+  // Two days for Changes, which lists the last 48 hours.
+  const twoDays = pushes.filter((p) => now - p.at < 2 * DAY).length;
+  const fullPage = (input.releases.data?.length ?? 0) >= PAGE;
   const running = input.feeds.filter((f) => f.enabled && when(f.next_run));
   return {
     webUrl,
@@ -160,7 +163,9 @@ export function toAutobrr(webUrl: string, input: { networks: AbNetwork[]; filter
     feeds: running.length,
     staleFeeds: running.filter((f) => isStale(f, now)).map((f) => ({ id: f.id, name: f.name, intervalMin: f.interval, lastRun: when(f.last_run) })),
     grabbedToday: today,
-    ...(today >= PAGE && (input.releases.data?.length ?? 0) >= PAGE ? { grabbedMore: true } : {}),
+    ...(today >= PAGE && fullPage ? { grabbedMore: true } : {}),
+    grabbedTwoDays: twoDays,
+    ...(twoDays >= PAGE && fullPage ? { grabbedTwoDaysMore: true } : {}),
     recent: pushes.slice(0, 5),
   };
 }
