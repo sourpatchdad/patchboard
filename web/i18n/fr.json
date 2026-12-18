@@ -1630,7 +1630,6 @@
  "Except these devices": "Sauf ces appareils",
  "For every Syncthing device without its own number below. 0 turns this off.": "Pour chaque appareil Syncthing sans nombre propre ci-dessous. 0 désactive l'alerte.",
  "A device name and its days, comma-separated, e.g. Laptop=7, Cold backup=30. 0 turns one off.": "Nom de l'appareil et ses jours, séparés par des virgules, p. ex. Laptop=7, Cold backup=30. 0 en désactive un.",
- "Audiobook requests on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Les demandes de livres audio sur sa tuile et sa page : ce qui attend une approbation, ce qui se télécharge, ce qui a échoué et ce qui est arrivé. Une demande échouée dans la dernière semaine, ou un problème dans le contrôle de santé de ReadMeABook, apparaît dans À traiter.",
  "{name} didn't download": "{name} ne s'est pas téléchargé",
  "In ReadMeABook": "Dans ReadMeABook",
  "Open ReadMeABook": "Ouvrir ReadMeABook",
@@ -1655,5 +1654,6 @@
  "Bookmarks": "Signets",
  "In Linkding": "Dans Linkding",
  "Open Linkding": "Ouvrir Linkding",
- "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Vos signets dans Aller à, trouvés par titre, adresse, description ou étiquette, et un widget Signets avec les plus récents ou ceux d’une étiquette. Sa tuile d’app les compte."
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Vos signets dans Aller à, trouvés par titre, adresse, description ou étiquette, et un widget Signets avec les plus récents ou ceux d’une étiquette. Sa tuile d’app les compte.",
+ "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Les demandes de livres audio dans le widget Demandes à côté de celles de Seerr, sur sa tuile et sa page : ce qui attend une approbation, ce qui se télécharge, ce qui a échoué et ce qui est arrivé. Une demande échouée dans la dernière semaine, ou un problème dans le contrôle de santé de ReadMeABook, apparaît dans À traiter."
 }

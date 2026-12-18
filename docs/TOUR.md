@@ -232,7 +232,8 @@ cameras and Wake buttons.
 - **Internet:** latest speed test and a day's line.
 - **Ad blocking:** Pi-hole or AdGuard Home blocks today; pause 5, 30 or 60
   minutes and it resumes itself.
-- **Requests:** Seerr asks, with Approve and Decline.
+- **Requests:** Seerr asks, with Approve and Decline, and ReadMeABook's
+  audiobooks waiting or downloading.
 - **Downloads:** unfinished downloads with Pause, Resume and Remove, and
   Sonarr or Radarr's stuck items with Try another release.
 - **This week:** Search for an aired episode that never arrived.

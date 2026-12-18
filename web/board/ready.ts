@@ -36,7 +36,7 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   network: { label: 'UniFi or Tailscale', setup: 'unifi' },
   calendar: { label: 'a calendar', setup: 'calendar' },
   books: { label: 'Hardcover, Goodreads, Kavita or Komga', setup: 'hardcover' },
-  requests: { label: 'Seerr', setup: 'overseerr' },
+  requests: { label: 'Seerr or ReadMeABook', setup: 'overseerr' },
   wake: { label: 'Wake-on-LAN machines', setup: 'wake' },
   nextup: { label: 'Jellyfin or Emby', setup: 'jellyfin' },
   downloads: { label: 'a download client, Sonarr or Radarr', setup: 'qbit' },

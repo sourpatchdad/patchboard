@@ -1630,7 +1630,6 @@
  "Except these devices": "Ausnahmen für diese Geräte",
  "For every Syncthing device without its own number below. 0 turns this off.": "Für jedes Syncthing-Gerät ohne eigene Zahl unten. Mit 0 deaktivieren.",
  "A device name and its days, comma-separated, e.g. Laptop=7, Cold backup=30. 0 turns one off.": "Gerätename und Tage, durch Kommas getrennt, z. B. Laptop=7, Cold backup=30. 0 deaktiviert ein Gerät.",
- "Audiobook requests on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Hörbuch-Anfragen auf der App-Kachel und ihrer Seite: was auf Freigabe wartet, was gerade lädt, was fehlgeschlagen ist und was angekommen ist. Eine Anfrage, die in der letzten Woche fehlgeschlagen ist, oder ein Problem in ReadMeABooks eigener Zustandsprüfung erscheint unter Handlungsbedarf.",
  "{name} didn't download": "{name} wurde nicht geladen",
  "In ReadMeABook": "In ReadMeABook",
  "Open ReadMeABook": "ReadMeABook öffnen",
@@ -1655,5 +1654,6 @@
  "Bookmarks": "Lesezeichen",
  "In Linkding": "In Linkding",
  "Open Linkding": "Linkding öffnen",
- "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Deine Lesezeichen in „Springe zu“, gefunden nach Titel, Adresse, Beschreibung oder Tag, und ein Lesezeichen-Widget mit den neuesten oder einem Tag. Die App-Kachel zählt sie."
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Deine Lesezeichen in „Springe zu“, gefunden nach Titel, Adresse, Beschreibung oder Tag, und ein Lesezeichen-Widget mit den neuesten oder einem Tag. Die App-Kachel zählt sie.",
+ "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Hörbuch-Anfragen im Anfragen-Widget neben denen aus Seerr, auf der App-Kachel und ihrer Seite: was auf Freigabe wartet, was gerade lädt, was fehlgeschlagen ist und was angekommen ist. Eine Anfrage, die in der letzten Woche fehlgeschlagen ist, oder ein Problem in ReadMeABooks eigener Zustandsprüfung erscheint unter Handlungsbedarf."
 }

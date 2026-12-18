@@ -1,6 +1,6 @@
 // Widgets for the house and the network: Home Assistant entities, the car,
 // Wake-on-LAN, Uptime Kuma monitors, ad blocking, internet speed, and
-// Overseerr requests.
+// Overseerr requests and ReadMeABook audiobooks.
 
 import { HoldButton } from '../components/Hold.tsx';
 import { Fragment, useEffect, useMemo, useState } from 'react';
@@ -9,7 +9,7 @@ import { haActionFor, HA_WIDGETS, parseEntities } from '../../shared/ha.ts';
 import { isQuiet } from '../../shared/sync.ts';
 import type { WidgetType } from '../../shared/board.ts';
 import { NAS_SOURCES } from '../../shared/types.ts';
-import type { BooksData, CalendarData, CarData, DnsData, GlancesData, NasSystem, NutData, PortainerData, TailnetData, UnifiData, HaEntity, ImmichData, ProxmoxData, ScrutinyData, SeerrData, SpeedData, SyncDevice, SyncFolder, SyncthingData, HomeAssistantData, KumaMonitor, KumaState, SourceState, UptimeKumaData } from '../../shared/types.ts';
+import type { BookRequest, BooksData, CalendarData, CarData, DnsData, GlancesData, NasSystem, NutData, PortainerData, TailnetData, UnifiData, HaEntity, ImmichData, ProxmoxData, ReadMeABookData, ScrutinyData, SeerrData, SpeedData, SyncDevice, SyncFolder, SyncthingData, HomeAssistantData, KumaMonitor, KumaState, SourceState, UptimeKumaData } from '../../shared/types.ts';
 import { Spark } from '../components/Spark.tsx';
 import { Empty, Meter, Section } from '../components/ui.tsx';
 import { ConnectOne } from '../components/ConnectOne.tsx';
@@ -1230,7 +1230,7 @@ export function PhotosWidget() {
   );
 }
 
-// ---------- Overseerr and Jellyseerr requests ----------
+// ---------- Overseerr and Jellyseerr requests, and ReadMeABook's audiobooks ----------
 
 function seasonsText(s: number[]): string {
   if (s.length === 1) return `Season ${s[0]}`;
@@ -1239,8 +1239,16 @@ function seasonsText(s: number[]): string {
   return run ? `Seasons ${sorted[0]} to ${sorted[sorted.length - 1]}` : `${s.length} seasons`;
 }
 
+/** Where an audiobook request stands, in a few words. */
+function bookState(b: BookRequest): string {
+  if (b.status === 'awaiting_approval') return 'waiting for approval';
+  if (b.progress != null) return `${b.progress}% downloaded`;
+  return b.status === 'downloading' ? 'downloading' : b.status === 'searching' || b.status === 'awaiting_search' ? 'searching' : b.status === 'processing' ? 'processing' : 'waiting';
+}
+
 export function RequestsWidget({ now }: { now: number }) {
   const { state, data } = useSource<SeerrData>('overseerr');
+  const rmab = useSource<ReadMeABookData>('readmeabook');
   const { snap } = useStore();
   const { limit = 5, editing } = useWidget();
   const [busy, setBusy] = useState<number | null>(null);
@@ -1253,10 +1261,16 @@ export function RequestsWidget({ now }: { now: number }) {
     const t = setTimeout(() => setDone(null), 6000);
     return () => clearTimeout(t);
   }, [done]);
-  if (!state || !data) return null;
-  const coming = data.coming ?? [];
+  if (!data && !rmab.data) return null;
+  const requests = data?.requests ?? [];
+  const coming = data?.coming ?? [];
+  // ReadMeABook's audiobooks: waiting first, then downloading. Its failures
+  // go to Needs attention, which already names them.
+  const books = rmab.data ? [...rmab.data.waitingList, ...rmab.data.activeList] : [];
+  const bookTotal = rmab.data ? rmab.data.waiting + rmab.data.active : 0;
+  const states = [state, rmab.state].filter((s) => !!s);
   // Nothing to approve and nothing on the way: the widget steps aside.
-  if (!data.requests.length && !coming.length && !editing && state.ok) return null;
+  if (!requests.length && !coming.length && !books.length && !editing && states.every((s) => s.ok)) return null;
   async function act(id: number, action: 'approve' | 'decline') {
     setBusy(id);
     setError(null);
@@ -1270,10 +1284,22 @@ export function RequestsWidget({ now }: { now: number }) {
       setBusy(null);
     }
   }
-  const shown = data.requests.slice(0, limit);
+  const shown = requests.slice(0, limit);
+  const comingShown = coming.slice(0, Math.max(2, limit - shown.length));
+  const booksShown = books.slice(0, Math.max(2, limit - shown.length - comingShown.length));
+  const pending = (data?.pending ?? 0) + (rmab.data?.waiting ?? 0);
+  // One light: the integration in trouble, or the only one connected.
+  const source = states.find((s) => !s.ok) ?? (states.length === 1 ? states[0] : undefined);
+  const booksUrl = rmab.data ? `${rmab.data.webUrl}/requests` : '';
   return (
-    <Section title="Requests" count={data.pending ? `${data.pending} waiting` : undefined} source={state} className="requests" action={snap?.household ? undefined : { label: 'All requests', to: '/requests' }}>
-      {shown.length === 0 && coming.length === 0 ? (
+    <Section
+      title="Requests"
+      count={pending ? `${pending} waiting` : undefined}
+      source={source}
+      className="requests"
+      action={data ? (snap?.household ? undefined : { label: 'All requests', to: '/requests' }) : rmab.data ? { label: 'Open ReadMeABook', href: booksUrl } : undefined}
+    >
+      {shown.length === 0 && coming.length === 0 && books.length === 0 ? (
         <Empty>Nothing waiting for approval.</Empty>
       ) : shown.length === 0 ? null : (
         <ul className="req-list">
@@ -1310,7 +1336,7 @@ export function RequestsWidget({ now }: { now: number }) {
           ))}
         </ul>
       )}
-      {data.pending > shown.length && (
+      {data && data.pending > shown.length && (
         <p className="req-more">
           {snap?.household ? (
             `${data.pending - shown.length} more waiting in Overseerr.`
@@ -1326,9 +1352,9 @@ export function RequestsWidget({ now }: { now: number }) {
       )}
       {coming.length > 0 && (
         <>
-          <h3 className="req-head">On the way{data.processing > coming.length ? <span className="req-year"> {data.processing}</span> : null}</h3>
+          <h3 className="req-head">On the way{data && data.processing > coming.length ? <span className="req-year"> {data.processing}</span> : null}</h3>
           <ul className="req-coming">
-            {coming.slice(0, Math.max(2, limit - shown.length)).map((r) => {
+            {comingShown.map((r) => {
               const body = (
                 <>
                   <span className="req-title">
@@ -1350,6 +1376,24 @@ export function RequestsWidget({ now }: { now: number }) {
                 </li>
               );
             })}
+          </ul>
+        </>
+      )}
+      {booksShown.length > 0 && (
+        <>
+          <h3 className="req-head">Audiobooks{bookTotal > booksShown.length ? <span className="req-year"> {bookTotal}</span> : null}</h3>
+          <ul className="req-coming">
+            {booksShown.map((b) => (
+              <li key={b.id}>
+                <a href={booksUrl} target="_blank" rel="noreferrer" className="req-come">
+                  <span className="req-title">
+                    {b.title}
+                    {b.author ? <span className="req-year"> by {b.author}</span> : null}
+                  </span>
+                  <span className="req-sub">{[b.by, ago(b.at, now), b.ebook ? 'ebook' : null, bookState(b)].filter(Boolean).join(', ')}</span>
+                </a>
+              </li>
+            ))}
           </ul>
         </>
       )}

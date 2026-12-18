@@ -595,7 +595,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'readmeabook',
     name: 'ReadMeABook',
-    adds: 'Audiobook requests on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook\'s own health check going wrong, shows in Needs attention.',
+    adds: 'Audiobook requests in the Requests widget beside Seerr\'s, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook\'s own health check going wrong, shows in Needs attention.',
     env: ['READMEABOOK_URL', 'READMEABOOK_KEY'],
     where: 'ReadMeABook: Profile, API Tokens, Create Token. The token starts with rmab_. An admin\'s token also brings its health check.',
     source: true,

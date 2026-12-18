@@ -34,7 +34,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   network: ['unifi', 'tailscale'],
   calendar: ['calendar'],
   books: ['books', 'kavita', 'komga'],
-  requests: ['overseerr'],
+  requests: ['overseerr', 'readmeabook'],
   nextup: ['jellyfin', 'emby'],
   watched: ['tautulli', 'jellyfin', 'emby'],
   listening: ['audiobookshelf', 'navidrome'],

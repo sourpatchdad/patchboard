@@ -7,6 +7,9 @@
 - **Setup closes itself once it connects.** After Save shows the check,
   the form folds away and the row reads On. Typing in it first keeps it
   open.
+- **Audiobook requests show in the Requests widget.** ReadMeABook's
+  waiting and downloading requests sit under Seerr's, and the widget works
+  with ReadMeABook alone.
 
 ### Fixed
 

@@ -27,6 +27,7 @@ import {
   type NutData,
   type PaperlessData,
   type PortainerData,
+  type ReadMeABookData,
   type ScrutinyData,
   type SeerrData,
   type Series,
@@ -198,9 +199,12 @@ export function readingOf(w: Widget, ctx: ReadingContext): Reading | null | unde
       return which === 'videos' ? { value: f.count(d.videos), sub: f.t('videos') } : { value: f.count(d.photos), sub: f.t('photos') };
     }
     case 'requests': {
+      // Seerr's requests and ReadMeABook's audiobooks wait for the same person.
       const d = data<SeerrData>('overseerr');
-      if (!d) return d;
-      return { value: f.count(d.pending), sub: d.pending === 1 ? f.t('request waiting') : f.t('requests waiting'), tone: d.pending ? 'warn' : undefined };
+      const b = data<ReadMeABookData>('readmeabook');
+      if (!d && !b) return d === undefined ? b : d;
+      const n = (d?.pending ?? 0) + (b?.waiting ?? 0);
+      return { value: f.count(n), sub: n === 1 ? f.t('request waiting') : f.t('requests waiting'), tone: n ? 'warn' : undefined };
     }
     case 'dockerhosts': {
       const d = data<PortainerData>('portainer');

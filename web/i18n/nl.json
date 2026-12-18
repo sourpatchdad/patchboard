@@ -1630,7 +1630,6 @@
  "Except these devices": "Behalve deze apparaten",
  "For every Syncthing device without its own number below. 0 turns this off.": "Voor elk Syncthing-apparaat zonder eigen getal hieronder. 0 zet dit uit.",
  "A device name and its days, comma-separated, e.g. Laptop=7, Cold backup=30. 0 turns one off.": "Een apparaatnaam en zijn dagen, gescheiden door komma's, bijv. Laptop=7, Cold backup=30. 0 zet er een uit.",
- "Audiobook requests on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Luisterboekverzoeken op de app-tegel en de pagina: wat op goedkeuring wacht, wat aan het downloaden is, wat mislukte en wat binnenkwam. Een verzoek dat de afgelopen week mislukte, of een probleem in de eigen gezondheidscontrole van ReadMeABook, verschijnt in Vraagt aandacht.",
  "{name} didn't download": "{name} is niet gedownload",
  "In ReadMeABook": "In ReadMeABook",
  "Open ReadMeABook": "ReadMeABook openen",
@@ -1655,5 +1654,6 @@
  "Bookmarks": "Bladwijzers",
  "In Linkding": "In Linkding",
  "Open Linkding": "Linkding openen",
- "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Je bladwijzers in Ga naar, gevonden op titel, adres, beschrijving of tag, en een Bladwijzers-widget met de nieuwste of die met één tag. De app-tegel telt ze."
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Je bladwijzers in Ga naar, gevonden op titel, adres, beschrijving of tag, en een Bladwijzers-widget met de nieuwste of die met één tag. De app-tegel telt ze.",
+ "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Luisterboekverzoeken in de Verzoeken-widget naast die van Seerr, op de app-tegel en de pagina: wat op goedkeuring wacht, wat aan het downloaden is, wat mislukte en wat binnenkwam. Een verzoek dat de afgelopen week mislukte, of een probleem in de eigen gezondheidscontrole van ReadMeABook, verschijnt in Vraagt aandacht."
 }

@@ -1399,8 +1399,9 @@ export function demoAdapters(): Adapter[] {
         ],
       };
     }),
-    // ReadMeABook: one request waiting for approval, one downloading, one
-    // that failed yesterday on a busy indexer, and the last to arrive.
+    // ReadMeABook: one request waiting for approval and one downloading,
+    // which the Requests widget shows under Seerr's, one that failed
+    // yesterday on a busy indexer, and the last to arrive.
     demo<ReadMeABookData>('readmeabook', 'ReadMeABook', 60 * SECOND, () => {
       const H = 3600_000;
       const now = Date.now();

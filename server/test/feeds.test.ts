@@ -15,6 +15,9 @@ test('what an integration lights up: widgets and pages', () => {
   assert.deepEqual(feedsOf('plex').pages, ['/media']);
   assert.ok(feedsOf('homeassistant').widgets.includes('printer'));
   assert.deepEqual(feedsOf('weather'), { widgets: [], pages: [] });
+  // Audiobook requests join Seerr's in the Requests widget, not its page.
+  assert.ok(feedsOf('readmeabook').widgets.includes('requests'));
+  assert.deepEqual(feedsOf('readmeabook').pages, []);
 });
 
 test('the table names only real sources, and covers every widget that waits for one', () => {
