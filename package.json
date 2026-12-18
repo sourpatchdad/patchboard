@@ -28,6 +28,7 @@
     "car-art": "node scripts/make-car-art.mjs",
     "docs": "node --disable-warning=ExperimentalWarning scripts/gen-docs.ts",
     "release:check": "node scripts/release-check.ts",
+    "changelog:check": "node scripts/changelog-check.mjs",
     "docs:check": "node --disable-warning=ExperimentalWarning scripts/gen-docs.ts --check",
     "i18n:check": "node scripts/i18n-keys.mjs --check",
     "screenshots": "node scripts/screenshots.mjs",

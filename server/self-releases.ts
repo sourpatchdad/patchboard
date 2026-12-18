@@ -45,7 +45,7 @@ export function demoSelfReleases(version: string): SelfRelease[] {
       version,
       at: Date.now() - 2 * day,
       url,
-      notes: '- **Home answers before you ask.** What needs you, the server, your apps, what is playing and what changed, fitted to one screen.\n- **Live without weight.** Playback shows as it happens; cameras open live with a tap.\n- **Set up in the browser.** Connect integrations from Settings, keys encrypted on the server.',
+      notes: 'Home now answers the questions you open it with.\n\n### New\n\n- **Home answers before you ask.** What needs you, the server, your apps and what is playing, fitted to one screen.\n- **Set up in the browser.** Connect integrations from Settings, with keys encrypted on the server.\n\n### Better\n\n- **Live without weight.** Playback shows as it happens, and cameras open live with a tap.\n\n### Fixed\n\n- **Cameras stay put on a wall tablet.** A camera card no longer jumps when its picture loads.',
     },
     {
       version: earlier(1, 1),

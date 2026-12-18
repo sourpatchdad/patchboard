@@ -15,7 +15,8 @@ import { Mark } from './Mark.tsx';
 
 const RELEASES = 'https://github.com/sourpatchdad/patchboard/releases';
 
-const html = (md: string) => DOMPurify.sanitize(marked.parse(md, { async: false, gfm: true }) as string);
+// A release's own title is the h3, so its groups (### New, ### Fixed) sit a level under it.
+const html = (md: string) => DOMPurify.sanitize(marked.parse(md.replace(/^(#{1,5}) /gm, '#$1 '), { async: false, gfm: true }) as string);
 const day = (at: number) =>
   at
     ? new Date(at).toLocaleDateString(locale(), {
