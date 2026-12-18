@@ -28,6 +28,7 @@ import type {
   SpeedData,
   SyncthingData,
   TracearrData,
+  LinkdingData,
   AutobrrData,
   ReadMeABookData,
   MaintainerrData,
@@ -134,6 +135,10 @@ function integrationLine(snap: Snapshot, s: Service): string | null {
     if (!m) return null;
     const week = m.collections.reduce((n, x) => n + x.days.filter((d) => daysUntil(d.on) <= 6).reduce((k, d) => k + d.n, 0), 0);
     return week ? `${week.toLocaleString(locale())} leaving this week` : 'Nothing leaving soon';
+  }
+  if (c === 'linkding') {
+    const l = data<LinkdingData>(snap, 'linkding');
+    return l ? `${l.bookmarks.toLocaleString(locale())} ${l.bookmarks === 1 ? 'bookmark' : 'bookmarks'}` : null;
   }
   if (c === 'tracearr') {
     const t = data<TracearrData>(snap, 'tracearr');

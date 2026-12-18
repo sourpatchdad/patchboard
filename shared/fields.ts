@@ -57,6 +57,18 @@ export const groupsField: WidgetField = {
   },
 };
 
+/** Linkding: one tag, as Linkding spells it, with or without its #. Blank shows the latest. */
+export const tagField: WidgetField = {
+  key: 'tag',
+  label: 'Tag',
+  hint: 'Show the bookmarks with this Linkding tag. Leave empty for the latest.',
+  placeholder: 'homelab',
+  check: (raw) => {
+    const tag = raw.trim().replace(/^#+/, '');
+    return /^[^\s,#!]{1,64}$/.test(tag) ? tag : null;
+  },
+};
+
 /** Feed addresses: http or https, ten at most. */
 export const feedsField: WidgetField = {
   key: 'feeds',

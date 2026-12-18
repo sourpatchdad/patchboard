@@ -34,6 +34,7 @@ export type SourceId =
   | 'beszel'
   | 'syncthing'
   | 'tracearr'
+  | 'linkding'
   | 'maintainerr'
   | 'autobrr'
   | 'readmeabook'
@@ -1257,6 +1258,30 @@ export function daysUntil(on: string, now = Date.now()): number {
   const [y, m, d] = on.split('-').map(Number);
   const t = new Date(now);
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 86_400_000);
+}
+
+/** A bookmark in Linkding. */
+export interface LinkdingBookmark {
+  id: number;
+  url: string;
+  /** Its title, or the page's own when the bookmark has none. */
+  title: string;
+  description?: string;
+  tags: string[];
+  unread?: boolean;
+  /** When it was added. */
+  at: number;
+  /** The file name of the favicon Linkding keeps, served through /api/img/linkding. */
+  favicon?: string;
+}
+
+/** Linkding: how many bookmarks, how many unread, and the latest added. */
+export interface LinkdingData {
+  webUrl: string;
+  bookmarks: number;
+  unread: number;
+  /** The newest first. */
+  latest: LinkdingBookmark[];
 }
 
 /** A Syncthing folder. failing counts files it can't sync. */

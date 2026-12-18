@@ -1651,5 +1651,9 @@
  "{name} deletes {title} today": "{name} löscht heute {title}",
  "{name} deletes {title} tomorrow": "{name} löscht morgen {title}",
  "In Maintainerr": "In Maintainerr",
- "Open Maintainerr": "Maintainerr öffnen"
+ "Open Maintainerr": "Maintainerr öffnen",
+ "Bookmarks": "Lesezeichen",
+ "In Linkding": "In Linkding",
+ "Open Linkding": "Linkding öffnen",
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Deine Lesezeichen in „Springe zu“, gefunden nach Titel, Adresse, Beschreibung oder Tag, und ein Lesezeichen-Widget mit den neuesten oder einem Tag. Die App-Kachel zählt sie."
 }

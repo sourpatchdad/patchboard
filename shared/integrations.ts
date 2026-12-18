@@ -190,6 +190,14 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'linkding',
+    name: 'Linkding',
+    adds: 'Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.',
+    env: ['LINKDING_URL', 'LINKDING_KEY'],
+    where: 'Linkding: Settings, Integrations, REST API, Create API token.',
+    source: true,
+  },
+  {
     id: 'fastmail',
     name: 'Fastmail',
     adds: 'Unread count and the newest messages (read-only).',
@@ -740,6 +748,6 @@ export const CATEGORIES: [name: string, ids: string[]][] = [
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'pbs', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'backrest', 'sitewatcher', 'diun', 'updates', 'runbook', 'dozzle']],
   ['Network', ['unifi', 'tailscale', 'traefik', 'npm', 'authentik', 'pihole', 'adguard', 'wake']],
-  ['Home and life', ['homeassistant', 'frigate', 'tessie', 'bitaxe', 'weather', 'calendar', 'fastmail', 'miniflux', 'hardcover', 'goodreads', 'paperless', 'nextcloud', 'gitea']],
+  ['Home and life', ['homeassistant', 'frigate', 'tessie', 'bitaxe', 'weather', 'calendar', 'fastmail', 'miniflux', 'linkding', 'hardcover', 'goodreads', 'paperless', 'nextcloud', 'gitea']],
   ['Notifications', ['ntfy', 'gotify', 'pushover', 'discord', 'email', 'webhook']],
 ];

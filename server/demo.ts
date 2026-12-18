@@ -51,6 +51,8 @@ import type {
   KumaMonitor,
   UptimeKumaData,
   MinifluxData,
+  LinkdingBookmark,
+  LinkdingData,
   QbitData,
   ReleaseItem,
   BackupsData,
@@ -1478,6 +1480,8 @@ export function demoAdapters(): Adapter[] {
         ],
       };
     }),
+    // Linkding: a few hundred bookmarks, a handful saved to read later.
+    demo<LinkdingData>('linkding', 'Linkding', 5 * MINUTE, () => ({ webUrl: 'http://links.local:9090', bookmarks: 412, unread: 7, latest: demoBookmarks() })),
     // Syncthing: everything in sync but one folder catching up after a trip.
     demo<SyncthingData>('syncthing', 'Syncthing', 60 * SECOND, () => {
       const G = 1024 ** 3;
@@ -1741,4 +1745,36 @@ export function demoDigestInput(live: { name: string; running: number; alerts: i
     events: [e(1, 'container.restarted', 'sonarr', 'updated'), e(2, 'container.restarted', 'immich', 'updated'), e(3, 'container.stopped', 'immich-server'), e(4, 'container.started', 'immich-server'), e(5, 'container.stopped', 'immich-server')],
     pool: { now: 87.2, weekAgo: 85.4 },
   };
+}
+
+/** Linkding's demo bookmarks, newest first: invented titles on familiar sites, no favicons. */
+function demoBookmarks(): LinkdingBookmark[] {
+  const H = 3600_000;
+  const now = Date.now();
+  const marks: [string, string, string[], number, boolean?][] = [
+    ['https://docs.docker.com/reference/compose-file/', 'Compose file reference', ['docker', 'homelab'], 2],
+    ['https://wiki.archlinux.org/title/Systemd/Timers', 'Systemd timers instead of cron', ['linux', 'homelab'], 9, true],
+    ['https://www.seriouseats.com/sourdough-starter', 'Keeping a sourdough starter alive', ['recipes'], 20],
+    ['https://selfh.st/apps/', 'Self-hosted app directory', ['homelab'], 31, true],
+    ['https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout', 'CSS grid layout guide', ['docs', 'css'], 50],
+    ['https://www.rhs.org.uk/vegetables/tomatoes/grow-your-own', 'Pruning tomato plants', ['garden'], 70],
+    ['https://restic.readthedocs.io/en/stable/040_backup.html', 'Restic: backing up', ['backups', 'homelab'], 96],
+    ['https://www.postgresql.org/docs/current/indexes.html', 'Postgres indexes, explained', ['docs', 'databases'], 130],
+    ['https://tailscale.com/kb/1019/subnets', 'Subnet routers', ['network', 'homelab'], 170, true],
+    ['https://www.home-assistant.io/docs/automation/trigger/', 'Automation triggers', ['homeassistant'], 220],
+  ];
+  return marks.map(([url, title, tags, hours, unread], i) => ({ id: 412 - i, url, title, tags, at: now - hours * H, ...(unread ? { unread: true } : {}) }));
+}
+
+/** Jump to in demo mode: the bookmarks whose title, address or tags hold every word. */
+export function demoFindBookmarks(words: string): LinkdingBookmark[] {
+  const want = words.toLowerCase().split(/\s+/).filter(Boolean);
+  return demoBookmarks()
+    .filter((b) => want.every((w) => `${b.title} ${b.url} ${b.tags.join(' ')}`.toLowerCase().includes(w)))
+    .slice(0, 6);
+}
+
+/** A Bookmarks widget set to one tag, in demo mode. */
+export function demoTagged(tag: string): LinkdingBookmark[] {
+  return demoBookmarks().filter((b) => b.tags.includes(tag.replace(/^#/, '').toLowerCase()));
 }

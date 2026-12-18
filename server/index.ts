@@ -38,6 +38,7 @@ import { authentikAdapter, backrestAdapter, gatusAdapter, healthchecksAdapter, m
 import { beszelAdapter, beszelHostDetail } from './adapters/beszel.ts';
 import { syncthingAdapter } from './adapters/syncthing.ts';
 import { tracearrAdapter } from './adapters/tracearr.ts';
+import { findBookmarks, linkdingAdapter, linkdingFavicon, taggedBookmarks } from './adapters/linkding.ts';
 import { maintainerrAdapter } from './adapters/maintainerr.ts';
 import { autobrrAdapter } from './adapters/autobrr.ts';
 import { readmeabookAdapter } from './adapters/readmeabook.ts';
@@ -82,7 +83,7 @@ import { weatherAdapter } from './adapters/weather.ts';
 import { initCatalog } from './catalog.ts';
 import { config } from './config.ts';
 import { series } from './db.ts';
-import { demoDigestInput, demoNotes, demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
+import { demoDigestInput, demoNotes, demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFindBookmarks, demoTagged, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
 import { APP_VERSION, FEED_MUTES, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
 import { withMute } from '../shared/feed.ts';
 import { seedDemoCar } from './demo-car.ts';
@@ -197,6 +198,7 @@ const FACTORIES: Record<string, () => Made | null> = {
   beszel: () => (config.beszel ? { adapter: beszelAdapter() } : null),
   maintainerr: () => (config.maintainerr ? { adapter: maintainerrAdapter() } : null),
   syncthing: () => (config.syncthing ? { adapter: syncthingAdapter() } : null),
+  linkding: () => (config.linkding ? { adapter: linkdingAdapter() } : null),
   autobrr: () => (config.autobrr ? { adapter: autobrrAdapter() } : null),
   tracearr: () => (config.tracearr ? { adapter: tracearrAdapter() } : null),
   readmeabook: () => (config.readmeabook ? { adapter: readmeabookAdapter() } : null),
@@ -568,6 +570,35 @@ app.get('/api/releases/:board/:id', async (c) => {
 
 /** The widget gallery's previews ask for this board: they get made-up items. */
 const SAMPLE_BOARD = 'sample';
+
+// Linkding. Jump to asks its search as you type; a Bookmarks widget set to
+// one tag asks for that tag, read from the saved board as the feeds are.
+// Both only read. A household device gets the widget, not the search.
+app.get('/api/linkding/search', async (c) => {
+  const words = (c.req.query('q') ?? '').trim().slice(0, 100);
+  if (config.demo) return c.json({ bookmarks: words ? demoFindBookmarks(words) : [] });
+  if (!config.linkding) return c.json({ error: 'Linkding is not set up' }, 404);
+  try {
+    return c.json({ bookmarks: await findBookmarks(words) });
+  } catch (err) {
+    return c.json({ error: (err as Error).message }, 502);
+  }
+});
+
+app.get('/api/bookmarks/:board/:id', async (c) => {
+  if (c.req.param('board') === SAMPLE_BOARD) return c.json({ bookmarks: demoTagged('homelab') });
+  const found = getBoard(c.req.param('board'));
+  const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'linkding') : undefined;
+  const tag = w?.config?.tag;
+  if (!tag) return c.json({ bookmarks: [], unsaved: true });
+  if (config.demo) return c.json({ bookmarks: demoTagged(tag) });
+  if (!config.linkding) return c.json({ error: 'Linkding is not set up' }, 404);
+  try {
+    return c.json({ bookmarks: await taggedBookmarks(tag) });
+  } catch (err) {
+    return c.json({ error: (err as Error).message }, 502);
+  }
+});
 
 const CURRENCY_CODES = new Set(Intl.supportedValuesOf('currency'));
 // Markets widgets: prices for the lines saved in the board, never for a
@@ -2139,6 +2170,7 @@ function summarize(data: unknown): string {
   if (n('streams') !== undefined) bits.push(`${n('streams')} streaming`);
   if (n('recent') !== undefined) bits.push(`${n('recent')} recently added`);
   if (n('upcoming') !== undefined) bits.push(`${n('upcoming')} upcoming`);
+  if (typeof d.bookmarks === 'number') bits.push(`${(d.bookmarks as number).toLocaleString('en-US')} bookmarks`);
   if (typeof d.unread === 'number') bits.push(`${d.unread} unread`);
   if (typeof d.total === 'number' && n('entities') !== undefined) bits.push(`${d.total} entities`);
   if (n('cars') !== undefined) bits.push(`${n('cars')} car${n('cars') === 1 ? '' : 's'}`);
@@ -3017,6 +3049,20 @@ app.get('/api/img/ha-printer', async (c) => {
         'Cache-Control': 'private, max-age=86400',
       },
     });
+  } catch {
+    return c.body(null, 404);
+  }
+});
+
+// Linkding's own copy of a site's favicon: the browser asks Patchboard, never the site.
+app.get('/api/img/linkding', async (c) => {
+  if (config.demo || !config.linkding) return c.body(null, 404);
+  try {
+    const res = await linkdingFavicon(c.req.query('f') ?? '');
+    const type = res.headers.get('content-type') ?? '';
+    // An image, and never SVG: a picture can't carry script here.
+    if (!/^image\/(png|x-icon|vnd\.microsoft\.icon|jpeg|gif|webp)/.test(type)) return c.body(null, 404);
+    return new Response(res.body, { headers: { 'Content-Type': type, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' } });
   } catch {
     return c.body(null, 404);
   }

@@ -86,7 +86,7 @@ container with `docker compose up -d` after changing one. To move variables
 into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files).
 
 <!-- generated:integrations -->
-[Media](#media) (14) · [Downloads](#downloads) (12) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (16) · [Network](#network) (8) · [Home and life](#home-and-life) (13) · [Notifications](#notifications) (6)
+[Media](#media) (14) · [Downloads](#downloads) (12) · [Storage and servers](#storage-and-servers) (15) · [Monitoring](#monitoring) (16) · [Network](#network) (8) · [Home and life](#home-and-life) (14) · [Notifications](#notifications) (6)
 
 ### Media
 
@@ -190,6 +190,7 @@ into Patchboard later, see [Moving off files](CONFIGURATION.md#moving-off-files)
 | <a id="goodreads"></a>**Goodreads** | A Books widget from your currently-reading shelf. | `GOODREADS_USER` | The number in your profile address, goodreads.com/user/show/12345678. |
 | <a id="hardcover"></a>**Hardcover** | A Books widget with what you are reading now, covers included. | `HARDCOVER_TOKEN` | hardcover.app: Settings, Hardcover API, copy the token. |
 | <a id="homeassistant"></a>**Home Assistant** | A widget of the lights, switches, sensors and scenes you pick: tap a light to toggle it or a scene to run it. | `HA_URL`, `HA_TOKEN` | Home Assistant: your profile, Security, Long-lived access tokens, Create token. A token for a non-admin user limits what Patchboard can reach. |
+| <a id="linkding"></a>**Linkding** | Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. | `LINKDING_URL`, `LINKDING_KEY` | Linkding: Settings, Integrations, REST API, Create API token. |
 | <a id="miniflux"></a>**Miniflux** | A feed reader with keyboard navigation; read state syncs back to Miniflux. | `MINIFLUX_URL`, `MINIFLUX_TOKEN` | Miniflux: Settings, API Keys, Create a new API key. |
 | <a id="nextcloud"></a>**Nextcloud** | Files, users and app updates waiting, on the Nextcloud tile and the Nextcloud widget. | `NEXTCLOUD_URL`, `NEXTCLOUD_USERNAME`, `NEXTCLOUD_PASSWORD` | An admin account: Personal settings, Security, Devices & sessions, Create new app password, and give Patchboard that one. |
 | <a id="paperless"></a>**Paperless-ngx** | Documents waiting in your inbox, on the Paperless tile and the Documents widget. | `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Your profile (top right), API Auth Token, Generate. |

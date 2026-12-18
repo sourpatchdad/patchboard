@@ -49,6 +49,7 @@ import { ListeningWidget, WatchedWidget } from './Media.tsx';
 import { CamerasWidget } from './Cameras.tsx';
 import { BookmarksWidget, ClocksWidget, ReleasesWidget, RssWidget, SearchWidget } from './Outside.tsx';
 import { FrameWidget } from './FrameWidget.tsx';
+import { LinkdingWidget } from './LinkdingWidget.tsx';
 import { CountdownWidget, MarketsWidget, SkyWidget } from './Kiosk.tsx';
 import { t, tc } from '../lib/i18n.ts';
 import { canTrimHeight } from './fit.ts';
@@ -1439,7 +1440,7 @@ function EditSheet({ w, quick, boardName, columns, colWidth, onScreen, fitShows,
 // home screen does; the widget's header link opens the whole list. Lists you
 // act on or watch live (downloads, requests, Right now, cameras, a Home
 // Assistant list) keep every row, and so does any count you set yourself.
-const PHONE_SHORT = new Set<WidgetType>(['upcoming', 'feeds', 'changes', 'inbox', 'calendar', 'rss', 'releases', 'watched', 'monitoring', 'uptime', 'network', 'hosts', 'dockerhosts', 'sync', 'drives', 'proxmox']);
+const PHONE_SHORT = new Set<WidgetType>(['upcoming', 'feeds', 'changes', 'inbox', 'calendar', 'rss', 'releases', 'watched', 'monitoring', 'uptime', 'network', 'hosts', 'dockerhosts', 'sync', 'linkding', 'drives', 'proxmox']);
 const PHONE_ROWS = 5;
 
 /** What a widget's own settings ask of what's inside it. */
@@ -1558,6 +1559,8 @@ function WidgetBody({ w, board, now, saved, editing, downloadsOnBoard }: { w: Wi
       return <CamerasWidget config={w.config} now={now} />;
     case 'bookmarks':
       return <BookmarksWidget />;
+    case 'linkding':
+      return <LinkdingWidget board={board} id={w.id} config={w.config} />;
     case 'search':
       return <SearchWidget config={w.config} />;
     case 'clocks':
