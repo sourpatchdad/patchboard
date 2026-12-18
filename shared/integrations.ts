@@ -603,7 +603,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'maintainerr',
     name: 'Maintainerr',
-    adds: 'What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, and its page lists each collection and the first titles to go. A collection that deletes something in the next 3 days shows in Needs attention.',
+    adds: 'What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.',
     env: ['MAINTAINERR_URL'],
     optional: ['MAINTAINERR_KEY'],
     where: 'The address of Maintainerr itself. Its API asks for no key today. MAINTAINERR_KEY, the API key under Settings, General Settings, is sent along for when it does.',

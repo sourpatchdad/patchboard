@@ -29,6 +29,7 @@ export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>
   drives: { label: 'Scrutiny', setup: 'scrutiny' },
   sync: { label: 'Syncthing', setup: 'syncthing' },
   linkding: { label: 'Linkding', setup: 'linkding' },
+  leaving: { label: 'Maintainerr', setup: 'maintainerr' },
   hosts: { label: 'Glances or Beszel', setup: 'glances' },
   power: { label: 'NUT', setup: 'nut' },
   storage: { label: 'Unraid, Synology or QNAP', setup: 'unraid' },

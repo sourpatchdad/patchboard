@@ -132,7 +132,7 @@ Good to know:
 
 | | |
 |---|---|
-| **Home** | The board: 57 widgets, from Right now and Downloads to cameras, the car and any JSON API. |
+| **Home** | The board: 60 widgets, from Right now and Downloads to cameras, the car and any JSON API. |
 | **Server** | Pools, disks, temperatures, backups, CPU by hour, and when the pool fills at this rate. |
 | **Stacks** | Every container by compose project, problems first. |
 | **Reading** | A Miniflux reader with search, filters and keyboard navigation. |

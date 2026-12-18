@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### New
+
+- **A Leaving soon widget shows what Maintainerr deletes next.** Titles go
+  soonest first with their collection and day, days before Needs attention
+  speaks up.
+
 ### Better
 
 - **Setup closes itself once it connects.** After Save shows the check,

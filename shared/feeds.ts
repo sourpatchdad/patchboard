@@ -27,6 +27,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   drives: ['scrutiny'],
   sync: ['syncthing'],
   linkding: ['linkding'],
+  leaving: ['maintainerr'],
   hosts: ['glances', 'beszel'],
   power: ['nut'],
   storage: [...NAS_SOURCES],

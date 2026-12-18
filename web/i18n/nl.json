@@ -1642,7 +1642,6 @@
  "In Autobrr": "In Autobrr",
  "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.": "De app-tegel zegt wanneer een IRC-netwerk plat ligt, en anders hoeveel releases er vandaag zijn binnengehaald. De pagina toont elk netwerk met zijn kanalen, de actieve filters, een feed die niet meer gelezen wordt en de laatst verstuurde releases. Een netwerk of feed dat stopt, verschijnt in Vraagt aandacht.",
  "Open Autobrr": "Autobrr openen",
- "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, and its page lists each collection and the first titles to go. A collection that deletes something in the next 3 days shows in Needs attention.": "Wat Maintainerr straks verwijdert, zodat je het op tijd kunt redden: de app-tegel telt wat deze week verdwijnt, en de pagina toont elke collectie en de eerste titels die gaan. Een collectie die in de komende 3 dagen iets verwijdert, verschijnt in Vraagt aandacht.",
  "{name} deletes {n} items in {days} days": "{name} verwijdert {n} items over {days} dagen",
  "{name} deletes {n} items in the next {days} days": "{name} verwijdert {n} items in de komende {days} dagen",
  "{name} deletes {n} items today": "{name} verwijdert vandaag {n} items",
@@ -1655,5 +1654,13 @@
  "Bookmarks": "Bladwijzers",
  "In Linkding": "In Linkding",
  "Open Linkding": "Linkding openen",
- "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Je bladwijzers in Ga naar, gevonden op titel, adres, beschrijving of tag, en een Bladwijzers-widget met de nieuwste of die met één tag. De app-tegel telt ze."
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Je bladwijzers in Ga naar, gevonden op titel, adres, beschrijving of tag, en een Bladwijzers-widget met de nieuwste of die met één tag. De app-tegel telt ze.",
+ "Leaving soon": "Verdwijnt binnenkort",
+ "In {n} day": "Over {n} dag",
+ "In {n} days": "Over {n} dagen",
+ "Maintainerr has nothing set to delete.": "Maintainerr heeft niets om te verwijderen.",
+ "{n} item is set to go. Its title didn't load.": "{n} item verdwijnt. De titel is niet geladen.",
+ "{n} items are set to go. Their titles didn't load.": "{n} items verdwijnen. De titels zijn niet geladen.",
+ "{n} more in Maintainerr": "Nog {n} in Maintainerr",
+ "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.": "Wat Maintainerr straks verwijdert, zodat je het op tijd kunt redden: de app-tegel telt wat deze week verdwijnt, de pagina toont elke collectie en de eerste titels die gaan, en een widget Verdwijnt binnenkort toont de volgende op een bord. Een collectie die in de komende 3 dagen iets verwijdert, verschijnt in Vraagt aandacht."
 }

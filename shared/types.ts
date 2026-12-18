@@ -1231,6 +1231,8 @@ export interface LeavingItem {
   /** The collection it leaves with. */
   collection: string;
   on: string;
+  /** A film's year, when the media server has it. */
+  year?: number;
 }
 
 /** A Maintainerr collection that deletes what it holds after a set number of days. */

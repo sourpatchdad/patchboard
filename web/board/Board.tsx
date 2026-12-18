@@ -50,6 +50,7 @@ import { CamerasWidget } from './Cameras.tsx';
 import { BookmarksWidget, ClocksWidget, ReleasesWidget, RssWidget, SearchWidget } from './Outside.tsx';
 import { FrameWidget } from './FrameWidget.tsx';
 import { LinkdingWidget } from './LinkdingWidget.tsx';
+import { LeavingWidget } from './LeavingWidget.tsx';
 import { CountdownWidget, MarketsWidget, SkyWidget } from './Kiosk.tsx';
 import { t, tc } from '../lib/i18n.ts';
 import { canTrimHeight } from './fit.ts';
@@ -1561,6 +1562,8 @@ function WidgetBody({ w, board, now, saved, editing, downloadsOnBoard }: { w: Wi
       return <BookmarksWidget />;
     case 'linkding':
       return <LinkdingWidget board={board} id={w.id} config={w.config} />;
+    case 'leaving':
+      return <LeavingWidget now={now} />;
     case 'search':
       return <SearchWidget config={w.config} />;
     case 'clocks':

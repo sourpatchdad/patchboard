@@ -45,6 +45,7 @@ export type WidgetType =
   | 'listening'
   | 'bookmarks'
   | 'linkding'
+  | 'leaving'
   | 'search'
   | 'clocks'
   | 'rss'
@@ -405,6 +406,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   photos: { name: 'Photos', about: 'Immich: photos, videos and library size, and what Immich is working on.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
   bookmarks: { name: 'Links', about: 'The links in Edit apps, or brought over from Homepage, grouped as you keep them.', size: 'm', sizes: ANY, removable: true, multiple: false, options: {} },
   linkding: { name: 'Bookmarks', about: 'Linkding: your latest bookmarks, or those with one tag, each with its site.', size: 's', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 1, 30], fields: [tagField] } },
+  leaving: { name: 'Leaving soon', about: 'Maintainerr: what it deletes next, soonest first, with the collection and the day, so you can save it in time.', size: 's', sizes: ANY, removable: true, multiple: false, options: { limit: [5, 1, 5] } },
   search: { name: 'Search', about: 'A search box for DuckDuckGo, Google, Bing, Kagi, Startpage or any site you name, with ! shortcuts: !yt, !w, your own apps such as !sonarr, and any you add. Opens the results in a new tab.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { title: false, fields: [engineField, searchUrlField, bangsField] } },
   clocks: {
     name: 'Clocks',

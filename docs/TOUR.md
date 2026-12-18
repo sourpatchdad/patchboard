@@ -276,6 +276,8 @@ several.
   today, free space, app updates.
 - **Git:** Gitea or Forgejo notifications. **Monitoring alerts:** what's
   firing in Netdata, Prometheus or Grafana.
+- **Leaving soon:** what Maintainerr deletes next, soonest first, with
+  its collection and the day, so you can save it in time.
 
 ![Hosts, Power, Storage, Proxmox, Drives, Docker hosts, Network and Photos on the board](screenshots/machines.webp)
 

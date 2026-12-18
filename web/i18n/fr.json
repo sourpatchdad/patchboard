@@ -1642,7 +1642,6 @@
  "In Autobrr": "Dans Autobrr",
  "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.": "Sa tuile indique quand un réseau IRC est en panne, sinon combien de releases il a récupérées aujourd'hui. Sa page montre chaque réseau et ses canaux, les filtres actifs, un flux qui ne se lit plus et les dernières releases envoyées. Un réseau ou un flux qui s'arrête apparaît dans À traiter.",
  "Open Autobrr": "Ouvrir Autobrr",
- "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, and its page lists each collection and the first titles to go. A collection that deletes something in the next 3 days shows in Needs attention.": "Ce que Maintainerr supprime ensuite, pour le sauver à temps : sa tuile compte ce qui part cette semaine, et sa page liste chaque collection et les premiers titres à partir. Une collection qui supprime quelque chose dans les 3 prochains jours apparaît dans À traiter.",
  "{name} deletes {n} items in {days} days": "{name} supprime {n} éléments dans {days} jours",
  "{name} deletes {n} items in the next {days} days": "{name} supprime {n} éléments dans les {days} prochains jours",
  "{name} deletes {n} items today": "{name} supprime {n} éléments aujourd'hui",
@@ -1655,5 +1654,13 @@
  "Bookmarks": "Signets",
  "In Linkding": "Dans Linkding",
  "Open Linkding": "Ouvrir Linkding",
- "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Vos signets dans Aller à, trouvés par titre, adresse, description ou étiquette, et un widget Signets avec les plus récents ou ceux d’une étiquette. Sa tuile d’app les compte."
+ "Your bookmarks in Jump to, found by title, address, description or tag, and a Bookmarks widget with the latest or one tag. Its app tile counts them.": "Vos signets dans Aller à, trouvés par titre, adresse, description ou étiquette, et un widget Signets avec les plus récents ou ceux d’une étiquette. Sa tuile d’app les compte.",
+ "Leaving soon": "Bientôt supprimé",
+ "In {n} day": "Dans {n} jour",
+ "In {n} days": "Dans {n} jours",
+ "Maintainerr has nothing set to delete.": "Maintainerr n’a rien à supprimer.",
+ "{n} item is set to go. Its title didn't load.": "{n} élément va partir. Son titre n’a pas chargé.",
+ "{n} items are set to go. Their titles didn't load.": "{n} éléments vont partir. Leurs titres n’ont pas chargé.",
+ "{n} more in Maintainerr": "{n} de plus dans Maintainerr",
+ "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.": "Ce que Maintainerr supprime ensuite, pour le sauver à temps : sa tuile compte ce qui part cette semaine, sa page liste chaque collection et les premiers titres à partir, et un widget Bientôt supprimé liste les suivants sur un tableau. Une collection qui supprime quelque chose dans les 3 prochains jours apparaît dans À traiter."
 }
