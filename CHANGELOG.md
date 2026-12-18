@@ -2,29 +2,35 @@
 
 ## Unreleased
 
-- **Counts in the navigation read cleanly.** Reading's unread count, and
-  the counts on Downloads and Requests, sit in a small gray pill beside
-  the page's name instead of loose blue figures. On a phone's tab bar
-  the pill sits beside the icon, never on it, and shows 99+ past 99, so
-  1,058 no longer runs across the Reading icon; a screen reader still
-  hears the exact number. E-ink draws the pill as a black ring. The dot
-  on More, which says a page inside has news, is gray to match.
-- **Patchboard is in the TrueNAS app catalog,** in the community train. The
-  README, the TrueNAS page on patchboard.run and `examples/truenas.yml` now
-  start there, and Install via YAML stays for a tag the catalog doesn't
-  offer. The roadmap item is done.
-- **Hono 5.** The server runs on Hono 5.0.2, up from 4.13.23. Two
-  settings routes now name the shape of the body they read, which Hono 5
-  asks for.
-- **A screenshot of Update all part way through.** `npm run screenshots`
-  now also captures Stacks while Update all runs, wide and on a phone,
-  and `-- --update-run` takes only those.
-- **Stacks shows a database as its engine.** A Postgres, Redis, Valkey, MariaDB, MySQL or MongoDB container shows that engine's icon, read from its image, so a stack's database stands out from its app. A container built for one app, such as its API or worker, borrows the icon of the app it is named for: immich-machine-learning takes Immich's, even in a compose project shared with other apps. Stacks no longer guesses an icon from the first word of a name, which gave a container called finance-api the icon of an unrelated app called Finance.
-- **Trakt shows in the demo have posters**, as they do on a real install, where Patchboard finds them on TVmaze. The Trakt episode that had none is now Shōgun.
-- **The demo's stopped app is Immich.** Immich lost its database during an
-  update and exited two hours ago, so it leads what needs you, with a
-  runbook on its page that checks Postgres and starts it again. Unpackerr,
-  which stopped before, now runs.
+### New
+
+- **Patchboard is in the TrueNAS app catalog.** Install it from the
+  community train; the [TrueNAS page](https://patchboard.run/integrations/truenas)
+  starts there now.
+
+### Better
+
+- **What's new reads in a minute.** Each release opens with a sentence,
+  then short lines grouped under New, Better and Fixed.
+- **Unread counts sit in a small gray pill.** On a phone it sits beside
+  the icon and stops at 99+, so a big count no longer covers it.
+- **Stacks shows a database by its engine.** Postgres, Redis, MariaDB and
+  the rest get their own icon, and a helper like immich-machine-learning
+  borrows its app's.
+
+### Fixed
+
+- **Stacks stopped guessing icons from a name's first word.** A container
+  called finance-api no longer wears the icon of an unrelated app called
+  Finance.
+
+### Behind the scenes
+
+- **Hono 5.** The server moves up from 4.13.23.
+- **A livelier demo.** Trakt shows have posters, and Immich is the stopped
+  app, with a runbook on its page that brings it back.
+- **Screenshots of Update all part way through.** `npm run screenshots --
+  --update-run` takes them, wide and on a phone.
 
 ## 1.33.0 (2026-12-15)
 

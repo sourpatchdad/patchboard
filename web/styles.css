@@ -13587,6 +13587,17 @@ html[data-eink] .route-error-text {
   font-size: 14.5px;
 }
 
+/* New, Better, Fixed: a quiet label over each group, not a second title. */
+.whats-new-release .prose h4 {
+  margin: 14px 0 4px;
+  font: 600 12.5px/1.3 var(--f-body);
+  color: var(--ink-2);
+}
+
+.whats-new-release .prose h4:first-child {
+  margin-top: 4px;
+}
+
 .whats-new-foot {
   display: flex;
   flex-wrap: wrap;

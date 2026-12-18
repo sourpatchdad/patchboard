@@ -54,8 +54,26 @@ Commit to `dev`, or open a PR against it. CI runs on both. Add a line under
 
 Each section becomes a GitHub Release and the What's new sheet on Home, so
 write it for the person running Patchboard: what changed for them, in plain
-words and active voice, with no em dashes. Group a release's lines under a
-few bold leads, as 1.0.0 and 1.1.0 do.
+words and active voice, with no em dashes.
+
+### Writing the notes
+
+People read the notes in a sheet, between other things, so a release reads
+in a minute. `npm run changelog:check` holds every release after 1.33.0 to
+this, and CI runs it:
+
+- **An opening of a sentence or two** (60 words at most) on what the
+  release is about, then a screenshot when it shows on screen.
+- **Lines grouped under `### New`, `### Better`, `### Fixed` or
+  `### Behind the scenes`**, in that order, leaving out empty groups.
+  Behind the scenes is for the demo, dependencies and tooling.
+- **Each line is a bold headline and a sentence or two**: 12 words for the
+  headline, 40 for the line. The headline says the change in plain words
+  ("Syncthing devices can sync on their own schedule."), and the sentence
+  says what it means for you.
+- **Leave the walkthrough to the docs.** Settings, variable names and edge
+  cases go in docs/ or the in-app text; link there instead. Name a variable
+  only when you have to set one.
 
 ## Cutting a release
 
