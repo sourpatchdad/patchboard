@@ -21,6 +21,7 @@ import type {
   ScrutinyData,
   SyncthingData,
   TracearrData,
+  ReadMeABookData,
   Alert,
   ArrData,
   BackupRun,
@@ -484,6 +485,34 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
       since: v.at,
       href: `${tr!.webUrl}/violations/${encodeURIComponent(v.id)}`,
       source: 'tracearr',
+    });
+  }
+
+  // ReadMeABook: a request that failed in the last week (older ones stay on
+  // its page, not here), and its own health check when the token is an admin's.
+  const rb = data<ReadMeABookData>(sources, 'readmeabook');
+  if (rb?.health && rb.health !== 'healthy') {
+    alerts.push({
+      id: 'readmeabook-health',
+      level: 'warn',
+      subject: 'ReadMeABook',
+      ...say('ReadMeABook reports a problem'),
+      detail: `${rb.issues?.length ? `${rb.issues.join('. ').replace(/\.$/, '')}. ` : ''}Seen by ReadMeABook.`,
+      href: `${rb.webUrl}/admin`,
+      source: 'readmeabook',
+    });
+  }
+  for (const r of rb?.failedList ?? []) {
+    if (now - r.at > 7 * 86_400_000) continue;
+    alerts.push({
+      id: `readmeabook-${r.id}`,
+      level: 'warn',
+      subject: r.title,
+      ...say("{name} didn't download", { name: r.title }),
+      detail: `${r.error ? `${r.error.replace(/\.$/, '')}. ` : ''}Seen by ReadMeABook.`,
+      since: r.at,
+      href: `${rb!.webUrl}/requests`,
+      source: 'readmeabook',
     });
   }
 

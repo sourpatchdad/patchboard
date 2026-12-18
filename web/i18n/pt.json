@@ -1629,5 +1629,10 @@
  "Warn when a device hasn't synced for": "Avisar quando um dispositivo não sincroniza há",
  "Except these devices": "Exceto estes dispositivos",
  "For every Syncthing device without its own number below. 0 turns this off.": "Para cada dispositivo do Syncthing sem um número próprio abaixo. 0 desativa.",
- "A device name and its days, comma-separated, e.g. Laptop=7, Cold backup=30. 0 turns one off.": "Nome do dispositivo e seus dias, separados por vírgula, ex. Laptop=7, Cold backup=30. 0 desativa um."
+ "A device name and its days, comma-separated, e.g. Laptop=7, Cold backup=30. 0 turns one off.": "Nome do dispositivo e seus dias, separados por vírgula, ex. Laptop=7, Cold backup=30. 0 desativa um.",
+ "Audiobook requests on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Pedidos de audiolivros no bloco do app e na página dele: o que espera aprovação, o que está baixando, o que falhou e o que chegou. Um pedido que falhou na última semana, ou um problema na verificação de saúde do próprio ReadMeABook, aparece em Precisa de atenção.",
+ "{name} didn't download": "{name} não foi baixado",
+ "In ReadMeABook": "No ReadMeABook",
+ "Open ReadMeABook": "Abrir o ReadMeABook",
+ "ReadMeABook reports a problem": "O ReadMeABook relata um problema"
 }

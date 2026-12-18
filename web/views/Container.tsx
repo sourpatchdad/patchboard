@@ -25,6 +25,7 @@ import type {
   NextcloudData,
   SeerrData,
   TracearrData,
+  ReadMeABookData,
   RunbookSection,
   StatsData,
   UptimeData,
@@ -643,6 +644,7 @@ function AppPanel({ name }: { name: string }) {
   const navi = useSource<ListeningData>('navidrome').data;
   const seerr = useSource<SeerrData>('overseerr').data;
   const tracearr = useSource<TracearrData>('tracearr').data;
+  const rmab = useSource<ReadMeABookData>('readmeabook').data;
 
   const arr = name === 'sonarr' ? sonarr : name === 'radarr' ? radarr : null;
   if (arr) {
@@ -802,6 +804,21 @@ function AppPanel({ name }: { name: string }) {
         <dl className="ledger">
           <Row k="Waiting">{seerr.pending ? seerr.requests.slice(0, 5).map((r) => r.title).join(', ') : 'Nothing'}</Row>
           <Row k="On the way">{seerr.processing || 'None'}</Row>
+        </dl>
+      </Section>
+    );
+  }
+  if (name === 'readmeabook' && rmab) {
+    const titles = (list: ReadMeABookData['waitingList'], n: number) => list.slice(0, 5).map((r) => (r.progress != null ? `${r.title} (${r.progress}%)` : r.title)).join(', ') + (n > 5 ? `, and ${n - 5} more` : '');
+    const last = rmab.arrived[0];
+    return (
+      <Section title="In ReadMeABook" action={{ label: 'Open ReadMeABook', href: `${rmab.webUrl}/requests` }}>
+        <dl className="ledger">
+          <Row k="Waiting">{rmab.waiting ? titles(rmab.waitingList, rmab.waiting) : 'Nothing'}</Row>
+          <Row k="Downloading">{rmab.active ? titles(rmab.activeList, rmab.active) : 'Nothing'}</Row>
+          <Row k="Failed">{rmab.failed ? <span title={rmab.failedList.map((r) => `${r.title}: ${r.error ?? 'no reason given'}`).join('\n')}>{titles(rmab.failedList, rmab.failed)}</span> : 'None'}</Row>
+          {last && <Row k="Last arrived">{`${last.title}${last.at ? `, ${agoLong(last.at, Date.now())}` : ''}`}</Row>}
+          {rmab.health && <Row k="Health">{rmab.health === 'healthy' ? 'Healthy' : <span className="crit-text">{rmab.issues?.join('. ') || rmab.health}</span>}</Row>}
         </dl>
       </Section>
     );

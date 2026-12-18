@@ -35,6 +35,7 @@ export const UI_SETUP = new Set([
   'frigate',
   'uptimekuma',
   'tracearr',
+  'readmeabook',
   'syncthing',
   'gatus',
   'healthchecks',

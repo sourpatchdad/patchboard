@@ -1,0 +1,72 @@
+{
+ "success": true,
+ "requests": [
+  {
+   "id": "req-1",
+   "userId": "u-1",
+   "audiobookId": "b-1",
+   "status": "failed",
+   "progress": 0,
+   "priority": 0,
+   "errorMessage": "Grab failed: Prowlarr returned HTTP 429 for \"Example Book [ENG / M4B]\" (https://indexer.example/dl?apikey=SECRET)",
+   "selectedTorrent": null,
+   "searchAttempts": 0,
+   "downloadAttempts": 0,
+   "importAttempts": 0,
+   "maxImportRetries": 5,
+   "ebookAutoRetryCount": null,
+   "autoRerequestCount": 0,
+   "lastSearchAt": null,
+   "customSearchTerms": null,
+   "lastImportAt": null,
+   "createdAt": "2026-12-02T01:36:42.284Z",
+   "updatedAt": "2026-12-02T01:36:51.974Z",
+   "completedAt": null,
+   "cancelledAt": null,
+   "releaseDate": null,
+   "type": "audiobook",
+   "parentRequestId": null,
+   "explicit": false,
+   "deletedAt": null,
+   "deletedBy": null,
+   "audiobook": {
+    "id": "b-1",
+    "audibleAsin": "B000000000",
+    "title": "Example Book",
+    "author": "A. Writer",
+    "narrator": "N. Reader",
+    "description": "Invented.",
+    "coverArtUrl": "https://m.media-amazon.com/images/I/example.jpg",
+    "year": 2023,
+    "series": null,
+    "seriesPart": null,
+    "seriesAsin": null,
+    "status": "requested",
+    "fileFormat": null,
+    "plexGuid": null,
+    "plexLibraryId": null,
+    "absItemId": null,
+    "libraryAsin": null,
+    "filesHash": null,
+    "createdAt": "2026-12-02T01:36:42.211Z",
+    "updatedAt": "2026-12-02T01:36:42.211Z",
+    "completedAt": null
+   },
+   "user": {
+    "id": "u-1",
+    "plexUsername": "reader"
+   },
+   "downloadAvailable": false
+  }
+ ],
+ "nextCursor": "c7df2d5f-3717-46a9-887a-e9b682de6334",
+ "counts": {
+  "all": 103,
+  "active": 0,
+  "waiting": 0,
+  "completed": 93,
+  "failed": 3,
+  "cancelled": 7
+ },
+ "count": 1
+}

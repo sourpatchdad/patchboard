@@ -4,6 +4,9 @@
 
 ### New
 
+- **ReadMeABook.** Its tile and page show audiobook requests waiting,
+  downloading and failed, and a failure from the last week shows in Needs
+  attention. [Setup](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#readmeabook)
 - **Patchboard is in the TrueNAS app catalog.** Install it from the
   community train; the [TrueNAS page](https://patchboard.run/integrations/truenas)
   starts there now.

@@ -577,6 +577,14 @@ export const INTEGRATIONS: Integration[] = [
     source: true,
   },
   {
+    id: 'readmeabook',
+    name: 'ReadMeABook',
+    adds: 'Audiobook requests on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook\'s own health check going wrong, shows in Needs attention.',
+    env: ['READMEABOOK_URL', 'READMEABOOK_KEY'],
+    where: 'ReadMeABook: Profile, API Tokens, Create Token. The token starts with rmab_. An admin\'s token also brings its health check.',
+    source: true,
+  },
+  {
     id: 'syncthing',
     name: 'Syncthing',
     adds: 'A Sync widget: each folder up to date or how far along, and when each device last checked in. A folder with files it can’t sync, or a device quiet for longer than you allow (a day unless you set Settings, Alerts, Sync), shows in Needs attention.',
@@ -710,7 +718,7 @@ export const INTEGRATIONS: Integration[] = [
 
 /** How Settings groups the list, in this order. Every integration sits in exactly one. */
 export const CATEGORIES: [name: string, ids: string[]][] = [
-  ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'navidrome', 'kavita', 'komga']],
+  ['Media', ['tautulli', 'plex', 'jellyfin', 'emby', 'trakt', 'overseerr', 'tracearr', 'immich', 'audiobookshelf', 'readmeabook', 'navidrome', 'kavita', 'komga']],
   ['Downloads', ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']],
   ['Storage and servers', ['docker', 'dockerhosts', 'system', 'truenas', 'unraid', 'synology', 'qnap', 'proxmox', 'pbs', 'portainer', 'glances', 'beszel', 'scrutiny', 'nut', 'syncthing']],
   ['Monitoring', ['checks', 'uptimekuma', 'gatus', 'healthchecks', 'mailcow', 'netdata', 'prometheus', 'grafana', 'speedtest', 'backups', 'backrest', 'sitewatcher', 'diun', 'updates', 'runbook', 'dozzle']],

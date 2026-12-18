@@ -34,6 +34,7 @@ export type SourceId =
   | 'beszel'
   | 'syncthing'
   | 'tracearr'
+  | 'readmeabook'
   | 'pihole'
   | 'adguard'
   | 'speedtest'
@@ -1138,6 +1139,41 @@ export interface TracearrData {
   webUrl: string;
   servers: { id: string; name: string; type: string; status: 'up' | 'down' | 'unknown'; reason?: string; streams: number }[];
   violations: { id: string; severity: 'high' | 'warning'; rule: string; user: string; server: string; at: number }[];
+}
+
+/** An audiobook (or ebook) request in ReadMeABook. */
+export interface BookRequest {
+  id: string;
+  title: string;
+  author?: string;
+  /** Who asked. */
+  by?: string;
+  /** ReadMeABook's own status, such as awaiting_approval, downloading or failed. */
+  status: string;
+  ebook?: boolean;
+  /** When it arrived, or else when it last changed. */
+  at: number;
+  /** Percent, while downloading. */
+  progress?: number;
+  /** Why it failed, in ReadMeABook's words, links left out. */
+  error?: string;
+}
+
+/** ReadMeABook: audiobook requests waiting, on the way, failed and arrived. */
+export interface ReadMeABookData {
+  webUrl: string;
+  waiting: number;
+  active: number;
+  failed: number;
+  completed: number;
+  waitingList: BookRequest[];
+  activeList: BookRequest[];
+  failedList: BookRequest[];
+  /** The latest to arrive, newest first. */
+  arrived: BookRequest[];
+  /** Its own health check, with an admin's token. */
+  health?: 'healthy' | 'degraded' | 'unhealthy';
+  issues?: string[];
 }
 
 /** A Syncthing folder. failing counts files it can't sync. */
