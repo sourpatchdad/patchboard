@@ -78,7 +78,7 @@ running, addresses filled in: Sonarr, Radarr, Prowlarr, Lidarr and Readarr
 connect with one press, most others with one pasted key.
 [85 integrations](docs/INTEGRATIONS.md).
 
-- **TrueNAS:** it's in the app catalog. Apps, Discover Apps, search for
+- **TrueNAS:** it's in the [app catalog](https://apps.truenas.com/catalog/patchboard_community/). Apps, Discover Apps, search for
   Patchboard, Install. Paste a TrueNAS API key into the form (a user with the
   Readonly Admin role) and it connects TrueNAS for you. It opens on the port
   the form shows, 30675 unless you change it, and TrueNAS updates it from
