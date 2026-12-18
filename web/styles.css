@@ -11972,6 +11972,11 @@ html[data-eink] .car-callout.is-soft .car-num {
   color: var(--ink-3);
 }
 
+/* Changes: a release Autobrr grabbed is the news in its line, like a container's name. */
+.change-grab .mono {
+  color: var(--head);
+}
+
 /* Connect for me: the one-press way in, above the fields it replaces. */
 .setup-auto {
   display: grid;
@@ -14082,6 +14087,87 @@ a.lk:hover .lk-title {
   text-decoration: underline;
   text-underline-offset: 4px;
   text-decoration-color: var(--ink-3);
+}
+
+/* Leaving soon: Maintainerr's next deletions. The title in two lines at most,
+   its collection under it, and the day at the right. Only the days Needs
+   attention counts as soon take full ink; nothing here takes color. */
+.lv-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+  color: inherit;
+  text-decoration: none;
+}
+
+.lv-list li:last-child .lv {
+  border-bottom: 0;
+}
+
+.lv-text {
+  display: grid;
+  min-width: 0;
+}
+
+.lv-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.lv-year {
+  font-weight: 400;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-from {
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lv-when {
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.lv-when.is-near {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+a.lv:hover .lv-title,
+.lv-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--ink-3);
+}
+
+.lv-more {
+  display: inline-block;
+  padding-top: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+  text-decoration: none;
 }
 
 /* Search: one field, the width of its card. */

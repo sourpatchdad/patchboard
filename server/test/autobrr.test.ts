@@ -35,8 +35,10 @@ test('Autobrr: its own answers in Patchboard words, a network down only once it 
   assert.equal(first.recent.length, 3);
   assert.ok(first.recent.every((p) => p.client && p.at === Date.parse('2026-12-18T16:10:59Z')));
   assert.ok(first.recent.some((p) => p.name === 'Example.Show.S01E05.1080p.WEB.h264-GRP'));
-  // A day on, nothing counts as today.
-  assert.equal(toAutobrr('http://autobrr:7474', live, NOW + 86_400_000).grabbedToday, 0);
+  // A day on, nothing counts as today, but Changes still lists all three for its 48 hours.
+  const dayOn = toAutobrr('http://autobrr:7474', live, NOW + 86_400_000);
+  assert.deepEqual([dayOn.grabbedToday, dayOn.grabbedTwoDays], [0, 3]);
+  assert.equal(toAutobrr('http://autobrr:7474', live, NOW + 2 * 86_400_000).grabbedTwoDays, 0);
 });
 
 test('Autobrr: a feed that has not read for three intervals is stale; one that reads, or is not running, is not', () => {

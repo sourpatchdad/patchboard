@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+### New
+
+- **A Leaving soon widget shows what Maintainerr deletes next.** Titles go
+  soonest first with their collection and day, days before Needs attention
+  speaks up.
+
 ### Better
 
 - **Setup closes itself once it connects.** After Save shows the check,
   the form folds away and the row reads On. Typing in it first keeps it
   open.
+- **Changes lists what Autobrr grabbed.** Releases Autobrr sent to a
+  client in the last 48 hours sit beside the container events on Home.
+  A busy night shows the newest two and a count of the rest.
 - **Audiobook requests show in the Requests widget.** ReadMeABook's
   waiting and downloading requests sit under Seerr's, and the widget works
   with ReadMeABook alone.

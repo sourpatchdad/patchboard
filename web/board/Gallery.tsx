@@ -28,10 +28,10 @@ const SAMPLE_BOARD = 'sample';
 /** A preview with nothing saved yet: widgets that need a saved board say so. */
 const PEEK_BOARD = 'peek';
 
-/** Gallery sections, so 58 widgets read as five short rows. */
+/** Gallery sections, so 60 widgets read as five short rows. */
 export const KINDS: [string, WidgetType[]][] = [
   [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'linkding', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets', 'frame']],
-  [msg('Media'), ['now', 'upcoming', 'recent', 'nextup', 'watched', 'listening', 'requests', 'downloads', 'managers', 'books', 'photos']],
+  [msg('Media'), ['now', 'upcoming', 'recent', 'nextup', 'watched', 'leaving', 'listening', 'requests', 'downloads', 'managers', 'books', 'photos']],
   [msg('Server'), ['vitals', 'storage', 'drives', 'container', 'changes', 'uptime', 'monitoring', 'proxmox', 'dockerhosts', 'hosts', 'power', 'sync', 'releases', 'json']],
   [msg('Files and work'), ['documents', 'nextcloud', 'git']],
   [msg('House and network'), ['homeassistant', 'halist', 'climate', 'shades', 'people', 'rooms', 'cameras', 'car', 'printer', 'wake', 'network', 'dns', 'speed', 'miners']],
@@ -42,6 +42,7 @@ const kindOf = (w: WidgetType) => KINDS.find(([, list]) => list.includes(w))?.[0
 export const ALSO: Partial<Record<WidgetType, string>> = {
   drives: 'disks hard drives smart health',
   linkding: 'linkding links saved read later tags',
+  leaving: 'maintainerr deletes deleting removed expiring cleanup collections',
   storage: 'disks pool space',
   hosts: 'disks machines computers',
   now: 'playing streams watching',

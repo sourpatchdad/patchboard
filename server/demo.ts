@@ -1420,7 +1420,8 @@ export function demoAdapters(): Adapter[] {
       };
     }),
     // Autobrr: both IRC networks connected and watching, one RSS feed reading,
-    // and a few releases sent to qBittorrent today.
+    // and a few releases sent to qBittorrent in the last two days, which
+    // Changes on Home lists beside the container events.
     demo<AutobrrData>('autobrr', 'Autobrr', 60 * SECOND, () => {
       const H = 3600_000;
       const now = Date.now();
@@ -1434,51 +1435,49 @@ export function demoAdapters(): Adapter[] {
         feeds: 1,
         staleFeeds: [],
         grabbedToday: 4,
+        grabbedTwoDays: 5,
         recent: [
           { id: 104, name: 'Harbor.Lights.S02E07.1080p.WEB.h264-QUAY', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 0.6 * H },
           { id: 103, name: 'The.Paper.Garden.2025.1080p.BluRay.x264-LEAF', client: 'qBittorrent', filter: 'Movies', indexer: 'Orchard', at: now - 3.2 * H },
           { id: 102, name: 'Harbor.Lights.S02E06.1080p.WEB.h264-QUAY', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 9 * H },
           { id: 101, name: 'Quiet.Machines.S01E03.720p.WEB.h264-COIL', client: 'qBittorrent', filter: 'Shows', indexer: 'Orchard', at: now - 20 * H },
+          { id: 100, name: 'Lowland.Radio.S03E01.1080p.WEB.h264-REED', client: 'qBittorrent', filter: 'Shows', indexer: 'LanternNet', at: now - 31 * H },
         ],
       };
     }),
-    // Maintainerr: a film collection with two titles going tomorrow, and a
-    // slower one for old seasons with nothing due for a fortnight.
+    // Maintainerr: a film collection with two titles going tomorrow, watched
+    // episodes that go in a few days, and a slower one for old seasons with
+    // nothing due for a fortnight.
     demo<MaintainerrData>('maintainerr', 'Maintainerr', 5 * MINUTE, () => {
       const day = (n: number) => {
         const d = new Date();
         return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + n)).toISOString().slice(0, 10);
       };
       const films = 'Watched films, 30 days';
+      const episodes = 'Watched episodes';
       const seasons = 'Finished seasons';
+      const next = {
+        films: [
+          { title: 'The Lighthouse Ledger', collection: films, on: day(1), year: 2015 },
+          { title: 'Salt and Static', collection: films, on: day(1), year: 2017 },
+          { title: 'Northbound Quiet', collection: films, on: day(4), year: 2009 },
+          { title: 'Paper Lanterns', collection: films, on: day(11), year: 2021 },
+          { title: 'The Long Thaw', collection: films, on: day(11), year: 1998 },
+        ],
+        episodes: [
+          { title: 'Quiet Machines S1E3', collection: episodes, on: day(6) },
+          { title: 'Quiet Machines S1E4', collection: episodes, on: day(6) },
+        ],
+        seasons: [{ title: 'Harbor Lights S2', collection: seasons, on: day(15) }],
+      };
       return {
         webUrl: 'http://maintainerr.local:6246',
         collections: [
-          {
-            id: 1,
-            title: films,
-            items: 9,
-            days: [{ on: day(1), n: 2 }, { on: day(4), n: 1 }, { on: day(11), n: 6 }],
-            next: [
-              { title: 'The Lighthouse Ledger', collection: films, on: day(1) },
-              { title: 'Salt and Static', collection: films, on: day(1) },
-              { title: 'Northbound Quiet', collection: films, on: day(4) },
-            ],
-          },
-          {
-            id: 2,
-            title: seasons,
-            items: 4,
-            days: [{ on: day(15), n: 4 }],
-            next: [{ title: 'Harbor Lights S2', collection: seasons, on: day(15) }],
-          },
+          { id: 1, title: films, items: 9, days: [{ on: day(1), n: 2 }, { on: day(4), n: 1 }, { on: day(11), n: 6 }], next: next.films },
+          { id: 3, title: episodes, items: 5, days: [{ on: day(6), n: 2 }, { on: day(9), n: 3 }], next: next.episodes },
+          { id: 2, title: seasons, items: 4, days: [{ on: day(15), n: 4 }], next: next.seasons },
         ],
-        leaving: [
-          { title: 'The Lighthouse Ledger', collection: films, on: day(1) },
-          { title: 'Salt and Static', collection: films, on: day(1) },
-          { title: 'Northbound Quiet', collection: films, on: day(4) },
-          { title: 'Harbor Lights S2', collection: seasons, on: day(15) },
-        ],
+        leaving: [...next.films, ...next.episodes, ...next.seasons].sort((a, b) => a.on.localeCompare(b.on)).slice(0, 5),
       };
     }),
     // Linkding: a few hundred bookmarks, a handful saved to read later.

@@ -37,6 +37,7 @@ export interface MtMedia {
 export interface MtMediaItem {
   title?: string;
   type?: string;
+  year?: number;
   parentTitle?: string;
   grandparentTitle?: string;
   index?: number;
@@ -102,7 +103,10 @@ export function toMaintainerr(webUrl: string, collections: MtCollection[], media
     const next: LeavingItem[] = [];
     for (const m of pages.get(c.id)?.items ?? []) {
       const on = goesOn(m, c.deleteAfterDays!);
-      if (on && m.mediaData && due(m)) next.push({ title: titleOf(m.mediaData), collection: c.title, on });
+      if (!on || !m.mediaData || !due(m)) continue;
+      // A film's year tells a remake from the original; a show's season says enough.
+      const year = m.mediaData.type === 'movie' && Number.isInteger(m.mediaData.year) ? m.mediaData.year : undefined;
+      next.push({ title: titleOf(m.mediaData), collection: c.title, on, ...(year ? { year } : {}) });
     }
     return {
       id: c.id,

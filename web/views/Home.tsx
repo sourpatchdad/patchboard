@@ -17,6 +17,7 @@ import { itemHref, type MergedItem, mergeRecent, useMediaServers, streamProps } 
 import type {
   Alert,
   ArrData,
+  AutobrrData,
   BackupsData,
   ChangeEvent,
   FastmailData,
@@ -45,10 +46,11 @@ import {
 } from '../lib/format.ts';
 import { containerMap, ctrState, isExternal, serviceFor } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
+import { GRAB_ROWS, grabRows } from '../lib/grabs.ts';
 import { alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { locale } from '../lib/region.ts';
-import { t, tc, tn } from '../lib/i18n.ts';
+import { t, tc, tn, tx } from '../lib/i18n.ts';
 
 export function Home() {
   const { snap } = useStore();
@@ -1058,10 +1060,13 @@ export function foldChanges(changes: ChangeEvent[]): { c: ChangeEvent; text: str
   return rows;
 }
 
+/** A release name breaks after its dots, not mid-word. */
+const releaseName = (name: string) => name.split(/(?<=\.)/).map((part, i) => (i ? [<wbr key={i} />, part] : part));
+
 export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number }) {
   const { snap } = useStore();
+  const { data: ab } = useSource<AutobrrData>('autobrr');
   const { limit = 6 } = useWidget();
-  if (!changes.length) return null;
   // A stop stays red only while it's still unexplained: not running again,
   // not a job that runs on a schedule, not stopped on purpose from here.
   const over = (name: string) => {
@@ -1069,26 +1074,52 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
     return !ctr || ctrState(ctr, serviceFor(snap, name)) !== 'down';
   };
   const open = (c: ChangeEvent) => c.kind === 'container.stopped' && !over(c.subject);
-  // A short list keeps every stop that is still unexplained, then the newest of the rest,
-  // in the order they happened: trouble is the last thing a trimmed list drops.
+  // A short list keeps every stop that is still unexplained, then Autobrr's
+  // grabs (half the list at most), then the newest of the rest, in the order
+  // they happened: trouble is the last thing a trimmed list drops.
   const folded = foldChanges(changes);
   const must = folded.filter((x) => open(x.c)).slice(0, limit);
-  const rest = folded.filter((x) => !must.includes(x)).slice(0, limit - must.length);
-  const rows = folded.filter((x) => must.includes(x) || rest.includes(x));
+  const others = folded.length > must.length;
+  const grabs = grabRows(ab, now, Math.min(GRAB_ROWS, limit - must.length, others ? (limit > 1 ? Math.ceil(limit / 2) : 0) : limit));
+  const rest = folded.filter((x) => !must.includes(x)).slice(0, Math.max(0, limit - must.length - grabs.length));
+  const kept = folded.filter((x) => must.includes(x) || rest.includes(x));
+  if (!kept.length && !grabs.length) return null;
+  // Newest first; the count of further grabs stays under the grab it follows.
+  const rows = [...kept.map((x) => ({ kind: 'ctr' as const, at: x.c.at, x })), ...grabs].sort((a, b) => b.at - a.at || (a.kind === 'more' ? 1 : 0) - (b.kind === 'more' ? 1 : 0));
+  const releases = ab ? `${ab.webUrl.replace(/\/$/, '')}/releases` : '';
   return (
     <Section title="Changes" className="changes-sec" count="last 48 hours" action={{ label: 'Logs', to: '/logs' }}>
       <ul className="changes">
-        {rows.map(({ c, text, times }) => (
-          <li key={c.id} className={`change change-${c.kind.split('.')[1]} ${c.kind === 'container.stopped' && over(c.subject) ? 'is-over' : ''}`}>
-            <Link to={`/c/${c.subject}`}>
-              <span className="change-text">
-                <Ident>{c.subject}</Ident> {text}
-                {times > 1 && <span className="change-times"> {tn(times, '{n} time', '{n} times')}</span>}
-              </span>
-              <Ago at={c.at} now={now} />
-            </Link>
-          </li>
-        ))}
+        {rows.map((r) =>
+          r.kind === 'ctr' ? (
+            <li key={r.x.c.id} className={`change change-${r.x.c.kind.split('.')[1]} ${r.x.c.kind === 'container.stopped' && over(r.x.c.subject) ? 'is-over' : ''}`}>
+              <Link to={`/c/${r.x.c.subject}`}>
+                <span className="change-text">
+                  <Ident>{r.x.c.subject}</Ident> {r.x.text}
+                  {r.x.times > 1 && <span className="change-times"> {tn(r.x.times, '{n} time', '{n} times')}</span>}
+                </span>
+                <Ago at={r.x.c.at} now={now} />
+              </Link>
+            </li>
+          ) : r.kind === 'grab' ? (
+            <li key={`grab-${r.push.id}`} className="change change-grab">
+              <a href={releases} target="_blank" rel="noreferrer">
+                <span className="change-text">{tx('Autobrr grabbed {release}', { release: <span className="mono wrap">{releaseName(r.push.name)}</span> })}</span>
+                <Ago at={r.at} now={now} />
+              </a>
+            </li>
+          ) : (
+            <li key="grab-more" className="change change-grab">
+              <a href={releases} target="_blank" rel="noreferrer">
+                <span className="change-text">
+                  {r.all
+                    ? tn(r.n, 'Autobrr grabbed {n} release', 'Autobrr grabbed {n} releases', r.plus ? { n: `${r.n}+` } : undefined)
+                    : tn(r.n, 'and {n} more grab', 'and {n} more grabs', r.plus ? { n: `${r.n}+` } : undefined)}
+                </span>
+              </a>
+            </li>
+          ),
+        )}
       </ul>
     </Section>
   );

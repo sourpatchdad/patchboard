@@ -45,6 +45,7 @@ export type WidgetType =
   | 'listening'
   | 'bookmarks'
   | 'linkding'
+  | 'leaving'
   | 'search'
   | 'clocks'
   | 'rss'
@@ -382,7 +383,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   upcoming: { name: 'This week', about: 'Episodes and movies due in the next week or two.', size: 'm', sizes: WIDE, removable: true, multiple: false, options: { limit: [9, 3, 40], days: true } },
   inbox: { name: 'Inbox', about: 'Newest mail and the unread count.', size: 'm', sizes: WIDE, removable: true, multiple: false, options: { limit: [6, 1, 20] } },
   feeds: { name: 'Reading', about: 'Newest unread articles from Miniflux.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [6, 1, 30] } },
-  changes: { name: 'Changes', about: 'Containers that stopped, started or recovered in the last two days.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [6, 1, 30] } },
+  changes: { name: 'Changes', about: 'Containers that stopped, started or recovered in the last two days, and what Autobrr grabbed.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [6, 1, 30] } },
   recent: { name: 'Recently added', about: 'New arrivals on Plex, Jellyfin and Emby, as posters, each once. A wide screen shows the posters that fit one row. Each opens its own page in Plex, Jellyfin or Emby.', size: 'xl', sizes: ['l', 'w', 'xl'], removable: true, multiple: false, options: { limit: [24, 2, 30] } },
   nextup: { name: 'Next up', about: 'The next episode of each show you are watching on Jellyfin or Emby.', size: 'w', sizes: ['l', 'w', 'xl'], removable: true, multiple: false, options: { limit: [8, 2, 24] } },
   homeassistant: { name: 'Home Assistant', about: 'Lights, switches, sensors and scenes you pick. Tap to toggle a light or run a scene.', size: 'm', sizes: ANY, removable: true, multiple: true, options: {} },
@@ -405,6 +406,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   photos: { name: 'Photos', about: 'Immich: photos, videos and library size, and what Immich is working on.', size: 's', sizes: ANY, removable: true, multiple: false, options: {} },
   bookmarks: { name: 'Links', about: 'The links in Edit apps, or brought over from Homepage, grouped as you keep them.', size: 'm', sizes: ANY, removable: true, multiple: false, options: {} },
   linkding: { name: 'Bookmarks', about: 'Linkding: your latest bookmarks, or those with one tag, each with its site.', size: 's', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 1, 30], fields: [tagField] } },
+  leaving: { name: 'Leaving soon', about: 'Maintainerr: what it deletes next, soonest first, with the collection and the day, so you can save it in time.', size: 's', sizes: ANY, removable: true, multiple: false, options: { limit: [5, 1, 5] } },
   search: { name: 'Search', about: 'A search box for DuckDuckGo, Google, Bing, Kagi, Startpage or any site you name, with ! shortcuts: !yt, !w, your own apps such as !sonarr, and any you add. Opens the results in a new tab.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { title: false, fields: [engineField, searchUrlField, bangsField] } },
   clocks: {
     name: 'Clocks',

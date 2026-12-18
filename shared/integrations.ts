@@ -134,7 +134,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'autobrr',
     name: 'Autobrr',
-    adds: 'Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention.',
+    adds: 'Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last two days.',
     env: ['AUTOBRR_URL', 'AUTOBRR_KEY'],
     where: 'Autobrr: Settings, API keys, Add new. Under Permissions, read access to IRC, Feeds, Filters and Releases is all it needs.',
     source: true,
@@ -603,7 +603,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'maintainerr',
     name: 'Maintainerr',
-    adds: 'What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, and its page lists each collection and the first titles to go. A collection that deletes something in the next 3 days shows in Needs attention.',
+    adds: 'What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.',
     env: ['MAINTAINERR_URL'],
     optional: ['MAINTAINERR_KEY'],
     where: 'The address of Maintainerr itself. Its API asks for no key today. MAINTAINERR_KEY, the API key under Settings, General Settings, is sent along for when it does.',
