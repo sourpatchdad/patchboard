@@ -8033,7 +8033,9 @@ a.date:hover {
 /* What a save that connected said, kept under the row after its form folds. */
 .integration-found {
   grid-column: 2 / -1;
+  justify-self: start;
   margin: 0;
+  text-align: left;
   font-size: 12.5px;
   color: var(--ink-3);
 }
@@ -14624,7 +14626,9 @@ a.cam-ev:hover .cam-ev-what {
 }
 
 .req-head-link {
-  margin-left: auto;
+  /* A taller tap area than the line it sits on, without moving the line. */
+  margin: -10px 0 -10px auto;
+  padding: 10px 0;
   font-weight: 400;
   color: var(--ink-3);
   text-decoration: none;

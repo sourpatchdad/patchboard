@@ -1065,8 +1065,6 @@ export function foldChanges(changes: ChangeEvent[]): { c: ChangeEvent; text: str
   return rows;
 }
 
-/** A release name breaks after its dots, not mid-word. */
-
 export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number }) {
   const { snap } = useStore();
   const { data: ab } = useSource<AutobrrData>('autobrr');

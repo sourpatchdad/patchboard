@@ -18,9 +18,9 @@
   in the last 48 hours sit beside container events, by title. A busy
   night shows the newest two and a count of the rest.
 - **Audiobook requests show in the Requests widget.** ReadMeABook's
-  waiting and downloading requests sit under Seerr's, with Open
-  ReadMeABook on their heading, and the widget works with ReadMeABook
-  alone. Waiting counts the requests you can approve here.
+  waiting and downloading requests sit under Seerr's, with an Open
+  ReadMeABook link on their heading, and the widget works with
+  ReadMeABook alone. Waiting counts the requests you can approve here.
 - **Right now names downloads by title.** "The.Bear.S04E04.1080p.WEB"
   reads "The Bear S04E04" with a quiet 1080p, as on Downloads. The full
   name shows on hover.

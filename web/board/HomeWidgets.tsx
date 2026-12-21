@@ -1387,7 +1387,7 @@ export function RequestsWidget({ now }: { now: number }) {
             {/* Its rows open ReadMeABook; with Seerr's link up top, this says so. */}
             {data && (
               <a className="req-head-link" href={booksUrl} target="_blank" rel="noreferrer">
-                Open ReadMeABook
+                {tr('Open ReadMeABook')}
               </a>
             )}
           </h3>
