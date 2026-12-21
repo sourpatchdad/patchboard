@@ -1251,9 +1251,13 @@ export function RequestsWidget({ now }: { now: number }) {
   const rmab = useSource<ReadMeABookData>('readmeabook');
   const { snap } = useStore();
   const { limit = 5, editing } = useWidget();
-  const [busy, setBusy] = useState<number | null>(null);
+  const [busy, setBusy] = useState<number | string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Where the line goes: under the audiobooks when a book was approved, so it shows where you tapped.
+  const [doneBook, setDoneBook] = useState(false);
+  // Books approved here lose Approve at once, before ReadMeABook's next poll moves them.
+  const [approved, setApproved] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (!done) return;
     // The row you acted on is gone: focus lands on what happened, once.
@@ -1277,7 +1281,22 @@ export function RequestsWidget({ now }: { now: number }) {
     const title = data?.requests.find((r) => r.id === id)?.title ?? 'The request';
     try {
       await post(`/api/requests/${id}/${action}`);
+      setDoneBook(false);
       setDone(action === 'approve' ? `Approved ${title}. It's on the way.` : `Declined ${title}.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function approveBook(b: BookRequest) {
+    setBusy(b.id);
+    setError(null);
+    try {
+      await post(`/api/books/${encodeURIComponent(b.id)}/approve`);
+      setApproved((prev) => new Set(prev).add(b.id));
+      setDoneBook(true);
+      setDone(tr('Approved {title}. It’s on the way.', { title: b.title }));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -1287,6 +1306,9 @@ export function RequestsWidget({ now }: { now: number }) {
   const shown = requests.slice(0, limit);
   const comingShown = coming.slice(0, Math.max(2, limit - shown.length));
   const booksShown = books.slice(0, Math.max(2, limit - shown.length - comingShown.length));
+  const approvable = (b: BookRequest) => !!rmab.data?.canApprove && !snap?.readOnly && !approved.has(b.id) && !!rmab.data.waitingList.some((w) => w.id === b.id);
+  const bookAsks = booksShown.filter(approvable);
+  const booksRest = booksShown.filter((b) => !approvable(b));
   // Waiting counts what you can approve here: Seerr's. ReadMeABook alone counts its own.
   const pending = data ? data.pending : (rmab.data?.waiting ?? 0);
   // One light: the integration in trouble, or the only one connected.
@@ -1346,7 +1368,7 @@ export function RequestsWidget({ now }: { now: number }) {
           )}
         </p>
       )}
-      {done && (
+      {done && !(doneBook && booksShown.length > 0) && (
         <p className="req-done" role="status" tabIndex={-1} id="req-done">
           {done}
         </p>
@@ -1399,8 +1421,37 @@ export function RequestsWidget({ now }: { now: number }) {
               </a>
             )}
           </h3>
+          {done && doneBook && (
+            <p className="req-done" role="status" tabIndex={-1} id="req-done">
+              {done}
+            </p>
+          )}
+          {/* With an approval token, a waiting audiobook gets Seerr's buttons. ReadMeABook lets no token decline, so Decline opens it. */}
+          {bookAsks.length > 0 && (
+            <ul className="req-list">
+              {bookAsks.map((b) => (
+                <li key={b.id} className="req req-book">
+                  <div className="req-main">
+                    <a className="req-title" href={booksUrl} target="_blank" rel="noreferrer">
+                      {b.title}
+                      {b.author ? <span className="req-year"> by {b.author}</span> : null}
+                    </a>
+                    <span className="req-sub">{[b.by, ago(b.at, now), b.ebook ? 'ebook' : null].filter(Boolean).join(', ')}</span>
+                  </div>
+                  <span className="req-actions">
+                    <button type="button" className="text-button" disabled={busy === b.id} aria-label={tr('Approve {title}', { title: b.title })} onClick={() => void approveBook(b)}>
+                      {tr('Approve')}
+                    </button>
+                    <a className="text-button req-quiet" href={booksUrl} target="_blank" rel="noreferrer" aria-label={tr('Decline {title} in ReadMeABook', { title: b.title })}>
+                      {tr('Decline')}
+                    </a>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           <ul className="req-coming">
-            {booksShown.map((b) => (
+            {booksRest.map((b) => (
               <li key={b.id}>
                 <a href={booksUrl} target="_blank" rel="noreferrer" className="req-come">
                   <span className="req-title">

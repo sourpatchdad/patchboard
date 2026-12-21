@@ -1177,6 +1177,8 @@ export interface ReadMeABookData {
   /** Its own health check, with an admin's token. */
   health?: 'healthy' | 'degraded' | 'unhealthy';
   issues?: string[];
+  /** A second token that can approve is saved: waiting rows get Approve. */
+  canApprove?: boolean;
 }
 
 /** An IRC network Autobrr listens on for announces. Only enabled ones are kept. */

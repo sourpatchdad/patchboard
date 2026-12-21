@@ -138,6 +138,8 @@ const LABELS: [RegExp, string][] = [
   [/^UPDATE_CHECK_HOURS$/, 'Check registries'],
   [/^REGISTRY_LOGINS$/, 'Registry sign-ins'],
   [/^HARDCOVER_TOKEN$/, 'API token'],
+  [/^READMEABOOK_KEY$/, 'API token'],
+  [/^READMEABOOK_APPROVE_KEY$/, 'Approval token'],
   [/WEB_URL$/, 'Web address'],
   [/_URL$/, 'Address'],
   [/API_KEY$|_KEY$/, 'API key'],

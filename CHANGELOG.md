@@ -7,6 +7,9 @@
 - **A Leaving soon widget shows what Maintainerr deletes next.** Titles go
   soonest first with their collection and day, days before Needs attention
   speaks up.
+- **Approve audiobooks in the Requests widget.** Save a second ReadMeABook token that
+  can approve requests, and waiting audiobooks get Approve, as Seerr's
+  requests do. Decline opens ReadMeABook, since no token can decline.
 
 ### Better
 

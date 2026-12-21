@@ -1,13 +1,15 @@
 // ReadMeABook: audiobook requests, from its API with a token made under
 // Profile, API tokens (it starts with rmab_). Patchboard only reads: what
 // waits for approval, what is downloading, what failed, and what arrived.
+// A second token, one allowed to approve requests, lets Home approve one too;
+// ReadMeABook lets no token decline.
 // Its downloads already show through qBittorrent or SABnzbd, so they aren't
 // listed twice. An admin's token also brings ReadMeABook's own health check.
 // https://github.com/kikootwo/readmeabook
 
 import type { BookRequest, ReadMeABookData } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { getJson } from '../http.ts';
+import { getJson, HttpError, request } from '../http.ts';
 import { type Adapter, SECOND } from './adapter.ts';
 
 export interface RmabRequest {
@@ -82,7 +84,27 @@ export function readmeabookAdapter(): Adapter<ReadMeABookData> {
         // Admin only: a user's token is turned away here, and that's fine.
         getJson<RmabMetrics>(`${url}/api/admin/metrics`, { headers }).catch(() => undefined),
       ]);
-      return toReadMeABook(url, { waiting, active, failed, arrived }, metrics);
+      return { ...toReadMeABook(url, { waiting, active, failed, arrived }, metrics), ...(config.readmeabook!.approveKey ? { canApprove: true } : {}) };
     },
   };
+}
+
+/** Approves one waiting request with the approval token. */
+export async function approveBook(id: string): Promise<void> {
+  const { url, approveKey } = config.readmeabook!;
+  if (!approveKey) throw new Error('Save an approval token for ReadMeABook in Settings first.');
+  try {
+    await request(`${url}/api/admin/requests/${encodeURIComponent(id)}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${approveKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'approve' }),
+    });
+  } catch (err) {
+    if (err instanceof HttpError && (err.status === 401 || err.status === 403)) {
+      throw new Error('ReadMeABook refused the approval token. It may have expired. Make a new one there and save it in Settings.');
+    }
+    // Its own reason for a request it won't take; anything else is one plain sentence.
+    if (err instanceof HttpError && err.status < 500) throw err;
+    throw new Error('ReadMeABook could not approve it just now. Try again in a moment.');
+  }
 }

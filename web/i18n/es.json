@@ -1668,5 +1668,7 @@
  "{n} more in Maintainerr": "{n} más en Maintainerr",
  "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.": "Lo próximo que borrará Maintainerr, para que puedas salvarlo a tiempo: su icono de app cuenta lo que se va esta semana, su página muestra cada colección y los primeros títulos en irse, y un widget Se va pronto muestra los siguientes en un tablero. Una colección que borra algo en los próximos 3 días aparece en Requiere atención.",
  "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Solicitudes de audiolibros en el widget Solicitudes junto a las de Seerr, en su icono de app y en su página: lo que espera aprobación, lo que se está descargando, lo que falló y lo que llegó. Una solicitud que falló en la última semana, o un fallo en la comprobación de estado de ReadMeABook, aparece en Requiere atención.",
- "{n} from Autobrr": "{n} de Autobrr"
+ "{n} from Autobrr": "{n} de Autobrr",
+ "Approval token": "Token de aprobación",
+ "Decline {title} in ReadMeABook": "Rechazar {title} en ReadMeABook"
 }

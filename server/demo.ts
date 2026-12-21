@@ -544,6 +544,12 @@ const demoDecided = new Set<number>();
 const demoApproved: number[] = [];
 const demoAsked: SeerrRequest[] = [];
 
+// Audiobooks approved here move from waiting to searching.
+const demoBooksApproved = new Set<string>();
+export async function demoApproveBook(id: string): Promise<void> {
+  demoBooksApproved.add(id);
+}
+
 async function demoSeerrAct(id: number, action?: 'approve' | 'decline'): Promise<void> {
   demoDecided.add(id);
   if (action === 'approve') demoApproved.unshift(id);
@@ -1405,14 +1411,19 @@ export function demoAdapters(): Adapter[] {
     demo<ReadMeABookData>('readmeabook', 'ReadMeABook', 60 * SECOND, () => {
       const H = 3600_000;
       const now = Date.now();
+      const asked = [{ id: 'w1', title: 'The Lighthouse Ledger', author: 'Mara Quill', by: 'jamie', status: 'awaiting_approval', at: now - 3 * H }];
+      const waitingList = asked.filter((b) => !demoBooksApproved.has(b.id));
+      const approved = asked.filter((b) => demoBooksApproved.has(b.id)).map((b) => ({ ...b, status: 'searching' }));
+      const activeList = [...approved, { id: 'a1', title: 'Salt and Static', author: 'Oren Vale', by: 'sam', status: 'downloading', at: now - 0.4 * H, progress: 62 }];
       return {
         webUrl: 'http://books.local:3030',
-        waiting: 1,
-        active: 1,
+        waiting: waitingList.length,
+        active: activeList.length,
         failed: 1,
         completed: 41,
-        waitingList: [{ id: 'w1', title: 'The Lighthouse Ledger', author: 'Mara Quill', by: 'jamie', status: 'awaiting_approval', at: now - 3 * H }],
-        activeList: [{ id: 'a1', title: 'Salt and Static', author: 'Oren Vale', by: 'sam', status: 'downloading', at: now - 0.4 * H, progress: 62 }],
+        canApprove: true,
+        waitingList,
+        activeList,
         failedList: [{ id: 'f1', title: 'A Field Guide to Small Moons', author: 'Ines Okafor', by: 'sam', status: 'failed', at: now - 26 * H, error: 'Grab failed: the indexer returned HTTP 429' }],
         arrived: [{ id: 'c1', title: 'Northbound Quiet', author: 'Theo Marsh', by: 'jamie', status: 'available', at: now - 20 * H }],
         health: 'healthy',

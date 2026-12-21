@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Catalog, SourceId, SourceState } from '../../shared/types.ts';
 import { computeAlerts } from '../alerts.ts';
-import { type RmabList, toBook, toReadMeABook } from '../adapters/readmeabook.ts';
+import { approveBook, type RmabList, toBook, toReadMeABook } from '../adapters/readmeabook.ts';
+import { withConfig } from '../config.ts';
 
 const sources = (s: Partial<Record<SourceId, unknown>>): Partial<Record<SourceId, SourceState>> =>
   Object.fromEntries(Object.entries(s).map(([id, data]) => [id, { id: id as SourceId, label: id, ok: true, updatedAt: Date.now(), data }]));
@@ -51,4 +52,25 @@ test('ReadMeABook alerts: failures from the last week and a bad health check; ol
   );
   assert.deepEqual(alerts.map((a) => a.title).sort(), ['ReadMeABook reports a problem', "Recent Book didn't download"]);
   assert.ok(alerts.every((a) => a.href?.startsWith('http://rmab:3030/')));
+});
+
+test('ReadMeABook: Approve uses the approval token, says approve and nothing else, and a refused token says what to do', async () => {
+  const real = globalThis.fetch;
+  const seen: { url: string; method: string; auth: string | null; body: string }[] = [];
+  let status = 200;
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    seen.push({ url: String(url), method: init?.method ?? 'GET', auth: new Headers(init?.headers).get('authorization'), body: String(init?.body ?? '') });
+    return status === 200 ? Response.json({ success: true }) : Response.json({ error: 'Token expired' }, { status });
+  }) as typeof fetch;
+  const cfg = { READMEABOOK_URL: 'http://rmab:3030/', READMEABOOK_KEY: 'rmab_read', READMEABOOK_APPROVE_KEY: 'rmab_approve' };
+  try {
+    await withConfig(cfg, () => approveBook('a b'));
+    assert.deepEqual(seen[0], { url: 'http://rmab:3030/api/admin/requests/a%20b/approve', method: 'POST', auth: 'Bearer rmab_approve', body: '{"action":"approve"}' });
+    status = 401;
+    await assert.rejects(withConfig(cfg, () => approveBook('x')), (err: Error) => /refused the approval token/.test(err.message) && !/https?:|rmab_/.test(err.message));
+    await assert.rejects(withConfig({ ...cfg, READMEABOOK_APPROVE_KEY: '' }, () => approveBook('x')), /Save an approval token/);
+    assert.equal(seen.length, 2);
+  } finally {
+    globalThis.fetch = real;
+  }
 });

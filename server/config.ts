@@ -330,7 +330,7 @@ function build(str: Lookup) {
       publicUrl: str('PATCHBOARD_URL') ? trimSlash(str('PATCHBOARD_URL')!) : undefined,
     },
     tracearr: pair('TRACEARR_URL', 'TRACEARR_KEY'),
-    readmeabook: pair('READMEABOOK_URL', 'READMEABOOK_KEY'),
+    readmeabook: str('READMEABOOK_URL') && str('READMEABOOK_KEY') ? { url: trimSlash(str('READMEABOOK_URL')!), key: str('READMEABOOK_KEY')!, approveKey: str('READMEABOOK_APPROVE_KEY') } : undefined,
     autobrr: pair('AUTOBRR_URL', 'AUTOBRR_KEY'),
     maintainerr: str('MAINTAINERR_URL') ? { url: trimSlash(str('MAINTAINERR_URL')!), key: str('MAINTAINERR_KEY') } : undefined,
     linkding: pair('LINKDING_URL', 'LINKDING_KEY'),

@@ -11100,6 +11100,21 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 }
 
+/* An audiobook has no poster: its row is the title and the buttons. */
+.req.req-book {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@container (max-width: 360px) {
+  .req.req-book {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .req-book .req-actions {
+    grid-column: 1;
+  }
+}
+
 /* ---------- Ad blocking ---------- */
 
 .dns-one + .dns-one {

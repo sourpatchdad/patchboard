@@ -597,7 +597,8 @@ export const INTEGRATIONS: Integration[] = [
     name: 'ReadMeABook',
     adds: 'Audiobook requests in the Requests widget beside Seerr\'s, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook\'s own health check going wrong, shows in Needs attention.',
     env: ['READMEABOOK_URL', 'READMEABOOK_KEY'],
-    where: 'ReadMeABook: Profile, API Tokens, Create Token. The token starts with rmab_. An admin\'s token also brings its health check.',
+    optional: ['READMEABOOK_APPROVE_KEY'],
+    where: 'ReadMeABook: Profile, API Tokens, Create Token. The token starts with rmab_. An admin\'s token also brings its health check. To approve audiobooks in the Requests widget, turn on approvals for API tokens in ReadMeABook\'s settings, make a second token, and paste it as the approval token. It expires within 90 days.',
     source: true,
   },
   {

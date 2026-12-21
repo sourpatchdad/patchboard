@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { DnsLists, DnsLog, DownloadEntry, FilePriority, HistoryItem, IndexerList, ShowDetail, TorrentChange, TorrentDetail, MediaLibraries, SubtitleItem, SubtitleKind, SubtitleList, MediaServerId, SeerrData, Stream } from '../shared/types.ts';
+import type { DnsLists, DnsLog, DownloadEntry, FilePriority, HistoryItem, IndexerList, ShowDetail, TorrentChange, TorrentDetail, MediaLibraries, SubtitleItem, SubtitleKind, SubtitleList, MediaServerId, ReadMeABookData, SeerrData, Stream } from '../shared/types.ts';
 import { fieldLabel } from '../shared/setup.ts';
 import { latestReleases, readFeeds } from './outside.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -41,7 +41,7 @@ import { tracearrAdapter } from './adapters/tracearr.ts';
 import { findBookmarks, linkdingAdapter, linkdingFavicon, taggedBookmarks } from './adapters/linkding.ts';
 import { maintainerrAdapter } from './adapters/maintainerr.ts';
 import { autobrrAdapter } from './adapters/autobrr.ts';
-import { readmeabookAdapter } from './adapters/readmeabook.ts';
+import { approveBook, readmeabookAdapter } from './adapters/readmeabook.ts';
 import { glancesAdapter } from './adapters/glances.ts';
 import { bitaxeAdapter } from './adapters/bitaxe.ts';
 import { nutAdapter } from './adapters/nut.ts';
@@ -83,7 +83,7 @@ import { weatherAdapter } from './adapters/weather.ts';
 import { initCatalog } from './catalog.ts';
 import { config } from './config.ts';
 import { series } from './db.ts';
-import { demoDigestInput, demoNotes, demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFindBookmarks, demoTagged, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
+import { demoDigestInput, demoNotes, demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoApproveBook, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFindBookmarks, demoTagged, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
 import { APP_VERSION, FEED_MUTES, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
 import { withMute } from '../shared/feed.ts';
 import { seedDemoCar } from './demo-car.ts';
@@ -1634,6 +1634,25 @@ app.post('/api/requests/:id/:action', async (c) => {
   const asked = listed ?? (hub.snapshot().sources.overseerr?.data as SeerrData | null)?.requests.find((r) => r.id === id)?.title;
   recordAudit(who(c), `requests.${action}`, String(id), asked);
   void hub.pollNow('overseerr');
+  return c.json({ ok: true });
+});
+
+// Approve an audiobook: one ReadMeABook listed as waiting, with its second
+// token. No token can decline, so Decline opens ReadMeABook instead.
+app.post('/api/books/:id/approve', async (c) => {
+  const id = c.req.param('id');
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  const books = hub.snapshot().sources.readmeabook?.data as ReadMeABookData | null | undefined;
+  if (!books?.canApprove) return c.json({ error: 'Save an approval token for ReadMeABook in Settings first.' }, 404);
+  const book = books.waitingList.find((b) => b.id === id);
+  if (!book) return c.json({ error: 'That audiobook is not waiting for approval' }, 404);
+  try {
+    await (config.demo ? demoApproveBook(id) : approveBook(id));
+  } catch (err) {
+    return c.json({ error: (err as Error).message }, 502);
+  }
+  recordAudit(who(c), 'requests.approve', id, book.title);
+  void hub.pollNow('readmeabook');
   return c.json({ ok: true });
 });
 
