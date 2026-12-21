@@ -1639,7 +1639,7 @@
  "Autobrr isn't watching {channels} on {name}": "Autobrr ne surveille pas {channels} sur {name}",
  "Autobrr reports a problem on {name}": "Autobrr signale un problème sur {name}",
  "In Autobrr": "Dans Autobrr",
- "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last two days.": "Sa tuile indique quand un réseau IRC est en panne, sinon combien de releases il a récupérées aujourd'hui. Sa page montre chaque réseau et ses canaux, les filtres actifs, un flux qui ne se lit plus et les dernières releases envoyées. Un réseau ou un flux qui s'arrête apparaît dans À traiter. Modifications, sur Accueil, liste ce qu'il a récupéré ces deux derniers jours.",
+ "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last 48 hours.": "Sa tuile indique quand un réseau IRC est en panne, sinon combien de releases il a récupérées aujourd'hui. Sa page montre chaque réseau et ses canaux, les filtres actifs, un flux qui ne se lit plus et les dernières releases envoyées. Un réseau ou un flux qui s'arrête apparaît dans À traiter. Modifications, sur Accueil, liste ce qu'il a récupéré ces 48 dernières heures.",
  "Open Autobrr": "Ouvrir Autobrr",
  "{name} deletes {n} items in {days} days": "{name} supprime {n} éléments dans {days} jours",
  "{name} deletes {n} items in the next {days} days": "{name} supprime {n} éléments dans les {days} prochains jours",
@@ -1663,12 +1663,16 @@
  "In {n} day": "Dans {n} jour",
  "In {n} days": "Dans {n} jours",
  "Maintainerr has nothing set to delete.": "Maintainerr n’a rien à supprimer.",
- "{n} item is set to go. Its title didn't load.": "{n} élément va partir. Son titre n’a pas chargé.",
- "{n} items are set to go. Their titles didn't load.": "{n} éléments vont partir. Leurs titres n’ont pas chargé.",
+ "{n} item is set to delete. Its title didn't load.": "{n} élément va être supprimé. Son titre n’a pas chargé.",
+ "{n} items are set to delete. Their titles didn't load.": "{n} éléments vont être supprimés. Leurs titres n’ont pas chargé.",
  "{n} more in Maintainerr": "{n} de plus dans Maintainerr",
  "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.": "Ce que Maintainerr supprime ensuite, pour le sauver à temps : sa tuile compte ce qui part cette semaine, sa page liste chaque collection et les premiers titres à partir, et un widget Bientôt supprimé liste les suivants sur un tableau. Une collection qui supprime quelque chose dans les 3 prochains jours apparaît dans À traiter.",
  "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Les demandes de livres audio dans le widget Demandes à côté de celles de Seerr, sur sa tuile et sa page : ce qui attend une approbation, ce qui se télécharge, ce qui a échoué et ce qui est arrivé. Une demande échouée dans la dernière semaine, ou un problème dans le contrôle de santé de ReadMeABook, apparaît dans À traiter.",
  "{n} from Autobrr": "{n} via Autobrr",
  "Approval token": "Jeton d’approbation",
- "Decline {title} in ReadMeABook": "Refuser {title} dans ReadMeABook"
+ "Decline {title} in ReadMeABook": "Refuser {title} dans ReadMeABook",
+ "Press again to confirm": "Appuyez encore pour confirmer",
+ "Press {name} again to confirm.": "Appuyez encore sur {name} pour confirmer.",
+ "{name}: press again to confirm": "{name} : appuyez encore pour confirmer",
+ "{name}: press and hold, or press twice": "{name} : maintenez appuyé ou appuyez deux fois"
 }

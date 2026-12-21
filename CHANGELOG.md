@@ -28,6 +28,11 @@
 - **Right now names downloads by title.** "The.Bear.S04E04.1080p.WEB"
   reads "The Bear S04E04" with a quiet 1080p, as on Downloads. The full
   name shows on hover.
+- **Hold buttons keep their word.** A short tap shows what holding does
+  in a small note beside the button, kept on screen and clear of the
+  tab bar, so rows no longer jump. Escape closes it.
+- **A focused item scrolls clear of the top bar.** Tabbing upward no
+  longer leaves focus hidden under it.
 - **Connections on a phone drop the green dot.** A row that is on says
   On; only a row in trouble takes a color.
 
@@ -48,9 +53,9 @@ raising false alarms, and these notes now read in a minute.
   or tag, and a Bookmarks widget shows the latest or one tag's.
 - **Maintainerr.** See what it deletes next and save it in time: its tile
   counts what leaves this week, and Needs attention names a collection due
-  in 3 days. [Connect it](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#maintainerr).
+  in 3 days. [Setup](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#maintainerr).
 - **Autobrr.** Patchboard tells you when an IRC network drops or a
-  feed stops reading, since Autobrr then quietly grabs nothing.
+  feed stops reading, since Autobrr then grabs nothing.
   [Setup](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md#autobrr)
 - **ReadMeABook.** Its tile and page show audiobook requests waiting,
   downloading and failed, and a failure from the last week shows in Needs
@@ -67,7 +72,7 @@ raising false alarms, and these notes now read in a minute.
 - **What's new reads in a minute.** Each release opens with a sentence,
   then short lines grouped under New, Better and Fixed.
 - **Unread counts sit in a small gray pill.** On a phone it sits beside
-  the icon and stops at 99+, so a big count no longer covers it.
+  the icon and stops at 99+, so a big count no longer covers the icon.
 - **Stacks shows a database by its engine.** Postgres, Redis, MariaDB and
   the rest get their own icon, and a helper like immich-machine-learning
   borrows its app's.

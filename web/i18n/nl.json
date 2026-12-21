@@ -1639,7 +1639,7 @@
  "Autobrr isn't watching {channels} on {name}": "Autobrr volgt {channels} op {name} niet",
  "Autobrr reports a problem on {name}": "Autobrr meldt een probleem met {name}",
  "In Autobrr": "In Autobrr",
- "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last two days.": "De app-tegel zegt wanneer een IRC-netwerk plat ligt, en anders hoeveel releases er vandaag zijn binnengehaald. De pagina toont elk netwerk met zijn kanalen, de actieve filters, een feed die niet meer gelezen wordt en de laatst verstuurde releases. Een netwerk of feed dat stopt, verschijnt in Vraagt aandacht. Wijzigingen op Start toont wat het de afgelopen twee dagen heeft binnengehaald.",
+ "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last 48 hours.": "De app-tegel zegt wanneer een IRC-netwerk plat ligt, en anders hoeveel releases er vandaag zijn binnengehaald. De pagina toont elk netwerk met zijn kanalen, de actieve filters, een feed die niet meer gelezen wordt en de laatst verstuurde releases. Een netwerk of feed dat stopt, verschijnt in Vraagt aandacht. Wijzigingen op Start toont wat het de afgelopen 48 uur heeft binnengehaald.",
  "Open Autobrr": "Autobrr openen",
  "{name} deletes {n} items in {days} days": "{name} verwijdert {n} items over {days} dagen",
  "{name} deletes {n} items in the next {days} days": "{name} verwijdert {n} items in de komende {days} dagen",
@@ -1663,12 +1663,16 @@
  "In {n} day": "Over {n} dag",
  "In {n} days": "Over {n} dagen",
  "Maintainerr has nothing set to delete.": "Maintainerr heeft niets om te verwijderen.",
- "{n} item is set to go. Its title didn't load.": "{n} item verdwijnt. De titel is niet geladen.",
- "{n} items are set to go. Their titles didn't load.": "{n} items verdwijnen. De titels zijn niet geladen.",
+ "{n} item is set to delete. Its title didn't load.": "{n} item wordt verwijderd. De titel is niet geladen.",
+ "{n} items are set to delete. Their titles didn't load.": "{n} items worden verwijderd. De titels zijn niet geladen.",
  "{n} more in Maintainerr": "Nog {n} in Maintainerr",
  "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.": "Wat Maintainerr straks verwijdert, zodat je het op tijd kunt redden: de app-tegel telt wat deze week verdwijnt, de pagina toont elke collectie en de eerste titels die gaan, en een widget Verdwijnt binnenkort toont de volgende op een bord. Een collectie die in de komende 3 dagen iets verwijdert, verschijnt in Vraagt aandacht.",
  "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Luisterboekverzoeken in de Verzoeken-widget naast die van Seerr, op de app-tegel en de pagina: wat op goedkeuring wacht, wat aan het downloaden is, wat mislukte en wat binnenkwam. Een verzoek dat de afgelopen week mislukte, of een probleem in de eigen gezondheidscontrole van ReadMeABook, verschijnt in Vraagt aandacht.",
  "{n} from Autobrr": "{n} van Autobrr",
  "Approval token": "Goedkeuringstoken",
- "Decline {title} in ReadMeABook": "{title} afwijzen in ReadMeABook"
+ "Decline {title} in ReadMeABook": "{title} afwijzen in ReadMeABook",
+ "Press again to confirm": "Druk nogmaals om te bevestigen",
+ "Press {name} again to confirm.": "Druk nogmaals op {name} om te bevestigen.",
+ "{name}: press again to confirm": "{name}: druk nogmaals om te bevestigen",
+ "{name}: press and hold, or press twice": "{name}: ingedrukt houden of twee keer drukken"
 }

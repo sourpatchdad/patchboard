@@ -1639,7 +1639,7 @@
  "Autobrr isn't watching {channels} on {name}": "Autobrr beobachtet {channels} auf {name} nicht",
  "Autobrr reports a problem on {name}": "Autobrr meldet ein Problem mit {name}",
  "In Autobrr": "In Autobrr",
- "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last two days.": "Die App-Kachel zeigt, wenn ein IRC-Netzwerk ausgefallen ist, sonst wie viele Releases heute geholt wurden. Die Seite zeigt jedes Netzwerk mit seinen Kanälen, die aktiven Filter, einen Feed, der nicht mehr gelesen wird, und die zuletzt gesendeten Releases. Ein Netzwerk oder Feed, das ausfällt, erscheint unter Handlungsbedarf. Änderungen auf Start listet, was es in den letzten zwei Tagen geholt hat.",
+ "Its app tile says when an IRC network is down, or else how many releases it grabbed today. Its page shows each network and its channels, the filters on, a feed that stopped reading and the last releases sent. A network or feed that stops shows in Needs attention. Changes on Home lists what it grabbed in the last 48 hours.": "Die App-Kachel zeigt, wenn ein IRC-Netzwerk ausgefallen ist, sonst wie viele Releases heute geholt wurden. Die Seite zeigt jedes Netzwerk mit seinen Kanälen, die aktiven Filter, einen Feed, der nicht mehr gelesen wird, und die zuletzt gesendeten Releases. Ein Netzwerk oder Feed, das ausfällt, erscheint unter Handlungsbedarf. Änderungen auf Start listet, was es in den letzten 48 Stunden geholt hat.",
  "Open Autobrr": "Autobrr öffnen",
  "{name} deletes {n} items in {days} days": "{name} löscht {n} Titel in {days} Tagen",
  "{name} deletes {n} items in the next {days} days": "{name} löscht {n} Titel in den nächsten {days} Tagen",
@@ -1663,12 +1663,16 @@
  "In {n} day": "In {n} Tag",
  "In {n} days": "In {n} Tagen",
  "Maintainerr has nothing set to delete.": "Maintainerr hat nichts zum Löschen vorgesehen.",
- "{n} item is set to go. Its title didn't load.": "{n} Titel soll gehen. Sein Name wurde nicht geladen.",
- "{n} items are set to go. Their titles didn't load.": "{n} Titel sollen gehen. Ihre Namen wurden nicht geladen.",
+ "{n} item is set to delete. Its title didn't load.": "{n} Titel wird gelöscht. Sein Name wurde nicht geladen.",
+ "{n} items are set to delete. Their titles didn't load.": "{n} Titel werden gelöscht. Ihre Namen wurden nicht geladen.",
  "{n} more in Maintainerr": "{n} weitere in Maintainerr",
  "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.": "Was Maintainerr als Nächstes löscht, damit du es rechtzeitig retten kannst: Die App-Kachel zählt, was diese Woche geht, ihre Seite zeigt jede Sammlung und die ersten Titel, die gehen, und ein Widget Bald weg listet die nächsten auf einem Board. Eine Sammlung, die in den nächsten 3 Tagen etwas löscht, erscheint unter Handlungsbedarf.",
  "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Hörbuch-Anfragen im Anfragen-Widget neben denen aus Seerr, auf der App-Kachel und ihrer Seite: was auf Freigabe wartet, was gerade lädt, was fehlgeschlagen ist und was angekommen ist. Eine Anfrage, die in der letzten Woche fehlgeschlagen ist, oder ein Problem in ReadMeABooks eigener Zustandsprüfung erscheint unter Handlungsbedarf.",
  "{n} from Autobrr": "{n} von Autobrr",
  "Approval token": "Genehmigungstoken",
- "Decline {title} in ReadMeABook": "{title} in ReadMeABook ablehnen"
+ "Decline {title} in ReadMeABook": "{title} in ReadMeABook ablehnen",
+ "Press again to confirm": "Zum Bestätigen erneut drücken",
+ "Press {name} again to confirm.": "{name} zum Bestätigen erneut drücken.",
+ "{name}: press again to confirm": "{name}: zum Bestätigen erneut drücken",
+ "{name}: press and hold, or press twice": "{name}: gedrückt halten oder zweimal drücken"
 }

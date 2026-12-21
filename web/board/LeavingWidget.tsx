@@ -3,7 +3,7 @@
 // season), its collection and the day, and opens that collection in
 // Maintainerr. It stays neutral: Needs attention already speaks up once a
 // collection deletes something within 3 days, and this list is for the days
-// before that. A line under the rows counts what else is set to go.
+// before that. A line under the rows counts what else is set to delete.
 
 import { leavingSoon } from '../../shared/leaving.ts';
 import type { MaintainerrData } from '../../shared/types.ts';
@@ -30,7 +30,7 @@ export function LeavingWidget({ now }: { now: number }) {
       {!rows.length && !more ? (
         <Empty>{t('Maintainerr has nothing set to delete.')}</Empty>
       ) : !rows.length ? (
-        <Empty>{tn(more, "{n} item is set to go. Its title didn't load.", "{n} items are set to go. Their titles didn't load.", { n: count })}</Empty>
+        <Empty>{tn(more, "{n} item is set to delete. Its title didn't load.", "{n} items are set to delete. Their titles didn't load.", { n: count })}</Empty>
       ) : (
         <>
           <ul className="lv-list">

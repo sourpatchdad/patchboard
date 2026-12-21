@@ -160,6 +160,8 @@ a {
 
 html {
   overscroll-behavior-y: none;
+  /* A focused item scrolls clear of the sticky top bar. */
+  scroll-padding-top: calc(var(--topbar-h) + var(--safe-top, 0px) + 8px);
 }
 
 /* On a phone, a focused item scrolls clear of the tab bar. */
@@ -1628,9 +1630,20 @@ a.jack:focus-visible {
 }
 
 .palette-item[aria-selected='true'] {
+  /* A wash alone, as a chosen segment reads: no ring on top of it. */
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
   color: var(--head);
+}
+
+/* Where the wash can't show (e-ink, forced colors), a plain outline marks the pick. */
+html[data-eink] .palette-item[aria-selected='true'] {
+  outline: 1px solid var(--ink);
+}
+
+@media (forced-colors: active) {
+  .palette-item[aria-selected='true'] {
+    outline: 2px solid Highlight;
+  }
 }
 
 .palette-label {
@@ -14847,46 +14860,40 @@ a.req-come:hover .req-title {
   }
 }
 
-/* With a mouse or keyboard, a hold button says so before you press it.
-   The hint exists only while it shows, so a hidden one never stretches the
-   box it sits in. */
-@media (hover: hover) {
-  .hold:is(:hover, :focus-visible)::after {
-    content: attr(data-hint);
-    position: absolute;
-    left: 50%;
-    top: calc(100% + 6px);
-    z-index: 20;
-    padding: 4px 8px;
-    border-radius: 4px;
-    background: var(--head);
-    color: var(--bg);
-    font: 500 12px/1.2 var(--f-body);
-    white-space: nowrap;
-    transform: translateX(-50%);
-    pointer-events: none;
-    animation: hold-hint 120ms 300ms ease both;
-  }
+/* A hold button's note: what holding does, or "Press again to confirm".
+   Hold.tsx places it beside the button and inside the window. With a mouse
+   it waits a moment; after a short tap it shows at once. */
+.hold-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--head);
+  color: var(--bg);
+  font: 500 12px/1.3 var(--f-body);
+  pointer-events: none;
+  animation: hold-hint 120ms 300ms ease both;
+}
 
-  .hold.is-holding::after {
-    content: none;
-  }
+.hold-tip.is-now {
+  animation-delay: 0ms;
+}
 
-  /* At the end of a row the hint opens leftward, so it never leaves the page. */
-  :is(.lib-actions, .dlp-actions, .req-actions) .hold::after {
-    left: auto;
-    right: 0;
-    transform: none;
-  }
+/* Shown for a mouse, the note takes the pointer, so it stays while you read it. */
+.hold-tip.is-pointed {
+  pointer-events: auto;
+}
 
-  /* Stop sits at the foot of a stream's card: its hint opens up and left,
-     inside the card. */
-  .playback-actions .hold::after {
-    top: auto;
-    bottom: calc(100% + 6px);
-    left: auto;
-    right: 0;
-    transform: none;
+@media (prefers-reduced-motion: reduce) {
+  .hold-tip {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hold-tip {
+    border: 1px solid CanvasText;
   }
 }
 
@@ -15307,12 +15314,6 @@ html[data-eink] .check-draw path {
 
   .detail-state-row .ctr-actions-wrap {
     margin-left: 0;
-  }
-}
-
-@media (hover: hover) {
-  .hold.is-hinted::after {
-    opacity: 0;
   }
 }
 
@@ -22238,7 +22239,8 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
 .ws-wide-note { display: none; margin: 0; font-size: 13px; color: var(--ink-3); }
 @media (max-width: 760px) { .ws-wide-note { display: block; } }
 .fatal .button { margin-top: 18px; }
-a.demo-pill { text-decoration: none; }
+/* Dashed lines belong to Arrange; the demo chip is a plain hairline. */
+a.demo-pill { text-decoration: none; border-style: solid; }
 .demo-pill-short { display: none; }
 @media (max-width: 760px) {
   .demo-pill-long { display: none; }
