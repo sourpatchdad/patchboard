@@ -47,6 +47,7 @@ import {
 import { containerMap, ctrState, isExternal, serviceFor } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { GRAB_ROWS, grabRows } from '../lib/grabs.ts';
+import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import { alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { locale } from '../lib/region.ts';
@@ -860,7 +861,11 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
             d.data.active.slice(0, limit).map((t) => (
               <div className="stream" key={t.name}>
                 <div className="stream-line">
-                  <span className="stream-title torrent-name">{breakable(t.name)}</span>
+                  {/* The title as Downloads says it, its picture size quiet beside it; the raw name on hover. */}
+                  <span className="stream-title torrent-name" title={t.name}>
+                    {breakable(releaseTitle(t.name))}
+                    {releaseQuality(t.name) && <span className="dlp-q">{releaseQuality(t.name)}</span>}
+                  </span>
                   <span className="stream-user">{t.speed ? eta(t.etaSec) || speed(t.speed) : 'Queued'}</span>
                 </div>
                 <Meter label={`${t.name} download progress`} value={t.progress * 100} level="ok" />
@@ -1061,7 +1066,6 @@ export function foldChanges(changes: ChangeEvent[]): { c: ChangeEvent; text: str
 }
 
 /** A release name breaks after its dots, not mid-word. */
-const releaseName = (name: string) => name.split(/(?<=\.)/).map((part, i) => (i ? [<wbr key={i} />, part] : part));
 
 export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number }) {
   const { snap } = useStore();
@@ -1104,7 +1108,7 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
           ) : r.kind === 'grab' ? (
             <li key={`grab-${r.push.id}`} className="change change-grab">
               <a href={releases} target="_blank" rel="noreferrer">
-                <span className="change-text">{tx('Autobrr grabbed {release}', { release: <span className="mono wrap">{releaseName(r.push.name)}</span> })}</span>
+                <span className="change-text">{tx('Autobrr grabbed {release}', { release: <span title={r.push.name}>{releaseTitle(r.push.name)}</span> })}</span>
                 <Ago at={r.at} now={now} />
               </a>
             </li>

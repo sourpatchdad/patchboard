@@ -1287,7 +1287,8 @@ export function RequestsWidget({ now }: { now: number }) {
   const shown = requests.slice(0, limit);
   const comingShown = coming.slice(0, Math.max(2, limit - shown.length));
   const booksShown = books.slice(0, Math.max(2, limit - shown.length - comingShown.length));
-  const pending = (data?.pending ?? 0) + (rmab.data?.waiting ?? 0);
+  // Waiting counts what you can approve here: Seerr's. ReadMeABook alone counts its own.
+  const pending = data ? data.pending : (rmab.data?.waiting ?? 0);
   // One light: the integration in trouble, or the only one connected.
   const source = states.find((s) => !s.ok) ?? (states.length === 1 ? states[0] : undefined);
   const booksUrl = rmab.data ? `${rmab.data.webUrl}/requests` : '';
@@ -1381,7 +1382,15 @@ export function RequestsWidget({ now }: { now: number }) {
       )}
       {booksShown.length > 0 && (
         <>
-          <h3 className="req-head">Audiobooks{bookTotal > booksShown.length ? <span className="req-year"> {bookTotal}</span> : null}</h3>
+          <h3 className="req-head">
+            <span>Audiobooks{bookTotal > booksShown.length ? <span className="req-year"> {bookTotal}</span> : null}</span>
+            {/* Its rows open ReadMeABook; with Seerr's link up top, this says so. */}
+            {data && (
+              <a className="req-head-link" href={booksUrl} target="_blank" rel="noreferrer">
+                Open ReadMeABook
+              </a>
+            )}
+          </h3>
           <ul className="req-coming">
             {booksShown.map((b) => (
               <li key={b.id}>

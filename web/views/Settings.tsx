@@ -1063,6 +1063,8 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
   // Saved this visit: its row stays in view while its first reading comes in,
   // instead of folding back into "more to add" as the form closes.
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  // What a save that connected said. It stays under the row after the form folds, until you leave the page.
+  const [found, setFound] = useState<Readonly<Record<string, string>>>({});
   const held = (id: string) => open === id || saved.has(id);
   useEffect(() => {
     fetch('/api/setup/integrations')
@@ -1148,6 +1150,7 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
             </span>
           )}
         </span>
+        {found[i.id] && open !== i.id && st.on && <p className="integration-found">{found[i.id]}</p>}
         {open === i.id && su && setup && (
           <div className="integration-form">
             <IntegrationForm
@@ -1165,7 +1168,10 @@ function Integrations({ which = 'services' }: { which?: 'services' | 'notify' })
               result={results[i.id] ?? null}
               setResult={(r) => {
                 setResults((prev) => ({ ...prev, [i.id]: r }));
-                if (r?.done) setSaved((prev) => new Set(prev).add(i.id));
+                if (r?.done) {
+                  setSaved((prev) => new Set(prev).add(i.id));
+                  setFound((prev) => ({ ...prev, [i.id]: r.text }));
+                }
               }}
             />
           </div>

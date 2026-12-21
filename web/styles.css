@@ -1219,11 +1219,9 @@ a.jack:focus-visible {
 }
 
 .torrent-name {
-  /* Release names are long and dotted: they wrap at the dots (see
-     breakable), and only mid-word when one piece is wider than the row. */
+  /* A clean title, set like a stream's; only mid-word when one piece is
+     wider than the row. */
   overflow-wrap: break-word;
-  font: 400 12.5px/1.5 var(--f-mono);
-  color: var(--ink-2);
 }
 
 /* Who and how long: never more than 40% of the line, so a long title isn't
@@ -8032,6 +8030,21 @@ a.date:hover {
   color: var(--ink-3);
 }
 
+/* What a save that connected said, kept under the row after its form folds. */
+.integration-found {
+  grid-column: 2 / -1;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 760px) {
+  .integration-found {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+  }
+}
+
 /* More, at the end of a shortened description. */
 .brief-more {
   font-size: inherit;
@@ -14601,10 +14614,26 @@ a.cam-ev:hover .cam-ev-what {
 
 /* Requests: approved and still coming, one quiet line each. */
 .req-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
   margin: 14px 0 2px;
   font-size: 14px;
   font-weight: 600;
   color: var(--head);
+}
+
+.req-head-link {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+
+.req-head-link:hover,
+.req-head-link:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
 }
 
 .req-coming {
@@ -21656,17 +21685,6 @@ html[data-name='off'] .topbar .wordmark {
 
   .integration-status {
     font-size: 13px;
-  }
-
-  .integration-status.tone-ok::before {
-    content: '';
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-right: 7px;
-    border-radius: 50%;
-    background: var(--ok);
-    vertical-align: 2px;
   }
 
   .integration:not(.is-open) .integration-status small,

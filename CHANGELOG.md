@@ -11,14 +11,21 @@
 ### Better
 
 - **Setup closes itself once it connects.** After Save shows the check,
-  the form folds away and the row reads On. Typing in it first keeps it
+  the form folds away and the row reads On, with what Patchboard found
+  kept under it until you leave the page. Typing in it first keeps it
   open.
-- **Changes lists what Autobrr grabbed.** Releases Autobrr sent to a
-  client in the last 48 hours sit beside the container events on Home.
-  A busy night shows the newest two and a count of the rest.
+- **Changes lists what Autobrr grabbed.** Releases it sent to a client
+  in the last 48 hours sit beside container events, by title. A busy
+  night shows the newest two and a count of the rest.
 - **Audiobook requests show in the Requests widget.** ReadMeABook's
-  waiting and downloading requests sit under Seerr's, and the widget works
-  with ReadMeABook alone.
+  waiting and downloading requests sit under Seerr's, with Open
+  ReadMeABook on their heading, and the widget works with ReadMeABook
+  alone. Waiting counts the requests you can approve here.
+- **Right now names downloads by title.** "The.Bear.S04E04.1080p.WEB"
+  reads "The Bear S04E04" with a quiet 1080p, as on Downloads. The full
+  name shows on hover.
+- **Connections on a phone drop the green dot.** A row that is on says
+  On; only a row in trouble takes a color.
 
 ### Fixed
 
