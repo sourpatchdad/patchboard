@@ -1,0 +1,28 @@
+name: Site rebuild
+
+# Rebuilds patchboard.run once a day so the star count and the latest
+# release, which site/build.mjs reads from GitHub at build time, stay
+# current between pushes. Cloudflare does the build; this only asks for one
+# through a Workers Builds deploy hook for the dev branch, kept in the
+# SITE_DEPLOY_HOOK secret. Without the secret it does nothing.
+
+on:
+  schedule:
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Cloudflare for a build
+        env:
+          HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "SITE_DEPLOY_HOOK is not set; nothing to do."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" -o /dev/null -w 'Cloudflare answered %{http_code}\n'
