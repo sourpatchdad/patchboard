@@ -46,7 +46,7 @@ import {
 } from '../lib/format.ts';
 import { containerMap, ctrState, isExternal, serviceFor } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
-import { GRAB_ROWS, grabRows } from '../lib/grabs.ts';
+import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import { alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
 import { FirstRun } from '../components/FirstRun.tsx';
@@ -1089,8 +1089,11 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
   // Newest first; the count of further grabs stays under the grab it follows.
   const rows = [...kept.map((x) => ({ kind: 'ctr' as const, at: x.c.at, x })), ...grabs].sort((a, b) => b.at - a.at || (a.kind === 'more' ? 1 : 0) - (b.kind === 'more' ? 1 : 0));
   const releases = ab ? `${ab.webUrl.replace(/\/$/, '')}/releases` : '';
+  // A list Fit cut to its stops has no row for Autobrr: the header counts its grabs instead, and keeps the card's height.
+  const hidden = grabs.length ? { n: 0, plus: false } : grabTotal(ab, now);
+  const count = hidden.n ? `last 48 hours · ${t('{n} from Autobrr', { n: hidden.plus ? `${hidden.n}+` : hidden.n })}` : 'last 48 hours';
   return (
-    <Section title="Changes" className="changes-sec" count="last 48 hours" action={{ label: 'Logs', to: '/logs' }}>
+    <Section title="Changes" className="changes-sec" count={count} action={{ label: 'Logs', to: '/logs' }}>
       <ul className="changes">
         {rows.map((r) =>
           r.kind === 'ctr' ? (

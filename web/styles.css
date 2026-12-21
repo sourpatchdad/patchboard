@@ -11084,10 +11084,19 @@ html[data-eink] .car-callout.is-soft .car-num {
 @container (max-width: 360px) {
   .req {
     grid-template-columns: 34px minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  /* The poster spans both lines, so the buttons sit right under the
+     title instead of below the poster with a gap. */
+  .req-art {
+    grid-row: span 2;
+    align-self: start;
   }
 
   .req-actions {
     grid-column: 2;
+    margin-top: -4px;
   }
 }
 
@@ -14623,6 +14632,11 @@ a.cam-ev:hover .cam-ev-what {
   font-size: 14px;
   font-weight: 600;
   color: var(--head);
+}
+
+/* A count on a heading reads like the section's own: quiet, not bold. */
+.req-head .req-year {
+  font-weight: 400;
 }
 
 .req-head-link {

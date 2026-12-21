@@ -1383,7 +1383,15 @@ export function RequestsWidget({ now }: { now: number }) {
       {booksShown.length > 0 && (
         <>
           <h3 className="req-head">
-            <span>Audiobooks{bookTotal > booksShown.length ? <span className="req-year"> {bookTotal}</span> : null}</span>
+            {/* With Seerr's count up top, the audiobooks waiting for approval get their own. */}
+            <span>
+              Audiobooks
+              {data && rmab.data?.waiting ? (
+                <span className="req-year"> {tr('{n} waiting', { n: rmab.data.waiting })}</span>
+              ) : bookTotal > booksShown.length ? (
+                <span className="req-year"> {bookTotal}</span>
+              ) : null}
+            </span>
             {/* Its rows open ReadMeABook; with Seerr's link up top, this says so. */}
             {data && (
               <a className="req-head-link" href={booksUrl} target="_blank" rel="noreferrer">

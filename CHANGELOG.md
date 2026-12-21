@@ -15,12 +15,13 @@
   kept under it until you leave the page. Typing in it first keeps it
   open.
 - **Changes lists what Autobrr grabbed.** Releases it sent to a client
-  in the last 48 hours sit beside container events, by title. A busy
-  night shows the newest two and a count of the rest.
+  in the last 48 hours sit beside container events, by title. The newest
+  two show, then a count, which moves to the header when Fit cuts the
+  list short.
 - **Audiobook requests show in the Requests widget.** ReadMeABook's
-  waiting and downloading requests sit under Seerr's, with an Open
-  ReadMeABook link on their heading, and the widget works with
-  ReadMeABook alone. Waiting counts the requests you can approve here.
+  waiting and downloading requests sit under Seerr's, with their own
+  waiting count and an Open ReadMeABook link, and the widget works with
+  ReadMeABook alone.
 - **Right now names downloads by title.** "The.Bear.S04E04.1080p.WEB"
   reads "The Bear S04E04" with a quiet 1080p, as on Downloads. The full
   name shows on hover.

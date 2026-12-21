@@ -14,6 +14,13 @@ export type GrabRow = { kind: 'grab'; at: number; push: AutobrrPush } | { kind: 
  * that counts the rest. Only a push a client took is a grab: Autobrr's
  * rejected and failed pushes never reach `recent`.
  */
+/** Every grab in the last 48 hours, for a list with no room to show any: plus when the count hit Autobrr's page size. */
+export function grabTotal(ab: AutobrrData | null, now: number): { n: number; plus: boolean } {
+  if (!ab) return { n: 0, plus: false };
+  const seen = ab.recent.filter((p) => p.at > 0 && now - p.at < CHANGE_WINDOW).length;
+  return { n: Math.max(seen, ab.grabbedTwoDays ?? ab.grabbedToday), plus: !!(ab.grabbedTwoDaysMore ?? ab.grabbedMore) };
+}
+
 export function grabRows(ab: AutobrrData | null, now: number, room: number): GrabRow[] {
   if (!ab || room < 1) return [];
   const seen = ab.recent.filter((p) => p.at > 0 && now - p.at < CHANGE_WINDOW);
