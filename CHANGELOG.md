@@ -17,6 +17,9 @@
 - **Two people ticking one note no longer undo each other.** A ticked
   box lands on the newer copy, so both changes stay. A note that fails
   to load keeps its last copy on screen.
+- **The first-run sheet fits a phone in every language.** In German,
+  the longer Restore label pushed Open Patchboard off the screen. The
+  row now wraps.
 - **Restore in Settings recovers from a dropped connection.** The file
   stays ready, so holding Replace again tries again.
 - **The installed app keeps only a real page as its offline copy.** A
