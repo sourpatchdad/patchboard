@@ -53,6 +53,12 @@ function readAll(quiet = false): { out: Stored; stale: boolean } {
   return { out, stale };
 }
 
+/** Saved settings as stored, sealed or not, for deciding which key they need. */
+export const storedSettingValues = (): string[] =>
+  Object.values(kvGet<Stored>(KV) ?? {})
+    .map((v) => v?.value)
+    .filter((v): v is string => typeof v === 'string');
+
 /** Names of saved settings no key opens. Reads only, and says nothing. */
 export function unreadableSettings(): string[] {
   readAll(true);

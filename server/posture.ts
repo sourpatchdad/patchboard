@@ -6,9 +6,10 @@
 
 import { authLocked, config, envHas } from './config.ts';
 import { openToInternetAt, unnamedProxySeenAt } from './security.ts';
+import { keyFileKept } from './vault.ts';
 
 /** Variables that decide who gets in and what they can do, in the order Settings lists them. */
-const DECIDING = ['AUTH', 'PATCHBOARD_PASSWORD', 'TRUSTED_USER_HEADER', 'OIDC_ISSUER', 'ALLOWED_HOSTS', 'TRUSTED_PROXIES', 'READ_ONLY', 'DOCKER_HOST', 'DOCKER_HOSTS', 'PATCHBOARD_SECRET_KEY'];
+const DECIDING = ['AUTH', 'PATCHBOARD_PASSWORD', 'TRUSTED_USER_HEADER', 'OIDC_ISSUER', 'ALLOWED_HOSTS', 'TRUSTED_PROXIES', 'READ_ONLY', 'DOCKER_HOST', 'DOCKER_HOSTS', 'PATCHBOARD_SECRET_KEY', 'CHANGE_SECRET_KEY'];
 
 export interface Posture {
   signIn: 'none' | 'password' | 'forward' | 'oidc';
@@ -34,6 +35,8 @@ export interface Posture {
    * TRUSTED_PROXIES doesn't name it, so sign-in attempts count per proxy.
    */
   proxyUnnamed: boolean;
+  /** PATCHBOARD_SECRET_KEY is set but opens nothing saved, so secret.key is still in use. */
+  keyNotUsed: boolean;
 }
 
 export interface PostureInput {
@@ -51,6 +54,7 @@ export interface PostureInput {
   /** When a proxy TRUSTED_PROXIES doesn't name last forwarded a request, or 0. */
   proxyAt: number;
   proxiesNamed: boolean;
+  keyFileKept?: boolean;
   now: number;
 }
 
@@ -63,10 +67,11 @@ export function posture(i: PostureInput): Posture {
     docker: !i.dockerReached ? 'unreached' : i.dockerHost && /^tcp:\/\//.test(i.dockerHost) ? 'address' : 'socket',
     moreHosts: i.moreHosts,
     root: i.uid === null ? null : i.uid === 0,
-    keys: i.has('PATCHBOARD_SECRET_KEY') ? 'environment' : 'file',
+    keys: i.has('PATCHBOARD_SECRET_KEY') && !i.keyFileKept ? 'environment' : 'file',
     fromEnv: DECIDING.filter(i.has),
     openToInternet: i.mode === 'none' && !i.demo && i.openAt > 0 && i.now - i.openAt < 24 * 3_600_000,
     proxyUnnamed: i.mode === 'password' && !i.demo && !i.proxiesNamed && i.proxyAt > 0 && i.now - i.proxyAt < 24 * 3_600_000,
+    keyNotUsed: !!i.keyFileKept,
   };
 }
 
@@ -86,6 +91,7 @@ export function currentPosture(dockerReached: boolean): Posture {
     openAt: openToInternetAt(),
     proxyAt: unnamedProxySeenAt(),
     proxiesNamed: config.auth.trustedProxies.length > 0,
+    keyFileKept: keyFileKept(),
     now: Date.now(),
   });
 }

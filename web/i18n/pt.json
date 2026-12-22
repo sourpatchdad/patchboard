@@ -1724,5 +1724,6 @@
  "saved {date}, {time}": "salvo em {date}, {time}",
  "None, so every page goes back to its default": "Nenhuma, então cada página volta ao padrão",
  "None, so the name goes back to Patchboard": "Nenhum, então o nome volta a ser Patchboard",
- "A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.": "Um proxy está passando pedidos ao Patchboard, então os logins com falha contam para todos que chegam por ele. Defina TRUSTED_PROXIES com o endereço do proxy para que cada visitante conte separadamente."
+ "A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.": "Um proxy está passando pedidos ao Patchboard, então os logins com falha contam para todos que chegam por ele. Defina TRUSTED_PROXIES com o endereço do proxy para que cada visitante conte separadamente.",
+ "PATCHBOARD_SECRET_KEY doesn't open your saved keys, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.": "PATCHBOARD_SECRET_KEY não abre suas chaves salvas, então o Patchboard continua usando secret.key. Confira a variável para ver se há um erro de digitação, ou defina CHANGE_SECRET_KEY=1 por uma inicialização para movê-las para ela."
 }

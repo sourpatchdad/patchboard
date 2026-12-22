@@ -4,6 +4,10 @@
 
 ### Better
 
+- **A new or mistyped secret key moves nothing.** Patchboard keeps
+  using `secret.key`, and Settings says so. To move saved keys to a new
+  `PATCHBOARD_SECRET_KEY`, set `CHANGE_SECRET_KEY` for one start.
+  [BACKUP.md](docs/BACKUP.md#changing-the-key)
 - **Uptime grids load faster on busy servers.** They read only the
   days shown and each container's last change before them, so a restart
   loop or a busy month of history no longer slows the page.

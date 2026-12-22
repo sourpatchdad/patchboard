@@ -8,9 +8,11 @@
 // process memory, can read the keys: the same protection your .env file
 // has.
 //
-// Setting PATCHBOARD_SECRET_KEY later is safe: while secret.key is still
-// there, values sealed with it still open, and the next start seals them
-// again with the new key (server/reseal.ts).
+// Setting PATCHBOARD_SECRET_KEY later never moves saved values on its own.
+// While the variable opens none of them and secret.key does, Patchboard keeps
+// using secret.key, so a mistyped variable changes nothing and correcting it
+// is enough. CHANGE_SECRET_KEY=1 for one start moves them to the variable
+// (server/reseal.ts).
 //
 // secret.key is written only when something is sealed. Opening a value never
 // creates one, so a start that stops at the sign-in check leaves the data
@@ -24,6 +26,8 @@ import { config } from './config.ts';
 const PREFIX = 'enc1:';
 let key: Buffer | null = null;
 let fileKey: Buffer | null | undefined;
+// PATCHBOARD_SECRET_KEY is set but opens nothing saved: secret.key stays in use.
+let fileKept = false;
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
@@ -41,7 +45,7 @@ function existingFileKey(): Buffer | null {
 /** The key in use, if there is one yet: PATCHBOARD_SECRET_KEY, else secret.key. */
 function currentKey(): Buffer | null {
   if (key) return key;
-  const fromEnv = process.env.PATCHBOARD_SECRET_KEY?.trim();
+  const fromEnv = fileKept ? undefined : process.env.PATCHBOARD_SECRET_KEY?.trim();
   if (fromEnv) {
     key = digest(fromEnv);
     return key;
@@ -157,6 +161,37 @@ export function unseal(stored: string): string {
 /** Whether a stored value is sealed, as opposed to plain from before encryption. */
 export const isSealed = (stored: string): boolean => stored.startsWith(PREFIX);
 
+/** Which key opens a stored value: none needed, the key in use, only the older secret.key, or none. */
+export function openedBy(stored: string): 'plain' | 'current' | 'old' | null {
+  if (!isSealed(stored)) return 'plain';
+  const k = currentKey();
+  if (!k) return null;
+  try {
+    open(stored, k);
+    return 'current';
+  } catch {
+    // try the older key
+  }
+  const old = existingFileKey();
+  if (old && !old.equals(k)) {
+    try {
+      open(stored, old);
+      return 'old';
+    } catch {
+      // falls through
+    }
+  }
+  return null;
+}
+
+/** Keep sealing and opening with secret.key, though PATCHBOARD_SECRET_KEY is set (server/reseal.ts). */
+export function keepKeyFile(): void {
+  fileKept = true;
+  key = null;
+}
+
+export const keyFileKept = (): boolean => fileKept;
+
 let held = false;
 
 /**
@@ -177,4 +212,5 @@ export function resetVaultForTests(): void {
   key = null;
   fileKey = undefined;
   held = false;
+  fileKept = false;
 }

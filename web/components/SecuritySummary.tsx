@@ -19,6 +19,7 @@ interface Posture {
   fromEnv: string[];
   openToInternet: boolean;
   proxyUnnamed?: boolean;
+  keyNotUsed?: boolean;
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
@@ -65,6 +66,11 @@ export function SecuritySummary() {
       {p.proxyUnnamed && (
         <p className="warn-text" role="status">
           {tr("A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.")}
+        </p>
+      )}
+      {p.keyNotUsed && (
+        <p className="warn-text" role="status">
+          {tr("PATCHBOARD_SECRET_KEY doesn't open your saved keys, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.")}
         </p>
       )}
       <p className="settings-note">

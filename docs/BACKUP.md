@@ -51,9 +51,9 @@ Inside the data folder:
 Outside it, keep with your backup:
 
 - the Compose file, and any env file it reads (keys, `PATCHBOARD_PASSWORD`,
-  `PATCHBOARD_SECRET_KEY` if you set one: with it set, the variable is the
-  key, and `secret.key` only opens values saved before you set it until
-  Patchboard has sealed them again);
+  `PATCHBOARD_SECRET_KEY` if you set one: keep `secret.key` too until
+  every saved value has moved to the variable, as
+  [Changing the key](#changing-the-key) describes);
 - `services.yaml`, if you mount one;
 - your reverse proxy's settings, if one signs people in.
 
@@ -193,6 +193,44 @@ Patchboard asks for a password at every step.
 Connections and saved secrets that can't be read still have to be
 entered again; the log names each one. Trakt shows as not connected, with
 the reason, until you connect it again in Settings.
+
+### Changing the key
+
+Setting `PATCHBOARD_SECRET_KEY` on a server that already has saved keys
+changes nothing by itself. If the variable opens none of them and
+`secret.key` does, Patchboard keeps using `secret.key`, logs why, and
+Sign-in and keys in Settings says the variable isn't used. A mistyped
+variable is caught the same way: correct it, or take it out, and start
+again. Nothing was moved, so nothing is lost.
+
+To move to the variable on purpose:
+
+1. Back up the data folder, `secret.key` included.
+2. Set the new key and, for one start, `CHANGE_SECRET_KEY`:
+
+   ```yaml
+   environment:
+     PATCHBOARD_SECRET_KEY: your new key
+     CHANGE_SECRET_KEY: "1"
+   ```
+
+3. Start. The log says every saved value opens with the variable now.
+4. Take `CHANGE_SECRET_KEY` out. Keep the variable, and start again.
+
+If that start was cut off, start again with the new key, with or without
+`CHANGE_SECRET_KEY`: once one value opens with the variable, Patchboard
+finishes the rest. `secret.key` stays where it is throughout, so a
+backup taken before the change still opens with it. Delete it only once
+a backup taken after the change has been restored with the variable
+alone.
+
+To move from one variable to another, write the old variable's value
+into `secret.key` in the data folder (on its own line, owner-only), then
+follow the steps above with the new value.
+
+Changing the variable without these steps is like a missing key: what it
+can't open is kept exactly as it was, and putting the old value back
+brings all of it back.
 
 ## Versions
 

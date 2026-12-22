@@ -54,7 +54,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `PORT` | `3200` | Port inside the container. |
 | `LISTEN_HOST` | every address | The address to answer on. Set it with `network_mode: host` (Wake-on-LAN), where `ports:` doesn't apply. |
 | `DATA_DIR` | `/data` | All of Patchboard's state, a few megabytes: `patchboard.db` (boards, apps, history, settings, keys), `secret.key` (encrypts the keys), `icon-cache/` and `app-icon/`. Mount it, back it up, keep it owner-only. |
-| `PATCHBOARD_SECRET_KEY` | a random `secret.key` | Any long string, used instead of the generated file, so the database and its key can live on different disks. Set it later and saved keys move over on the next start, while `secret.key` is still there; once a start logs nothing it can't read, `secret.key` can go. |
+| `PATCHBOARD_SECRET_KEY` | a random `secret.key` | Any long string, used instead of the generated file, so the database and its key can live on different disks. On a server with saved keys already, setting it does nothing on its own: Patchboard keeps using `secret.key` and Settings says so. Add `CHANGE_SECRET_KEY` for one start to move them ([BACKUP.md](BACKUP.md#changing-the-key)). |
 | `CATALOG_PATH` | `/config/services.yaml` | The optional catalog file. |
 | `AUTO_ROLLBACK` | `1` | Not healthy within two minutes of an update: the previous image goes back, and Changes says so. `0` leaves it for you. |
 | `DEMO` | `0` | `1` runs on demo data. Outside requests: posters (TVmaze), pictures (Wikimedia), icons (jsDelivr). |
@@ -72,6 +72,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `TRUSTED_PROXIES` | empty | The reverse proxies or tunnels in front of Patchboard, comma-separated: addresses such as `172.18.0.2`, or ranges. Patchboard reads the visitor's address from `X-Forwarded-For` only when a listed proxy sent it, so failed sign-ins count per visitor and Activity shows each visitor's address. Addresses only, not names. The proxy has to add the address it heard from to that header: Caddy and Traefik do; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Empty: it counts by the address that connected. |
 | `PATCHBOARD_PASSWORD` | empty | The password, set here instead of in Settings; turns sign-in on by itself. Also how you get back in after forgetting one. |
 | `REPLACE_LOST_SIGN_IN` | `0` | `1`, with `PATCHBOARD_PASSWORD`, when the secret key that sealed the sign-in saved in Settings is gone for good: that sign-in becomes this password, saved in Settings. Take both out after one start ([BACKUP.md](BACKUP.md#without-the-key)). |
+| `CHANGE_SECRET_KEY` | `0` | `1`, with `PATCHBOARD_SECRET_KEY`, for one start: moves saved keys from `secret.key` to the variable. Without it, a variable that opens none of them is taken as a typo and changes nothing ([BACKUP.md](BACKUP.md#changing-the-key)). |
 | `OIDC_ISSUER` | empty | Your provider's issuer URL, for `AUTH=oidc`. |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | empty | The client you created at the provider. Leave the secret empty for a public client. |
 | `OIDC_REDIRECT_URL` | from the request | `https://dash.example.com/api/oidc/callback`. Set it behind a reverse proxy, and register the same URL at the provider. |

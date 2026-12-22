@@ -124,6 +124,12 @@ function opened(): { tokens: Tokens; stale: boolean } | 'unreadable' | null {
   return { tokens: { ...saved, access: access.value, refresh: refresh.value }, stale: access.stale || refresh.stale };
 }
 
+/** Trakt's saved tokens as stored, sealed or not, for deciding which key they need. */
+export function storedTraktValues(): string[] {
+  const t = kvGet<Tokens>(KEY);
+  return t ? [t.access, t.refresh].filter((v): v is string => typeof v === 'string') : [];
+}
+
 /** Whether saved tokens are there that no key opens. Reads only. */
 export const traktUnreadable = (): boolean => opened() === 'unreadable';
 

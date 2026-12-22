@@ -277,3 +277,103 @@ test('a fresh install writes no secret.key until something is saved', async () =
   assert.doesNotMatch(r.log, /sealed|can't be read/);
   assert.equal(existsSync(join(dir, 'secret.key')), false);
 });
+
+// Changing PATCHBOARD_SECRET_KEY on an install whose saved values are already
+// sealed: a new or mistyped variable moves nothing, and only CHANGE_SECRET_KEY
+// moves them.
+const NEW_KEY = 'a synthetic replacement key phrase';
+async function sealedInstall(): Promise<string> {
+  const dir = olderInstall();
+  assert.equal((await start(dir)).result, 'up');
+  return dir;
+}
+
+test('a new or mistyped PATCHBOARD_SECRET_KEY moves nothing, and taking it out brings back the same install', async () => {
+  const dir = await sealedInstall();
+  const before = kv(dir);
+  const typo = await start(dir, { PATCHBOARD_SECRET_KEY: 'a synthetic key with a typo' }, async (base) => {
+    const sec = (await (await fetch(`${base}/api/security`)).json()) as { keyNotUsed?: boolean; keys?: string };
+    assert.equal(sec.keyNotUsed, true, 'Settings says the variable opens nothing');
+    assert.equal(sec.keys, 'file');
+  });
+  assert.equal(typo.result, 'up');
+  assert.match(typo.log, /opens none of the saved values/);
+  noSyntheticValues(typo.log);
+  assert.deepEqual(kv(dir), before, 'nothing saved changed');
+  const back = await start(dir);
+  assert.equal(back.result, 'up');
+  assert.doesNotMatch(back.log, /sealed|can't be read/);
+  assert.deepEqual(openAll(kv(dir), KEY_TEXT), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});
+
+test('values an older version left plain are sealed with secret.key, not with a variable that opens nothing', async () => {
+  const dir = olderInstall({ signIn: true });
+  const r = await start(dir, { PATCHBOARD_SECRET_KEY: 'a synthetic key with a typo' });
+  assert.equal(r.result, 'up');
+  assert.deepEqual(openAll(kv(dir), KEY_TEXT), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});
+
+test('CHANGE_SECRET_KEY moves every value to the new key once; a restart and a backup keep it', async () => {
+  const dir = await sealedInstall();
+  const moved = await start(dir, { PATCHBOARD_SECRET_KEY: NEW_KEY, CHANGE_SECRET_KEY: '1' });
+  assert.equal(moved.result, 'up');
+  assert.match(moved.log, /moving saved values/);
+  assert.match(moved.log, /every saved value opens with PATCHBOARD_SECRET_KEY now/);
+  noSyntheticValues(moved.log);
+  assert.deepEqual(openAll(kv(dir), NEW_KEY), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+  assert.ok(existsSync(join(dir, 'secret.key')), 'secret.key is left for the owner to remove');
+
+  const after = kv(dir);
+  const again = await start(dir, { PATCHBOARD_SECRET_KEY: NEW_KEY });
+  assert.equal(again.result, 'up');
+  assert.deepEqual(kv(dir), after, 'a restart without the flag writes nothing');
+
+  // A backup taken afterwards restores with the variable alone.
+  const restored = made(mkdtempSync(join(tmpdir(), 'pb-migrate-rekeyed-')));
+  const db = new DatabaseSync(join(dir, 'patchboard.db'));
+  db.exec(`VACUUM INTO '${join(restored, 'patchboard.db').replace(/'/g, "''")}'`);
+  db.close();
+  const r = await start(restored, { PATCHBOARD_SECRET_KEY: NEW_KEY });
+  assert.equal(r.result, 'up');
+  assert.equal(existsSync(join(restored, 'secret.key')), false);
+  assert.deepEqual(openAll(kv(restored), NEW_KEY), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});
+
+test('a key change cut off part way finishes on the next start with the new key', async () => {
+  const dir = await sealedInstall();
+  // As if CHANGE_SECRET_KEY sealed settings with the new key, then stopped.
+  const db = new DatabaseSync(join(dir, 'patchboard.db'));
+  const settings = Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, { value: sealWith(NEW_KEY, v), at: 1 }]));
+  db.prepare("update kv set v = ? where k = 'integration-settings'").run(JSON.stringify(settings));
+  db.close();
+  const r = await start(dir, { PATCHBOARD_SECRET_KEY: NEW_KEY });
+  assert.equal(r.result, 'up');
+  assert.doesNotMatch(r.log, /opens none of the saved values/);
+  assert.deepEqual(openAll(kv(dir), NEW_KEY), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});
+
+test('with the original configuration back after a change, the old key alone no longer opens; the new key does', async () => {
+  const dir = await sealedInstall();
+  assert.equal((await start(dir, { PATCHBOARD_SECRET_KEY: NEW_KEY, CHANGE_SECRET_KEY: '1' })).result, 'up');
+  const moved = kv(dir);
+  // Without the variable, nothing opens: kept as it is, never resealed with secret.key.
+  const without = await start(dir);
+  assert.equal(without.result, 'up');
+  assert.match(without.log, /can't be read/);
+  assert.deepEqual(kv(dir), moved, 'nothing written while the key is missing');
+  assert.equal((await start(dir, { PATCHBOARD_SECRET_KEY: NEW_KEY })).result, 'up');
+  assert.deepEqual(openAll(kv(dir), NEW_KEY), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});
+
+test('moving from one variable to another goes through secret.key holding the old value', async () => {
+  const dir = olderInstall({ noKey: true });
+  assert.equal((await start(dir, { PATCHBOARD_SECRET_KEY: KEY_TEXT })).result, 'up');
+  assert.equal(existsSync(join(dir, 'secret.key')), false);
+  const sealed = kv(dir);
+  // A different variable alone opens nothing and changes nothing.
+  assert.equal((await start(dir, { PATCHBOARD_SECRET_KEY: NEW_KEY })).result, 'up');
+  assert.deepEqual(kv(dir), sealed);
+  writeFileSync(join(dir, 'secret.key'), `${KEY_TEXT}\n`);
+  assert.equal((await start(dir, { PATCHBOARD_SECRET_KEY: NEW_KEY, CHANGE_SECRET_KEY: '1' })).result, 'up');
+  assert.deepEqual(openAll(kv(dir), NEW_KEY), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});

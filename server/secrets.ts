@@ -45,6 +45,12 @@ export function setSecret(name: string, value: string): void {
   kvSet(KEY, s);
 }
 
+/** Saved keys as stored, sealed or not, for deciding which key they need. */
+export const storedSecretValues = (): string[] =>
+  Object.values(read())
+    .map((v) => v?.value)
+    .filter((v): v is string => typeof v === 'string');
+
 /** Names of saved keys no key opens. Reads only. */
 export function unreadableSecrets(): string[] {
   return Object.entries(read())
