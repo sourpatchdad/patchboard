@@ -17,7 +17,7 @@
 // folder as it found it.
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fchmodSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, unlinkSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from './config.ts';
 
@@ -64,8 +64,15 @@ function currentKey(): Buffer | null {
  */
 function writeKeyFile(file: string): void {
   const tmp = `${file}.new`;
-  const fd = openSync(tmp, 'w', 0o600);
+  // Never reuse what a stopped start left there: a new file, owner-only.
+  rmSync(tmp, { force: true });
+  const fd = openSync(tmp, 'wx', 0o600);
   try {
+    try {
+      fchmodSync(fd, 0o600);
+    } catch {
+      // Windows and some mounts ignore modes.
+    }
     writeSync(fd, randomBytes(32).toString('base64'));
     fsyncSync(fd);
   } finally {

@@ -1,13 +1,21 @@
 import { strict as assert } from 'node:assert';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+// Under npm test, inside its data folder, which the next run clears: the
+// database stays open until the process ends, so it cannot go sooner.
+function testRoot(): string {
+  const root = process.env.DATA_DIR ?? tmpdir();
+  mkdirSync(root, { recursive: true });
+  return root;
+}
+
 // Sign-in attempts are counted by who is asking. A forwarded address counts
 // only when the connection comes from a proxy named in TRUSTED_PROXIES.
 
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'pb-proxies-'));
+process.env.DATA_DIR = mkdtempSync(join(testRoot(), 'pb-proxies-'));
 process.env.PATCHBOARD_PASSWORD = 'a synthetic test passphrase';
 const { visitorAddress, proxyList, forgetOldest, checkPassword, resetAttemptsForTests } = await import('../security.ts');
 
@@ -136,4 +144,22 @@ test('a device that signed in before gets in past a full line and a locked share
   // Its own five wrong tries lock it out like an address; then it waits with everyone.
   for (let i = 0; i < 5; i++) assert.equal((await signIn('wrong', device)).status, 401);
   assert.equal((await signIn(right, device)).status, 429);
+});
+
+test('a new password forgets the browsers that knew the old one', async () => {
+  resetAttemptsForTests();
+  const { Hono } = await import('hono');
+  const { login, endAllSessions } = await import('../security.ts');
+  const app = new Hono();
+  app.post('/login', async (c) => {
+    const r = await login(c, ((await c.req.json()) as { password: string }).password);
+    return c.json(r, r.ok ? 200 : r.status);
+  });
+  const signIn = (password: string, cookie = '') =>
+    app.request('/login', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify({ password }) });
+  const first = await signIn('a synthetic test passphrase');
+  const device = (first.headers.getSetCookie().find((c) => c.startsWith('pb_device=')) ?? '').split(';')[0];
+  endAllSessions();
+  for (let i = 0; i < 5; i++) await signIn('wrong');
+  assert.equal((await signIn('a synthetic test passphrase', device)).status, 429, 'it waits like any new browser');
 });

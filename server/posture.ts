@@ -66,7 +66,7 @@ export function posture(i: PostureInput): Posture {
     keys: i.has('PATCHBOARD_SECRET_KEY') ? 'environment' : 'file',
     fromEnv: DECIDING.filter(i.has),
     openToInternet: i.mode === 'none' && !i.demo && i.openAt > 0 && i.now - i.openAt < 24 * 3_600_000,
-    proxyUnnamed: (i.mode === 'password' || i.mode === 'oidc') && !i.demo && !i.proxiesNamed && i.proxyAt > 0 && i.now - i.proxyAt < 24 * 3_600_000,
+    proxyUnnamed: i.mode === 'password' && !i.demo && !i.proxiesNamed && i.proxyAt > 0 && i.now - i.proxyAt < 24 * 3_600_000,
   };
 }
 

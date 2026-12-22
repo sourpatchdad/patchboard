@@ -42,7 +42,7 @@ test('open to the internet only with sign-in off, outside demo mode, within a da
 test('an unnamed proxy only with sign-in on, within a day, until TRUSTED_PROXIES names one', () => {
   const hourAgo = NOW - 3_600_000;
   assert.equal(posture({ ...base, mode: 'password', proxyAt: hourAgo }).proxyUnnamed, true);
-  assert.equal(posture({ ...base, mode: 'oidc', proxyAt: hourAgo }).proxyUnnamed, true);
+  assert.equal(posture({ ...base, mode: 'oidc', proxyAt: hourAgo }).proxyUnnamed, false, 'OIDC counts no failed sign-ins');
   assert.equal(posture({ ...base, mode: 'none', proxyAt: hourAgo }).proxyUnnamed, false, 'no sign-in, nothing to count');
   assert.equal(posture({ ...base, mode: 'forward', proxyAt: hourAgo }).proxyUnnamed, false, 'the proxy signs people in');
   assert.equal(posture({ ...base, mode: 'password', proxyAt: hourAgo, proxiesNamed: true }).proxyUnnamed, false);

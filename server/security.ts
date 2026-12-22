@@ -141,7 +141,7 @@ export function noteVisitor(c: Context): void {
   if (config.demo) return;
   const forwarded = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || c.req.header('cf-connecting-ip');
   const peer = peerOf(c);
-  if ((config.auth.mode === 'password' || config.auth.mode === 'oidc') && forwarded && privatePeer(peer) && !isTrusted(trusted(), peer)) {
+  if (config.auth.mode === 'password' && forwarded && privatePeer(peer) && !isTrusted(trusted(), peer)) {
     if (!unnamedProxyAt) console.warn("sign-in: requests arrive through a proxy TRUSTED_PROXIES doesn't name, so failed sign-ins through it count as one visitor; docs/CONFIGURATION.md says how to name it");
     unnamedProxyAt = Date.now();
   }
@@ -261,9 +261,10 @@ export function passwordMatches(given: string): boolean {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-/** Sign everyone out, for a new password. */
+/** Sign everyone out, for a new password, and forget the browsers that knew the old one. */
 export function endAllSessions(): void {
   kvSet('sessions', {});
+  kvSet('known-devices', {});
 }
 
 // Attempts per address: 5 free, then a doubling wait up to 15 minutes. And

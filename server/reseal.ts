@@ -26,7 +26,7 @@ export function resealAtStart(): void {
     holdSealing();
     if (keys.length) console.warn(`keys: ${keys.join(', ')} can't be read with this secret key; put the key back, or save them again in Settings`);
     if (trakt) console.warn("trakt: the saved sign-in can't be read with this secret key; put the key back, or connect Trakt again");
-    console.warn('vault: some saved values need the secret key they were saved with, so nothing else is sealed again until it is back');
+    console.warn('vault: some saved values need the secret key they were saved with, so nothing else is encrypted again until that key is back, or until those values are saved again or removed in Settings');
     return;
   }
   if (resealSettings()) console.log('settings: sealed saved settings with the current key');
