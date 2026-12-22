@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from '
 import { setParked } from './services.ts';
 import { useAppearance } from './appearance.ts';
 import { EINK_MS, einkOn, setEink, useEink } from './eink.ts';
+import { startLive } from './live.ts';
 import type { ServerEvent, Snapshot, SourceId, SourceState } from '../../shared/types.ts';
 
 interface Store {
@@ -57,7 +58,9 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let closed = false;
-    // With no answer, ask again every few seconds: a proxy's error page ends the event stream for good.
+    // The live line is open: a snapshot that failed is asked for again every
+    // few seconds. While the line is down, opening it again loads one.
+    let lineOpen = false;
     let again: ReturnType<typeof setTimeout> | undefined;
     // A demo that started over under this page has none of what the page
     // holds: boards, devices, a half-made change. It reloads to start fresh.
@@ -68,7 +71,12 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
         const res = await fetch('/api/snapshot');
         if (res.status === 401) {
           const body = (await res.json().catch(() => ({}))) as { auth?: 'password' | 'forward' | 'oidc' };
-          if (!closed) setAuth(body.auth ?? 'password');
+          // Signed out underneath an open page (a session ended, a password
+          // changed): what it showed goes, and the page asks to sign in.
+          if (!closed) {
+            setAuth(body.auth ?? 'password');
+            setSnap(null);
+          }
           return;
         }
         if (!res.ok) throw new Error(String(res.status));
@@ -83,19 +91,11 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       } catch {
         if (!closed) {
           setFailed(true);
-          again = setTimeout(() => void load(), 5000);
+          if (lineOpen) again = setTimeout(() => void load(), 5000);
         }
       }
     };
 
-    const es = new EventSource('/api/events');
-    // Resync on every (re)connect so nothing missed while offline lingers.
-    es.onopen = () => {
-      setLive(true);
-      setDropped(false);
-      void load();
-    };
-    es.onerror = () => (setLive(false), setDropped(true));
     const take = (events: ServerEvent[]) =>
       setSnap((prev) => {
         const next = prev ? events.reduce(apply, prev) : prev;
@@ -108,19 +108,63 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     const flush = setInterval(() => {
       if (held.length) take(held.splice(0));
     }, EINK_MS);
-    es.onmessage = (m) => {
-      const e = JSON.parse(m.data as string) as ServerEvent;
-      // A mute answers a tap here, so it shows now, not at the next minute.
-      if (einkOn() && e.type !== 'household' && e.type !== 'feedMutes') held.push(e);
-      else take([...held.splice(0), e]);
+    const live = startLive({
+      open: () => new EventSource('/api/events'),
+      // Before opening the line again: is the server there, and does it still let this page in?
+      check: async () => {
+        try {
+          const res = await fetch('/api/session');
+          if (!res.ok) return 'down';
+          const s = (await res.json()) as { auth?: string; user?: string | null; household?: string };
+          return s.auth && s.auth !== 'none' && !s.user && !s.household ? 'auth' : 'ok';
+        } catch {
+          return 'down';
+        }
+      },
+      // Resync on every (re)connect so nothing missed while offline lingers.
+      onOpen: () => {
+        lineOpen = true;
+        setLive(true);
+        setDropped(false);
+        void load();
+      },
+      onDown: () => {
+        lineOpen = false;
+        clearTimeout(again);
+        setLive(false);
+        setDropped(true);
+      },
+      // The snapshot's 401 says which sign-in, and the page shows it.
+      onAuth: () => void load(),
+      onMessage: (data) => {
+        const e = JSON.parse(data) as ServerEvent;
+        // A mute answers a tap here, so it shows now, not at the next minute.
+        if (einkOn() && e.type !== 'household' && e.type !== 'feedMutes') held.push(e);
+        else take([...held.splice(0), e]);
+      },
+      now: () => Date.now(),
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      clearInterval: (t) => clearInterval(t as ReturnType<typeof setInterval>),
+      random: () => Math.random(),
+    });
+    // Back online, or back to the front of a tablet that slept: check now.
+    const nudge = () => live.nudge();
+    const shown = () => {
+      if (document.visibilityState === 'visible') live.nudge();
     };
+    window.addEventListener('online', nudge);
+    document.addEventListener('visibilitychange', shown);
 
     void load();
     return () => {
       closed = true;
       clearTimeout(again);
       clearInterval(flush);
-      es.close();
+      live.stop();
+      window.removeEventListener('online', nudge);
+      document.removeEventListener('visibilitychange', shown);
     };
   }, []);
 

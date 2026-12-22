@@ -184,7 +184,7 @@ details for users.
 
 | State | Owner | Shared with |
 |---|---|---|
-| The snapshot: sources, alerts, containers, updates, boards | `SnapshotProvider` in `web/lib/store.tsx`, from `/api/snapshot` and then `/api/events` | every page, through `useStore()` and `useSource(id)` |
+| The snapshot: sources, alerts, containers, updates, boards | `SnapshotProvider` in `web/lib/store.tsx`, from `/api/snapshot` and then `/api/events`, which `web/lib/live.ts` keeps open | every page, through `useStore()` and `useSource(id)` |
 | Look and preferences | `web/lib/appearance.ts`, in localStorage | this browser; the last look saved is kept on the server for new browsers |
 | What a page shows (tab, sort, filter) | the URL, through `useUrlChoice` in `web/lib/url.ts` | reloads, Back and shared links |
 | Data only one section needs | that section, with `useJson` or its own fetch when it mounts | nobody |

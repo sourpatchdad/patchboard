@@ -1,0 +1,209 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { FIRST_WAIT, LONGEST_WAIT, SILENT_FOR, startLive, type LineLike, type LiveDeps } from '../../web/lib/live.ts';
+
+// The page's live line (web/lib/live.ts) on a pretend clock: what it does
+// when the network drops, the server restarts, a proxy answers with an
+// error page, a tablet sleeps, or sign-in changes underneath it.
+
+class FakeLine implements LineLike {
+  readyState = 0;
+  onopen: LineLike['onopen'] = null;
+  onerror: LineLike['onerror'] = null;
+  onmessage: LineLike['onmessage'] = null;
+  closed = false;
+  pings: (() => void)[] = [];
+  addEventListener(type: string, fn: () => void) {
+    if (type === 'ping') this.pings.push(fn);
+  }
+  close() {
+    this.closed = true;
+    this.readyState = 2;
+  }
+  up() {
+    this.readyState = 1;
+    this.onopen?.({} as Event);
+  }
+  fail() {
+    this.onerror?.({} as Event);
+  }
+  say(data: string) {
+    this.onmessage?.({ data } as MessageEvent);
+  }
+  ping() {
+    for (const p of this.pings) p();
+  }
+}
+
+function harness(server: { answer: 'ok' | 'auth' | 'down' } = { answer: 'ok' }) {
+  let now = 0;
+  let seq = 0;
+  const timers = new Map<number, { at: number; fn: () => void; every?: number }>();
+  const lines: FakeLine[] = [];
+  const log: string[] = [];
+  let checks = 0;
+  const d: LiveDeps = {
+    open: () => {
+      const l = new FakeLine();
+      lines.push(l);
+      return l;
+    },
+    check: async () => {
+      checks++;
+      return server.answer;
+    },
+    onOpen: () => log.push('open'),
+    onDown: () => log.push('down'),
+    onAuth: () => log.push('auth'),
+    onMessage: (m) => log.push(`msg:${m}`),
+    now: () => now,
+    setTimeout: (fn, ms) => (timers.set(++seq, { at: now + ms, fn }), seq),
+    clearTimeout: (t) => void timers.delete(t as number),
+    setInterval: (fn, ms) => (timers.set(++seq, { at: now + ms, fn, every: ms }), seq),
+    clearInterval: (t) => void timers.delete(t as number),
+    random: () => 1,
+  };
+  /** Move the clock on, running what falls due, and let checks settle. */
+  async function pass(ms: number) {
+    const end = now + ms;
+    for (;;) {
+      const due = [...timers.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      const [id, t] = due;
+      now = t.at;
+      if (t.every) t.at += t.every;
+      else timers.delete(id);
+      t.fn();
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    }
+    now = end;
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  }
+  const open = () => lines.filter((l) => !l.closed);
+  return { d, lines, open, log, pass, timers, checks: () => checks, server };
+}
+
+test('one line at a time: a failure closes it and the next opens after a wait', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  assert.equal(h.open().length, 1);
+  h.lines[0].up();
+  h.lines[0].say('{"type":"x"}');
+  h.lines[0].fail();
+  assert.equal(h.open().length, 0, 'closed, not left to the browser to retry');
+  assert.deepEqual(h.log, ['open', 'msg:{"type":"x"}', 'down']);
+  await h.pass(FIRST_WAIT - 1);
+  assert.equal(h.lines.length, 1, 'waits first');
+  await h.pass(1);
+  assert.equal(h.lines.length, 2);
+  assert.equal(h.open().length, 1);
+  live.stop();
+  assert.equal(h.open().length, 0);
+  assert.equal(h.timers.size, 0, 'no timer left behind');
+});
+
+test('a server that stays down is asked less and less often, a minute apart at most', async () => {
+  const h = harness({ answer: 'down' });
+  const live = startLive(h.d);
+  h.lines[0].fail();
+  await h.pass(30 * 60_000);
+  // 2, 4, 8, 16, 32 s, then once a minute: about 34 checks in 30 minutes, not 600.
+  assert.ok(h.checks() <= 36, `${h.checks()} checks`);
+  assert.ok(h.checks() >= 28, `${h.checks()} checks`);
+  assert.equal(h.lines.length, 1, 'no line opened while the server is down');
+  h.server.answer = 'ok';
+  await h.pass(LONGEST_WAIT);
+  assert.equal(h.open().length, 1, 'back within a minute of the server');
+  h.lines[1].up();
+  h.lines[1].fail();
+  await h.pass(FIRST_WAIT);
+  assert.equal(h.lines.length, 3, 'a good connection starts the waits over');
+  live.stop();
+});
+
+test('a line that goes silent is taken for dead, even with no error', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  h.lines[0].up();
+  for (let i = 0; i < 10; i++) {
+    await h.pass(25_000);
+    h.lines[0].ping();
+  }
+  assert.equal(h.lines.length, 1, 'pings keep it');
+  await h.pass(SILENT_FOR + 10_000);
+  assert.ok(h.lines[0].closed, 'silent past the limit: closed');
+  await h.pass(FIRST_WAIT);
+  assert.equal(h.open().length, 1);
+  live.stop();
+});
+
+test('coming back online or to the front checks at once, but never twice, and leaves a fresh line alone', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  h.lines[0].up();
+  h.lines[0].ping();
+  live.nudge();
+  assert.equal(h.lines.length, 1, 'a line heard from just now is left alone');
+  // The tablet sleeps: timers stop, the clock doesn't.
+  h.lines[0].readyState = 1;
+  await h.pass(0);
+  (h.d as { now: () => number }).now = (() => {
+    const base = h.d.now();
+    return () => base + 10 * 60_000;
+  })();
+  live.nudge();
+  live.nudge();
+  await h.pass(0);
+  assert.equal(h.checks(), 1, 'one check for two nudges');
+  assert.equal(h.open().length, 1, 'one line');
+  assert.equal(h.lines.length, 2);
+  live.stop();
+});
+
+test('sign-in needed: it stops trying and lets the page ask', async () => {
+  const h = harness({ answer: 'auth' });
+  const live = startLive(h.d);
+  h.lines[0].up();
+  h.lines[0].fail();
+  await h.pass(10 * 60_000);
+  assert.deepEqual(h.log, ['open', 'down', 'auth']);
+  assert.equal(h.checks(), 1);
+  assert.equal(h.open().length, 0);
+  assert.equal(h.timers.size, 0, 'nothing keeps running');
+  live.nudge();
+  await h.pass(60_000);
+  assert.equal(h.checks(), 1, 'a nudge after that does nothing');
+  live.stop();
+});
+
+test('many interruptions in a row leave one line, one wait and one watch', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  for (let i = 0; i < 50; i++) {
+    const l = h.open()[0];
+    if (l) {
+      l.up();
+      l.fail();
+    }
+    live.nudge();
+    await h.pass(1_000);
+  }
+  assert.ok(h.open().length <= 1);
+  assert.ok(h.timers.size <= 2, `${h.timers.size} timers`);
+  live.stop();
+  assert.equal(h.timers.size, 0);
+});
+
+test('an old line that fires after it was replaced changes nothing', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  const first = h.lines[0];
+  first.fail();
+  await h.pass(FIRST_WAIT);
+  h.lines[1].up();
+  const before = [...h.log];
+  first.onerror?.({} as Event);
+  first.onmessage?.({ data: 'late' } as MessageEvent);
+  assert.deepEqual(h.log, before, 'handlers were taken off the old line');
+  live.stop();
+});

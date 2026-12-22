@@ -32,8 +32,10 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
         const sent = device && e.type === 'sources' ? { ...e, sources: withoutHidden(e.sources) } : e;
         void stream.writeSSE({ data: JSON.stringify(sent) });
       });
-      // Comment pings keep proxies from closing an idle connection.
-      const ping = setInterval(() => void stream.write(': ping\n\n'), 25_000);
+      // A ping every 25 s keeps proxies from closing an idle line, and lets
+      // the page tell a quiet line from a dead one (web/lib/live.ts). Named,
+      // so a page from before it ignores it; never empty, or the browser drops it.
+      const ping = setInterval(() => void stream.writeSSE({ event: 'ping', data: '1' }), 25_000);
       await new Promise<void>((resolve) => stream.onAbort(resolve));
       clearInterval(ping);
       unsubscribe();

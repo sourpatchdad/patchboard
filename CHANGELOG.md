@@ -29,6 +29,9 @@
   start seals it, and any secret an older version left in plain text, with
   nothing to reconnect. Older versions can't read it after.
   [BACKUP.md](docs/BACKUP.md#versions)
+- **Walls reconnect on their own.** After a dropped network, a server
+  restart, a proxy error or a tablet waking up, the live view comes back
+  without a reload, trying less often the longer the server is away.
 - **Requests have a size limit.** Uploads keep room for the largest
   icon, setup file or download each takes, and anything larger is refused
   with a message instead of being read.
