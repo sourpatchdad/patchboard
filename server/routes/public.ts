@@ -63,8 +63,13 @@ export function registerPublic(app: Hono, { hub }: RouteDeps): void {
   app.post('/join/:token', (c) => {
     c.header('Cache-Control', 'no-store');
     // Only the question page above may answer it.
-    const origin = c.req.header('origin');
-    if (!origin || new URL(origin).host !== c.req.header('host')) return c.text('Open the link again to join', 403);
+    let from = '';
+    try {
+      from = new URL(c.req.header('origin') ?? '').host;
+    } catch {
+      // No Origin, or one that isn't an address: refused below.
+    }
+    if (!from || from !== c.req.header('host')) return c.text('Open the link again to join', 403);
     if (!joinHousehold(c, c.req.param('token'))) return c.text('This link no longer works', 404);
     logout(c);
     return c.redirect('/', 302);

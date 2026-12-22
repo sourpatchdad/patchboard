@@ -21,6 +21,7 @@ import { markExistingInstall } from './firstrun.ts';
 import { frameSources, sealSavedBoards } from './boards.ts';
 import { loadSavedSettings, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
 import { resealAtStart } from './reseal.ts';
+import { limitBodies, onUncaught } from './limits.ts';
 import { authProblem, config, envValue } from './config.ts';
 import { initCatalog, setCatalogOrder } from './catalog.ts';
 import { demoAdapters } from './demo.ts';
@@ -161,6 +162,9 @@ app.use('/api/*', async (c, next) => {
 app.use('/api/*', householdGuard());
 app.use('/api/*', requireAuth());
 app.use('/api/*', readOnlyGuard());
+// After sign-in, so a request that will be refused is never read; sign-in
+// itself and the other open routes still get the limit (server/limits.ts).
+app.use('/api/*', limitBodies());
 
 const deps: RouteDeps = { hub };
 registerFirstRun(app, deps);
@@ -216,10 +220,7 @@ app.get('*', (c) => {
   return c.html(readFileSync(indexPath, 'utf8'));
 });
 
-app.onError((err, c) => {
-  console.error(err);
-  return c.json({ error: err.message }, 500);
-});
+app.onError(onUncaught);
 
 const httpServer = serve({ fetch: app.fetch, port: config.port, ...(config.listenHost ? { hostname: config.listenHost } : {}) }, (info) => {
   console.log(`patchboard: listening on :${info.port}`);

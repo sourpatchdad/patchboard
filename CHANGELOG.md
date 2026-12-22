@@ -29,6 +29,11 @@
   start seals it, and any secret an older version left in plain text, with
   nothing to reconnect. Older versions can't read it after.
   [BACKUP.md](docs/BACKUP.md#versions)
+- **Requests have a size limit.** Uploads keep room for the largest
+  icon, setup file or download each takes, and anything larger is refused
+  with a message instead of being read.
+- **An unexpected error says so plainly.** The page gets a short message,
+  and the server log keeps the details with keys taken out.
 - **Sign-in limits trust only the proxies you name.** Set `TRUSTED_PROXIES`
   to the reverse proxy or tunnel in front of Patchboard, and failed
   sign-ins count per visitor. Until then they count per proxy, and Settings

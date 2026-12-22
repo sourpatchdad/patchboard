@@ -54,13 +54,13 @@ The order matters, so keep it.
    catalog and start polling.
 5. **Add middleware** for every request, in this order: security headers;
    the Host and Origin check on `/api/*`; noting visitors; the household
-   guard; sign-in; read-only.
+   guard; sign-in; read-only; the request body limit (`server/limits.ts`).
 6. **Register the routes:** each `register…(app, deps)` from
    `server/routes/`, with the `/api/v1` read-only API mounted right after
    the first-run routes.
 7. **Serve the client:** cache headers, an uploaded app icon, the static
    files, and the page itself for any other address. `onError` answers
-   uncaught errors.
+   uncaught errors with a plain message and logs the details, redacted.
 8. **Listen.**
 
 On SIGTERM or SIGINT it closes the push lines, stops taking connections,

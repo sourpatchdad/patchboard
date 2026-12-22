@@ -21,6 +21,7 @@ const ROUTE_TABLE = [
   'ALL /api/*',
   'ALL /api/*',
   'ALL /api/*',
+  'ALL /api/*',
   'GET /api/places',
   'POST /api/first-run/done',
   'GET /api/v1',
