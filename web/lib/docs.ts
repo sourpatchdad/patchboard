@@ -7,4 +7,5 @@ export const HELP = {
   configuration: `${DOCS}/CONFIGURATION.md`,
   api: `${DOCS}/API.md`,
   install: `${DOCS}/INSTALL.md`,
+  backup: `${DOCS}/BACKUP.md`,
 };

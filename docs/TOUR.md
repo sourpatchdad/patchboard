@@ -477,13 +477,19 @@ household link.
 
 ![Settings, Devices: a kitchen tablet's pages, screen and look](screenshots/settings-devices.webp)
 
-**Connections** holds sign-in, your app catalog and backups.
+**Connections** holds sign-in, your app catalog and the setup file.
 
 - **All connections:** every service, one line each, set up in place:
   address, key, test, Save.
 - **Connect for me:** Sonarr, Radarr, Lidarr, Readarr and Prowlarr running
   here connect in one press.
 - Keys are encrypted and never shown again. Environment values show locked.
+- **Sign-in and keys** opens with Security: sign-in, whether changes are
+  allowed, how Patchboard reaches Docker and what the environment sets.
+- **Backup** downloads the setup file and restores one. Before Replace, a
+  preview counts the boards, widgets, apps, notes and thresholds in the
+  file and says what stays. The setup file isn't a full backup;
+  [BACKUP.md](BACKUP.md) covers that.
 
 **Settings, Alerts:**
 

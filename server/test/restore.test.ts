@@ -72,3 +72,74 @@ test('a setup file names its format, and one from a newer Patchboard is refused 
   assert.ok('plan' in checkSetup(old, { demo: false }));
   assert.equal(state(), before);
 });
+
+const { previewSetup, readSetup, setupFileName } = await import('../restore.ts');
+const { stringify } = await import('yaml');
+const none = { secret: () => false, icon: () => false };
+
+test('Preview and Replace read a file the same way: one reader, the same refusals', () => {
+  seed();
+  for (const [text, status] of [['not: [json', 400], [JSON.stringify({ patchboard: 'other' }), 400], [JSON.stringify({ patchboard: 'setup', version: 99 }), 400], ['x'.repeat(5 * 1024 * 1024 + 1), 413]] as const) {
+    const r = readSetup(text, { demo: false });
+    assert.ok('error' in r && r.status === status, text.slice(0, 30));
+    // The restore's own check says the same, for the files that parse.
+    if (status === 400 && text.startsWith('{')) assert.equal((checkSetup(JSON.parse(text), { demo: false }) as { error: string }).error, (r as { error: string }).error);
+  }
+  const other = otherFile();
+  const json = readSetup(JSON.stringify(other), { demo: false });
+  const yaml = readSetup(stringify(other), { demo: false });
+  assert.ok('plan' in json && 'plan' in yaml);
+  assert.deepEqual(previewSetup(json.plan, none), previewSetup(yaml.plan, none), 'JSON and YAML preview alike');
+});
+
+test('the preview counts what the file brings, and says when notes and thresholds stay', () => {
+  const file = {
+    patchboard: 'setup',
+    version: 1,
+    exportedAt: '2026-12-21T21:14:00.000Z',
+    board: { version: 1, widgets: [{ id: 'a', type: 'speed', size: 's' }, { id: 'b', type: 'attention', size: 'm' }] },
+    boards: [{ id: 'garage', board: { version: 1, widgets: [{ id: 'c', type: 'speed', size: 's' }] } }],
+    apps: { groups: ['Media', 'Home'], apps: { Media: ['Plex', 'Sonarr'], Home: ['Home Assistant'] }, added: [{ name: 'Mealie', group: 'Home', url: 'http://mealie:9000' }] },
+    pages: { server: { hide: [] } },
+    brand: { name: 'Shed' },
+  };
+  const r = readSetup(JSON.stringify(file), { demo: false });
+  assert.ok('plan' in r, JSON.stringify(r));
+  const p = previewSetup(r.plan, none);
+  assert.deepEqual(
+    { ...p },
+    { exportedAt: '2026-12-21T21:14:00.000Z', name: 'Shed', boards: 2, widgets: 3, apps: 4, groups: 2, pages: Object.keys(r.plan.pages).length, notes: null, thresholds: null, missingSecrets: 0, missingIcons: 0 },
+  );
+  const withNotes = readSetup(JSON.stringify({ ...file, notes: {}, thresholds: { POOL_WARN_PCT: '75' } }), { demo: false });
+  assert.ok('plan' in withNotes);
+  const q = previewSetup(withNotes.plan, none);
+  assert.equal(q.notes, 0, 'an empty map replaces the notes here with none');
+  assert.equal(q.thresholds, 1);
+  const empty = readSetup(JSON.stringify({ ...file, thresholds: {} }), { demo: false });
+  assert.ok('plan' in empty);
+  assert.equal(previewSetup(empty.plan, none).thresholds, null, 'an empty map changes nothing, so the thresholds here stay');
+});
+
+test('the preview counts secrets and uploaded icons this server lacks, never their names or values', () => {
+  const file = {
+    patchboard: 'setup',
+    board: { version: 1, widgets: [{ id: 'j', type: 'json', size: 's', config: { json: JSON.stringify({ title: 'T', interval: 60, url: 'http://x/api?key=${secret:W_HOME_J_KEY}', headers: { Authorization: 'Bearer ${secret:SHARED}' }, fields: [{ label: 'n', path: 'n', format: 'number' }] }) } }] },
+    apps: { groups: ['G'], apps: { G: ['A', 'B'] }, icons: { A: '/api/icons/0123456789abcdef.png', B: '/api/icons/fedcba9876543210.svg' } },
+  };
+  const r = readSetup(JSON.stringify(file), { demo: false });
+  assert.ok('plan' in r, JSON.stringify(r));
+  const p = previewSetup(r.plan, { secret: (n) => n === 'SHARED', icon: (f) => f.startsWith('0123') });
+  assert.equal(p.missingIcons, 1);
+  assert.ok(!JSON.stringify(p).includes('W_HOME') && !JSON.stringify(p).includes('0123'), 'counts only');
+  // The json widget's validator may move or keep the references; what reaches the plan is what counts.
+  const refs = new Set([...JSON.stringify(r.plan.board).matchAll(/\$\{secret:([A-Z0-9_]+)\}/g)].map((m) => m[1]));
+  assert.ok(refs.has('SHARED') && refs.size > 1, [...refs].join());
+  assert.equal(p.missingSecrets, refs.size - 1);
+});
+
+test('setup file names carry the time, so two from one day differ', () => {
+  const a = setupFileName(new Date(2026, 11, 21, 9, 5));
+  const b = setupFileName(new Date(2026, 11, 21, 21, 14));
+  assert.equal(a, 'patchboard-setup-2026-12-21-0905');
+  assert.equal(b, 'patchboard-setup-2026-12-21-2114');
+});

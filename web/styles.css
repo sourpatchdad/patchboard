@@ -2690,6 +2690,32 @@ ul.plain {
   overflow-wrap: anywhere;
 }
 
+/* Settings, Backup: what a setup file brings, before Replace. */
+.setup-preview {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.setup-preview p {
+  margin: 0;
+}
+
+.setup-preview-file {
+  overflow-wrap: anywhere;
+}
+
+.setup-preview-when {
+  color: var(--ink-2);
+}
+
+.setup-preview-after {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink);
+  font-size: 14px;
+}
+
 /* A trusted certificate that changed: what happened, and the one way past it. */
 .cert-changed {
   flex-basis: 100%;

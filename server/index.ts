@@ -13,7 +13,7 @@ import { streamSSE } from 'hono/streaming';
 import type { Adapter } from './adapters/adapter.ts';
 import type { ArrData, CarData, ChecksData, Container, ContainerDetail, FeedMute, UpdateJob, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
 import { cleanBrand } from '../shared/brand.ts';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
 import { apiRoutes } from './api.ts';
 import { findPlaces, finishFirstRun, finishRefusal, markExistingInstall, openChoiceNeeded } from './firstrun.ts';
@@ -93,14 +93,14 @@ import { uptimeDays } from './uptime.ts';
 import { boardId, NUMBERS, validateBoard, type Widget, WIDGET_INFO } from '../shared/board.ts';
 import { type JsonField, validateJsonConfig } from '../shared/jsonwidget.ts';
 import { cachedJsonWidget, fetchJsonWidget } from './jsonwidget.ts';
-import { deleteSecret, listSecrets, SECRET_NAME, setSecret } from './secrets.ts';
+import { deleteSecret, getSecret, listSecrets, SECRET_NAME, setSecret } from './secrets.ts';
 import { sealOrder } from './sealwidgets.ts';
 import { PRESETS } from '../shared/presets.ts';
 import { type Pages, validatePages } from '../shared/pages.ts';
 import { demoAppStat, demoJson } from './demo-ops.ts';
 import { IGNORABLE_ALERT, IGNORED_ALERTS } from './alerts.ts';
 import { kvGet, kvSet } from './db.ts';
-import { applySetup, checkSetup, exportSetup, NOTE_KEY } from './restore.ts';
+import { applySetup, exportSetup, NOTE_KEY, previewSetup, readSetup, setupFileName } from './restore.ts';
 import { saveBoardNote } from './board-notes.ts';
 import { type DiunNotice, recordDiunNotice } from './updates.ts';
 import { listAudit, recordAudit, recordEvent } from './db.ts';
@@ -2588,9 +2588,9 @@ app.put('/api/brand', async (c) => {
 app.get('/api/setup', (c) => {
   const yaml = c.req.query('format') === 'yaml';
   const body = exportSetup();
-  const name = `patchboard-setup-${new Date().toISOString().slice(0, 10)}`;
+  const name = setupFileName(new Date());
   if (yaml)
-    return c.body(`# Patchboard setup. Import it in Settings, Connections, Backup.\n# Keys and integrations aren't in it.\n${stringifyYaml(body, { lineWidth: 0 })}`, 200, {
+    return c.body(`# Patchboard setup file: boards, apps, page settings, notes and alert thresholds.\n# Not a full backup: connections, saved secrets and uploaded icons aren't in it (docs/BACKUP.md).\n# Restore it in Settings, Connections, Backup.\n${stringifyYaml(body, { lineWidth: 0 })}`, 200, {
       'Content-Type': 'application/yaml; charset=utf-8',
       'Content-Disposition': `attachment; filename="${name}.yaml"`,
     });
@@ -2600,19 +2600,18 @@ app.get('/api/setup', (c) => {
   });
 });
 
+// What a restore would do, from the same reading and checks as the restore itself. Changes nothing.
+app.post('/api/setup/preview', async (c) => {
+  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  const checked = readSetup(await c.req.text(), { demo: config.demo });
+  if ('error' in checked) return c.json({ error: checked.error }, checked.status);
+  return c.json(previewSetup(checked.plan, { secret: (n) => getSecret(n) !== undefined, icon: (f) => existsSync(join(iconDir, f)) }));
+});
+
 app.put('/api/setup', async (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const text = await c.req.text();
-  if (text.length > 5 * 1024 * 1024) return c.json({ error: 'A setup file can be up to 5 MB' }, 413);
-  // YAML reads JSON too, so one parser takes either file.
-  let parsed: unknown = null;
-  try {
-    parsed = parseYaml(text, { maxAliasCount: 50 });
-  } catch {
-    return c.json({ error: "Patchboard can't read that file as JSON or YAML." }, 400);
-  }
-  const checked = checkSetup(parsed, { demo: config.demo });
-  if ('error' in checked) return c.json({ error: checked.error }, 400);
+  const checked = readSetup(await c.req.text(), { demo: config.demo });
+  if ('error' in checked) return c.json({ error: checked.error }, checked.status);
   const { plan } = checked;
   try {
     applySetup(plan);

@@ -11,6 +11,10 @@
 - **Settings shows how your server is secured.** Sign-in and keys opens
   with sign-in, whether changes are allowed, how Patchboard reaches Docker
   and what comes from the environment. It names variables, never values.
+- **Restoring a setup file shows what it brings first.** Boards,
+  widgets, apps, notes and thresholds are counted, along with saved secrets
+  and uploaded icons this server lacks, from the same check Replace uses.
+- **Setup file names carry the time,** so two from one day don't collide.
 - **The README offers the hardened install beside the standard one.**
   [INSTALL.md](docs/INSTALL.md) compares them, and covers the time zone,
   pinning a version and switching an existing install.

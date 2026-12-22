@@ -20,6 +20,7 @@ import { IntegrationForm, type SetupResult } from '../components/IntegrationSetu
 import { HomepageImport } from '../components/HomepageImport.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { SecuritySummary } from '../components/SecuritySummary.tsx';
+import { SetupPreview, type SetupPreviewData } from '../components/SetupPreview.tsx';
 import { BrandName } from '../components/BrandName.tsx';
 import { PhoneTabs } from '../components/PhoneTabs.tsx';
 import { AppIconSection } from '../components/AppIcon.tsx';
@@ -1338,16 +1339,23 @@ function SetupFile() {
   const readOnly = !!useStore().snap?.readOnly;
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  /** A file read and waiting for the hold that replaces everything with it. */
-  const [pending, setPending] = useState<{ name: string; body: string } | null>(null);
+  /** A file read, previewed and waiting for the hold that replaces everything with it. */
+  const [pending, setPending] = useState<{ name: string; body: string; preview: SetupPreviewData } | null>(null);
   const [busy, setBusy] = useState(false);
   const load = async (f: File) => {
     setMsg('');
     setErr('');
-    // The server reads JSON or YAML and checks the whole file before it changes anything.
+    setPending(null);
     const body = await f.text().catch(() => null);
     if (body === null) return setErr(tr("Patchboard couldn't read that file."));
-    setPending({ name: f.name, body });
+    // The server reads JSON or YAML and checks the whole file the way Replace will, and says what it holds.
+    setBusy(true);
+    const res = await fetch('/api/setup/preview', { method: 'POST', headers: { ...ACTION, 'Content-Type': 'text/plain' }, body }).catch(() => null);
+    setBusy(false);
+    if (!res) return setErr(tr("Can't reach Patchboard. Choose the file once more to try again."));
+    const out = (await res.json().catch(() => ({}))) as SetupPreviewData & { error?: string };
+    if (!res.ok) return setErr(out.error ?? `HTTP ${res.status}`);
+    setPending({ name: f.name, body, preview: out });
   };
   const replace = async () => {
     if (!pending || busy) return;
@@ -1365,7 +1373,10 @@ function SetupFile() {
   return (
     <Section title="Setup file">
       <p className="settings-note">
-        {tr('Boards, apps, settings, notes and thresholds in one file, for a backup or a new server. Integrations, keys and uploaded icons stay behind.')}
+        {tr("Your boards, apps, page settings, notes and alert thresholds in one file, to copy a setup to another server or keep a copy of it. Connections, saved secrets and uploaded icons stay behind, so it isn't a full backup.")}{' '}
+        <a href={HELP.backup} target="_blank" rel="noreferrer">
+          {tr('Backing up Patchboard')}
+        </a>
       </p>
       <div className="choice-row">
         <a className="button button-quiet" href="/api/setup" download>
@@ -1376,7 +1387,9 @@ function SetupFile() {
         </a>
         {!readOnly && (
           <>
-            <button type="button" className="button button-quiet" onClick={() => fileInput.current?.click()}>{tr('Restore a setup file')}</button>
+            <button type="button" className="button button-quiet" aria-disabled={busy || undefined} onClick={() => !busy && fileInput.current?.click()}>
+              <Busy on={busy && !pending} word={tr('Reading...')}>{tr('Restore a setup file')}</Busy>
+            </button>
             <input ref={fileInput} type="file" accept="application/json,.json,.yaml,.yml,application/yaml,text/yaml" hidden onChange={(e) => {
               const f = e.target.files?.[0];
               // Cleared, so choosing the same file again after Cancel still counts.
@@ -1387,11 +1400,9 @@ function SetupFile() {
           </>
         )}
       </div>
+      {pending && <SetupPreview file={pending.name} p={pending.preview} />}
       {pending && (
         <div className="choice-row">
-          <span>
-            {tx('Replace your boards, apps, page settings, notes and thresholds with {file}?', { file: <span className="mono">{pending.name}</span> })}
-          </span>
           <HoldButton danger hint={tr('Hold to replace')} onConfirm={() => void replace()}>
             {tr('Replace')}
           </HoldButton>

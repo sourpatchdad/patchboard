@@ -19,9 +19,11 @@ You configure almost everything in the UI:
   container (`docker compose up -d`) after changing one.
 - **Apps from files** (`config/services.yaml`, Docker labels) sit under your
   UI changes. [INTEGRATIONS.md](INTEGRATIONS.md)
-- **Backup:** Settings, Connections, Backup saves boards, apps, page
-  settings, notes and thresholds as one JSON or YAML file, and imports
-  either on another server. Keys and uploaded icons stay behind.
+- **Setup file:** Settings, Connections, Backup saves boards, apps, page
+  settings, notes and alert thresholds as one JSON or YAML file, and
+  restores either on another server. Connections, saved secrets and
+  uploaded icons stay behind, so for a full backup copy the data folder.
+  [BACKUP.md](BACKUP.md)
 
 ## Moving off files
 

@@ -3,9 +3,11 @@
 // failure partway leaves the setup that was there. The caller tells other
 // devices only after the write has landed.
 
+import { parse as parseYaml } from 'yaml';
 import { cleanBrand } from '../shared/brand.ts';
 import { type Board, validateBoard } from '../shared/board.ts';
 import { type AppOrder, validateOrder } from '../shared/order.ts';
+import { SECRET_REF } from '../shared/jsonwidget.ts';
 import { type Pages, validatePages } from '../shared/pages.ts';
 import { exportExtras, importExtras, saveExtras, saveHome } from './boards.ts';
 import { kvGet, kvSet, transaction } from './db.ts';
@@ -60,6 +62,8 @@ export interface SetupPlan {
   /** Absent in files from before notes: the notes here stay. */
   notes: Notes | null;
   thresholds: Record<string, string | null> | null;
+  /** When the file was saved, as it says; null when it doesn't. */
+  exportedAt: string | null;
 }
 
 /**
@@ -67,7 +71,7 @@ export interface SetupPlan {
  * Files without a version are from before it was written, and read as 1.
  */
 export function checkSetup(parsed: unknown, { demo }: { demo: boolean }): { plan: SetupPlan } | { error: string } {
-  const raw = (parsed && typeof parsed === 'object' ? parsed : null) as { patchboard?: string; version?: unknown; board?: unknown; boards?: unknown; apps?: unknown; pages?: unknown; brand?: unknown; notes?: unknown; thresholds?: unknown } | null;
+  const raw = (parsed && typeof parsed === 'object' ? parsed : null) as { patchboard?: string; version?: unknown; exportedAt?: unknown; board?: unknown; boards?: unknown; apps?: unknown; pages?: unknown; brand?: unknown; notes?: unknown; thresholds?: unknown } | null;
   if (!raw || raw.patchboard !== 'setup') return { error: "That isn't a Patchboard setup file." };
   const version = raw.version ?? 1;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return { error: "This setup file's version isn't one Patchboard knows." };
@@ -96,7 +100,76 @@ export function checkSetup(parsed: unknown, { demo }: { demo: boolean }): { plan
       brand,
       notes: raw.notes != null ? notes.notes : null,
       thresholds: thresholds ? thresholds.values : null,
+      exportedAt: typeof raw.exportedAt === 'string' && raw.exportedAt.length <= 40 && !Number.isNaN(Date.parse(raw.exportedAt)) ? raw.exportedAt : null,
     },
+  };
+}
+
+/** patchboard-setup-2026-12-21-2114, in the server's time zone, so two files from one day sort and don't collide. */
+export function setupFileName(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `patchboard-setup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
+/** The largest setup file Patchboard reads. */
+export const SETUP_MAX = 5 * 1024 * 1024;
+
+/**
+ * A setup file as sent, read and checked: what both Preview and Replace use,
+ * so the preview can't promise a file the restore would refuse.
+ */
+export function readSetup(text: string, { demo }: { demo: boolean }): { plan: SetupPlan } | { error: string; status: 400 | 413 } {
+  if (text.length > SETUP_MAX) return { error: 'A setup file can be up to 5 MB', status: 413 };
+  // YAML reads JSON too, so one parser takes either file.
+  let parsed: unknown = null;
+  try {
+    parsed = parseYaml(text, { maxAliasCount: 50 });
+  } catch {
+    return { error: "Patchboard can't read that file as JSON or YAML.", status: 400 };
+  }
+  const checked = checkSetup(parsed, { demo });
+  return 'error' in checked ? { error: checked.error, status: 400 } : checked;
+}
+
+/** What a restore would put in place, in counts, and what it can't bring. Never a value. */
+export interface SetupPreview {
+  exportedAt: string | null;
+  /** The server's name in the file, empty when it has none. */
+  name: string;
+  boards: number;
+  widgets: number;
+  apps: number;
+  groups: number;
+  pages: number;
+  /** null: the file has no notes, and the ones here stay. */
+  notes: number | null;
+  /** null: the file sets no alert thresholds, and the ones here stay. */
+  thresholds: number | null;
+  /** Saved secrets the file's widgets and apps use that this server doesn't have. */
+  missingSecrets: number;
+  /** Icons uploaded to the other server that this one doesn't have. */
+  missingIcons: number;
+}
+
+export function previewSetup(plan: SetupPlan, has: { secret: (name: string) => boolean; icon: (file: string) => boolean }): SetupPreview {
+  const boards = [plan.board, ...plan.boards.map((b) => b.board)].filter((b): b is Board => !!b);
+  const apps = plan.apps;
+  const text = JSON.stringify([plan.board, plan.boards, plan.apps]);
+  const secrets = new Set([...text.matchAll(new RegExp(SECRET_REF.source, 'g'))].map((m) => m[2]));
+  const icons = new Set([...text.matchAll(/\/api\/icons\/([a-f0-9]{16}\.(?:png|jpg|webp|svg|gif|ico))/g)].map((m) => m[1]));
+  return {
+    exportedAt: plan.exportedAt,
+    name: plan.brand.name ?? '',
+    boards: boards.length,
+    widgets: boards.reduce((n, b) => n + b.widgets.length, 0),
+    apps: apps ? new Set([...Object.values(apps.apps).flat(), ...(apps.added ?? []).map((a) => a.name)]).size : 0,
+    groups: apps ? apps.groups.length : 0,
+    pages: Object.keys(plan.pages).length,
+    notes: plan.notes ? Object.keys(plan.notes).length : null,
+    // An empty map writes nothing, so the thresholds here stay, the same as a file without any.
+    thresholds: plan.thresholds && Object.keys(plan.thresholds).length ? Object.values(plan.thresholds).filter((v) => v != null).length : null,
+    missingSecrets: [...secrets].filter((n) => !has.secret(n)).length,
+    missingIcons: [...icons].filter((f) => !has.icon(f)).length,
   };
 }
 
