@@ -178,6 +178,8 @@ Press `Ctrl K` or `/` to jump to any app, page, container or article.
 - [TOUR.md](docs/TOUR.md): each screen, with screenshots.
 - [INTEGRATIONS.md](docs/INTEGRATIONS.md): getting apps and numbers onto Patchboard.
 - [CONFIGURATION.md](docs/CONFIGURATION.md): settings, the catalog file, mounts, themes.
+- [INSTALL.md](docs/INSTALL.md): the standard and hardened installs, versions, and changing one.
+- [BACKUP.md](docs/BACKUP.md): backing up, restoring, and what the setup file leaves out.
 - [SECURITY.md](SECURITY.md): what it can do and how to narrow it.
 - [examples/](examples/): the plain compose file and a hardened one.
 - [RELEASING.md](docs/RELEASING.md): branches, tags, images and how a release ships.

@@ -18,6 +18,10 @@
 - **The README offers the hardened install beside the standard one.**
   [INSTALL.md](docs/INSTALL.md) compares them, and covers the time zone,
   pinning a version and switching an existing install.
+- **Backing up and recovering is written down.**
+  [BACKUP.md](docs/BACKUP.md) covers what a setup file leaves out,
+  copying the data folder, restoring it on a new server, and what's lost
+  without `secret.key`.
 
 ### Fixed
 

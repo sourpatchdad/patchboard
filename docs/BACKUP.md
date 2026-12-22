@@ -1,0 +1,185 @@
+# Backing up and recovering Patchboard
+
+Everything Patchboard keeps lives in one folder: `./data` next to the
+standard Compose file, or the `patchboard-data` volume in the hardened
+one. A copy of that folder, taken the right way, brings back everything.
+The setup file in Settings is something else, and smaller.
+
+## The setup file is not a backup
+
+Settings, Connections, Backup downloads a setup file: a portable copy of
+how Patchboard is arranged, for moving that arrangement to another server
+or keeping a copy of it. It is not a way back from a lost disk.
+
+| | Setup file | Data folder |
+|---|---|---|
+| Boards and their widgets | Yes | Yes |
+| Apps: groups, order, hidden apps, icons by name, live numbers | Yes | Yes |
+| What each page shows | Yes | Yes |
+| Notes widgets' text | Yes | Yes |
+| Alert thresholds set in Settings | Yes | Yes, encrypted |
+| The server's name | Yes | Yes |
+| Connections: addresses and keys for each app | No | Yes, encrypted |
+| Saved secrets, and keys typed into API numbers widgets | No, only `${secret:NAME}` references | Yes, encrypted |
+| Uploaded app icons and the server's own icon | No, only references | Yes |
+| Sign-in set in Settings, its password and webhook token | No | Yes, encrypted |
+| Where alerts go: Discord, email, ntfy and the rest | No | Yes, encrypted |
+| API keys and household devices | No | Yes |
+| Look settings shared by every device | No | Yes |
+| History: charts, uptime, updates, the activity log | No | Yes |
+| Chores, muted feeds, held updates, ignored alerts | No | Yes |
+
+Restoring a setup file shows what it brings before anything changes, and
+names what this server lacks: saved secrets its widgets use and icons
+uploaded to the other server. Anything set in the environment (the
+Compose file, an env file) is in neither; it stays wherever you keep the
+Compose file.
+
+## What a full recovery needs
+
+Inside the data folder:
+
+| File | What it is | If it's missing |
+|---|---|---|
+| `patchboard.db`, with `patchboard.db-wal` and `patchboard.db-shm` while it runs | Everything listed above | Patchboard starts new, with the first-run sheet |
+| `secret.key` | The key that encrypts connections, secrets and sign-in | See [Without the key](#without-the-key) |
+| `icons/` | App icons you uploaded | Those apps show a letter |
+| `app-icon/` | The server's own icon | The Patchboard icon shows |
+| `icon-cache/` | Icons downloaded from the icon sites | Nothing; Patchboard downloads them again |
+
+Outside it, keep with your backup:
+
+- the Compose file, and any env file it reads (keys, `PATCHBOARD_PASSWORD`,
+  `PATCHBOARD_SECRET_KEY` if you set one: with it set, `secret.key` isn't
+  used, and the variable is the key);
+- `services.yaml`, if you mount one;
+- your reverse proxy's settings, if one signs people in.
+
+The folders Patchboard only reads, such as your pool, logs and docs
+mounts, are your own data; back them up the way you already do.
+
+## Taking a backup
+
+**Stopped, the safe way.** With Patchboard stopped, nothing is half
+written, so a plain copy is a whole one:
+
+```sh
+docker compose stop patchboard
+sudo tar -C ./data -czf patchboard-$(date +%Y-%m-%d-%H%M).tgz .
+docker compose start patchboard
+```
+
+`sudo` reads files that belong to root, and `tar` keeps each file's owner,
+which matters when you restore. It takes a few seconds; Patchboard is
+back as soon as it starts.
+
+**While it runs.** Copying `patchboard.db` while Patchboard writes to it
+can catch it halfway. SQLite can write a consistent copy itself, and the
+image's Node can ask it to:
+
+```sh
+docker exec patchboard node -e "new (require('node:sqlite').DatabaseSync)('/data/patchboard.db').exec(\"VACUUM INTO '/data/patchboard-backup.db'\")"
+```
+
+Then copy `patchboard-backup.db` (as `patchboard.db`), `secret.key`,
+`icons/` and `app-icon/` out of the data folder, and delete
+`patchboard-backup.db`. The copy holds everything as of that moment.
+
+Either way, keep more than one, somewhere other than the server's own
+disk.
+
+## Restoring
+
+**On the same server:**
+
+```sh
+docker compose stop patchboard
+sudo mv data data.old
+sudo mkdir data && sudo tar -C ./data -xzpf patchboard-2026-12-21-2114.tgz
+docker compose start patchboard
+```
+
+Keep `data.old` until you've checked the restore.
+
+**On a new server:** install Docker, put the Compose file (and env file)
+in a new folder, unpack the backup into `./data` there as above, then
+`docker compose up -d`. Use the same image version as the backup, or a
+newer one ([Versions](#versions)).
+
+**For an online copy:** put its `patchboard.db`, `secret.key`, `icons/`
+and `app-icon/` in an empty `./data` and start.
+
+## Ownership
+
+The standard install runs as root and reads any files. The hardened one
+runs as `node`, user 1000, and needs the files to be its own:
+
+```sh
+sudo chown -R 1000:1000 ./data
+```
+
+For a named volume, unpack into it with a throwaway container, then hand
+it over:
+
+```sh
+docker run --rm -v patchboard-data:/data -v "$PWD":/backup alpine \
+  sh -c "tar -C /data -xzpf /backup/patchboard-2026-12-21-2114.tgz && chown -R 1000:1000 /data"
+```
+
+Without that, Patchboard as `node` can't open its own files: the container
+stops as soon as it starts, and its log ends with `EACCES` and
+`/data/secret.key`.
+
+## After a restore
+
+Check these before you delete the old copy:
+
+1. **Sign-in.** A fresh browser asks for the same password as before, and
+   it works.
+2. **Connections.** Settings, Connections: each one you had shows as set,
+   and Test passes.
+3. **Saved secrets.** Settings, Connections, Sign-in and keys lists them,
+   and API numbers widgets show numbers.
+4. **Boards, apps, notes and icons** look as they did.
+5. **Security** in Sign-in and keys shows the sign-in, Docker access and
+   environment you expect.
+
+### Without the key
+
+Connections, saved secrets, where alerts go, alert thresholds and sign-in
+set in Settings are encrypted with `secret.key` (or
+`PATCHBOARD_SECRET_KEY`). Bring the database back without it and those
+can't be read; boards, apps, notes, icons and history still can, and
+alert thresholds go back to their defaults.
+
+If sign-in was turned on in Settings, Patchboard won't start, rather than
+start with no sign-in, and its log says so. Either put the right
+`secret.key` back, or set `PATCHBOARD_PASSWORD` (or `AUTH`) in the
+environment and start; the unreadable saved sign-in is dropped then.
+Every connection and saved secret has to be entered again: the log names
+each one Patchboard couldn't read.
+
+To move sign-in back to Settings later, take the variable out, restart,
+and turn on a password at once: until then sign-in is off.
+
+## Versions
+
+A backup restores on the version that made it, or a newer one. Patchboard
+can change how it saves things on the first start of a new version, and
+older versions aren't tested against what a newer one saved. So update
+after a backup, not before, and to go back a version, restore the backup
+taken before the update along with that version's image.
+
+A setup file works the same way: one from a newer Patchboard is refused
+with a note to update first.
+
+## Keeping backups safe
+
+A backup with `secret.key` in it opens every key Patchboard holds, and the
+database holds everything else about your server, from its addresses to
+your password's hash.
+Treat it like the server itself: keep it where only you can read it, and
+encrypt it if it leaves your network. To keep the key apart, set
+`PATCHBOARD_SECRET_KEY` in your env file, keep that somewhere else, such as
+a password manager, and leave `secret.key` out of the archive; without the
+key, the archive alone reveals no connection or secret.
