@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Better
+
+- **The first-run sheet asks before leaving sign-in off.** The password
+  is recommended, and going on without one takes a tick that says who
+  can then use Patchboard. Sign-in set in the environment, and servers
+  already set up, skip it.
+
 ### Fixed
 
 - **Restoring a setup on the first-run sheet keeps your password.** It

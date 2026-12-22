@@ -16,7 +16,7 @@ import { cleanBrand } from '../shared/brand.ts';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
 import { apiRoutes } from './api.ts';
-import { findPlaces, finishFirstRun, markExistingInstall } from './firstrun.ts';
+import { findPlaces, finishFirstRun, finishRefusal, markExistingInstall, openChoiceNeeded } from './firstrun.ts';
 import { iconIndex } from './icon-index.ts';
 import { createKey, listKeys, revokeKey } from './apikeys.ts';
 import { radarrAdapter, sonarrAdapter, arrControl, type ArrControl } from './adapters/arr.ts';
@@ -341,11 +341,15 @@ app.get('/api/places', async (c) => {
     return c.json({ error: "Can't search places right now. Try again, or set it later in Settings." }, 502);
   }
 });
-app.post('/api/first-run/done', (c) => {
+app.post('/api/first-run/done', async (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+  // Sign-in off on a new install: finishing needs the choice made on the sheet (server/firstrun.ts).
+  const needed = openChoiceNeeded();
+  const refused = finishRefusal(await c.req.json().catch(() => null), needed);
+  if (refused) return c.json({ error: refused, needs: 'open' }, 400);
   finishFirstRun();
   hub.emitBrand(kvGet('brand') ?? {});
-  recordAudit(who(c), 'setup.first-run', 'patchboard');
+  recordAudit(who(c), 'setup.first-run', 'patchboard', needed ? 'Chose no sign-in' : undefined);
   return c.json({ ok: true });
 });
 

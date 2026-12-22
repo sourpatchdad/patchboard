@@ -37,6 +37,15 @@ it anywhere.
 
 ### Who can reach it
 
+A new install starts with sign-in off. The first-run sheet recommends a
+password, and finishing without one takes a tick on Use it without a
+password; the server refuses to finish without either. That tick records
+a choice. It protects nothing: until a password is set, anyone who can
+reach the port can open the sheet and finish it themselves. If others
+can reach the port before you do, set `PATCHBOARD_PASSWORD` or `AUTH` in
+the environment before the first start. Where `AUTH` or
+`PATCHBOARD_PASSWORD` is set, the sheet asks nothing.
+
 | `AUTH` | Use it when |
 |---|---|
 | `none` (default) | Only you can reach the address: Tailscale, or a LAN you control. On a shared network, publish the port on a private address only, such as `"100.64.0.5:3200:3200"`. |

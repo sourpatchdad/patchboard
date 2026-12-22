@@ -1006,7 +1006,6 @@
  "Looking for your apps...": "Recherche de vos applis...",
  "No apps found yet. Add them later in Apps.": "Aucune appli trouvée pour l'instant. Ajoutez-les plus tard dans Applis.",
  "Open Patchboard": "Ouvrir Patchboard",
- "Optional": "Facultatif",
  "Patchboard can't see Docker, so it can't find your apps. Add them later in Apps.": "Patchboard ne voit pas Docker et ne peut pas trouver vos applis. Ajoutez-les plus tard dans Applis.",
  "Places": "Lieux",
  "Restore a setup file": "Restaurer un fichier de configuration",
@@ -1682,5 +1681,9 @@
  "Try again": "Réessayer",
  "Changed on another device while you wrote. Save again to replace it with yours, or Cancel to see it.": "Modifiée sur un autre appareil pendant que vous écriviez. Enregistrez à nouveau pour la remplacer par la vôtre, ou touchez Annuler pour la voir.",
  "Changed on another device, so that tick didn't save. Tick it again.": "Modifiée sur un autre appareil, cette case n'a donc pas été enregistrée. Cochez-la à nouveau.",
- "Can't reach Patchboard. Hold Replace to try again.": "Patchboard est injoignable. Maintenez Remplacer pour réessayer."
+ "Can't reach Patchboard. Hold Replace to try again.": "Patchboard est injoignable. Maintenez Remplacer pour réessayer.",
+ "Recommended": "Recommandé",
+ "Use it without a password": "L'utiliser sans mot de passe",
+ "Set a password, or tick Use it without a password.": "Définissez un mot de passe ou cochez L'utiliser sans mot de passe.",
+ "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Toute personne pouvant ouvrir cette adresse voit votre serveur et peut utiliser ses commandes. Adapté à Tailscale ou à un réseau domestique protégé par un pare-feu."
 }

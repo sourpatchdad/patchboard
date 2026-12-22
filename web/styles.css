@@ -18859,6 +18859,16 @@ html[data-eink] .sq-none {
   color: var(--ink-2);
 }
 
+/* No password, chosen on purpose: the box, then who that lets in. */
+.fr-open {
+  gap: 2px;
+}
+
+.fr-open p {
+  margin: 0 0 0 24px;
+  font-size: 13px;
+}
+
 .fr-app-list {
   list-style: none;
   margin: -6px 0 0;

@@ -1006,7 +1006,6 @@
  "Looking for your apps...": "Procurando seus apps...",
  "No apps found yet. Add them later in Apps.": "Nenhum app encontrado ainda. Adicione depois em Apps.",
  "Open Patchboard": "Abrir o Patchboard",
- "Optional": "Opcional",
  "Patchboard can't see Docker, so it can't find your apps. Add them later in Apps.": "O Patchboard não vê o Docker, então não consegue encontrar seus apps. Adicione depois em Apps.",
  "Places": "Locais",
  "Restore a setup file": "Restaurar um arquivo de configuração",
@@ -1682,5 +1681,9 @@
  "Try again": "Tentar de novo",
  "Changed on another device while you wrote. Save again to replace it with yours, or Cancel to see it.": "Alterada em outro dispositivo enquanto você escrevia. Salve de novo para substituí-la pela sua, ou toque em Cancelar para vê-la.",
  "Changed on another device, so that tick didn't save. Tick it again.": "Alterada em outro dispositivo, então essa marcação não foi salva. Marque de novo.",
- "Can't reach Patchboard. Hold Replace to try again.": "Não foi possível acessar o Patchboard. Mantenha Substituir pressionado para tentar de novo."
+ "Can't reach Patchboard. Hold Replace to try again.": "Não foi possível acessar o Patchboard. Mantenha Substituir pressionado para tentar de novo.",
+ "Recommended": "Recomendada",
+ "Use it without a password": "Usar sem senha",
+ "Set a password, or tick Use it without a password.": "Defina uma senha ou marque Usar sem senha.",
+ "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Qualquer pessoa que consiga abrir este endereço vê seu servidor e pode usar os controles dele. Adequado para Tailscale ou uma rede doméstica protegida por firewall."
 }

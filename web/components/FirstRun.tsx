@@ -93,6 +93,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const [place, setPlace] = useState<Place | null>(null);
   const [changing, setChanging] = useState(false);
   const [password, setPassword] = useState('');
+  // No password, chosen on purpose: the server won't finish an open install without it.
+  const [open, setOpen] = useState(false);
   const [auth, setAuth] = useState<{ mode: string; locked?: boolean } | null>(null);
   const [audit, setAudit] = useState<CatalogAudit | null>(null);
   const [skip, setSkip] = useState<Set<string>>(new Set());
@@ -101,11 +103,12 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const [err, setErr] = useState<{ field: string; text: string } | null>(null);
   const restore = useRef<HTMLInputElement>(null);
 
+  const loadAuth = () =>
+    fetch('/api/auth/settings')
+      .then((r) => (r.ok ? (r.json() as Promise<{ mode: string; locked?: boolean }>) : null))
+      .catch(() => null);
   useEffect(() => {
-    void fetch('/api/auth/settings')
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setAuth)
-      .catch(() => {});
+    void loadAuth().then(setAuth);
     void fetch('/api/catalog/audit')
       .then((r) => (r.ok ? r.json() : null))
       .then(setAudit)
@@ -128,9 +131,25 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     }
   })();
 
+  /** Why the sheet can't finish as it stands, or null: a short password, or no password and no choice. */
+  const unready = async (): Promise<{ field: string; text: string } | null> => {
+    if (password && password.length < 8) return { field: 'password', text: tr('Use at least 8 characters.') };
+    if (snap?.demo) return null;
+    // Sign-in wasn't known when the sheet opened: ask again, so the password and the choice show if they apply.
+    let known = auth;
+    if (!known) {
+      known = await loadAuth();
+      if (!known) return { field: 'done', text: tr("Can't reach Patchboard.") };
+      setAuth(known);
+    }
+    if (known.mode === 'none' && !known.locked && !password && !open) return { field: 'open', text: tr('Set a password, or tick Use it without a password.') };
+    return null;
+  };
+
   const finish = async () => {
     setErr(null);
-    if (password && password.length < 8) return setErr({ field: 'password', text: tr('Use at least 8 characters.') });
+    const stop = await unready();
+    if (stop) return setErr(stop);
     setBusy(true);
     const fail = (field: string, text: string) => (setErr({ field, text }), setBusy(false));
     if (name.trim() !== (snap?.brand?.name ?? '')) {
@@ -159,7 +178,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const finisher = useRef(
     setupFinisher(post, () => fetch('/api/auth/settings').then((r) => (r.ok ? r.json() : null)).then((b: { mode?: string } | null) => b?.mode ?? null).catch(() => null), tr),
   ).current;
-  const complete = () => finisher(password, askPassword);
+  const complete = () => finisher(password, askPassword, open);
 
   const pickIcon = async (input: HTMLInputElement) => {
     const file = input.files?.[0];
@@ -178,7 +197,9 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     input.value = '';
     if (!file || busy) return;
     setErr(null);
-    if (password && password.length < 8) return setErr({ field: 'password', text: tr('Use at least 8 characters.') });
+    // The same choice as Open Patchboard, before anything is replaced.
+    const stop = await unready();
+    if (stop) return setErr(stop);
     setBusy(true);
     const fail = (field: string, text: string) => (setErr({ field, text }), setBusy(false));
     const body = await file.text().catch(() => null);
@@ -325,10 +346,22 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
           {askPassword && (
             <label className="fr-row fr-field">
               <span>{tr('Password')}</span>
-              <input className="field" type="password" aria-invalid={err?.field === 'password' || undefined} aria-describedby={err?.field === 'password' ? 'fr-err-password' : undefined} value={password} placeholder={tr('Optional')} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
+              <input className="field" type="password" aria-invalid={err?.field === 'password' || undefined} aria-describedby={err?.field === 'password' ? 'fr-err-password' : undefined} value={password} placeholder={tr('Recommended')} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
             </label>
           )}
           {note('password')}
+          {askPassword && !password && (
+            <div className="fr-row fr-open">
+              <label className="check">
+                <input type="checkbox" checked={open} aria-invalid={err?.field === 'open' || undefined} aria-describedby={err?.field === 'open' ? 'fr-open-why fr-err-open' : 'fr-open-why'} onChange={(e) => (setOpen(e.target.checked), err?.field === 'open' && setErr(null))} />
+                {tr('Use it without a password')}
+              </label>
+              <p className="fr-muted" id="fr-open-why">
+                {tr('Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.')}
+              </p>
+            </div>
+          )}
+          {note('open')}
 
           <div className="fr-actions">
             <button type="button" className="text-button" onClick={() => restore.current?.click()} disabled={!!snap?.demo || busy}>

@@ -539,6 +539,11 @@ grouped by stack. Open Patchboard accepts it; Restore a setup file brings
 another server's boards and apps. A password typed on the sheet is set
 either way. All of it lives in Settings later.
 
+With sign-in off, the sheet recommends a password. Going on without one
+takes a tick on Use it without a password, which says who can then see
+the server and use its controls. Where sign-in comes from the
+environment, a proxy or OIDC, the sheet doesn't ask.
+
 A restore checks the whole file first and writes it in one go: when it
 fails, the setup you had stays. A file from a newer Patchboard is refused
 with a note to update first.

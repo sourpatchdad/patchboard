@@ -1006,7 +1006,6 @@
  "Looking for your apps...": "Apps zoeken...",
  "No apps found yet. Add them later in Apps.": "Nog geen apps gevonden. Voeg ze later toe bij Apps.",
  "Open Patchboard": "Patchboard openen",
- "Optional": "Optioneel",
  "Patchboard can't see Docker, so it can't find your apps. Add them later in Apps.": "Patchboard ziet Docker niet en kan je apps dus niet vinden. Voeg ze later toe bij Apps.",
  "Places": "Plaatsen",
  "Restore a setup file": "Instellingenbestand herstellen",
@@ -1682,5 +1681,9 @@
  "Try again": "Opnieuw proberen",
  "Changed on another device while you wrote. Save again to replace it with yours, or Cancel to see it.": "Op een ander apparaat gewijzigd terwijl je schreef. Sla opnieuw op om haar door de jouwe te vervangen, of tik op Annuleren om haar te zien.",
  "Changed on another device, so that tick didn't save. Tick it again.": "Op een ander apparaat gewijzigd, dus dat vinkje is niet opgeslagen. Vink het opnieuw aan.",
- "Can't reach Patchboard. Hold Replace to try again.": "Patchboard is niet bereikbaar. Houd Vervangen ingedrukt om het opnieuw te proberen."
+ "Can't reach Patchboard. Hold Replace to try again.": "Patchboard is niet bereikbaar. Houd Vervangen ingedrukt om het opnieuw te proberen.",
+ "Recommended": "Aanbevolen",
+ "Use it without a password": "Gebruiken zonder wachtwoord",
+ "Set a password, or tick Use it without a password.": "Stel een wachtwoord in of vink Gebruiken zonder wachtwoord aan.",
+ "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Iedereen die dit adres kan openen, ziet je server en kan de bediening gebruiken. Prima op Tailscale of een thuisnetwerk achter een firewall."
 }
