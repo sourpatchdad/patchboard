@@ -80,9 +80,12 @@ address, `"100.64.0.5:3200:3200"`. With `AUTH=forward`, bind it this way
 always: anyone who can reach the port directly can send the header.
 
 With a password or OIDC behind a reverse proxy or tunnel, also set
-`TRUSTED_PROXIES` to the proxy's address, such as `172.18.0.2` or its
-Docker network `172.18.0.0/16`. Patchboard then counts failed sign-ins for
-each visitor instead of for the proxy as a whole.
+`TRUSTED_PROXIES` to the proxy's own address, such as `172.18.0.2`, rather
+than its whole Docker network, which also covers connections Docker hands
+to a published port. Patchboard then counts failed sign-ins for each
+visitor instead of for the proxy as a whole. The proxy has to add the
+address it heard from to `X-Forwarded-For`;
+[CONFIGURATION.md](CONFIGURATION.md#sign-in-and-safety) says how.
 
 A password set in the environment can't be changed in Settings; change it
 there and restart. [SECURITY.md](../SECURITY.md) covers OIDC as well.

@@ -35,7 +35,14 @@ export function privatePeer(ip: string): boolean {
   return /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.)/.test(v) || v === '::1' || /^f[cd][0-9a-f]{2}:/i.test(v);
 }
 
-const bare = (ip: string) => ip.trim().replace(/^\[|\]$/g, '').replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i, '$1');
+/** An address as written in a header or a socket: brackets, a port and the IPv4-in-IPv6 form taken off. */
+const bare = (ip: string): string => {
+  let v = ip.trim();
+  const bracketed = v.match(/^\[([^\]]*)\](?::\d+)?$/);
+  if (bracketed) v = bracketed[1];
+  else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(v)) v = v.slice(0, v.lastIndexOf(':'));
+  return v.replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i, '$1');
+};
 
 /** The connection's own address, as the socket has it. */
 export function peerOf(c: Context): string {
@@ -133,7 +140,11 @@ let openSince = 0;
 export function noteVisitor(c: Context): void {
   if (config.demo) return;
   const forwarded = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || c.req.header('cf-connecting-ip');
-  if ((config.auth.mode === 'password' || config.auth.mode === 'oidc') && forwarded && !isTrusted(trusted(), peerOf(c))) unnamedProxyAt = Date.now();
+  const peer = peerOf(c);
+  if ((config.auth.mode === 'password' || config.auth.mode === 'oidc') && forwarded && privatePeer(peer) && !isTrusted(trusted(), peer)) {
+    if (!unnamedProxyAt) console.warn("sign-in: requests arrive through a proxy TRUSTED_PROXIES doesn't name, so failed sign-ins through it count as one visitor; docs/CONFIGURATION.md says how to name it");
+    unnamedProxyAt = Date.now();
+  }
   if (config.auth.mode !== 'none') return;
   // Signed in at the door already: Cloudflare Access, or Authelia and its kind passing the user along.
   if (c.req.header('cf-access-jwt-assertion') || c.req.header(config.auth.userHeader)) return;
@@ -257,10 +268,10 @@ export function endAllSessions(): void {
 
 // Attempts per address: 5 free, then a doubling wait up to 15 minutes. And
 // across every address, recent failures slow each new try a little, so
-// guessing from many addresses at once stays slow without ever locking the
-// owner out. Checks run one at a time, so the slowdown holds however many
-// arrive at once; a short line waits, a long one is turned away for now, and
-// one address can hold only two places in it.
+// guessing from many addresses at once stays slow. Checks run one at a time,
+// so the slowdown holds however many arrive at once; a short line waits, a
+// long one is turned away for now, and one address can hold only two places
+// in it. A device that signed in before skips all of that (knownDevice).
 const attempts = new Map<string, { fails: number; until: number }>();
 let recentFails: number[] = [];
 const SLOW_WINDOW = 10 * 60_000;
@@ -290,9 +301,72 @@ function remember(key: string, a: { fails: number; until: number }): void {
   forgetOldest(attempts, MAX_ADDRESSES, Date.now());
 }
 
+// Devices that signed in before, the device cookies OWASP describes: a
+// browser that got the password right keeps a random token, stored here
+// hashed. With it, its attempts count against that device alone, outside
+// the line and the address counts, so strangers filling the line or failing
+// through a shared proxy can't keep the owner's own devices out. Five wrong
+// tries lock the device out like an address, and it then waits with
+// everyone else. It only spares the waiting; the password is still checked.
+const DEVICE_COOKIE = 'pb_device';
+const DEVICE_DAYS = 365;
+const MAX_DEVICES = 50;
+interface Device {
+  at: number;
+  fails: number;
+  until: number;
+}
+const devices = (): Record<string, Device> => kvGet<Record<string, Device>>('known-devices') ?? {};
+
+/** This request's device, by its hashed token, if it signed in before and isn't locked out. */
+function knownDevice(c: Context): string | null {
+  const token = getCookie(c, DEVICE_COOKIE);
+  if (!token) return null;
+  const id = sha(token);
+  const d = devices()[id];
+  return d && Date.now() - d.at < DEVICE_DAYS * 86_400_000 && Date.now() >= d.until ? id : null;
+}
+
+function saveDevice(id: string, d: Device): void {
+  const all = devices();
+  delete all[id];
+  all[id] = d;
+  const ids = Object.keys(all).sort((a, b) => all[a].at - all[b].at);
+  for (const old of ids.slice(0, Math.max(0, ids.length - MAX_DEVICES))) delete all[old];
+  kvSet('known-devices', all);
+}
+
+/** Remember this browser after a right password, for its next sign-in. */
+function rememberDevice(c: Context): void {
+  const token = getCookie(c, DEVICE_COOKIE);
+  const was = token ? devices()[sha(token)] : undefined;
+  const fresh = was ? token! : randomBytes(32).toString('base64url');
+  saveDevice(sha(fresh), { at: Date.now(), fails: 0, until: 0 });
+  setCookie(c, DEVICE_COOKIE, fresh, {
+    httpOnly: true,
+    sameSite: 'Strict',
+    secure: c.req.url.startsWith('https:') || c.req.header('x-forwarded-proto') === 'https',
+    path: '/',
+    maxAge: DEVICE_DAYS * 86_400,
+  });
+}
+
 /** A password check that counts: refused while this address waits, slowed while many have failed. */
 export async function checkPassword(c: Context, password: string): Promise<{ ok: true } | { ok: false; error: string; status: 401 | 429 }> {
   const ip = clientIp(c);
+  const device = knownDevice(c);
+  if (device) {
+    const d = devices()[device];
+    if (passwordMatches(password)) {
+      saveDevice(device, { ...d, fails: 0, until: 0 });
+      return { ok: true };
+    }
+    const fails = d.fails + 1;
+    saveDevice(device, { ...d, fails, until: fails >= 5 ? Date.now() + Math.min(15 * 60_000, 2 ** (fails - 5) * 30_000) : 0 });
+    recentFails.push(Date.now());
+    recordAudit('?', 'auth.failed', '', ip);
+    return { ok: false, status: 401, error: 'Wrong password.' };
+  }
   const key = attemptKey(ip);
   const early = attempts.get(key);
   if (early && Date.now() < early.until) {
@@ -342,7 +416,11 @@ export function resetAttemptsForTests(): void {
 
 export async function login(c: Context, password: string): Promise<{ ok: true } | { ok: false; error: string; status: 401 | 429 }> {
   const r = await checkPassword(c, password);
-  if (r.ok) startSession(c, 'admin');
+  if (r.ok) {
+    // The session cookie first: a client that reads only the first one still signs in.
+    startSession(c, 'admin');
+    rememberDevice(c);
+  }
   return r;
 }
 

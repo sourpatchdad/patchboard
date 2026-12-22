@@ -63,7 +63,7 @@ test('past the cap, the oldest counts go first, and a lockout outlasts plain cou
   assert.equal(map.size, 0, 'with nothing else to forget, a lockout goes too');
 });
 
-const ctx = (peer: string) => ({ env: { incoming: { socket: { remoteAddress: peer } } }, req: { header: () => undefined } }) as never;
+const ctx = (peer: string) => ({ env: { incoming: { socket: { remoteAddress: peer } } }, req: { header: () => undefined, raw: new Request('http://patchboard.test/') } }) as never;
 
 test('wrong passwords from many addresses at once wait their turn, and a long line is turned away', async () => {
   resetAttemptsForTests();
@@ -97,4 +97,43 @@ test('the right password still gets in after failures from elsewhere, and five w
   const locked = await checkPassword(ctx('198.51.100.30'), 'a synthetic test passphrase');
   assert.ok(!locked.ok && locked.status === 429 && /Too many attempts/.test(locked.error));
   assert.deepEqual(await checkPassword(ctx('192.168.1.5'), 'a synthetic test passphrase'), { ok: true });
+});
+
+test('a forwarded address with a port counts as the address alone', () => {
+  const list = proxyList(['172.18.0.2']);
+  assert.equal(visitorAddress('172.18.0.2', list, headers({ 'x-forwarded-for': '198.51.100.7:5678' })), '198.51.100.7');
+  assert.equal(visitorAddress('172.18.0.2', list, headers({ 'x-forwarded-for': '[2001:db8::8]:443' })), '2001:db8::8');
+});
+
+test('a device that signed in before gets in past a full line and a locked shared address, and counts its own failures', async () => {
+  resetAttemptsForTests();
+  const { Hono } = await import('hono');
+  const { login } = await import('../security.ts');
+  const app = new Hono();
+  app.post('/login', async (c) => {
+    const r = await login(c, ((await c.req.json()) as { password: string }).password);
+    return c.json(r, r.ok ? 200 : r.status);
+  });
+  const signIn = (password: string, cookie = '') =>
+    app.request('/login', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify({ password }) });
+  const right = 'a synthetic test passphrase';
+
+  const first = await signIn(right);
+  assert.equal(first.status, 200);
+  const device = (first.headers.getSetCookie().find((c) => c.startsWith('pb_device=')) ?? '').split(';')[0];
+  assert.ok(device, 'the browser is remembered');
+  assert.match(first.headers.get('set-cookie') ?? '', /^pb_session=/, 'the session cookie comes first, for clients that read only one');
+
+  // Strangers through the same address lock it, and fill the line from elsewhere.
+  for (let i = 0; i < 5; i++) await signIn('wrong');
+  assert.equal((await signIn(right)).status, 429, 'a new browser waits out the lock');
+  const flood = Promise.all(Array.from({ length: 12 }, (_, i) => checkPassword(ctx(`198.51.100.${60 + i}`), 'wrong')));
+  const started = Date.now();
+  assert.equal((await signIn(right, device)).status, 200, 'the remembered browser still gets in');
+  assert.ok(Date.now() - started < 1000, 'without waiting in line');
+  await flood;
+
+  // Its own five wrong tries lock it out like an address; then it waits with everyone.
+  for (let i = 0; i < 5; i++) assert.equal((await signIn('wrong', device)).status, 401);
+  assert.equal((await signIn(right, device)).status, 429);
 });

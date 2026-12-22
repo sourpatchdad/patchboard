@@ -69,7 +69,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 |---|---|---|
 | `AUTH` | `none` | `none`, `forward` (a reverse proxy's user header), `oidc` or `password`. Anything else stops it starting. Sign-in and keys turns on a password without it. |
 | `TRUSTED_USER_HEADER` | `Remote-User` | The header your forward-auth proxy sets. |
-| `TRUSTED_PROXIES` | empty | The reverse proxies or tunnels in front of Patchboard, comma-separated: addresses or ranges such as `172.18.0.0/16`. Patchboard reads the visitor's address from `X-Forwarded-For` only when a listed proxy sent it, so failed sign-ins count per visitor. Empty: it counts by the address that connected. |
+| `TRUSTED_PROXIES` | empty | The reverse proxies or tunnels in front of Patchboard, comma-separated: addresses such as `172.18.0.2`, or ranges. Patchboard reads the visitor's address from `X-Forwarded-For` only when a listed proxy sent it, so failed sign-ins count per visitor. The proxy has to add the address it heard from to that header: Caddy and Traefik do; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Empty: it counts by the address that connected. |
 | `PATCHBOARD_PASSWORD` | empty | The password, set here instead of in Settings; turns sign-in on by itself. Also how you get back in after forgetting one. |
 | `REPLACE_LOST_SIGN_IN` | `0` | `1`, with `PATCHBOARD_PASSWORD`, when the secret key that sealed the sign-in saved in Settings is gone for good: that sign-in becomes this password, saved in Settings. Take both out after one start ([BACKUP.md](BACKUP.md#without-the-key)). |
 | `OIDC_ISSUER` | empty | Your provider's issuer URL, for `AUTH=oidc`. |
