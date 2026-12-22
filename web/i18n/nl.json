@@ -1723,5 +1723,6 @@
  "Replace this server's setup with {file}?": "De opstelling van deze server vervangen door {file}?",
  "saved {date}, {time}": "opgeslagen op {date}, {time}",
  "None, so every page goes back to its default": "Geen, dus elke pagina gaat terug naar de standaard",
- "None, so the name goes back to Patchboard": "Geen, dus de naam wordt weer Patchboard"
+ "None, so the name goes back to Patchboard": "Geen, dus de naam wordt weer Patchboard",
+ "A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.": "Een proxy stuurt verzoeken door naar Patchboard, dus mislukte aanmeldingen tellen voor iedereen die via die proxy komt. Zet het adres van de proxy in TRUSTED_PROXIES, zodat elke bezoeker apart telt."
 }

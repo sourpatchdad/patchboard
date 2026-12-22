@@ -25,6 +25,10 @@
 
 ### Fixed
 
+- **Sign-in limits trust only the proxies you name.** Set `TRUSTED_PROXIES`
+  to the reverse proxy or tunnel in front of Patchboard, and failed
+  sign-ins count per visitor. Until then they count per proxy, and Settings
+  says so. [CONFIGURATION.md](docs/CONFIGURATION.md#sign-in-and-safety)
 - **The first-run sheet grows with large text.** On a phone it stopped
   at one screen's height, and the rest ran past its edge.
 - **A restore without secret.key no longer leaves Patchboard open.** It

@@ -128,6 +128,11 @@ function build(str: Lookup) {
       /** A password set in Settings, stored as an scrypt hash, never in the clear. */
       passwordHash: str('PATCHBOARD_PASSWORD_HASH'),
       hookToken: str('HOOK_TOKEN'),
+      /**
+       * Reverse proxies whose forwarded address Patchboard believes: addresses
+       * or CIDR ranges. Only from the environment, never from saved settings.
+       */
+      trustedProxies: (fromEnv('TRUSTED_PROXIES') ?? '').split(/[\s,]+/).filter(Boolean),
       oidc: {
         issuer: str('OIDC_ISSUER') ?? '',
         clientId: str('OIDC_CLIENT_ID') ?? '',

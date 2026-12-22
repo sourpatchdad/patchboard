@@ -17,6 +17,7 @@
 // viewing, in every mode.
 
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { BlockList, isIP } from 'node:net';
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { config } from './config.ts';
@@ -34,19 +35,95 @@ export function privatePeer(ip: string): boolean {
   return /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.)/.test(v) || v === '::1' || /^f[cd][0-9a-f]{2}:/i.test(v);
 }
 
+const bare = (ip: string) => ip.trim().replace(/^\[|\]$/g, '').replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i, '$1');
+
+/** The connection's own address, as the socket has it. */
+export function peerOf(c: Context): string {
+  const env = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
+  return bare(env?.incoming?.socket?.remoteAddress ?? 'unknown');
+}
+
+/** TRUSTED_PROXIES as a list to check addresses against. A malformed entry is left out, with a warning. */
+export function proxyList(entries: string[], warn: (bad: string) => void = () => {}): BlockList {
+  const list = new BlockList();
+  for (const raw of entries) {
+    const [addr, bits, extra] = raw.split('/');
+    const ip = bare(addr ?? '');
+    const kind = isIP(ip);
+    const max = kind === 6 ? 128 : 32;
+    if (!kind || extra !== undefined || (bits !== undefined && (!/^\d+$/.test(bits) || Number(bits) > max))) {
+      warn(raw);
+      continue;
+    }
+    list.addSubnet(ip, bits === undefined ? max : Number(bits), kind === 6 ? 'ipv6' : 'ipv4');
+  }
+  return list;
+}
+
+let proxies: { from: string; list: BlockList } | null = null;
+function trusted(): BlockList {
+  const from = config.auth.trustedProxies.join(',');
+  if (proxies?.from !== from) {
+    proxies = { from, list: proxyList(config.auth.trustedProxies, (bad) => console.warn(`TRUSTED_PROXIES: ${bad} isn't an address or a range like 172.18.0.0/16, so it's left out`)) };
+  }
+  return proxies.list;
+}
+
+const isTrusted = (list: BlockList, ip: string): boolean => {
+  const kind = isIP(ip);
+  return kind !== 0 && list.check(ip, kind === 6 ? 'ipv6' : 'ipv4');
+};
+
 /**
- * Who is asking, for counting sign-in attempts. Behind a proxy or tunnel on
- * the home network (cloudflared, Traefik, nginx), every visitor arrives from
- * the proxy's address, so one stranger's wrong guesses would lock everyone
- * out: there the address the proxy passes along counts instead.
+ * The visitor's address, given the connection's own address, the proxies to
+ * believe, and the headers that came with the request. A forwarded address
+ * counts only when the connection comes from a trusted proxy. In
+ * X-Forwarded-For each proxy adds the address it heard from at the end, so
+ * it's read from the right, past the trusted proxies: anything further left
+ * is what the visitor wrote themselves.
+ */
+export function visitorAddress(peer: string, list: BlockList, header: (name: string) => string | undefined): string {
+  if (!isTrusted(list, peer)) return peer;
+  const chain = (header('x-forwarded-for') ?? '').split(',').map(bare).filter(Boolean);
+  for (let i = chain.length - 1; i >= 0; i--) {
+    if (!isIP(chain[i])) return peer;
+    if (!isTrusted(list, chain[i])) return chain[i];
+  }
+  if (chain.length) return chain[0];
+  for (const name of ['x-real-ip', 'cf-connecting-ip']) {
+    const v = bare(header(name) ?? '');
+    if (isIP(v)) return v;
+  }
+  return peer;
+}
+
+/**
+ * Who is asking, for counting sign-in attempts and for the audit log. Behind
+ * a reverse proxy or tunnel every visitor arrives from the proxy's address;
+ * name it in TRUSTED_PROXIES and the address it passes along counts instead.
  */
 export function clientIp(c: Context): string {
-  const env = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
-  const peer = env?.incoming?.socket?.remoteAddress ?? 'unknown';
+  return visitorAddress(peerOf(c), trusted(), (n) => c.req.header(n));
+}
+
+/**
+ * Where a request seems to come from, for the "open to the internet" note
+ * only: from a private address, what a proxy or tunnel passes along. It
+ * decides nothing about access.
+ */
+function apparentClient(c: Context): string {
+  const peer = peerOf(c);
   if (!privatePeer(peer)) return peer;
   const passed = c.req.header('cf-connecting-ip') ?? c.req.header('x-real-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0];
   return passed?.trim() || peer;
 }
+
+// A request that came through a proxy nobody named: sign-in attempts through
+// it all count as one visitor until TRUSTED_PROXIES names it.
+let unnamedProxyAt = 0;
+
+/** When a request last arrived through a reverse proxy that TRUSTED_PROXIES doesn't name, or 0. */
+export const unnamedProxySeenAt = (): number => unnamedProxyAt;
 
 // With sign-in off, a visitor from the internet means Patchboard is open to
 // anyone: a tunnel or a forwarded port nobody meant to leave unguarded.
@@ -54,10 +131,13 @@ let openSince = 0;
 
 /** Note a visitor; with sign-in off, one from a public address raises an alert. */
 export function noteVisitor(c: Context): void {
-  if (config.auth.mode !== 'none' || config.demo) return;
+  if (config.demo) return;
+  const forwarded = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || c.req.header('cf-connecting-ip');
+  if ((config.auth.mode === 'password' || config.auth.mode === 'oidc') && forwarded && !isTrusted(trusted(), peerOf(c))) unnamedProxyAt = Date.now();
+  if (config.auth.mode !== 'none') return;
   // Signed in at the door already: Cloudflare Access, or Authelia and its kind passing the user along.
   if (c.req.header('cf-access-jwt-assertion') || c.req.header(config.auth.userHeader)) return;
-  if (!privatePeer(clientIp(c))) openSince = Date.now();
+  if (!privatePeer(apparentClient(c))) openSince = Date.now();
 }
 
 /** When someone last reached Patchboard from the internet with sign-in off, or 0. */
@@ -178,32 +258,86 @@ export function endAllSessions(): void {
 // Attempts per address: 5 free, then a doubling wait up to 15 minutes. And
 // across every address, recent failures slow each new try a little, so
 // guessing from many addresses at once stays slow without ever locking the
-// owner out.
+// owner out. Checks run one at a time, so the slowdown holds however many
+// arrive at once; a short line waits, a long one is turned away for now, and
+// one address can hold only two places in it.
 const attempts = new Map<string, { fails: number; until: number }>();
 let recentFails: number[] = [];
 const SLOW_WINDOW = 10 * 60_000;
+const MAX_ADDRESSES = 10_000;
+const MAX_WAITING = 8;
+const MAX_WAITING_EACH = 2;
+let line: Promise<unknown> = Promise.resolve();
+let waiting = 0;
+const waitingFrom = new Map<string, number>();
+
+/** Past the cap, forget the oldest counts first, keeping addresses still waiting out a lockout while any other can go. */
+export function forgetOldest(map: Map<string, { fails: number; until: number }>, max: number, now: number): void {
+  for (const [k, v] of map) {
+    if (map.size <= max) return;
+    if (v.until <= now) map.delete(k);
+  }
+  for (const k of map.keys()) {
+    if (map.size <= max) return;
+    map.delete(k);
+  }
+}
+
+/** Keep an address's count, newest last. */
+function remember(key: string, a: { fails: number; until: number }): void {
+  attempts.delete(key);
+  attempts.set(key, a);
+  forgetOldest(attempts, MAX_ADDRESSES, Date.now());
+}
 
 /** A password check that counts: refused while this address waits, slowed while many have failed. */
 export async function checkPassword(c: Context, password: string): Promise<{ ok: true } | { ok: false; error: string; status: 401 | 429 }> {
   const ip = clientIp(c);
   const key = attemptKey(ip);
-  const a = attempts.get(key) ?? { fails: 0, until: 0 };
-  if (Date.now() < a.until) {
-    return { ok: false, status: 429, error: `Too many attempts. Try again in ${Math.ceil((a.until - Date.now()) / 1000)} s.` };
+  const early = attempts.get(key);
+  if (early && Date.now() < early.until) {
+    return { ok: false, status: 429, error: `Too many attempts. Try again in ${Math.ceil((early.until - Date.now()) / 1000)} s.` };
   }
-  recentFails = recentFails.filter((t) => Date.now() - t < SLOW_WINDOW);
-  if (recentFails.length) await new Promise((r) => setTimeout(r, Math.min(5000, recentFails.length * 250)));
-  if (!passwordMatches(password)) {
-    a.fails++;
-    if (a.fails >= 5) a.until = Date.now() + Math.min(15 * 60_000, 2 ** (a.fails - 5) * 30_000);
-    attempts.set(key, a);
-    recentFails.push(Date.now());
-    if (attempts.size > 10_000) attempts.clear();
-    recordAudit('?', 'auth.failed', '', ip);
-    return { ok: false, status: 401, error: 'Wrong password.' };
+  const mine = waitingFrom.get(key) ?? 0;
+  if (waiting >= MAX_WAITING || mine >= MAX_WAITING_EACH) return { ok: false, status: 429, error: 'Too many sign-in attempts at once. Try again in a minute.' };
+  waiting++;
+  waitingFrom.set(key, mine + 1);
+  const turn = line.then(async () => {
+    recentFails = recentFails.filter((t) => Date.now() - t < SLOW_WINDOW);
+    if (recentFails.length) await new Promise((r) => setTimeout(r, Math.min(5000, recentFails.length * 250)));
+    const a = attempts.get(key) ?? { fails: 0, until: 0 };
+    if (Date.now() < a.until) {
+      return { ok: false as const, status: 429 as const, error: `Too many attempts. Try again in ${Math.ceil((a.until - Date.now()) / 1000)} s.` };
+    }
+    if (!passwordMatches(password)) {
+      a.fails++;
+      if (a.fails >= 5) a.until = Date.now() + Math.min(15 * 60_000, 2 ** (a.fails - 5) * 30_000);
+      remember(key, a);
+      recentFails.push(Date.now());
+      recordAudit('?', 'auth.failed', '', ip);
+      return { ok: false as const, status: 401 as const, error: 'Wrong password.' };
+    }
+    attempts.delete(key);
+    return { ok: true as const };
+  });
+  line = turn.catch(() => {});
+  try {
+    return await turn;
+  } finally {
+    waiting--;
+    const left = (waitingFrom.get(key) ?? 1) - 1;
+    if (left > 0) waitingFrom.set(key, left);
+    else waitingFrom.delete(key);
   }
-  attempts.delete(key);
-  return { ok: true };
+}
+
+/** For tests: forget every count and the line. */
+export function resetAttemptsForTests(): void {
+  attempts.clear();
+  recentFails = [];
+  line = Promise.resolve();
+  waiting = 0;
+  waitingFrom.clear();
 }
 
 export async function login(c: Context, password: string): Promise<{ ok: true } | { ok: false; error: string; status: 401 | 429 }> {

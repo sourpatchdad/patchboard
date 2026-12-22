@@ -1723,5 +1723,6 @@
  "Replace this server's setup with {file}?": "Die Einrichtung dieses Servers durch {file} ersetzen?",
  "saved {date}, {time}": "gespeichert am {date}, {time}",
  "None, so every page goes back to its default": "Keine, also kehrt jede Seite zur Standardeinstellung zurück",
- "None, so the name goes back to Patchboard": "Keiner, also heißt er wieder Patchboard"
+ "None, so the name goes back to Patchboard": "Keiner, also heißt er wieder Patchboard",
+ "A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.": "Ein Proxy leitet Anfragen an Patchboard weiter, deshalb zählen fehlgeschlagene Anmeldungen für alle, die über ihn kommen. Setz TRUSTED_PROXIES auf die Adresse des Proxys, damit jeder Besucher für sich zählt."
 }

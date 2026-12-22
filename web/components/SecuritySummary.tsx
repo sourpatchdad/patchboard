@@ -18,6 +18,7 @@ interface Posture {
   keys: 'file' | 'environment';
   fromEnv: string[];
   openToInternet: boolean;
+  proxyUnnamed?: boolean;
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
@@ -59,6 +60,11 @@ export function SecuritySummary() {
       {p.openToInternet && (
         <p className="crit-text" role="status">
           {tr("Someone reached Patchboard from the internet in the last day, and sign-in is off. Turn on a password below, or put it behind your proxy's sign-in.")}
+        </p>
+      )}
+      {p.proxyUnnamed && (
+        <p className="warn-text" role="status">
+          {tr("A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.")}
         </p>
       )}
       <p className="settings-note">

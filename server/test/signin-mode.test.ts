@@ -33,13 +33,15 @@ test('OIDC_ALLOWED: a name matches a group or the provider id, never a username 
   assert.ok(allowedIn(o([]), who({})), 'an empty list lets the provider decide (and Patchboard warns)');
 });
 
-test('sign-in attempts count per visitor behind a proxy, and per IPv6 network', async () => {
+test('sign-in attempts count per connection until a proxy is named, and per IPv6 network', async () => {
   const { attemptKey, clientIp, privatePeer } = await import('../security.ts');
   const ctx = (peer: string, headers: Record<string, string> = {}) =>
     ({ env: { incoming: { socket: { remoteAddress: peer } } }, req: { header: (n: string) => headers[n.toLowerCase()] } }) as never;
-  // cloudflared on the same machine: each visitor has their own count.
-  assert.equal(clientIp(ctx('127.0.0.1', { 'cf-connecting-ip': '203.0.113.9' })), '203.0.113.9');
-  assert.equal(clientIp(ctx('172.18.0.4', { 'x-forwarded-for': '198.51.100.7, 172.18.0.1' })), '198.51.100.7');
+  // No TRUSTED_PROXIES: a header from a private address can't pick the count either
+  // (trusted-proxies.test.ts covers a named proxy).
+  assert.equal(clientIp(ctx('127.0.0.1', { 'cf-connecting-ip': '203.0.113.9' })), '127.0.0.1');
+  assert.equal(clientIp(ctx('172.18.0.4', { 'x-forwarded-for': '198.51.100.7, 172.18.0.1' })), '172.18.0.4');
+  assert.equal(clientIp(ctx('::ffff:172.18.0.4')), '172.18.0.4');
   // Straight from the internet, a header can't pick the count.
   assert.equal(clientIp(ctx('203.0.113.50', { 'x-forwarded-for': '1.2.3.4' })), '203.0.113.50');
   assert.ok(privatePeer('::ffff:192.168.1.20') && privatePeer('fd12:3456::1') && !privatePeer('8.8.8.8'));

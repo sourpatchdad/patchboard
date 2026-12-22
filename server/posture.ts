@@ -5,10 +5,10 @@
 // device is turned away like any other route it isn't given.
 
 import { authLocked, config, envHas } from './config.ts';
-import { openToInternetAt } from './security.ts';
+import { openToInternetAt, unnamedProxySeenAt } from './security.ts';
 
 /** Variables that decide who gets in and what they can do, in the order Settings lists them. */
-const DECIDING = ['AUTH', 'PATCHBOARD_PASSWORD', 'TRUSTED_USER_HEADER', 'OIDC_ISSUER', 'ALLOWED_HOSTS', 'READ_ONLY', 'DOCKER_HOST', 'DOCKER_HOSTS', 'PATCHBOARD_SECRET_KEY'];
+const DECIDING = ['AUTH', 'PATCHBOARD_PASSWORD', 'TRUSTED_USER_HEADER', 'OIDC_ISSUER', 'ALLOWED_HOSTS', 'TRUSTED_PROXIES', 'READ_ONLY', 'DOCKER_HOST', 'DOCKER_HOSTS', 'PATCHBOARD_SECRET_KEY'];
 
 export interface Posture {
   signIn: 'none' | 'password' | 'forward' | 'oidc';
@@ -29,6 +29,11 @@ export interface Posture {
   fromEnv: string[];
   /** Sign-in is off and someone reached Patchboard from a public address in the last day. */
   openToInternet: boolean;
+  /**
+   * Sign-in is on, a proxy forwarded requests in the last day, and
+   * TRUSTED_PROXIES doesn't name it, so sign-in attempts count per proxy.
+   */
+  proxyUnnamed: boolean;
 }
 
 export interface PostureInput {
@@ -43,6 +48,9 @@ export interface PostureInput {
   uid: number | null;
   has: (name: string) => boolean;
   openAt: number;
+  /** When a proxy TRUSTED_PROXIES doesn't name last forwarded a request, or 0. */
+  proxyAt: number;
+  proxiesNamed: boolean;
   now: number;
 }
 
@@ -58,6 +66,7 @@ export function posture(i: PostureInput): Posture {
     keys: i.has('PATCHBOARD_SECRET_KEY') ? 'environment' : 'file',
     fromEnv: DECIDING.filter(i.has),
     openToInternet: i.mode === 'none' && !i.demo && i.openAt > 0 && i.now - i.openAt < 24 * 3_600_000,
+    proxyUnnamed: (i.mode === 'password' || i.mode === 'oidc') && !i.demo && !i.proxiesNamed && i.proxyAt > 0 && i.now - i.proxyAt < 24 * 3_600_000,
   };
 }
 
@@ -75,6 +84,8 @@ export function currentPosture(dockerReached: boolean): Posture {
     uid: typeof process.getuid === 'function' ? process.getuid() : null,
     has: envHas,
     openAt: openToInternetAt(),
+    proxyAt: unnamedProxySeenAt(),
+    proxiesNamed: config.auth.trustedProxies.length > 0,
     now: Date.now(),
   });
 }

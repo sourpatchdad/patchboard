@@ -4,7 +4,7 @@ import { householdAllows } from '../household.ts';
 import { posture, type PostureInput } from '../posture.ts';
 
 const NOW = 1_800_000_000_000;
-const base: PostureInput = { mode: 'none', locked: false, readOnly: false, demo: false, dockerReached: true, moreHosts: 0, uid: 0, has: () => false, openAt: 0, now: NOW };
+const base: PostureInput = { mode: 'none', locked: false, readOnly: false, demo: false, dockerReached: true, moreHosts: 0, uid: 0, has: () => false, openAt: 0, proxyAt: 0, proxiesNamed: false, now: NOW };
 
 test('a default install: sign-in off, changes allowed, Docker by its socket, root, key file', () => {
   const p = posture(base);
@@ -37,6 +37,19 @@ test('open to the internet only with sign-in off, outside demo mode, within a da
   assert.equal(posture({ ...base, openAt: NOW - 25 * 3_600_000 }).openToInternet, false);
   assert.equal(posture({ ...base, openAt: hourAgo, mode: 'password' }).openToInternet, false);
   assert.equal(posture({ ...base, openAt: hourAgo, demo: true }).openToInternet, false);
+});
+
+test('an unnamed proxy only with sign-in on, within a day, until TRUSTED_PROXIES names one', () => {
+  const hourAgo = NOW - 3_600_000;
+  assert.equal(posture({ ...base, mode: 'password', proxyAt: hourAgo }).proxyUnnamed, true);
+  assert.equal(posture({ ...base, mode: 'oidc', proxyAt: hourAgo }).proxyUnnamed, true);
+  assert.equal(posture({ ...base, mode: 'none', proxyAt: hourAgo }).proxyUnnamed, false, 'no sign-in, nothing to count');
+  assert.equal(posture({ ...base, mode: 'forward', proxyAt: hourAgo }).proxyUnnamed, false, 'the proxy signs people in');
+  assert.equal(posture({ ...base, mode: 'password', proxyAt: hourAgo, proxiesNamed: true }).proxyUnnamed, false);
+  assert.equal(posture({ ...base, mode: 'password', proxyAt: NOW - 25 * 3_600_000 }).proxyUnnamed, false);
+  assert.equal(posture({ ...base, mode: 'password', proxyAt: hourAgo, demo: true }).proxyUnnamed, false);
+  const env = new Set(['ALLOWED_HOSTS', 'TRUSTED_PROXIES', 'READ_ONLY']);
+  assert.deepEqual(posture({ ...base, has: (n) => env.has(n) }).fromEnv, ['ALLOWED_HOSTS', 'TRUSTED_PROXIES', 'READ_ONLY']);
 });
 
 test('the provider name only for OIDC', () => {
