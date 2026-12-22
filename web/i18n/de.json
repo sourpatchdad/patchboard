@@ -1676,10 +1676,10 @@
  "{name}: press again to confirm": "{name}: zum Bestätigen erneut drücken",
  "{name}: press and hold, or press twice": "{name}: gedrückt halten oder zweimal drücken",
  "Can't load this note right now. Nothing in it has changed.": "Diese Notiz lässt sich gerade nicht laden. An ihr hat sich nichts geändert.",
- "Can't reach Patchboard. This is the last copy it had.": "Patchboard ist nicht erreichbar. Das ist die letzte Fassung.",
- "Changed on another device. Check it again.": "Auf einem anderen Gerät geändert. Prüf es noch einmal.",
+ "Can't reach Patchboard. This is the last copy it had.": "Patchboard ist nicht erreichbar. Das ist die letzte Fassung, die es hatte.",
+ "Changed on another device. Check it again.": "Auf einem anderen Gerät geändert. Sieh noch mal nach.",
  "Changed on another device. Their copy is showing; save again to replace it with yours.": "Auf einem anderen Gerät geändert. Dessen Fassung wird angezeigt; speichere erneut, um sie durch deine zu ersetzen.",
  "Patchboard couldn't read that file.": "Patchboard konnte diese Datei nicht lesen.",
- "The password didn't save. Try again.": "Das Passwort wurde nicht gespeichert. Versuch es noch einmal.",
+ "The password didn't save. Try again.": "Das Passwort wurde nicht gespeichert. Versuch es noch mal.",
  "Try again": "Erneut versuchen"
 }
