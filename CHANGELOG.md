@@ -32,6 +32,13 @@
   start seals it, and any secret an older version left in plain text, with
   nothing to reconnect. Older versions can't read it after.
   [BACKUP.md](docs/BACKUP.md#versions)
+- **Settings no longer holds you on Alerts or Apps.** A link that opens
+  a notification setup or the Homepage import does so once: another tab
+  stays chosen, and Back leaves Settings.
+- **Settings sections say when they can't load.** The weekly summary,
+  activity, thresholds, saved secrets, API keys, Trakt and the catalog
+  show a line instead of a blank or broken section, and keep what they
+  showed.
 - **Walls reconnect on their own.** After a dropped network, a server
   restart, a proxy error or a tablet waking up, the live view comes back
   without a reload, trying less often the longer the server is away.

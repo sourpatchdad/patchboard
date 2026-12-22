@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getJson } from '../../lib/get-json.ts';
 import { Link, useLocation } from 'react-router-dom';
 import type { CatalogAudit } from '../../../shared/types.ts';
 import { useStore } from '../../lib/store.tsx';
@@ -30,10 +31,21 @@ export function CatalogCheck() {
     }
   };
   const [audit, setAudit] = useState<CatalogAudit | null>(null);
+  const [loadErr, setLoadErr] = useState('');
   useEffect(() => {
-    void (async () => setAudit(await (await fetch('/api/catalog/audit')).json()))();
+    void getJson<CatalogAudit>('/api/catalog/audit').then((r) =>
+      'data' in r && Array.isArray(r.data.missing) && Array.isArray(r.data.discovered) ? setAudit(r.data) : setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again.")),
+    );
   }, []);
-  if (!audit) return null;
+  if (!audit)
+    return loadErr ? (
+      <section className="section span-all" id="catalog">
+        <header className="section-head">
+          <h2>{tr('Catalog')}</h2>
+        </header>
+        <p className="crit-text" role="alert">{loadErr}</p>
+      </section>
+    ) : null;
   const clean = !audit.missing.length && !audit.discovered.length;
   const discoveredParts = { link: <Link to="/apps?arrange=1">{tr('Apps, Edit apps')}</Link>, services: <code>services:</code> };
   return (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getJson } from '../../lib/get-json.ts';
 import { useStore } from '../../lib/store.tsx';
 import { agoLong } from '../../lib/format.ts';
 import { t as tr, tx } from '../../lib/i18n.ts';
@@ -16,26 +17,40 @@ export function SavedSecrets() {
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
   const [err, setErr] = useState('');
-  const load = async () => setList((await (await fetch('/api/secrets')).json()) as { name: string; at: number }[]);
+  const [loadErr, setLoadErr] = useState('');
+  const load = async () => {
+    const r = await getJson<{ name: string; at: number }[]>('/api/secrets');
+    if ('data' in r && Array.isArray(r.data)) {
+      setList(r.data);
+      setLoadErr('');
+    } else setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again."));
+  };
   useEffect(() => {
     void load();
   }, []);
   const add = async () => {
     setErr('');
     const n = name.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_');
-    const res = await fetch(`/api/secrets/${n}`, { method: 'PUT', headers: ACTION, body: JSON.stringify({ value }) });
-    if (!res.ok) return setErr(((await res.json()) as { error?: string }).error ?? `HTTP ${res.status}`);
+    const res = await fetch(`/api/secrets/${n}`, { method: 'PUT', headers: ACTION, body: JSON.stringify({ value }) }).catch(() => null);
+    if (!res?.ok) return setErr(((await res?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? tr("Can't reach Patchboard. Try again."));
     setName('');
     setValue('');
     await load();
   };
   const remove = async (n: string) => {
-    await fetch(`/api/secrets/${n}`, { method: 'DELETE', headers: ACTION });
-    await load();
+    const res = await fetch(`/api/secrets/${n}`, { method: 'DELETE', headers: ACTION }).catch(() => null);
+    if (!res?.ok) setLoadErr(((await res?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? tr("Can't reach Patchboard. Try again."));
+    else await load();
   };
-  if (!list) return null;
+  if (!list)
+    return loadErr ? (
+      <Section title="Saved secrets">
+        <p className="crit-text" role="alert">{loadErr}</p>
+      </Section>
+    ) : null;
   return (
     <Section title="Saved secrets" count={list.length ? String(list.length) : undefined}>
+      {loadErr && <p className="crit-text" role="alert">{loadErr}</p>}
       <p className="settings-note">
         {tx('Keys you pasted for live numbers. Patchboard keeps them on the server and never shows them again. An API numbers widget can use one as {ref}.', {
           ref: <code>{'${secret:NAME}'}</code>,

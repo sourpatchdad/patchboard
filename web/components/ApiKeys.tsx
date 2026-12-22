@@ -2,6 +2,7 @@
 // script or AI tool. A new key shows once, with the lines that use it.
 
 import { useEffect, useState } from 'react';
+import { getJson } from '../lib/get-json.ts';
 import type { ApiKeyInfo } from '../../shared/types.ts';
 import { agoLong } from '../lib/format.ts';
 import { HELP } from '../lib/docs.ts';
@@ -39,31 +40,42 @@ export function ApiKeys() {
   const [name, setName] = useState('');
   const [made, setMade] = useState<{ key: string; name: string } | null>(null);
   const [err, setErr] = useState('');
+  const [loadErr, setLoadErr] = useState('');
   const load = async () => {
-    const res = await fetch('/api/keys');
-    if (res.ok) setList(((await res.json()) as { keys: ApiKeyInfo[] }).keys);
+    const r = await getJson<{ keys?: ApiKeyInfo[] }>('/api/keys');
+    if ('data' in r && Array.isArray(r.data.keys)) {
+      setList(r.data.keys);
+      setLoadErr('');
+    } else setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again."));
   };
   useEffect(() => {
     void load();
   }, []);
   const add = async () => {
     setErr('');
-    const res = await fetch('/api/keys', { method: 'POST', headers: ACTION, body: JSON.stringify({ name }) });
-    const body = (await res.json().catch(() => ({}))) as { key?: string; error?: string };
-    if (!res.ok || !body.key) return setErr(body.error ?? `HTTP ${res.status}`);
+    const res = await fetch('/api/keys', { method: 'POST', headers: ACTION, body: JSON.stringify({ name }) }).catch(() => null);
+    const body = ((await res?.json().catch(() => ({}))) ?? {}) as { key?: string; error?: string };
+    if (!res?.ok || !body.key) return setErr(body.error ?? tr("Can't reach Patchboard. Try again."));
     setMade({ key: body.key, name: name.trim() });
     setName('');
     await load();
   };
   const revoke = async (id: string) => {
-    await fetch(`/api/keys/${id}`, { method: 'DELETE', headers: ACTION });
-    await load();
+    const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', headers: ACTION }).catch(() => null);
+    if (!res?.ok) setLoadErr(((await res?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? tr("Can't reach Patchboard. Try again."));
+    else await load();
   };
-  if (!list) return null;
+  if (!list)
+    return loadErr ? (
+      <Section title="API keys">
+        <p className="crit-text" role="alert">{loadErr}</p>
+      </Section>
+    ) : null;
   const mcp = `${location.origin}/api/v1/mcp`;
 
   return (
     <Section title="API keys" count={list.length ? String(list.length) : undefined}>
+      {loadErr && <p className="crit-text" role="alert">{loadErr}</p>}
       <p className="settings-note">
         {tr("For scripts and AI tools: a key reads what needs you, the containers, the server and any widget's number, and changes nothing.")}{' '}
         <a href={HELP.api} target="_blank" rel="noreferrer">

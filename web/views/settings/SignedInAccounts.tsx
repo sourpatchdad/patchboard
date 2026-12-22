@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getJson } from '../../lib/get-json.ts';
 import { locale } from '../../lib/region.ts';
 import { useStore } from '../../lib/store.tsx';
 import { t as tr, tn, tx } from '../../lib/i18n.ts';
@@ -21,7 +22,14 @@ export function SignedInAccounts() {
   const readOnly = !!useStore().snap?.readOnly;
   const [s, setS] = useState<TraktStatus | null>(null);
   const [err, setErr] = useState('');
-  const load = async () => setS((await (await fetch('/api/trakt')).json()) as TraktStatus);
+  const [loadErr, setLoadErr] = useState('');
+  const load = async () => {
+    const r = await getJson<TraktStatus>('/api/trakt');
+    if ('data' in r) {
+      setS(r.data);
+      setLoadErr('');
+    } else setLoadErr(r.error ?? tr("Can't reach Patchboard. Try again."));
+  };
 
   useEffect(() => {
     void load();
@@ -34,19 +42,27 @@ export function SignedInAccounts() {
 
   const connect = async () => {
     setErr('');
-    const res = await fetch('/api/trakt/connect', { method: 'POST', headers: ACTION });
-    const body = (await res.json()) as { error?: string };
-    if (!res.ok) setErr(body.error ?? tr("Couldn't start the Trakt sign-in. Try again."));
+    const res = await fetch('/api/trakt/connect', { method: 'POST', headers: ACTION }).catch(() => null);
+    const body = ((await res?.json().catch(() => ({}))) ?? {}) as { error?: string };
+    if (!res?.ok) setErr(body.error ?? tr("Couldn't start the Trakt sign-in. Try again."));
     await load();
   };
   const disconnect = async () => {
-    await fetch('/api/trakt/disconnect', { method: 'POST', headers: ACTION });
+    setErr('');
+    const res = await fetch('/api/trakt/disconnect', { method: 'POST', headers: ACTION }).catch(() => null);
+    if (!res?.ok) setErr(tr("Can't reach Patchboard. Try again."));
     await load();
   };
 
-  if (!s) return null;
+  if (!s)
+    return loadErr ? (
+      <Section title="Signed-in accounts">
+        <p className="crit-text" role="alert">{loadErr}</p>
+      </Section>
+    ) : null;
   return (
     <Section title="Signed-in accounts">
+      {loadErr && <p className="crit-text" role="alert">{loadErr}</p>}
       <dl className="ledger">
         <div className="ledger-row">
           <dt>Trakt</dt>

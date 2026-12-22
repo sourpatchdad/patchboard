@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getJson } from '../../lib/get-json.ts';
 import { THRESHOLDS, type ThresholdState } from '../../../shared/setup.ts';
 import { useStore } from '../../lib/store.tsx';
 import { useAppearance } from '../../lib/appearance.ts';
@@ -28,12 +29,18 @@ export function Thresholds() {
     setValuesNow({ ...Object.fromEntries(list.map((t) => [t.name, t.value])), ...keep });
     if (keep) alertsDraft = keep;
   };
+  const [loadErr, setLoadErr] = useState('');
   useEffect(() => {
-    void fetch('/api/setup/thresholds')
-      .then((r) => r.json())
-      .then((b) => take(b.thresholds as ThresholdState[], alertsDraft));
+    void getJson<{ thresholds?: ThresholdState[] }>('/api/setup/thresholds').then((r) =>
+      'data' in r && Array.isArray(r.data.thresholds) ? take(r.data.thresholds, alertsDraft) : setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again.")),
+    );
   }, []);
-  if (!state) return null;
+  if (!state)
+    return loadErr ? (
+      <Section title={THRESHOLDS[0].group}>
+        <p className="crit-text" role="alert">{loadErr}</p>
+      </Section>
+    ) : null;
   const changed = state.some((t) => !t.locked && (values[t.name] ?? '') !== t.value);
   // A number outside its range is caught at the field, before Save.
   const outside = (t: (typeof THRESHOLDS)[number]) => {

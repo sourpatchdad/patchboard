@@ -4,7 +4,7 @@
 // device; everything else is a per-device preference (appearance.ts).
 
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useUrlChoice } from '../lib/url.ts';
 import { useLanding } from '../lib/landing.ts';
 import { useStore } from '../lib/store.tsx';
@@ -46,22 +46,35 @@ const TABS: [Tab, string, string][] = [
 ];
 
 export function Settings() {
-  const [tab, setTab] = useUrlChoice<Tab>('tab', ['look', 'home', 'devices', 'alerts', 'connections', 'activity'], 'look', true, ['part', 'device']);
+  // ?setup= and ?import= open one thing, once: choosing another tab or part lets it go.
+  const [tab, setTab] = useUrlChoice<Tab>('tab', ['look', 'home', 'devices', 'alerts', 'connections', 'activity'], 'look', true, ['part', 'device', 'setup', 'import']);
   // Connections is four pages in one: each part on its own, so none is a long scroll away.
-  const [part, setPart] = useUrlChoice<Part>('part', ['integrations', 'access', 'apps', 'backup'], 'integrations', true);
+  const [part, setPart] = useUrlChoice<Part>('part', ['integrations', 'access', 'apps', 'backup'], 'integrations', true, ['setup', 'import']);
   const { hash, search } = useLocation();
+  const [params, setParams] = useSearchParams();
+  // The redirects below replace the address rather than add one, so Back
+  // leaves Settings instead of landing on the redirect again.
+  // The catalog, from an older #catalog link or the Homepage import link.
   useEffect(() => {
-    if (hash === '#catalog' || new URLSearchParams(search).get('import') === 'homepage') setPart('apps');
+    if (hash !== '#catalog' && params.get('import') !== 'homepage') return;
+    if (tab === 'connections' && part === 'apps') return;
+    const next = new URLSearchParams(params);
+    next.set('tab', 'connections');
+    next.set('part', 'apps');
+    next.delete('setup');
+    next.delete('device');
+    setParams(next, { replace: true });
   }, [hash, search]);
   // A way to be told about trouble lives under Alerts: a link to one in Connections lands there.
   useEffect(() => {
-    const setup = new URLSearchParams(search).get('setup');
-    if (setup && NOTIFY.has(setup) && tab !== 'alerts') setTab('alerts');
+    const setup = params.get('setup');
+    if (!setup || !NOTIFY.has(setup) || tab === 'alerts') return;
+    const next = new URLSearchParams(params);
+    next.set('tab', 'alerts');
+    next.delete('part');
+    next.delete('device');
+    setParams(next, { replace: true });
   }, [search]);
-  // Older links point at #catalog.
-  useEffect(() => {
-    if (hash === '#catalog' && tab !== 'connections') setTab('connections');
-  }, [hash]);
   useLanding(!!useStore().snap && (tab === 'connections' || tab === 'home'));
 
   return (

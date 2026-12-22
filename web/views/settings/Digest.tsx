@@ -4,6 +4,7 @@ import { locale } from '../../lib/region.ts';
 import { t as tr } from '../../lib/i18n.ts';
 import { Section } from '../../components/ui.tsx';
 import { Busy } from '../../components/Busy.tsx';
+import { getJson } from '../../lib/get-json.ts';
 
 /**
  * The weekly summary: off until turned on, sent on the day and hour picked to
@@ -14,13 +15,22 @@ export function Digest() {
   const [d, setD] = useState<{ on: boolean; day: number; hour: number; preview: { title: string; body: string }; channels: string[] } | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
+  type Digest = NonNullable<typeof d>;
   const load = () =>
-    void fetch('/api/digest')
-      .then((r) => r.json())
-      .then(setD)
-      .catch(() => {});
+    void getJson<Digest>('/api/digest').then((r) => {
+      if ('data' in r) {
+        setD(r.data);
+        setLoadErr('');
+      } else setLoadErr(r.error ?? tr("Can't reach Patchboard. Try again."));
+    });
   useEffect(load, []);
-  if (!d) return null;
+  if (!d)
+    return loadErr ? (
+      <Section title="Weekly summary" className="span-all digest">
+        <p className="crit-text" role="alert">{loadErr}</p>
+      </Section>
+    ) : null;
   const save = async (patch: Partial<{ on: boolean; day: number; hour: number }>) => {
     setNote(null);
     const res = await fetch('/api/digest', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify(patch) }).catch(() => null);
@@ -40,6 +50,7 @@ export function Digest() {
   const hourName = (h: number) => new Date(2026, 10, 29, h).toLocaleTimeString(locale(), { hour: 'numeric' });
   return (
     <Section title="Weekly summary" className="span-all digest">
+      {loadErr && <p className="crit-text" role="alert">{loadErr}</p>}
       <label className="check">
         <input type="checkbox" checked={d.on} disabled={ro || none} onChange={(e) => void save({ on: e.target.checked })} />
         {tr('Send a summary of the week')}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getJson } from '../../lib/get-json.ts';
 import { INTEGRATIONS } from '../../../shared/integrations.ts';
 import { agoLong } from '../../lib/format.ts';
 import { msg, t as tr } from '../../lib/i18n.ts';
@@ -81,12 +82,15 @@ function auditSubject(r: AuditRow): string | undefined {
 /** Who changed what, newest first: every action, update, board edit and sign-in. */
 export function Activity() {
   const [rows, setRows] = useState<AuditRow[] | null>(null);
+  const [loadErr, setLoadErr] = useState('');
   useEffect(() => {
-    void (async () => setRows(await (await fetch('/api/audit')).json()))();
+    void getJson<AuditRow[]>('/api/audit').then((r) => ('data' in r && Array.isArray(r.data) ? setRows(r.data) : setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again."))));
   }, []);
   return (
     <Section title="Activity" count={rows ? tr('{n} recent', { n: rows.length }) : undefined} className="span-all">
-      {!rows?.length ? (
+      {loadErr ? (
+        <p className="crit-text" role="alert">{loadErr}</p>
+      ) : !rows ? null : !rows.length ? (
         <p className="settings-note">{tr('Nothing yet. Container actions, updates, board changes and sign-ins show here, with who did each.')}</p>
       ) : (
         <ul className="audit">
