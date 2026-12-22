@@ -59,9 +59,9 @@
 
 ### Behind the scenes
 
-- **Every route's guards are checked.** A test asks each of the server's
-  routes what it answers to a signed-out visitor, a household device and
-  read-only mode, so moving code can't quietly open one.
+- **Every route's guards are checked.** A test reads the server's routes in
+  order and asks each what it answers signed out, from a household device,
+  in read-only mode, without the action header and from another site.
 - **Settings is split into a file per section.** The page keeps its tabs
   and links, and each section moved unchanged into web/views/settings.
 

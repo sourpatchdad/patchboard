@@ -1,15 +1,26 @@
 import { strict as assert } from 'node:assert';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 
-// Every API route the server registers, and what the guards in front of them
-// answer: sign-in, the household device limits and read-only mode. Moving a
-// route between files must not change a line here. A new route goes in
-// ROUTES, and in an exception list only if a guard lets it through.
-const ROUTES = [
+// What the guards in front of every route answer: sign-in, the household
+// device limits, read-only mode, the action header and the Host and Origin
+// checks. ROUTE_TABLE is the server's own route table, middleware included,
+// in registration order (Hono tries them in that order), read from the
+// running server by route-table/index.mjs. Moving a route between files must
+// not change a line here. A new route goes in ROUTE_TABLE where it is
+// registered, and in an exception list only if a guard lets it through.
+const ROUTE_TABLE = [
+  'ALL /*',
+  'ALL /api/*',
+  'ALL /api/*',
+  'ALL /api/*',
+  'ALL /api/*',
+  'ALL /api/*',
   'GET /api/places',
   'POST /api/first-run/done',
   'GET /api/v1',
@@ -196,6 +207,9 @@ const ROUTES = [
   'GET /join/:token',
   'POST /join/:token',
   'GET /panel/:file',
+  'ALL /*',
+  'ALL /*',
+  'ALL /*',
   'GET /*',
 ];
 
@@ -272,15 +286,116 @@ const READ_ONLY: Record<string, number> = {
   'POST /join/:token': 403,
 };
 
+/**
+ * Signed in, a change without the action header is refused (403), except
+ * by these: sign-in and the household link can't send one, webhooks carry a
+ * token instead, and the MCP endpoint only reads (202 is its answer to a
+ * notification; it takes no DELETE).
+ */
+const NO_HEADER: Record<string, number> = {
+  'POST /api/login': 401,
+  'POST /join/:token': 403,
+  'POST /api/hooks/diun': 401,
+  'POST /api/v1/mcp': 202,
+  'DELETE /api/v1/mcp': 405,
+};
+
+/** Paths for the header check that get past a route's own checks of its parameters, which come first. */
+const ASKED_AS: Record<string, string> = {
+  'POST /api/alerts/:id/ignore': '/api/alerts/unifi-x/ignore',
+  'POST /api/downloads/:id/:action': '/api/downloads/qbit/pause',
+  'POST /api/dns/:id/:action': '/api/dns/pihole/resume',
+  'POST /api/requests/:id/:action': '/api/requests/1/approve',
+};
+
+/** Signed in, on an install with nothing connected: what each read answers. */
+const ADMIN_READS: Record<string, number> = {
+  'GET /api/v1': 200,
+  'GET /api/v1/status': 200,
+  'GET /api/v1/alerts': 200,
+  'GET /api/v1/containers': 200,
+  'GET /api/v1/boards': 200,
+  'GET /api/v1/boards/:board/widgets/:widget': 404,
+  'GET /api/v1/mcp': 405,
+  'GET /api/keys': 200,
+  'GET /api/session': 200,
+  'GET /api/auth/settings': 200,
+  'GET /api/security': 200,
+  'GET /api/audit': 200,
+  'GET /api/household': 200,
+  'GET /api/rss/:board/:id': 200,
+  'GET /api/linkding/search': 404,
+  'GET /api/bookmarks/:board/:id': 200,
+  'GET /api/widgets/:board/:id': 404,
+  'GET /api/manifest/w/:board/:widget': 404,
+  'GET /api/samples': 200,
+  'GET /api/snapshot': 200,
+  'GET /api/events': 200,
+  'GET /api/containers/:name/updates': 200,
+  'GET /api/containers/:name/notes': 404,
+  'GET /api/downloads/:id/list': 404,
+  'GET /api/downloads/:id/entries/:entry/detail': 404,
+  'GET /api/library/:app/items': 404,
+  'GET /api/library/:app/wanted': 404,
+  'GET /api/library/:app/queue': 404,
+  'GET /api/library/:app/options': 404,
+  'GET /api/library/:app/find': 404,
+  'GET /api/library/:app/history': 404,
+  'GET /api/library/:app/items/:id/show': 404,
+  'GET /api/indexers': 404,
+  'GET /api/subtitles/:kind': 404,
+  'GET /api/dns/:id/log': 404,
+  'GET /api/dns/:id/domains': 404,
+  'GET /api/requests/find': 404,
+  'GET /api/requests/:which': 404,
+  'GET /api/media/libraries': 200,
+  'GET /api/media/:server/library/:library': 404,
+  'GET /api/ha/entities': 404,
+  'GET /api/chores/:board/:id': 404,
+  'GET /api/ha/history': 200,
+  'GET /api/ha/todo/:entity': 403,
+  'GET /api/setup/integrations': 200,
+  'GET /api/digest': 200,
+  'GET /api/updates/batch': 200,
+  'GET /api/updates/registry': 200,
+  'GET /api/containers/:name/job': 200,
+  'GET /api/jobs/:id': 404,
+  'GET /api/appearance': 200,
+  'GET /api/boards': 200,
+  'GET /api/boards/:id': 404,
+  'GET /api/app-order': 200,
+  'GET /api/catalog/yaml': 200,
+  'GET /api/notes': 200,
+  'GET /api/setup/thresholds': 200,
+  'GET /api/setup': 200,
+  'GET /api/secrets': 200,
+  'GET /api/catalog/audit': 200,
+  'GET /api/runbook/:name': 200,
+  'GET /api/hosts/:name/beszel': 404,
+  'GET /api/img/:kind{jellyfin|emby}': 404,
+  'GET /api/img/frigate': 404,
+  'GET /api/img/tautulli': 404,
+  'GET /api/img/plex': 404,
+  'GET /api/img/linkding': 404,
+  'GET /api/img/audiobookshelf': 404,
+  'GET /api/img/kavita': 404,
+  'GET /api/img/komga': 404,
+  'GET /healthz': 200,
+  'GET /join/:token': 200,
+  'GET /*': 200,
+};
+
 const PASSWORD = 'route guard synthetic passphrase';
 const port = 3350 + Math.floor(Math.random() * 20);
 const base = `http://127.0.0.1:${port}`;
 const data = mkdtempSync(join(tmpdir(), 'pb-guards-'));
+const tableFile = join(data, 'routes.txt');
+const hook = pathToFileURL(join(import.meta.dirname, 'route-table', 'index.mjs')).href;
 
 async function start(extra: Record<string, string>) {
-  const env: Record<string, string | undefined> = { ...process.env, DATA_DIR: data, PORT: String(port), PATCHBOARD_PASSWORD: PASSWORD, ...extra };
+  const env: Record<string, string | undefined> = { ...process.env, DATA_DIR: data, PORT: String(port), PATCHBOARD_PASSWORD: PASSWORD, ROUTE_TABLE_OUT: tableFile, ...extra };
   for (const k of ['AUTH', 'DEMO', ...(extra.READ_ONLY ? [] : ['READ_ONLY'])]) delete env[k];
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env, stdio: 'ignore' });
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', hook, 'server/index.ts'], { env, stdio: 'ignore' });
   for (let i = 0; i < 150; i++) {
     if (await fetch(`${base}/api/session`).then((r) => r.status < 500, () => false)) return child;
     await new Promise((r) => setTimeout(r, 100));
@@ -290,14 +405,15 @@ async function start(extra: Record<string, string>) {
 }
 const stop = (child: ChildProcess) => new Promise((r) => { child.once('exit', r); child.kill(); });
 const fill = (p: string) => p.replace(/:([A-Za-z_]+)(\{[^}]*\})?/g, (_, n) => (n === 'file' ? 'x.png' : 'x'));
+const routes = (filter: (r: string) => boolean) => ROUTE_TABLE.filter((r) => !r.startsWith('ALL ') && r !== 'POST /api/logout' && filter(r));
 
 /** Status, and the error text when the answer is JSON; a stream is closed at once. */
-async function hit(route: string, cookie: string) {
+async function hit(route: string, cookie: string, headers: Record<string, string> = { 'X-Patchboard': 'action' }, asked?: string) {
   const [method, path] = route.split(' ');
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 5000);
   try {
-    const r = await fetch(base + fill(path), { method, redirect: 'manual', signal: ac.signal, headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) }, body: method === 'GET' ? undefined : '{}' });
+    const r = await fetch(base + (asked ?? fill(path)), { method, redirect: 'manual', signal: ac.signal, headers: { 'Content-Type': 'application/json', ...headers, ...(cookie ? { cookie } : {}) }, body: method === 'GET' ? undefined : '{}' });
     const type = r.headers.get('content-type') ?? '';
     if (type.startsWith('text/event-stream')) { ac.abort(); return { status: r.status, error: '' }; }
     const text = await r.text();
@@ -312,28 +428,63 @@ async function signIn() {
   return (r.headers.get('set-cookie') ?? '').split(';')[0];
 }
 /** Each route's answer, against what the guard says by default and the listed exceptions. */
-async function check(routes: string[], cookie: string, fallback: number, says: RegExp, exceptions: Record<string, number>) {
+async function check(list: string[], fallback: number, says: RegExp, exceptions: Record<string, number>, ask: (route: string) => ReturnType<typeof hit>) {
   const wrong: string[] = [];
-  for (const route of routes) {
-    const got = await hit(route, cookie);
+  for (const route of list) {
+    const got = await ask(route);
     const want = exceptions[route] ?? fallback;
     if (got.status !== want || (!(route in exceptions) && !says.test(got.error))) wrong.push(`${route}: ${got.status} ${got.error}, expected ${want}`);
   }
   assert.deepEqual(wrong, []);
-  for (const route of Object.keys(exceptions)) assert.ok(routes.includes(route), `${route} is a listed route`);
+  for (const route of Object.keys(exceptions)) assert.ok(ROUTE_TABLE.includes(route), `${route} is a listed route`);
 }
 
-test('sign-in and the household device limits guard every route as before', { timeout: 120_000 }, async () => {
+test('the server registers these routes and middleware, in this order', { timeout: 60_000 }, async () => {
   const child = await start({});
   try {
-    const routes = ROUTES.filter((r) => r !== 'POST /api/logout');
-    await check(routes, '', 401, /^Sign in required$/, SIGNED_OUT);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(readFileSync(tableFile, 'utf8').split('\n'), ROUTE_TABLE);
+  } finally {
+    await stop(child);
+  }
+});
+
+test('sign-in, the household device limits, the action header and the host checks guard every route as before', { timeout: 180_000 }, async () => {
+  const child = await start({});
+  try {
+    await check(routes(() => true), 401, /^Sign in required$/, SIGNED_OUT, (r) => hit(r, ''));
     const admin = await signIn();
-    const made = await (await fetch(`${base}/api/household`, { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', cookie: admin }, body: JSON.stringify({ name: 'Guard check' }) })).json();
-    const joined = await fetch(base + made.path, { redirect: 'manual' });
+
+    // Every change needs the action header, which a page on another site can't send.
+    await check(routes((r) => !r.startsWith('GET ')), 403, /^Missing action header$/, NO_HEADER, (r) => hit(r, admin, {}, ASKED_AS[r]));
+
+    // Reads answer a signed-in admin as before.
+    const wrong: string[] = [];
+    for (const [route, want] of Object.entries(ADMIN_READS)) {
+      const got = await hit(route, admin);
+      if (got.status !== want) wrong.push(`${route}: ${got.status} ${got.error}, expected ${want}`);
+    }
+    assert.deepEqual(wrong, []);
+
+    // DNS rebinding: another name in Host, or a change from another origin.
+    // fetch won't send another Host, so this one goes by node:http.
+    const foreignHost = await new Promise<number | undefined>((ok, fail) => request({ port, path: '/api/snapshot', headers: { host: 'patchboard.attacker.example', cookie: admin } }, (r) => { r.resume(); ok(r.statusCode); }).on('error', fail).end());
+    assert.equal(foreignHost, 403);
+    const foreignOrigin = await fetch(`${base}/api/boards`, { method: 'POST', headers: { origin: 'http://attacker.example', 'X-Patchboard': 'action', 'Content-Type': 'application/json', cookie: admin }, body: '{}' });
+    assert.equal(foreignOrigin.status, 403);
+    assert.equal((await foreignOrigin.json()).error, 'Cross-origin request refused');
+
+    // An API key reads /api/v1 and opens nothing else.
+    const made = await (await fetch(`${base}/api/keys`, { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', cookie: admin }, body: JSON.stringify({ name: 'Guard check' }) })).json();
+    const bearer = { authorization: `Bearer ${made.key}` };
+    assert.equal((await fetch(`${base}/api/v1/status`, { headers: bearer })).status, 200);
+    assert.equal((await fetch(`${base}/api/setup`, { headers: bearer })).status, 401);
+    assert.equal((await fetch(`${base}/api/secrets`, { headers: bearer })).status, 401);
+
+    const joined = await fetch(base + (await (await fetch(`${base}/api/household`, { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', cookie: admin }, body: JSON.stringify({ name: 'Guard check' }) })).json()).path, { redirect: 'manual' });
     const device = (joined.headers.get('set-cookie') ?? '').split(';')[0];
     assert.match(device, /^pb_household=/);
-    await check(routes, device, 403, /^This is a household device/, HOUSEHOLD);
+    await check(routes(() => true), 403, /^This is a household device/, HOUSEHOLD, (r) => hit(r, device));
   } finally {
     await stop(child);
   }
@@ -343,8 +494,7 @@ test('read-only mode refuses every change as before', { timeout: 120_000 }, asyn
   const child = await start({ READ_ONLY: '1' });
   try {
     const cookie = await signIn();
-    const writes = ROUTES.filter((r) => !r.startsWith('GET ') && r !== 'POST /api/logout');
-    await check(writes, cookie, 403, /^Patchboard is in read-only mode/, READ_ONLY);
+    await check(routes((r) => !r.startsWith('GET ')), 403, /^Patchboard is in read-only mode/, READ_ONLY, (r) => hit(r, cookie));
   } finally {
     await stop(child);
   }
