@@ -67,6 +67,9 @@
 - **The server is split into route modules.** index.ts starts Patchboard and
   lists the routes in order; each group of routes moved unchanged into
   server/routes.
+- **A guide to how Patchboard is built.** docs/ARCHITECTURE.md covers
+  startup, routes, state and adding things; CONTRIBUTING lists every check CI
+  runs and the current steps for a new widget.
 
 ## 1.35.0 (2026-12-21)
 

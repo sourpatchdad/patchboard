@@ -186,6 +186,7 @@ Press `Ctrl K` or `/` to jump to any app, page, container or article.
 - [RELEASING.md](docs/RELEASING.md): branches, tags, images and how a release ships.
 - [ROADMAP.md](docs/ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md)
 - [CONTRIBUTING.md](.github/CONTRIBUTING.md): running it locally, and what a new integration or widget needs.
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md): how the server and the app are built, for contributors.
 
 ## Development
 

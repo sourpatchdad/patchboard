@@ -2,7 +2,8 @@
 
 Bug reports, integration requests and pull requests are welcome. Below:
 running Patchboard locally, the checks a change has to pass, and what a new
-integration or widget needs.
+integration or widget needs. [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)
+explains how the server and the app fit together.
 
 ## Run it
 
@@ -23,7 +24,10 @@ install.
 ```sh
 npm run typecheck
 npm test
+npm run i18n:check
 npm run docs:check
+npm run changelog:check
+npm run site:check
 npm run test:ui
 ```
 
@@ -33,8 +37,18 @@ Chrome, Chromium (`CHROMIUM_PATH` can select it), or a browser installed with
 rows, responsive layout and keyboard paths.
 
 CI runs these checks, builds the image, scans history for committed keys,
-and fails when code changes without a CHANGELOG.md entry. The pull request
-template has the rest of the checklist.
+and fails when code changes without a CHANGELOG.md entry. It also checks
+that every page fits at each screen size (`scripts/check-fit.mjs`, about 35
+minutes on one machine, split across jobs in CI), so you don't need to run
+that one locally. The pull request template has the rest of the checklist.
+
+A CHANGELOG.md entry goes under Unreleased, in one of the groups New,
+Better, Fixed or Behind the scenes. It starts with a bold headline of at most
+12 words, and the whole line stays within 40 words.
+
+Every word a person reads goes through `t()`. `i18n:check` fails until a
+new string is in all six catalogs in `web/i18n/`: add it at the end of each
+file, indented one space like the lines above it.
 
 ### Checking against the real app
 
@@ -66,7 +80,7 @@ House rules:
   matching file in `docs/`, CHANGELOG.md and the example compose files.
   Run `npm run screenshots` when the change shows on screen.
 - **Check every screen size.** Look at a change at 1440 by 900, 1920 by 1080
-  and a 390-pixel phone. Pages should fit a desktop screen with little or no
+  and on phones 402 and 360 pixels wide, with touch. Pages should fit a desktop screen with little or no
   scrolling, and nothing on a phone should scroll sideways.
 - **Color means trouble.** Healthy things stay neutral. Styles use the theme
   tokens in `web/lib/themes.ts`, never raw colors.
@@ -81,8 +95,10 @@ House rules:
 ## Adding an integration
 
 An integration reads one app's API on a timer and hands the browser typed
-data. Uptime Kuma (`server/adapters/uptimekuma.ts`) is a small, complete
-example. A new one touches these files:
+data. Linkding is a complete example of an integration with its own widget:
+search its id across the repository. Uptime Kuma
+(`server/adapters/uptimekuma.ts`) shows one that feeds a widget that already
+exists. A new one touches these files:
 
 1. **`shared/types.ts`:** add the id to `SourceId` and an interface for the
    data the browser gets. Keep it to what a screen shows.
@@ -92,10 +108,13 @@ example. A new one touches these files:
    mapping function so a test can feed it a recorded response.
 3. **`server/config.ts`:** read the variables. Settings saved from the UI
    arrive through the same lookup, so there is nothing else to wire.
-4. **`server/index.ts`:** one line in `FACTORIES`. The same factory builds
-   the live adapter and the Test connection check.
+4. **`server/adapter-registry.ts`:** one line in `FACTORIES`. The same
+   factory builds the live adapter and the Test connection check. Nothing
+   fails if you leave it out: the integration just never polls.
 5. **`shared/integrations.ts`:** name, what it adds, its variables and where
-   to find a key. `npm run docs` turns this into docs/INTEGRATIONS.md.
+   to find a key, and the id in one of the `CATEGORIES`. `npm run docs`
+   turns this into docs/INTEGRATIONS.md. The sentence on what it adds goes
+   into the six catalogs, like any other text.
 6. **`shared/setup.ts`:** add the id to `UI_SETUP` so Settings can set it up.
    Patchboard encrypts secrets at rest and never sends them back to a
    browser.
@@ -104,23 +123,36 @@ example. A new one touches these files:
 8. **`server/test/<name>.test.ts`:** the mapping, against a fixture shaped
    like the app's real response. If the app runs in a container, a live
    check in `scripts/live/` (above) is welcome too.
-9. **A place on screen:** a widget (below), a line in Needs attention
-   (`server/alerts.ts`), or both.
+9. **`site/icons/<id>.svg`** (or `.png`): its icon for patchboard.run. The
+   site check stops without one.
+10. **A place on screen:** a widget (below), a line in Needs attention
+    (`server/alerts.ts`), or both.
+
+If its data is personal (mail, documents), add its id to `HOUSEHOLD_HIDDEN`
+in `server/routes/live.ts`, so household devices never get it.
 
 Read-only comes first. An integration that can act (Pause, Toggle, Wake)
 needs a POST route with the action header, a check that the target is one
-the user chose, and an audit entry.
+the user chose, and an audit entry. Routes live in `server/routes/`, one
+file per area. A new route also goes in the route table in
+`server/test/route-guards.test.ts`.
 
 ## Adding a widget
 
 1. **`shared/board.ts`:** add the type to `WidgetType` and an entry in
    `WIDGET_INFO`. That entry sets the name, description, default width and
    whether a board can hold more than one.
-2. **`web/board/`:** the component. It renders inside `Section`, returns
-   nothing while its integration is off, and handles an empty state.
-3. **`web/board/Board.tsx`:** one case in the render switch. If the widget
-   depends on an integration, add a line to `ready` in `AddDrawer`, so
-   Customize only offers it once the integration is on.
+2. **`web/board/`:** the component. It reads its data with
+   `useSource(id)`, renders inside `Section` and handles an empty state.
+3. **`web/board/Board.tsx`:** one case in the render switch. A missing case
+   draws an empty card and nothing fails.
+4. **`shared/feeds.ts`:** if the widget depends on an integration, its
+   sources in `WIDGET_SOURCES`. The board then shows "Shows here once … is
+   connected" until one is, and the gallery's sample preview works. Add the
+   label and setup id in `NEEDS` in `web/board/ready.ts` too.
+5. **`web/board/Gallery.tsx`:** the type in one of the `KINDS`, or it lands
+   under Other.
+6. **`web/styles.css`:** its rules, with theme tokens only.
 
 ## The site
 
