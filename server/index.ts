@@ -10,76 +10,44 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import type { Adapter } from './adapters/adapter.ts';
 import type { ArrData, CarData, ChecksData, Container, ContainerDetail, FeedMute, UpdateJob, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
 import { cleanBrand } from '../shared/brand.ts';
 import { stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
 import { apiRoutes } from './api.ts';
 import { findPlaces, finishFirstRun, finishRefusal, markExistingInstall, openChoiceNeeded } from './firstrun.ts';
-import { iconIndex } from './icon-index.ts';
 import { createKey, listKeys, revokeKey } from './apikeys.ts';
-import { radarrAdapter, sonarrAdapter, arrControl, type ArrControl } from './adapters/arr.ts';
-import { type ContainerAction, containerAction, dockerAdapter, followLogs, inspectContainer, statsAdapter } from './adapters/docker.ts';
-import { fastmailAdapter } from './adapters/fastmail.ts';
-import { frigateAdapter, frigateImage, frigateLive, LIVE_MAX } from './adapters/frigate.ts';
-import { listEntries, markAllRead, markRead, minifluxAdapter } from './adapters/miniflux.ts';
-import { qbitClient } from './adapters/qbit.ts';
-import { haCall, haEntity, haEntityList, haHistory, haPrinterCover, haTodoChange, haTodoItems, homeAssistantAdapter, pinnedAnywhere } from './adapters/homeassistant.ts';
-import { boardList, exportExtras, frameSources, getBoard, importExtras, putBoard, removeBoard, saveExtras, saveHome, sealSavedBoards } from './boards.ts';
-import { tessieAdapter, tessieCommand } from './adapters/tessie.ts';
+import { type ContainerAction, containerAction, followLogs, inspectContainer } from './adapters/docker.ts';
+import { frigateImage, frigateLive, LIVE_MAX } from './adapters/frigate.ts';
+import { listEntries, markAllRead, markRead } from './adapters/miniflux.ts';
+import { haCall, haEntity, haEntityList, haHistory, haPrinterCover, haTodoChange, haTodoItems, pinnedAnywhere } from './adapters/homeassistant.ts';
+import { boardList, frameSources, getBoard, putBoard, removeBoard, sealSavedBoards } from './boards.ts';
+import { tessieCommand } from './adapters/tessie.ts';
 import { checkLimit, isCarCommand, OPENS_CAR } from '../shared/car-commands.ts';
-import { uptimeKumaAdapter } from './adapters/uptimekuma.ts';
-import { speedtestAdapter } from './adapters/speedtest.ts';
-import { immichAdapter } from './adapters/immich.ts';
-import { type GuestAction, proxmoxAdapter, proxmoxControl } from './adapters/proxmox.ts';
-import { scrutinyAdapter } from './adapters/scrutiny.ts';
-import { authentikAdapter, backrestAdapter, gatusAdapter, healthchecksAdapter, mailcowAdapter, npmAdapter, pbsAdapter, siteWatcherAdapter, traefikAdapter } from './adapters/monitors.ts';
-import { beszelAdapter, beszelHostDetail } from './adapters/beszel.ts';
-import { syncthingAdapter } from './adapters/syncthing.ts';
-import { tracearrAdapter } from './adapters/tracearr.ts';
-import { findBookmarks, linkdingAdapter, linkdingFavicon, taggedBookmarks } from './adapters/linkding.ts';
-import { maintainerrAdapter } from './adapters/maintainerr.ts';
-import { autobrrAdapter } from './adapters/autobrr.ts';
-import { approveBook, readmeabookAdapter } from './adapters/readmeabook.ts';
-import { glancesAdapter } from './adapters/glances.ts';
-import { bitaxeAdapter } from './adapters/bitaxe.ts';
-import { nutAdapter } from './adapters/nut.ts';
-import { unraidAdapter } from './adapters/unraid.ts';
-import { synologyAdapter } from './adapters/synology.ts';
-import { qnapAdapter } from './adapters/qnap.ts';
-import { portainerAdapter } from './adapters/portainer.ts';
-import { grafanaAdapter, netdataAdapter, prometheusAdapter } from './adapters/monitoring.ts';
-import { tailscaleAdapter, unifiAdapter } from './adapters/network.ts';
-import { bazarrAdapter, giteaAdapter, nextcloudAdapter, paperlessAdapter, starrAdapter } from './adapters/apps.ts';
-import { audiobookshelfAdapter, audiobookshelfCover, navidromeAdapter } from './adapters/listening.ts';
-import { kavitaAdapter, kavitaCover, komgaAdapter, komgaCover } from './adapters/comics.ts';
-import { calendarAdapter } from './adapters/calendar.ts';
-import { booksAdapter } from './adapters/books.ts';
+import { type GuestAction, proxmoxControl } from './adapters/proxmox.ts';
+import { beszelHostDetail } from './adapters/beszel.ts';
+import { findBookmarks, linkdingFavicon, taggedBookmarks } from './adapters/linkding.ts';
+import { approveBook } from './adapters/readmeabook.ts';
+import { audiobookshelfCover } from './adapters/listening.ts';
+import { kavitaCover, komgaCover } from './adapters/comics.ts';
 import { anyNotifier, channels, notifyUpdateRun, send } from './notify.ts';
-import { pendingIds, type SeerrClient, seerrClient } from './adapters/seerr.ts';
+import { pendingIds } from './adapters/seerr.ts';
 import { mediaControl, plexSections } from './adapters/media-control.ts';
 import { prowlarrControl } from './adapters/indexers.ts';
 import { bazarrControl } from './adapters/subtitles.ts';
-import { adguardClient, cleanDomain, type DnsControl, type DnsDomains, PAUSE_MINUTES, piholeClient } from './adapters/dns.ts';
+import { cleanDomain, PAUSE_MINUTES } from './adapters/dns.ts';
 import { sendWake } from './wake.ts';
-import { adoptEnvironment, candidate, checkThresholds, describeThresholds, saveThresholds, savedThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
+import { adoptEnvironment, candidate, describeThresholds, saveThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
 import { authLocked, authProblem, envHas, envValue, withConfig } from './config.ts';
 import { type HaAction, haActionFor, haAllows, pinnedEntities } from '../shared/ha.ts';
 import { frameUrl, framingAllowed, parseChores } from '../shared/fields.ts';
-import { systemAdapter } from './adapters/system.ts';
-import { tautulliAdapter, tautulliImage } from './adapters/tautulli.ts';
-import { plexAdapter, plexImage } from './adapters/plex.ts';
-import { mediaImage, mediaServerAdapter } from './adapters/mediaserver.ts';
-import { delugeClient, DOWNLOAD_CLIENTS, type DownloadControl, type DownloadManager, type ItemAction, type NewDownload, nzbgetClient, sabnzbdClient, transmissionClient } from './adapters/downloads.ts';
+import { tautulliImage } from './adapters/tautulli.ts';
+import { plexImage } from './adapters/plex.ts';
+import { mediaImage } from './adapters/mediaserver.ts';
+import { DOWNLOAD_CLIENTS, type DownloadManager, type ItemAction, type NewDownload } from './adapters/downloads.ts';
 import type { ArrApp, ArrOptions, ArrQueueItem, DownloadClientId, DownloadList, EntryAction, LibraryItem, WantedList } from '../shared/types.ts';
 import { arrLibrary, type ArrLibrary } from './adapters/library.ts';
 import { demoLibrary } from './demo-library.ts';
-import { traktAdapter } from './adapters/trakt.ts';
-import { truenasAdapter } from './adapters/truenas.ts';
-import { backupsAdapter } from './adapters/backups.ts';
-import { checksAdapter } from './adapters/checks.ts';
-import { weatherAdapter } from './adapters/weather.ts';
 import { initCatalog } from './catalog.ts';
 import { config } from './config.ts';
 import { series } from './db.ts';
@@ -116,7 +84,7 @@ import { bmp, drawPanel, png, drawNumberPanel, PANEL_FORMAT } from './panel.ts';
 import { historyFor, type Reading, readingOf } from '../shared/reading.ts';
 import { currentPosture } from './posture.ts';
 import { addHouseholdDevice, cleanLook, deviceByPanelToken, householdDevices, householdGuard, householdOf, joinHousehold, newJoinToken, newPanelToken, removeHouseholdDevice, setHouseholdView } from './household.ts';
-import { checkPassword, noteVisitor, currentUser, endAllSessions, hashPassword, hasSession, login, logout, passwordMatches, readOnlyGuard, requireAuth, securityHeaders, startSession } from './security.ts';
+import { checkPassword, noteVisitor, currentUser, endAllSessions, hashPassword, hasSession, login, logout, readOnlyGuard, requireAuth, securityHeaders, startSession } from './security.ts';
 import * as oidc from './oidc.ts';
 import { startDeviceFlow, traktDisconnect, traktStatus, whenTraktConnects } from './trakt-auth.ts';
 import { checkSelfImage, eligibility, getBatch, getJob, latestJobFor, selfCheckStatus, startBatch, startDemoRollback, startDemoUpdate, startRollback, startUpdate, stopBatch, watchBatchEnd, watchJob, whoAmI } from './updater.ts';
@@ -130,138 +98,12 @@ import { adoptYaml, type AppOrder, validateOrder } from '../shared/order.ts';
 import { fromHomepage } from './homepage.ts';
 import { redact } from './redact.ts';
 import { auditCatalog, draftYaml, visitorHost } from './catalog-audit.ts';
-import { iconCache, urlIconCache } from './icon-cache.ts';
 import { CAR_ART } from '../shared/car-art.ts';
 import { feedPicture } from './feed-images.ts';
-
-/** Pause and resume for each configured download client. */
-const downloadControls = new Map<DownloadClientId, DownloadControl>();
-
-type Made = {
-  adapter: Adapter;
-  control?: DownloadControl;
-  item?: (id: string, action: ItemAction) => Promise<void>;
-  altSpeed?: () => Promise<void>;
-  manage?: DownloadManager;
-  arr?: ArrControl;
-  dns?: DnsControl;
-  domains?: DnsDomains;
-  seerr?: Omit<SeerrClient, 'adapter'>;
-};
-const itemControls = new Map<DownloadClientId, (id: string, action: ItemAction) => Promise<void>>();
-const altSpeedControls = new Map<DownloadClientId, () => Promise<void>>();
-const downloadManagers = new Map<DownloadClientId, DownloadManager>();
-const arrControls = new Map<'sonarr' | 'radarr', ArrControl>();
-const dnsControls = new Map<'pihole' | 'adguard', DnsControl>();
-const dnsDomains = new Map<'pihole' | 'adguard', DnsDomains>();
-let seerrApi: Omit<SeerrClient, 'adapter'> | null = null;
-
-/**
- * One factory per integration you can turn on. Each reads config when called,
- * so the same factory builds the live adapter and, inside withConfig, a
- * connection test against values that aren't saved yet.
- */
-const FACTORIES: Record<string, () => Made | null> = {
-  truenas: () => (config.truenas ? { adapter: truenasAdapter() } : null),
-  backups: () => (config.logsPath ? { adapter: backupsAdapter() } : null),
-  weather: () => (config.weather ? { adapter: weatherAdapter() } : null),
-  sonarr: () => (config.sonarr ? { adapter: sonarrAdapter(), arr: arrControl('sonarr') } : null),
-  radarr: () => (config.radarr ? { adapter: radarrAdapter(), arr: arrControl('radarr') } : null),
-  trakt: () => (config.trakt ? { adapter: traktAdapter() } : null),
-  // Plex's place: Tautulli when it's set up, else Plex itself.
-  tautulli: () => (config.tautulli ? { adapter: tautulliAdapter() } : config.plex ? { adapter: plexAdapter() } : null),
-  jellyfin: () => (config.jellyfin ? { adapter: mediaServerAdapter('jellyfin') } : null),
-  emby: () => (config.emby ? { adapter: mediaServerAdapter('emby') } : null),
-  homeassistant: () => (config.homeassistant ? { adapter: homeAssistantAdapter() } : null),
-  tessie: () => (config.tessie ? { adapter: tessieAdapter() } : null),
-  qbit: () => (config.qbit ? qbitClient() : null),
-  transmission: () => (config.transmission ? transmissionClient() : null),
-  deluge: () => (config.deluge ? delugeClient() : null),
-  sabnzbd: () => (config.sabnzbd ? sabnzbdClient() : null),
-  nzbget: () => (config.nzbget ? nzbgetClient() : null),
-  miniflux: () => (config.miniflux ? { adapter: minifluxAdapter() } : null),
-  fastmail: () => (config.fastmail ? { adapter: fastmailAdapter() } : null),
-  frigate: () => (config.frigate ? { adapter: frigateAdapter() } : null),
-  uptimekuma: () => (config.uptimekuma ? { adapter: uptimeKumaAdapter() } : null),
-  pihole: () => (config.pihole ? piholeClient() : null),
-  adguard: () => (config.adguard ? adguardClient() : null),
-  speedtest: () => (config.speedtest ? { adapter: speedtestAdapter() } : null),
-  immich: () => (config.immich ? { adapter: immichAdapter() } : null),
-  proxmox: () => (config.proxmox ? { adapter: proxmoxAdapter() } : null),
-  scrutiny: () => (config.scrutiny ? { adapter: scrutinyAdapter() } : null),
-  gatus: () => (config.gatus ? { adapter: gatusAdapter() } : null),
-  healthchecks: () => (config.healthchecks ? { adapter: healthchecksAdapter() } : null),
-  mailcow: () => (config.mailcow ? { adapter: mailcowAdapter() } : null),
-  traefik: () => (config.traefik ? { adapter: traefikAdapter() } : null),
-  npm: () => (config.npm ? { adapter: npmAdapter() } : null),
-  pbs: () => (config.pbs ? { adapter: pbsAdapter() } : null),
-  authentik: () => (config.authentik ? { adapter: authentikAdapter() } : null),
-  backrest: () => (config.backrest ? { adapter: backrestAdapter() } : null),
-  sitewatcher: () => (config.sitewatcher ? { adapter: siteWatcherAdapter() } : null),
-  beszel: () => (config.beszel ? { adapter: beszelAdapter() } : null),
-  maintainerr: () => (config.maintainerr ? { adapter: maintainerrAdapter() } : null),
-  syncthing: () => (config.syncthing ? { adapter: syncthingAdapter() } : null),
-  linkding: () => (config.linkding ? { adapter: linkdingAdapter() } : null),
-  autobrr: () => (config.autobrr ? { adapter: autobrrAdapter() } : null),
-  tracearr: () => (config.tracearr ? { adapter: tracearrAdapter() } : null),
-  readmeabook: () => (config.readmeabook ? { adapter: readmeabookAdapter() } : null),
-  glances: () => (config.glances ? { adapter: glancesAdapter() } : null),
-  bitaxe: () => (config.bitaxe?.urls.length ? { adapter: bitaxeAdapter() } : null),
-  nut: () => (config.nut ? { adapter: nutAdapter() } : null),
-  unraid: () => (config.unraid ? { adapter: unraidAdapter() } : null),
-  synology: () => (config.synology ? { adapter: synologyAdapter() } : null),
-  qnap: () => (config.qnap ? { adapter: qnapAdapter() } : null),
-  portainer: () => (config.portainer ? { adapter: portainerAdapter() } : null),
-  netdata: () => (config.netdata ? { adapter: netdataAdapter() } : null),
-  prometheus: () => (config.prometheus ? { adapter: prometheusAdapter() } : null),
-  grafana: () => (config.grafana ? { adapter: grafanaAdapter() } : null),
-  unifi: () => (config.unifi ? { adapter: unifiAdapter() } : null),
-  tailscale: () => (config.tailscale ? { adapter: tailscaleAdapter() } : null),
-  lidarr: () => (config.lidarr ? { adapter: starrAdapter('lidarr', 'Lidarr') } : null),
-  readarr: () => (config.readarr ? { adapter: starrAdapter('readarr', 'Readarr') } : null),
-  prowlarr: () => (config.prowlarr ? { adapter: starrAdapter('prowlarr', 'Prowlarr') } : null),
-  bazarr: () => (config.bazarr ? { adapter: bazarrAdapter() } : null),
-  paperless: () => (config.paperless ? { adapter: paperlessAdapter() } : null),
-  nextcloud: () => (config.nextcloud ? { adapter: nextcloudAdapter() } : null),
-  gitea: () => (config.gitea ? { adapter: giteaAdapter() } : null),
-  calendar: () => (config.calendar?.urls.length ? { adapter: calendarAdapter() } : null),
-  books: () => (config.books ? { adapter: booksAdapter() } : null),
-  audiobookshelf: () => (config.audiobookshelf ? { adapter: audiobookshelfAdapter() } : null),
-  kavita: () => (config.kavita ? { adapter: kavitaAdapter() } : null),
-  komga: () => (config.komga ? { adapter: komgaAdapter() } : null),
-  navidrome: () => (config.navidrome ? { adapter: navidromeAdapter() } : null),
-  overseerr: () => {
-    if (!config.overseerr) return null;
-    const c = seerrClient();
-    return { adapter: c.adapter, seerr: c };
-  },
-};
-
-function realAdapters(): Adapter[] {
-  const list: Adapter[] = [dockerAdapter(), statsAdapter(), systemAdapter(), checksAdapter()];
-  downloadControls.clear();
-  itemControls.clear();
-  altSpeedControls.clear();
-  downloadManagers.clear();
-  arrControls.clear();
-  dnsControls.clear();
-  dnsDomains.clear();
-  seerrApi = null;
-  for (const [id, make] of Object.entries(FACTORIES)) {
-    const m = make();
-    if (!m) continue;
-    list.push(m.adapter);
-    if (m.control) downloadControls.set(id as DownloadClientId, m.control);
-    if (m.item) itemControls.set(id as DownloadClientId, m.item);
-    if (m.altSpeed) altSpeedControls.set(id as DownloadClientId, m.altSpeed);
-    if (m.manage) downloadManagers.set(id as DownloadClientId, m.manage);
-    if (m.arr) arrControls.set(id as 'sonarr' | 'radarr', m.arr);
-    if (m.dns) dnsControls.set(id as 'pihole' | 'adguard', m.dns);
-    if (m.domains) dnsDomains.set(id as 'pihole' | 'adguard', m.domains);
-    if (m.seerr) seerrApi = m.seerr;
-  }
-  return list;
-}
+import { downloadControls, itemControls, altSpeedControls, downloadManagers, arrControls, dnsControls, dnsDomains, FACTORIES, realAdapters, seerr } from './adapter-registry.ts';
+import { ICON_TYPES, ICON_MIME, iconDir, ICON_MAX, icons, selfhstIcons, iconIdx, urlIcons } from './icon-store.ts';
+import { who, NAME } from './routes/util.ts';
+import { libSeen, libFail, libName } from './routes/seen.ts';
 
 loadSavedSettings();
 if (config.demo) {
@@ -332,7 +174,6 @@ app.use('/api/*', async (c, next) => {
 app.use('/api/*', householdGuard());
 app.use('/api/*', requireAuth());
 app.use('/api/*', readOnlyGuard());
-const who = (c: Parameters<typeof currentUser>[0]) => currentUser(c) ?? '?';
 
 // First run (server/firstrun.ts): towns for the place search, and the sheet done.
 app.get('/api/places', async (c) => {
@@ -826,9 +667,6 @@ app.get('/api/logs/:name', (c) => {
   });
 });
 
-// A container, or one on another Docker host: pihole@pi.
-const NAME = /^[\w.-]{1,128}(@[a-z0-9][a-z0-9-]{0,29})?$/;
-
 // The Monitor page's feed: warning and error lines from every running
 // container, one shared set of followers for every screen watching.
 const problems = new ProblemFeed(
@@ -1217,9 +1055,7 @@ app.post('/api/arr/:id/:action/:item?', async (c) => {
 // is open. Anything acted on must be in what the page was last sent.
 const libraryOf = (app: string): ArrLibrary | undefined =>
   app !== 'sonarr' && app !== 'radarr' ? undefined : config.demo ? demoLibrary(app) : config[app] ? arrLibrary(app) : undefined;
-const libSeen = new Map<string, { at: number; ids: Map<number, string> }>();
 const appName = (app: string) => (app === 'sonarr' ? 'Sonarr' : 'Radarr');
-const libFail = (c: Context, err: unknown) => c.json({ error: (err as Error).message }, 502);
 
 async function libRead<T>(c: Context, part: 'items' | 'wanted' | 'queue' | 'options', names?: (got: T) => [number, string][]) {
   const app = c.req.param('app')!;
@@ -1252,12 +1088,6 @@ app.get('/api/library/:app/find', async (c) => {
     return libFail(c, err);
   }
 });
-
-/** The name of something the page was sent in the last 10 minutes, or undefined. */
-const libName = (app: string, part: string, id: number) => {
-  const seen = libSeen.get(`${app}:${part}`);
-  return seen && Date.now() - seen.at < 600_000 ? seen.ids.get(id) : undefined;
-};
 
 const LIB_ACTIONS: Record<string, { part: string; run: (lib: ArrLibrary, id: number, body: Record<string, unknown>) => Promise<unknown> }> = {
   'items:monitor': { part: 'items', run: (lib, id, b) => lib.monitor(id, b.on === true) },
@@ -1571,7 +1401,7 @@ app.post('/api/dns/:id/domains/:action', async (c) => {
 
 // Overseerr or Jellyseerr. The Requests page reads its lists straight from
 // the app while open, and acts only on what it was last sent.
-const requestsApi = () => (config.demo ? demoRequestsApi : seerrApi);
+const requestsApi = () => (config.demo ? demoRequestsApi : seerr());
 const NO_SEERR = 'Seerr is not set up';
 
 app.get('/api/requests/find', async (c) => {
@@ -2695,15 +2525,6 @@ app.delete('/api/app-icon', (c) => {
   return c.json({ ok: true });
 });
 
-// Uploaded icons. Named by content hash, so the same file uploads once and
-// can be cached forever. Served with a sandboxing CSP: an SVG opened directly
-// can't run script.
-const ICON_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/gif': 'gif', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico' };
-const ICON_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', ico: 'image/x-icon' };
-const iconDir = join(config.dataDir, 'icons');
-/** Browsers shrink big photos first; this is for SVGs and animated GIFs, which they send as they are. */
-const ICON_MAX = 10 * 1024 * 1024;
-
 app.post('/api/icons', async (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
   const ext = ICON_TYPES[(c.req.header('content-type') ?? '').split(';')[0].trim().toLowerCase()];
@@ -2779,12 +2600,6 @@ app.get('/api/icons/:file', (c) => {
 
 // App icons by name, from the dashboard-icons set, fetched once and kept in
 // the data folder. Sandboxed like uploads: an SVG opened directly can't run script.
-// A name the set doesn't draw is looked up in both sets' indexes
-// (server/icon-index.ts): an alias, the name without "-ce" or "-server", or
-// an icon only selfh.st has.
-const icons = iconCache(join(config.dataDir, 'icon-cache'));
-const selfhstIcons = iconCache(join(config.dataDir, 'icon-cache', 'selfhst'), 'https://cdn.jsdelivr.net/gh/selfhst/icons');
-const iconIdx = iconIndex(join(config.dataDir, 'icon-cache'));
 // Which of these names either icon set draws, by name or alias: a page asks
 // once for the containers with no icon of their own, and draws the lettered
 // mark for the rest instead of asking for each and getting a 404. With
@@ -2819,7 +2634,6 @@ app.get('/api/icon/:kind/:file', async (c) => {
 // plain-HTTP LAN image can't load into a page served over HTTPS, and the
 // browser never calls another site. Only addresses an app, link or hidden
 // app in the catalog uses as its icon, so this can't fetch anything else.
-const urlIcons = urlIconCache(join(config.dataDir, 'icon-cache', 'url'));
 function catalogIconUrls(): Set<string> {
   const out = new Set<string>();
   const walk = (v: unknown): void => {

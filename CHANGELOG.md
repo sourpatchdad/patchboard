@@ -64,6 +64,9 @@
   in read-only mode, without the action header and from another site.
 - **Settings is split into a file per section.** The page keeps its tabs
   and links, and each section moved unchanged into web/views/settings.
+- **The server is split into route modules.** index.ts starts Patchboard and
+  lists the routes in order; each group of routes moved unchanged into
+  server/routes.
 
 ## 1.35.0 (2026-12-21)
 
