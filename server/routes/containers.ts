@@ -1,0 +1,189 @@
+// One container: its logs, details, notes and update history, starting and
+// stopping it, and the Needs attention state around containers (the monitor
+// feed, mutes, ignored alerts).
+
+import type { Hono } from 'hono';
+import type { RouteDeps } from './deps.ts';
+import { NAME, who } from './util.ts';
+import { since, repoOf, releaseNotes } from '../release-notes.ts';
+import { streamSSE } from 'hono/streaming';
+import { config } from '../config.ts';
+import { demoLogs, demoNotes, demoInspect, demoContainerAction } from '../demo.ts';
+import { followLogs, inspectContainer, containerAction, type ContainerAction } from '../adapters/docker.ts';
+import { redact } from '../redact.ts';
+import { ProblemFeed } from '../problems.ts';
+import { updateHistory } from '../update-history.ts';
+import type { ContainerDetail, FeedMute } from '../../shared/types.ts';
+import { eligibility } from '../updater.ts';
+import { kvGet, kvSet, recordAudit, recordEvent } from '../db.ts';
+import { withMute } from '../../shared/feed.ts';
+import { FEED_MUTES } from '../hub.ts';
+import { IGNORABLE_ALERT, IGNORED_ALERTS } from '../alerts.ts';
+
+export function registerContainers(app: Hono, { hub }: RouteDeps): void {
+  app.get('/api/logs/:name', (c) => {
+    const name = c.req.param('name');
+    if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+    const tail = Math.min(Number(c.req.query('tail') ?? 300) || 300, 2000);
+    const since = Math.floor(Number(c.req.query('since'))) || undefined;
+    return streamSSE(c, async (stream) => {
+      const ac = new AbortController();
+      stream.onAbort(() => ac.abort());
+      const follow = config.demo ? demoLogs : followLogs;
+      try {
+        // Keys an app writes into its own logs are masked before they leave the server.
+        // A stopped container's logs arrive all at once and the stream ends: wait for every
+        // line to go out before closing, or the last ones are lost.
+        const writes: Promise<void>[] = [];
+        await follow(name, tail, (line) => void writes.push(stream.writeSSE({ data: JSON.stringify({ ...line, text: redact(line.text) }) })), ac.signal, since);
+        await Promise.all(writes);
+      } catch (err) {
+        await stream.writeSSE({ event: 'failure', data: JSON.stringify({ message: (err as Error).message }) });
+      }
+    });
+  });
+
+  // The Monitor page's feed: warning and error lines from every running
+  // container, one shared set of followers for every screen watching.
+  const problems = new ProblemFeed(
+    () => hub.containers().filter((c) => c.state === 'running').map((c) => c.name),
+    config.demo ? demoLogs : followLogs,
+  );
+  app.get('/api/monitor/feed', (c) =>
+    streamSSE(c, async (stream) => {
+      const queue: Promise<void>[] = [];
+      const { backlog, unsubscribe } = problems.subscribe((l) => void queue.push(stream.writeSSE({ data: JSON.stringify(l) })));
+      for (const l of backlog) await stream.writeSSE({ data: JSON.stringify(l) });
+      await new Promise<void>((resolve) => stream.onAbort(() => resolve()));
+      unsubscribe();
+    }),
+  );
+
+  // One container's detail: inspect (without env), plus who depends on it.
+  // What an update to this container brings: the releases of the project its
+  // image names as its source, newer than the version it runs. GitHub only.
+  // A container's updates and rollbacks, newest first: what ran when, kept past a restart.
+  app.get('/api/containers/:name/updates', (c) => {
+    const name = c.req.param('name');
+    if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+    return c.json({ updates: updateHistory(name) });
+  });
+
+  app.get('/api/containers/:name/notes', async (c) => {
+    const name = c.req.param('name');
+    if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+    if (config.demo) return c.json(demoNotes(name));
+    let detail: ContainerDetail;
+    try {
+      detail = await inspectContainer(name, hub.containers());
+    } catch {
+      return c.json({ error: 'No such container' }, 404);
+    }
+    const repo = repoOf(detail.source);
+    if (!repo) return c.json({ repo: null, running: detail.version ?? null, releases: [] });
+    const notes = await releaseNotes(repo);
+    return c.json({ repo, running: detail.version ?? null, releases: notes ? since(notes, detail.version) : null });
+  });
+
+  app.get('/api/containers/:name', async (c) => {
+    const name = c.req.param('name');
+    if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+    if (config.demo) {
+      const d = demoInspect(name, hub.containers());
+      if (d) d.update = name.includes('@') ? { ok: false, reason: "Updates run on Patchboard's own host." } : { ok: true };
+      return d ? c.json(d) : c.json({ error: 'No such container' }, 404);
+    }
+    try {
+      const ctr = hub.containers().find((x) => x.name === name);
+      const detail = await inspectContainer(name, hub.containers());
+      detail.update = ctr ? await eligibility(ctr) : { ok: false, reason: 'Not in the container list.' };
+      return c.json(detail);
+    } catch (err) {
+      const msg = (err as Error).message;
+      return c.json({ error: msg.includes('404') ? 'No such container' : msg }, msg.includes('404') ? 404 : 502);
+    }
+  });
+
+  // Ignore a stopped container, or stop ignoring it: Needs attention leaves it
+  // out until it runs again (server/alerts.ts). Same action header as below.
+  app.post('/api/containers/:name/ignore', async (c) => {
+    const name = c.req.param('name');
+    if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
+    const { ignore } = await c.req.json<{ ignore?: boolean }>().catch(() => ({ ignore: undefined }));
+    if (typeof ignore !== 'boolean') return c.json({ error: 'Say ignore: true or false' }, 400);
+    const list = new Set(kvGet<string[]>('ignored') ?? []);
+    if (ignore) list.add(name);
+    else list.delete(name);
+    kvSet('ignored', [...list]);
+    recordAudit(who(c), ignore ? 'container.ignore' : 'container.unignore', name);
+    hub.refreshAlerts(true);
+    return c.json({ ok: true });
+  });
+
+  // Mute a container in the Monitor feed, or one message from it, or unmute it.
+  // Every screen follows. Home and alerts still see everything.
+  app.post('/api/monitor/mutes', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
+    const b = await c.req.json<{ who?: unknown; shape?: unknown; sample?: unknown; mute?: unknown }>().catch(() => ({}) as Record<string, unknown>);
+    const name = typeof b.who === 'string' ? b.who.trim() : '';
+    if (!name || name.length > 128) return c.json({ error: 'Say which container: who' }, 400);
+    if (typeof b.mute !== 'boolean') return c.json({ error: 'Say mute: true or false' }, 400);
+    if (b.shape !== undefined && (typeof b.shape !== 'string' || !b.shape.startsWith(`${name}|`) || b.shape.length > 300)) return c.json({ error: 'That message shape is not from this container' }, 400);
+    const sample = typeof b.sample === 'string' ? b.sample.slice(0, 200) : undefined;
+    const list = withMute(kvGet<FeedMute[]>(FEED_MUTES) ?? [], { who: name, shape: b.shape as string | undefined, sample }, b.mute, Date.now());
+    kvSet(FEED_MUTES, list);
+    recordAudit(who(c), b.mute ? 'feed.mute' : 'feed.unmute', b.shape ? `${name}: ${sample ?? ''}` : name);
+    hub.emitFeedMutes(list);
+    return c.json({ ok: true, mutes: list });
+  });
+
+  // The same for an alert that isn't a container: an offline UniFi device stays
+  // out of Needs attention until it is online again.
+  app.post('/api/alerts/:id/ignore', async (c) => {
+    const id = c.req.param('id');
+    if (!IGNORABLE_ALERT.test(id)) return c.json({ error: "This alert can't be ignored" }, 400);
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
+    const { ignore } = await c.req.json<{ ignore?: boolean }>().catch(() => ({ ignore: undefined }));
+    if (typeof ignore !== 'boolean') return c.json({ error: 'Say ignore: true or false' }, 400);
+    const list = new Set(kvGet<string[]>(IGNORED_ALERTS) ?? []);
+    if (ignore) list.add(id);
+    else list.delete(id);
+    kvSet(IGNORED_ALERTS, [...list]);
+    recordAudit(who(c), ignore ? 'alert.ignore' : 'alert.unignore', id);
+    hub.refreshAlerts(true);
+    return c.json({ ok: true });
+  });
+
+  // Start, stop or restart. The custom header can't be sent by a cross-site form
+  // or a plain link, so another page can't trigger this through the browser.
+  app.post('/api/containers/:name/action', async (c) => {
+    const name = c.req.param('name');
+    if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const { action } = await c.req.json<{ action?: string }>().catch(() => ({ action: undefined }));
+    if (action !== 'start' && action !== 'stop' && action !== 'restart') return c.json({ error: 'Unknown action' }, 400);
+    if (!hub.containers().some((x) => x.name === name)) return c.json({ error: 'No such container' }, 404);
+    recordEvent('container.action', name, action);
+    recordAudit(who(c), `container.${action}`, name);
+    // Stopped on purpose here: Needs attention treats it as a note until it runs again.
+    const parked = new Set(kvGet<string[]>('parked') ?? []);
+    if (action === 'stop') parked.add(name);
+    else parked.delete(name);
+    kvSet('parked', [...parked]);
+    if (config.demo) demoContainerAction(name, action);
+    else {
+      try {
+        await containerAction(name, action as ContainerAction);
+      } catch (err) {
+        return c.json({ error: (err as Error).message }, 502);
+      }
+    }
+    void hub.pollNow('docker');
+    hub.refreshChanges();
+    return c.json({ ok: true });
+  });
+}

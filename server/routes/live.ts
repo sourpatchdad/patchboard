@@ -1,0 +1,42 @@
+// The snapshot every page starts from, and the event stream that keeps it
+// current. A household device gets both without what it may not see.
+
+import type { Hono } from 'hono';
+import type { RouteDeps } from './deps.ts';
+import { householdOf } from '../household.ts';
+import { config } from '../config.ts';
+import { streamSSE } from 'hono/streaming';
+
+export function registerLive(app: Hono, { hub }: RouteDeps): void {
+  // A household device gets the same picture with every control turned off,
+  // except the lights and scenes it may still switch.
+  // What a household device never receives: the inbox is yours, not the family's.
+  const HOUSEHOLD_HIDDEN = new Set<string>(['fastmail']);
+  const withoutHidden = <T extends Record<string, unknown>>(sources: T): T => Object.fromEntries(Object.entries(sources).filter(([id]) => !HOUSEHOLD_HIDDEN.has(id))) as T;
+
+  app.get('/api/snapshot', (c) => {
+    const device = householdOf(c);
+    const snap = hub.snapshot();
+    return c.json(
+      device ? { ...snap, sources: withoutHidden(snap.sources), readOnly: true, household: { ...device, lights: !config.readOnly } } : snap,
+    );
+  });
+
+  app.get('/api/events', (c) =>
+    streamSSE(c, async (stream) => {
+      // A household device's own view changes reach that device and no one else.
+      const device = householdOf(c);
+      const unsubscribe = hub.subscribe((e) => {
+        if (e.type === 'household' && e.id !== device?.id) return;
+        if (device && e.type === 'source' && HOUSEHOLD_HIDDEN.has(e.state.id)) return;
+        const sent = device && e.type === 'sources' ? { ...e, sources: withoutHidden(e.sources) } : e;
+        void stream.writeSSE({ data: JSON.stringify(sent) });
+      });
+      // Comment pings keep proxies from closing an idle connection.
+      const ping = setInterval(() => void stream.write(': ping\n\n'), 25_000);
+      await new Promise<void>((resolve) => stream.onAbort(resolve));
+      clearInterval(ping);
+      unsubscribe();
+    }),
+  );
+}

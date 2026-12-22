@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { DnsLists, DnsLog, DownloadEntry, FilePriority, HistoryItem, IndexerList, ShowDetail, TorrentChange, TorrentDetail, MediaLibraries, SubtitleItem, SubtitleKind, SubtitleList, MediaServerId, ReadMeABookData, SeerrData, Stream } from '../shared/types.ts';
 import { fieldLabel } from '../shared/setup.ts';
-import { latestReleases, readFeeds } from './outside.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { getJson, request } from './http.ts';
@@ -10,22 +9,21 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import type { ArrData, CarData, ChecksData, Container, ContainerDetail, FeedMute, UpdateJob, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
+import type { ArrData, CarData, ChecksData, Container, ContainerDetail, UpdateJob, HaEntity, ProxmoxData, QbitData } from '../shared/types.ts';
 import { cleanBrand } from '../shared/brand.ts';
 import { stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
 import { apiRoutes } from './api.ts';
 import { markExistingInstall } from './firstrun.ts';
-import { type ContainerAction, containerAction, followLogs, inspectContainer } from './adapters/docker.ts';
+import { inspectContainer } from './adapters/docker.ts';
 import { frigateImage, frigateLive, LIVE_MAX } from './adapters/frigate.ts';
-import { listEntries, markAllRead, markRead } from './adapters/miniflux.ts';
 import { haCall, haEntity, haEntityList, haHistory, haPrinterCover, haTodoChange, haTodoItems, pinnedAnywhere } from './adapters/homeassistant.ts';
 import { boardList, frameSources, getBoard, putBoard, removeBoard, sealSavedBoards } from './boards.ts';
 import { tessieCommand } from './adapters/tessie.ts';
 import { checkLimit, isCarCommand, OPENS_CAR } from '../shared/car-commands.ts';
 import { type GuestAction, proxmoxControl } from './adapters/proxmox.ts';
 import { beszelHostDetail } from './adapters/beszel.ts';
-import { findBookmarks, linkdingFavicon, taggedBookmarks } from './adapters/linkding.ts';
+import { linkdingFavicon } from './adapters/linkding.ts';
 import { approveBook } from './adapters/readmeabook.ts';
 import { audiobookshelfCover } from './adapters/listening.ts';
 import { kavitaCover, komgaCover } from './adapters/comics.ts';
@@ -39,7 +37,7 @@ import { sendWake } from './wake.ts';
 import { adoptEnvironment, candidate, describeThresholds, saveThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
 import { authProblem, envValue, withConfig } from './config.ts';
 import { type HaAction, haActionFor, haAllows, pinnedEntities } from '../shared/ha.ts';
-import { frameUrl, framingAllowed, parseChores } from '../shared/fields.ts';
+import { parseChores } from '../shared/fields.ts';
 import { tautulliImage } from './adapters/tautulli.ts';
 import { plexImage } from './adapters/plex.ts';
 import { mediaImage } from './adapters/mediaserver.ts';
@@ -50,40 +48,33 @@ import { demoLibrary } from './demo-library.ts';
 import { initCatalog } from './catalog.ts';
 import { config } from './config.ts';
 import { series } from './db.ts';
-import { demoDigestInput, demoNotes, demoProxmoxAct, demoAdapters, demoDownloadControl, demoFeeds, demoFeedsResponse, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoLogs, demoReadIds, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoApproveBook, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFeedItems, demoReleases, demoFindBookmarks, demoTagged, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
-import { APP_VERSION, FEED_MUTES, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
-import { withMute } from '../shared/feed.ts';
+import { demoDigestInput, demoProxmoxAct, demoAdapters, demoDownloadControl, demoHaAction, demoHaHistory, demoHaList, demoTodo, demoTodoChange, demoInspect, demoRunbook, demoDnsControl, demoDnsDomains, demoIndexers, demoSubtitles, demoRequestsApi, demoApproveBook, demoMediaControl, demoItemControl, demoAltSpeed, demoManager, demoArrControl, demoFrigateImage, demoContainerAction, demoHostDetail, demoCarCommand, DEMO_PRINT_SVG } from './demo.ts';
+import { APP_VERSION, Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
 import { seedDemoCar } from './demo-car.ts';
 import { demoSelfReleases, selfReleases } from './self-releases.ts';
 import { runbookFor } from './notes.ts';
 import { uptimeDays } from './uptime.ts';
 import { boardId, NUMBERS, validateBoard, type Widget, WIDGET_INFO } from '../shared/board.ts';
-import { type JsonField, validateJsonConfig } from '../shared/jsonwidget.ts';
-import { cachedJsonWidget, fetchJsonWidget } from './jsonwidget.ts';
+import { type JsonField } from '../shared/jsonwidget.ts';
+import { cachedJsonWidget } from './jsonwidget.ts';
 import { deleteSecret, getSecret, listSecrets, SECRET_NAME, setSecret } from './secrets.ts';
 import { sealOrder } from './sealwidgets.ts';
-import { PRESETS } from '../shared/presets.ts';
 import { type Pages, validatePages } from '../shared/pages.ts';
-import { demoAppStat, demoJson } from './demo-ops.ts';
-import { IGNORABLE_ALERT, IGNORED_ALERTS } from './alerts.ts';
+import { demoAppStat } from './demo-ops.ts';
 import { kvGet, kvSet } from './db.ts';
 import { applySetup, exportSetup, NOTE_KEY, previewSetup, readSetup, setupFileName } from './restore.ts';
 import { saveBoardNote } from './board-notes.ts';
 import { type DiunNotice, recordDiunNotice } from './updates.ts';
-import { recordAudit, recordEvent } from './db.ts';
-import { ProblemFeed } from './problems.ts';
+import { recordAudit } from './db.ts';
 import { demoQuotes, quotes } from './markets.ts';
-import { samples } from './samples.ts';
 import { canFindKey, findKey, keyAddresses, keyContainer } from './keyfind.ts';
-import { releaseNotes, repoOf, since } from './release-notes.ts';
-import { updateHistory } from './update-history.ts';
 import { composeDigest, digestSettings, gatherDigest, saveDigest } from './digest.ts';
 import { bmp, drawPanel, png, drawNumberPanel, PANEL_FORMAT } from './panel.ts';
 import { historyFor, type Reading, readingOf } from '../shared/reading.ts';
-import { deviceByPanelToken, householdGuard, householdOf, joinHousehold } from './household.ts';
+import { deviceByPanelToken, householdGuard, joinHousehold } from './household.ts';
 import { noteVisitor, hashPassword, hasSession, logout, readOnlyGuard, requireAuth, securityHeaders } from './security.ts';
 import { startDeviceFlow, traktDisconnect, traktStatus, whenTraktConnects } from './trakt-auth.ts';
-import { checkSelfImage, eligibility, getBatch, getJob, latestJobFor, selfCheckStatus, startBatch, startDemoRollback, startDemoUpdate, startRollback, startUpdate, stopBatch, watchBatchEnd, watchJob, whoAmI } from './updater.ts';
+import { checkSelfImage, getBatch, getJob, latestJobFor, selfCheckStatus, startBatch, startDemoRollback, startDemoUpdate, startRollback, startUpdate, stopBatch, watchBatchEnd, watchJob, whoAmI } from './updater.ts';
 import { checkUrl, forgetPin } from './adapters/checks.ts';
 import { getCatalog, getYamlCatalog, setCatalogOrder } from './catalog.ts';
 import { catalogYaml } from '../shared/catalog-yaml.ts';
@@ -92,10 +83,8 @@ import { clearUpdate, heldContainers, pendingUpdates, setHold } from './updates.
 import { registrySummary } from './imagewatch.ts';
 import { adoptYaml, type AppOrder, validateOrder } from '../shared/order.ts';
 import { fromHomepage } from './homepage.ts';
-import { redact } from './redact.ts';
 import { auditCatalog, draftYaml, visitorHost } from './catalog-audit.ts';
 import { CAR_ART } from '../shared/car-art.ts';
-import { feedPicture } from './feed-images.ts';
 import { downloadControls, itemControls, altSpeedControls, downloadManagers, arrControls, dnsControls, dnsDomains, FACTORIES, realAdapters, seerr } from './adapter-registry.ts';
 import { ICON_TYPES, ICON_MIME, iconDir, ICON_MAX, icons, selfhstIcons, iconIdx, urlIcons } from './icon-store.ts';
 import { who, NAME } from './routes/util.ts';
@@ -104,6 +93,10 @@ import type { RouteDeps } from './routes/deps.ts';
 import { registerFirstRun } from './routes/first-run.ts';
 import { registerAuth } from './routes/auth.ts';
 import { registerHousehold } from './routes/household.ts';
+import { registerWidgetData } from './routes/widget-data.ts';
+import { registerLive } from './routes/live.ts';
+import { registerFeeds } from './routes/feeds.ts';
+import { registerContainers } from './routes/containers.ts';
 
 loadSavedSettings();
 if (config.demo) {
@@ -181,421 +174,10 @@ registerFirstRun(app, deps);
 app.route('/api/v1', apiRoutes({ snapshot: () => hub.snapshot(), reading: (w, unit) => panelReading(w, unit) }));
 registerAuth(app, deps);
 registerHousehold(app, deps);
-// Feeds and Releases widgets: the server reads the addresses saved in the
-// board; the browser names only the board and the widget.
-app.get('/api/rss/:board/:id', async (c) => {
-  if (c.req.param('board') === SAMPLE_BOARD) return c.json(demoFeedItems());
-  const found = getBoard(c.req.param('board'));
-  const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'rss') : undefined;
-  const feeds = w?.config?.feeds?.split('\n').filter(Boolean) ?? [];
-  // Nothing saved yet: the widget says to save the board, not that the feeds are quiet.
-  if (!feeds.length) return c.json({ items: [], failed: [], unsaved: true });
-  if (config.demo) return c.json(demoFeedItems());
-  return c.json(await readFeeds(feeds));
-});
-
-app.get('/api/releases/:board/:id', async (c) => {
-  if (c.req.param('board') === SAMPLE_BOARD) return c.json({ releases: demoReleases(['immich-app/immich', 'home-assistant/core', 'jellyfin/jellyfin']) });
-  const found = getBoard(c.req.param('board'));
-  const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'releases') : undefined;
-  const repos = w?.config?.repos?.split('\n').filter(Boolean) ?? [];
-  if (!repos.length) return c.json({ releases: [], unsaved: true });
-  if (config.demo) return c.json({ releases: demoReleases(repos) });
-  return c.json({ releases: await latestReleases(repos) });
-});
-
-/** The widget gallery's previews ask for this board: they get made-up items. */
-const SAMPLE_BOARD = 'sample';
-
-// Linkding. Jump to asks its search as you type; a Bookmarks widget set to
-// one tag asks for that tag, read from the saved board as the feeds are.
-// Both only read. A household device gets the widget, not the search.
-app.get('/api/linkding/search', async (c) => {
-  const words = (c.req.query('q') ?? '').trim().slice(0, 100);
-  if (config.demo) return c.json({ bookmarks: words ? demoFindBookmarks(words) : [] });
-  if (!config.linkding) return c.json({ error: 'Linkding is not set up' }, 404);
-  try {
-    return c.json({ bookmarks: await findBookmarks(words) });
-  } catch (err) {
-    return c.json({ error: (err as Error).message }, 502);
-  }
-});
-
-app.get('/api/bookmarks/:board/:id', async (c) => {
-  if (c.req.param('board') === SAMPLE_BOARD) return c.json({ bookmarks: demoTagged('homelab') });
-  const found = getBoard(c.req.param('board'));
-  const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'linkding') : undefined;
-  const tag = w?.config?.tag;
-  if (!tag) return c.json({ bookmarks: [], unsaved: true });
-  if (config.demo) return c.json({ bookmarks: demoTagged(tag) });
-  if (!config.linkding) return c.json({ error: 'Linkding is not set up' }, 404);
-  try {
-    return c.json({ bookmarks: await taggedBookmarks(tag) });
-  } catch (err) {
-    return c.json({ error: (err as Error).message }, 502);
-  }
-});
-
-const CURRENCY_CODES = new Set(Intl.supportedValuesOf('currency'));
-// Markets widgets: prices for the lines saved in the board, never for a
-// symbol the browser names. Coins are priced in the currency asked for.
-app.get('/api/markets/:board/:id', async (c) => {
-  if (c.req.param('board') === SAMPLE_BOARD) return c.json({ quotes: demoQuotes(['AAPL', 'VTI', 'BTC'], 'USD') });
-  const found = getBoard(c.req.param('board'));
-  const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'markets') : undefined;
-  const lines = w?.config?.symbols?.split('\n').filter(Boolean) ?? [];
-  const asked = (c.req.query('currency') ?? '').toUpperCase();
-  // A real currency only: each one is its own request to CoinGecko.
-  const currency = CURRENCY_CODES.has(asked) ? asked : 'USD';
-  if (!lines.length) return c.json({ quotes: [], unsaved: true });
-  return c.json({ quotes: config.demo ? demoQuotes(lines, currency) : await quotes(lines, currency) });
-});
-
-// API numbers widgets. The server only ever fetches URLs saved in a board:
-// the browser asks for a widget by board and id, never for a URL.
-app.get('/api/widgets/:board/:id', async (c) => {
-  const board = c.req.param('board');
-  const found = getBoard(board);
-  const w = found?.custom ? found.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'json') : undefined;
-  if (!w?.config?.json) return c.json({ error: 'No such widget' }, 404);
-  const v = validateJsonConfig(JSON.parse(w.config.json));
-  if ('error' in v) return c.json({ error: v.error }, 400);
-  return c.json(config.demo ? demoJson(v.config) : await cachedJsonWidget(`${board}/${w.id}`, v.config));
-});
-
-// Web page widgets: whether the site lets itself be shown in a frame, asked
-// here because a browser won't tell the page that framed it. As with API
-// numbers, the browser names a saved widget, never an address.
-const frameChecks = new Map<string, { at: number; allowed: boolean | null }>();
-app.get('/api/frames/:board/:id', async (c) => {
-  const w = getBoard(c.req.param('board'))?.board.widgets.find((x) => x.id === c.req.param('id') && x.type === 'frame');
-  const url = w?.config?.url ? frameUrl(w.config.url) : null;
-  if (!url) return c.json({ error: 'No such widget' }, 404);
-  let from: string | undefined;
-  try {
-    from = new URL(c.req.query('from') ?? '').origin;
-  } catch {
-    from = undefined;
-  }
-  const key = `${url} ${from ?? ''}`;
-  const known = frameChecks.get(key);
-  if (known && Date.now() - known.at < 10 * 60_000) return c.json({ allowed: known.allowed });
-  // A page that can't be reached from here may still open in the browser: say nothing either way.
-  const allowed = config.demo
-    ? true
-    : await request(url, { headers: { Accept: 'text/html,*/*' } }, 6000).then(
-        (res) => framingAllowed({ xfo: res.headers.get('x-frame-options'), csp: res.headers.get('content-security-policy') }, url, from),
-        () => null,
-      );
-  if (frameChecks.size > 200) frameChecks.clear();
-  frameChecks.set(key, { at: Date.now(), allowed });
-  return c.json({ allowed });
-});
-
-// Try a configuration before saving it. A change-level request: it needs the
-// action header and is refused in read-only mode, like saving the board.
-app.post('/api/widgets/preview', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const v = validateJsonConfig(await c.req.json().catch(() => null));
-  if ('error' in v) return c.json({ error: v.error }, 400);
-  // Demo: app live numbers (presets) get made-up values; widgets map the demo document.
-  if (config.demo) return c.json(v.config.title === 'custom' || PRESETS.some((p) => p.id === v.config.title) ? demoAppStat('preview', v.config) : demoJson(v.config, true));
-  return c.json(await fetchJsonWidget(v.config, true));
-});
-
-// One widget as its own app on a phone's home screen: the install manifest
-// for /w/<board>/<widget>, named after the widget, opening it and nothing
-// else. Behind sign-in like the rest of the API (the page asks for it with
-// credentials), and built from one of the four shipped manifests, so the
-// icon matches the one picked in Look.
-const MANIFESTS = new Set(['manifest', 'manifest-light', 'manifest-mono', 'manifest-mono-dark']);
-app.get('/api/manifest/w/:board/:widget', (c) => {
-  const found = getBoard(c.req.param('board'));
-  const w = found?.board.widgets.find((x) => x.id === c.req.param('widget'));
-  if (!found || !w) return c.json({ error: 'No such widget' }, 404);
-  const base = MANIFESTS.has(c.req.query('base') ?? '') ? c.req.query('base')! : 'manifest';
-  let shipped: Record<string, unknown> = {};
-  try {
-    shipped = JSON.parse(readFileSync(join(config.staticDir, `${base}.webmanifest`), 'utf8'));
-  } catch {
-    // Not built yet (dev): the fields below are enough to install.
-  }
-  const name = (w.config?.title || WIDGET_INFO[w.type]?.name || 'Widget').slice(0, 40);
-  const at = `/w/${encodeURIComponent(c.req.param('board'))}/${encodeURIComponent(w.id)}`;
-  const brand = kvGet<{ name?: string }>('brand')?.name || 'Patchboard';
-  return c.body(JSON.stringify({ ...shipped, id: at, name: `${name}, ${brand}`, short_name: name, description: WIDGET_INFO[w.type]?.about ?? '', start_url: at, scope: at }), 200, {
-    'Content-Type': 'application/manifest+json',
-    'Cache-Control': 'no-cache',
-  });
-});
-
-// The widget gallery's previews: what a widget looks like before its app is
-// connected. Made-up data, the same demo mode shows, and never a request to
-// anything real; the gallery labels it Sample.
-app.get('/api/samples', async (c) => c.json({ sources: await samples((c.req.query('sources') ?? '').split(',').filter(Boolean)) }));
-
-// A household device gets the same picture with every control turned off,
-// except the lights and scenes it may still switch.
-// What a household device never receives: the inbox is yours, not the family's.
-const HOUSEHOLD_HIDDEN = new Set<string>(['fastmail']);
-const withoutHidden = <T extends Record<string, unknown>>(sources: T): T => Object.fromEntries(Object.entries(sources).filter(([id]) => !HOUSEHOLD_HIDDEN.has(id))) as T;
-
-app.get('/api/snapshot', (c) => {
-  const device = householdOf(c);
-  const snap = hub.snapshot();
-  return c.json(
-    device ? { ...snap, sources: withoutHidden(snap.sources), readOnly: true, household: { ...device, lights: !config.readOnly } } : snap,
-  );
-});
-
-app.get('/api/events', (c) =>
-  streamSSE(c, async (stream) => {
-    // A household device's own view changes reach that device and no one else.
-    const device = householdOf(c);
-    const unsubscribe = hub.subscribe((e) => {
-      if (e.type === 'household' && e.id !== device?.id) return;
-      if (device && e.type === 'source' && HOUSEHOLD_HIDDEN.has(e.state.id)) return;
-      const sent = device && e.type === 'sources' ? { ...e, sources: withoutHidden(e.sources) } : e;
-      void stream.writeSSE({ data: JSON.stringify(sent) });
-    });
-    // Comment pings keep proxies from closing an idle connection.
-    const ping = setInterval(() => void stream.write(': ping\n\n'), 25_000);
-    await new Promise<void>((resolve) => stream.onAbort(resolve));
-    clearInterval(ping);
-    unsubscribe();
-  }),
-);
-
-// Feeds: the reader needs full content, which the snapshot leaves out.
-app.get('/api/feeds', async (c) => {
-  const status = c.req.query('status') === 'all' ? 'all' : 'unread';
-  const categoryId = Number(c.req.query('cat')) || undefined;
-  const filter = {
-    feedId: Number(c.req.query('feed')) || undefined,
-    withinHours: ({ day: 24, week: 168 } as Record<string, number>)[c.req.query('since') ?? ''],
-    search: (c.req.query('q') ?? '').trim().slice(0, 100) || undefined,
-  };
-  if (config.demo) return c.json(demoFeedsResponse(status, categoryId, filter));
-  if (!config.miniflux) return c.json({ error: 'Miniflux is not configured' }, 404);
-  try {
-    const r = await listEntries({ status, limit: 150, categoryId, ...filter });
-    // The reader sees Miniflux as it is now: if the badge's count differs, fetch it again.
-    const unread = r.categories.reduce((n, cat) => n + cat.unread, 0);
-    if ((hub.snapshot().sources.miniflux?.data as { unread?: number } | null)?.unread !== unread) void hub.pollNow('miniflux');
-    return c.json(r);
-  } catch (err) {
-    return c.json({ error: (err as Error).message }, 502);
-  }
-});
-
-// A picture from an article Patchboard handed out; see feed-images.ts.
-app.get('/api/feed-img/:entry/:n', async (c) => {
-  const got = await feedPicture(c.req.param('entry'), c.req.param('n'));
-  if (!got) return c.body(null, 404);
-  return c.body(got.body, 200, {
-    'Content-Type': got.type,
-    'Cache-Control': 'private, max-age=86400',
-    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-  });
-});
-
-// Mark a whole category read, or everything. The header guards it like any action.
-app.post('/api/feeds/read-all', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const { category } = await c.req.json<{ category?: unknown }>().catch(() => ({ category: undefined }));
-  const categoryId = Number.isInteger(category) && (category as number) > 0 ? (category as number) : undefined;
-  try {
-    if (config.demo) demoFeeds.filter((e) => !categoryId || e.categoryId === categoryId).forEach((e) => demoReadIds.add(e.id));
-    else if (config.miniflux) await markAllRead(categoryId);
-    else return c.json({ error: 'Miniflux is not configured' }, 404);
-  } catch (err) {
-    return c.json({ error: (err as Error).message }, 502);
-  }
-  recordAudit(who(c), 'feeds.read-all', categoryId ? `category ${categoryId}` : 'all');
-  void hub.pollNow('miniflux');
-  return c.json({ ok: true });
-});
-
-app.post('/api/feeds/read', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const body = await c.req.json<{ ids: unknown; unread?: unknown }>();
-  const ids = Array.isArray(body.ids) ? body.ids.filter((n): n is number => Number.isInteger(n)) : [];
-  if (!ids.length) return c.json({ ok: true });
-  // { unread: true } puts them back: Keep unread in the reader.
-  const unread = body.unread === true;
-  if (config.demo) ids.forEach((id) => (unread ? demoReadIds.delete(id) : demoReadIds.add(id)));
-  else if (config.miniflux) await markRead(ids, unread ? 'unread' : 'read');
-  // Refresh the unread count on Home and in the nav without waiting 5 minutes.
-  void hub.pollNow('miniflux');
-  return c.json({ ok: true });
-});
-
-app.get('/api/logs/:name', (c) => {
-  const name = c.req.param('name');
-  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
-  const tail = Math.min(Number(c.req.query('tail') ?? 300) || 300, 2000);
-  const since = Math.floor(Number(c.req.query('since'))) || undefined;
-  return streamSSE(c, async (stream) => {
-    const ac = new AbortController();
-    stream.onAbort(() => ac.abort());
-    const follow = config.demo ? demoLogs : followLogs;
-    try {
-      // Keys an app writes into its own logs are masked before they leave the server.
-      // A stopped container's logs arrive all at once and the stream ends: wait for every
-      // line to go out before closing, or the last ones are lost.
-      const writes: Promise<void>[] = [];
-      await follow(name, tail, (line) => void writes.push(stream.writeSSE({ data: JSON.stringify({ ...line, text: redact(line.text) }) })), ac.signal, since);
-      await Promise.all(writes);
-    } catch (err) {
-      await stream.writeSSE({ event: 'failure', data: JSON.stringify({ message: (err as Error).message }) });
-    }
-  });
-});
-
-// The Monitor page's feed: warning and error lines from every running
-// container, one shared set of followers for every screen watching.
-const problems = new ProblemFeed(
-  () => hub.containers().filter((c) => c.state === 'running').map((c) => c.name),
-  config.demo ? demoLogs : followLogs,
-);
-app.get('/api/monitor/feed', (c) =>
-  streamSSE(c, async (stream) => {
-    const queue: Promise<void>[] = [];
-    const { backlog, unsubscribe } = problems.subscribe((l) => void queue.push(stream.writeSSE({ data: JSON.stringify(l) })));
-    for (const l of backlog) await stream.writeSSE({ data: JSON.stringify(l) });
-    await new Promise<void>((resolve) => stream.onAbort(() => resolve()));
-    unsubscribe();
-  }),
-);
-
-// One container's detail: inspect (without env), plus who depends on it.
-// What an update to this container brings: the releases of the project its
-// image names as its source, newer than the version it runs. GitHub only.
-// A container's updates and rollbacks, newest first: what ran when, kept past a restart.
-app.get('/api/containers/:name/updates', (c) => {
-  const name = c.req.param('name');
-  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
-  return c.json({ updates: updateHistory(name) });
-});
-
-app.get('/api/containers/:name/notes', async (c) => {
-  const name = c.req.param('name');
-  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
-  if (config.demo) return c.json(demoNotes(name));
-  let detail: ContainerDetail;
-  try {
-    detail = await inspectContainer(name, hub.containers());
-  } catch {
-    return c.json({ error: 'No such container' }, 404);
-  }
-  const repo = repoOf(detail.source);
-  if (!repo) return c.json({ repo: null, running: detail.version ?? null, releases: [] });
-  const notes = await releaseNotes(repo);
-  return c.json({ repo, running: detail.version ?? null, releases: notes ? since(notes, detail.version) : null });
-});
-
-app.get('/api/containers/:name', async (c) => {
-  const name = c.req.param('name');
-  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
-  if (config.demo) {
-    const d = demoInspect(name, hub.containers());
-    if (d) d.update = name.includes('@') ? { ok: false, reason: "Updates run on Patchboard's own host." } : { ok: true };
-    return d ? c.json(d) : c.json({ error: 'No such container' }, 404);
-  }
-  try {
-    const ctr = hub.containers().find((x) => x.name === name);
-    const detail = await inspectContainer(name, hub.containers());
-    detail.update = ctr ? await eligibility(ctr) : { ok: false, reason: 'Not in the container list.' };
-    return c.json(detail);
-  } catch (err) {
-    const msg = (err as Error).message;
-    return c.json({ error: msg.includes('404') ? 'No such container' : msg }, msg.includes('404') ? 404 : 502);
-  }
-});
-
-// Ignore a stopped container, or stop ignoring it: Needs attention leaves it
-// out until it runs again (server/alerts.ts). Same action header as below.
-app.post('/api/containers/:name/ignore', async (c) => {
-  const name = c.req.param('name');
-  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
-  const { ignore } = await c.req.json<{ ignore?: boolean }>().catch(() => ({ ignore: undefined }));
-  if (typeof ignore !== 'boolean') return c.json({ error: 'Say ignore: true or false' }, 400);
-  const list = new Set(kvGet<string[]>('ignored') ?? []);
-  if (ignore) list.add(name);
-  else list.delete(name);
-  kvSet('ignored', [...list]);
-  recordAudit(who(c), ignore ? 'container.ignore' : 'container.unignore', name);
-  hub.refreshAlerts(true);
-  return c.json({ ok: true });
-});
-
-// Mute a container in the Monitor feed, or one message from it, or unmute it.
-// Every screen follows. Home and alerts still see everything.
-app.post('/api/monitor/mutes', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
-  const b = await c.req.json<{ who?: unknown; shape?: unknown; sample?: unknown; mute?: unknown }>().catch(() => ({}) as Record<string, unknown>);
-  const name = typeof b.who === 'string' ? b.who.trim() : '';
-  if (!name || name.length > 128) return c.json({ error: 'Say which container: who' }, 400);
-  if (typeof b.mute !== 'boolean') return c.json({ error: 'Say mute: true or false' }, 400);
-  if (b.shape !== undefined && (typeof b.shape !== 'string' || !b.shape.startsWith(`${name}|`) || b.shape.length > 300)) return c.json({ error: 'That message shape is not from this container' }, 400);
-  const sample = typeof b.sample === 'string' ? b.sample.slice(0, 200) : undefined;
-  const list = withMute(kvGet<FeedMute[]>(FEED_MUTES) ?? [], { who: name, shape: b.shape as string | undefined, sample }, b.mute, Date.now());
-  kvSet(FEED_MUTES, list);
-  recordAudit(who(c), b.mute ? 'feed.mute' : 'feed.unmute', b.shape ? `${name}: ${sample ?? ''}` : name);
-  hub.emitFeedMutes(list);
-  return c.json({ ok: true, mutes: list });
-});
-
-// The same for an alert that isn't a container: an offline UniFi device stays
-// out of Needs attention until it is online again.
-app.post('/api/alerts/:id/ignore', async (c) => {
-  const id = c.req.param('id');
-  if (!IGNORABLE_ALERT.test(id)) return c.json({ error: "This alert can't be ignored" }, 400);
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
-  const { ignore } = await c.req.json<{ ignore?: boolean }>().catch(() => ({ ignore: undefined }));
-  if (typeof ignore !== 'boolean') return c.json({ error: 'Say ignore: true or false' }, 400);
-  const list = new Set(kvGet<string[]>(IGNORED_ALERTS) ?? []);
-  if (ignore) list.add(id);
-  else list.delete(id);
-  kvSet(IGNORED_ALERTS, [...list]);
-  recordAudit(who(c), ignore ? 'alert.ignore' : 'alert.unignore', id);
-  hub.refreshAlerts(true);
-  return c.json({ ok: true });
-});
-
-// Start, stop or restart. The custom header can't be sent by a cross-site form
-// or a plain link, so another page can't trigger this through the browser.
-app.post('/api/containers/:name/action', async (c) => {
-  const name = c.req.param('name');
-  if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const { action } = await c.req.json<{ action?: string }>().catch(() => ({ action: undefined }));
-  if (action !== 'start' && action !== 'stop' && action !== 'restart') return c.json({ error: 'Unknown action' }, 400);
-  if (!hub.containers().some((x) => x.name === name)) return c.json({ error: 'No such container' }, 404);
-  recordEvent('container.action', name, action);
-  recordAudit(who(c), `container.${action}`, name);
-  // Stopped on purpose here: Needs attention treats it as a note until it runs again.
-  const parked = new Set(kvGet<string[]>('parked') ?? []);
-  if (action === 'stop') parked.add(name);
-  else parked.delete(name);
-  kvSet('parked', [...parked]);
-  if (config.demo) demoContainerAction(name, action);
-  else {
-    try {
-      await containerAction(name, action as ContainerAction);
-    } catch (err) {
-      return c.json({ error: (err as Error).message }, 502);
-    }
-  }
-  void hub.pollNow('docker');
-  hub.refreshChanges();
-  return c.json({ ok: true });
-});
-
+registerWidgetData(app, deps);
+registerLive(app, deps);
+registerFeeds(app, deps);
+registerContainers(app, deps);
 // qBittorrent's alternative speed limits, on or off. Registered before the
 // pause-everything route below, whose :action would otherwise catch it.
 app.post('/api/downloads/:id/altspeed', async (c) => {
