@@ -8,8 +8,10 @@
 // Failed loads: each section that loads its own data (the weekly summary,
 // thresholds, activity, saved secrets, API keys, Trakt and the catalog)
 // says it can't reach Patchboard when its request fails, is cut off, or
-// comes back as a proxy's page, instead of going blank or throwing. A
-// refusal with a reason shows the reason, and a failed save keeps the list.
+// comes back as a proxy's page, instead of going blank or throwing, and
+// Try again fills it in once Patchboard answers. A refusal with a reason
+// shows the reason, and a failed save keeps the list. A proxy's 401 on the
+// first load asks to sign in again.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -35,7 +37,7 @@ function check(what, ok, detail = '') {
 const params = (page) => new URL(page.url()).searchParams;
 /** Wait until the address says what it should, then report whether it did. */
 const settles = (page, test) => page.waitForURL((u) => test(new URL(u)), { timeout: 8000 }).then(() => true, () => false);
-const CANT = "Can't reach Patchboard. Try again.";
+const CANT = "Can't reach Patchboard.";
 
 let browser;
 try {
@@ -64,7 +66,7 @@ try {
     await page.goto(`${base}/`);
     await page.goto(`${base}/settings?tab=connections&setup=ntfy`);
     check('a notification link lands on Alerts', await settles(page, (u) => u.searchParams.get('tab') === 'alerts'), page.url());
-    await page.getByRole('tab', { name: 'Connections' }).click();
+    await page.getByRole('tab', { name: 'Connections', exact: true }).click();
     check('Connections can be chosen after that, and stays', await settles(page, (u) => u.searchParams.get('tab') === 'connections' && !u.searchParams.get('setup')), page.url());
     await page.waitForTimeout(500);
     check('and is still chosen a moment later', params(page).get('tab') === 'connections', page.url());
@@ -76,15 +78,15 @@ try {
     await page.goto(`${base}/settings?tab=connections&part=apps&import=homepage`);
     check('the import sheet opens', await page.locator('[role=dialog], dialog[open]').first().waitFor({ timeout: 8000 }).then(() => true, () => false));
     await page.keyboard.press('Escape');
-    await page.getByRole('tab', { name: 'Backup' }).click();
+    await page.getByRole('tab', { name: 'Backup', exact: true }).click();
     check('from the Homepage import, another part can be chosen and stays', await settles(page, (u) => u.searchParams.get('part') === 'backup' && !u.searchParams.get('import')), page.url());
-    await page.getByRole('tab', { name: 'Look' }).click();
+    await page.getByRole('tab', { name: 'Look', exact: true }).click();
     check('and another tab', await settles(page, (u) => (u.searchParams.get('tab') ?? 'look') === 'look'), page.url());
 
     await page.goto(`${base}/`);
     await page.goto(`${base}/settings#catalog`);
     check('an old #catalog link opens Connections, Apps', await settles(page, (u) => u.searchParams.get('tab') === 'connections' && u.searchParams.get('part') === 'apps'), page.url());
-    await page.getByRole('tab', { name: 'Alerts' }).click();
+    await page.getByRole('tab', { name: 'Alerts', exact: true }).click();
     check('then another tab can be chosen and stays', await settles(page, (u) => u.searchParams.get('tab') === 'alerts'), page.url());
     await page.waitForTimeout(500);
     check('without #catalog bringing Apps back', params(page).get('tab') === 'alerts', page.url());
@@ -121,9 +123,28 @@ try {
       await page.goto(`${base}${s.url}`);
       const shown = await page.locator('.crit-text', { hasText: CANT }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
       check(`${s.name}, after ${how}, says it can't reach Patchboard`, shown);
+      if (how === 'a dropped request') {
+        // Patchboard answers again: Try again fills the section without a reload.
+        await page.unroute(`**${s.api}`);
+        const line = page.locator('.load-failed').first();
+        await line.getByRole('button', { name: 'Try again' }).click();
+        const gone = await line.waitFor({ state: 'detached', timeout: 8000 }).then(() => true, () => false);
+        check(`${s.name}, Try again fills it in once Patchboard answers`, gone);
+      }
       check(`${s.name}, after ${how}, throws nothing`, errors.length === 0, errors.join(' | '));
       await context.close();
     }
+  }
+
+  {
+    // A proxy in front of Patchboard whose own sign-in has ended answers 401 with its own page.
+    const { context, page } = await fresh();
+    await page.route('**/api/snapshot', (r) => r.fulfill({ status: 401, contentType: 'text/html', body: '<html>Sign in</html>' }));
+    await page.goto(`${base}/`);
+    const fatal = page.locator('.fatal[role="alert"]');
+    check("a proxy's 401 asks to sign in again", await fatal.getByRole('heading', { name: 'Sign in again' }).waitFor({ timeout: 8000 }).then(() => true, () => false));
+    check('and offers Reload now', await fatal.getByRole('button', { name: 'Reload now' }).isVisible());
+    await context.close();
   }
 
   {

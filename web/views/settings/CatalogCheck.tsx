@@ -6,6 +6,7 @@ import { useStore } from '../../lib/store.tsx';
 import { t as tr, tn, tx } from '../../lib/i18n.ts';
 import { copyText } from '../../lib/copy.ts';
 import { HomepageImport } from '../../components/HomepageImport.tsx';
+import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 /** Catalog vs. Docker: entries pointing at nothing, and apps not listed yet. */
 export function CatalogCheck() {
@@ -32,10 +33,12 @@ export function CatalogCheck() {
   };
   const [audit, setAudit] = useState<CatalogAudit | null>(null);
   const [loadErr, setLoadErr] = useState('');
-  useEffect(() => {
-    void getJson<CatalogAudit>('/api/catalog/audit').then((r) =>
-      'data' in r && Array.isArray(r.data.missing) && Array.isArray(r.data.discovered) ? setAudit(r.data) : setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again.")),
+  const load = () =>
+    getJson<CatalogAudit>('/api/catalog/audit').then((r) =>
+      'data' in r && Array.isArray(r.data.missing) && Array.isArray(r.data.discovered) ? setAudit(r.data) : setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard.")),
     );
+  useEffect(() => {
+    void load();
   }, []);
   if (!audit)
     return loadErr ? (
@@ -43,7 +46,7 @@ export function CatalogCheck() {
         <header className="section-head">
           <h2>{tr('Catalog')}</h2>
         </header>
-        <p className="crit-text" role="alert">{loadErr}</p>
+        <LoadFailed text={loadErr} retry={load} />
       </section>
     ) : null;
   const clean = !audit.missing.length && !audit.discovered.length;

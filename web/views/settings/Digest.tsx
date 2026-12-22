@@ -5,6 +5,7 @@ import { t as tr } from '../../lib/i18n.ts';
 import { Section } from '../../components/ui.tsx';
 import { Busy } from '../../components/Busy.tsx';
 import { getJson } from '../../lib/get-json.ts';
+import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 /**
  * The weekly summary: off until turned on, sent on the day and hour picked to
@@ -18,17 +19,19 @@ export function Digest() {
   const [loadErr, setLoadErr] = useState('');
   type Digest = NonNullable<typeof d>;
   const load = () =>
-    void getJson<Digest>('/api/digest').then((r) => {
+    getJson<Digest>('/api/digest').then((r) => {
       if ('data' in r) {
         setD(r.data);
         setLoadErr('');
-      } else setLoadErr(r.error ?? tr("Can't reach Patchboard. Try again."));
+      } else setLoadErr(r.error ?? tr("Can't reach Patchboard."));
     });
-  useEffect(load, []);
+  useEffect(() => {
+    void load();
+  }, []);
   if (!d)
     return loadErr ? (
       <Section title="Weekly summary" className="span-all digest">
-        <p className="crit-text" role="alert">{loadErr}</p>
+        <LoadFailed text={loadErr} retry={load} />
       </Section>
     ) : null;
   const save = async (patch: Partial<{ on: boolean; day: number; hour: number }>) => {
@@ -50,7 +53,7 @@ export function Digest() {
   const hourName = (h: number) => new Date(2026, 10, 29, h).toLocaleTimeString(locale(), { hour: 'numeric' });
   return (
     <Section title="Weekly summary" className="span-all digest">
-      {loadErr && <p className="crit-text" role="alert">{loadErr}</p>}
+      {loadErr && <LoadFailed text={loadErr} retry={load} />}
       <label className="check">
         <input type="checkbox" checked={d.on} disabled={ro || none} onChange={(e) => void save({ on: e.target.checked })} />
         {tr('Send a summary of the week')}

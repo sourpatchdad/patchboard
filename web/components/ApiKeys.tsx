@@ -11,6 +11,7 @@ import { HoldButton } from './Hold.tsx';
 import { Section } from './ui.tsx';
 import { t as tr, tx } from '../lib/i18n.ts';
 import { copyText } from '../lib/copy.ts';
+import { LoadFailed } from './LoadFailed.tsx';
 
 const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
@@ -46,7 +47,7 @@ export function ApiKeys() {
     if ('data' in r && Array.isArray(r.data.keys)) {
       setList(r.data.keys);
       setLoadErr('');
-    } else setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again."));
+    } else setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard."));
   };
   useEffect(() => {
     void load();
@@ -68,14 +69,14 @@ export function ApiKeys() {
   if (!list)
     return loadErr ? (
       <Section title="API keys">
-        <p className="crit-text" role="alert">{loadErr}</p>
+        <LoadFailed text={loadErr} retry={load} />
       </Section>
     ) : null;
   const mcp = `${location.origin}/api/v1/mcp`;
 
   return (
     <Section title="API keys" count={list.length ? String(list.length) : undefined}>
-      {loadErr && <p className="crit-text" role="alert">{loadErr}</p>}
+      {loadErr && <LoadFailed text={loadErr} retry={load} />}
       <p className="settings-note">
         {tr("For scripts and AI tools: a key reads what needs you, the containers, the server and any widget's number, and changes nothing.")}{' '}
         <a href={HELP.api} target="_blank" rel="noreferrer">

@@ -42,8 +42,11 @@
   stays chosen, and Back leaves Settings.
 - **Settings sections say when they can't load.** The weekly summary,
   activity, thresholds, saved secrets, API keys, Trakt and the catalog
-  show a line instead of a blank or broken section, and keep what they
-  showed.
+  show a line instead of a blank or broken section, keep what they
+  showed, and offer Try again.
+- **The page shown when the server can't be reached is translated.**
+  When a proxy's sign-in has ended, it says to reload and sign in
+  instead of pointing at the container.
 - **Leaving Monitor early stops its log watching.** A screen closed
   while the first lines were still arriving kept its share of the log
   followers running until Patchboard restarted.
@@ -57,9 +60,9 @@
 - **An unexpected error says so plainly.** The page gets a short message,
   and the server log keeps the details with keys taken out.
 - **Sign-in limits trust only the proxies you name.** Behind a proxy, set
-  `TRUSTED_PROXIES` to it so failed sign-ins and Activity go by visitor,
-  not by proxy; Settings says when it's missing. A browser signed in
-  since skips the wait. [CONFIGURATION.md](docs/CONFIGURATION.md#sign-in-and-safety)
+  `TRUSTED_PROXIES` to it so failed sign-ins and Activity go by visitor;
+  Settings says when it's missing. A browser you've signed in on keeps
+  its own count. [CONFIGURATION.md](docs/CONFIGURATION.md#sign-in-and-safety)
 - **The first-run sheet grows with large text.** On a phone it stopped
   at one screen's height, and the rest ran past its edge.
 - **A restore without secret.key no longer leaves Patchboard open.** It

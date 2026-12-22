@@ -1725,5 +1725,10 @@
  "None, so every page goes back to its default": "Keine, also kehrt jede Seite zur Standardeinstellung zurück",
  "None, so the name goes back to Patchboard": "Keiner, also heißt er wieder Patchboard",
  "A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.": "Ein Proxy leitet Anfragen an Patchboard weiter, deshalb zählen fehlgeschlagene Anmeldungen für alle, die über ihn kommen. Setz TRUSTED_PROXIES auf die Adresse des Proxys, damit jeder Besucher für sich zählt.",
- "PATCHBOARD_SECRET_KEY doesn't open your saved keys, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.": "PATCHBOARD_SECRET_KEY öffnet deine gespeicherten Schlüssel nicht, deshalb verwendet Patchboard weiter secret.key. Prüf die Variable auf einen Tippfehler, oder setz CHANGE_SECRET_KEY=1 für einen Start, um sie darauf umzustellen."
+ "PATCHBOARD_SECRET_KEY doesn't open your saved secrets, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.": "PATCHBOARD_SECRET_KEY öffnet deine gespeicherten Schlüssel nicht, deshalb verwendet Patchboard weiter secret.key. Prüf die Variable auf einen Tippfehler, oder setz CHANGE_SECRET_KEY=1 für einen Start, um sie darauf umzustellen.",
+ "Sign in again": "Melde dich erneut an",
+ "The proxy in front of Patchboard is asking you to sign in again. Reload to do that.": "Der Proxy vor Patchboard bittet dich, dich erneut anzumelden. Lade die Seite neu, um das zu tun.",
+ "Can't reach the Patchboard server": "Der Patchboard-Server ist nicht erreichbar",
+ "The page loaded, but the server didn't answer. Check that the container is running. This page keeps asking and fills in when it answers.": "Die Seite wurde geladen, aber der Server hat nicht geantwortet. Prüf, ob der Container läuft. Diese Seite fragt weiter nach und füllt sich, sobald er antwortet.",
+ "Reload now": "Jetzt neu laden"
 }

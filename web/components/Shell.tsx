@@ -58,7 +58,7 @@ const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
 export function Shell() {
-  const { snap, live, failed, auth } = useStore();
+  const { snap, live, failed, proxySignIn, auth } = useStore();
   // The page's language follows this device's choice.
   useEffect(() => markLang());
   const [palette, setPalette] = useState(false);
@@ -484,11 +484,20 @@ export function Shell() {
         {auth && !snap ? (
           <SignIn mode={auth} />
         ) : failed && !snap ? (
-          <div className="fatal">
-            <h1>Can't reach the Patchboard server</h1>
-            <p>The page loaded, but the server didn't answer. Check that the container is running. This page keeps asking and fills in when it answers.</p>
+          <div className="fatal" role="alert">
+            {proxySignIn ? (
+              <>
+                <h1>{t('Sign in again')}</h1>
+                <p>{t('The proxy in front of Patchboard is asking you to sign in again. Reload to do that.')}</p>
+              </>
+            ) : (
+              <>
+                <h1>{t("Can't reach the Patchboard server")}</h1>
+                <p>{t("The page loaded, but the server didn't answer. Check that the container is running. This page keeps asking and fills in when it answers.")}</p>
+              </>
+            )}
             <button type="button" className="button" onClick={() => window.location.reload()}>
-              Reload now
+              {t('Reload now')}
             </button>
           </div>
         ) : household && adminPage(location.pathname) ? (

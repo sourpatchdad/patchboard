@@ -6,6 +6,7 @@ import { useAppearance } from '../../lib/appearance.ts';
 import { t as tr } from '../../lib/i18n.ts';
 import { Section } from '../../components/ui.tsx';
 import { Busy } from '../../components/Busy.tsx';
+import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 // Numbers typed but not saved, kept while you look at another tab.
 let alertsDraft: Record<string, string> | null = null;
@@ -30,15 +31,17 @@ export function Thresholds() {
     if (keep) alertsDraft = keep;
   };
   const [loadErr, setLoadErr] = useState('');
-  useEffect(() => {
-    void getJson<{ thresholds?: ThresholdState[] }>('/api/setup/thresholds').then((r) =>
-      'data' in r && Array.isArray(r.data.thresholds) ? take(r.data.thresholds, alertsDraft) : setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again.")),
+  const load = () =>
+    getJson<{ thresholds?: ThresholdState[] }>('/api/setup/thresholds').then((r) =>
+      'data' in r && Array.isArray(r.data.thresholds) ? take(r.data.thresholds, alertsDraft) : setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard.")),
     );
+  useEffect(() => {
+    void load();
   }, []);
   if (!state)
     return loadErr ? (
       <Section title={THRESHOLDS[0].group}>
-        <p className="crit-text" role="alert">{loadErr}</p>
+        <LoadFailed text={loadErr} retry={load} />
       </Section>
     ) : null;
   const changed = state.some((t) => !t.locked && (values[t.name] ?? '') !== t.value);

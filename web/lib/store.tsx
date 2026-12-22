@@ -11,11 +11,13 @@ interface Store {
   /** The live connection was refused or lost, as against not opened yet. */
   dropped: boolean;
   failed: boolean;
+  /** The last load failed because a proxy in front of Patchboard asked to sign in again. */
+  proxySignIn: boolean;
   /** The server answered 401: sign-in needed, and how. */
   auth: 'password' | 'forward' | 'oidc' | null;
 }
 
-const Ctx = createContext<Store>({ snap: null, live: false, dropped: false, failed: false, auth: null });
+const Ctx = createContext<Store>({ snap: null, live: false, dropped: false, failed: false, proxySignIn: false, auth: null });
 
 function apply(prev: Snapshot, e: ServerEvent): Snapshot {
   switch (e.type) {
@@ -54,6 +56,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState(false);
   const [dropped, setDropped] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [proxySignIn, setProxySignIn] = useState(false);
   const [auth, setAuth] = useState<Store['auth']>(null);
 
   useEffect(() => {
@@ -72,7 +75,10 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
         if (res.status === 401) {
           const body = (await res.json().catch(() => ({}))) as { auth?: 'password' | 'forward' | 'oidc' };
           // A 401 without Patchboard's answer is a proxy's own: a failed load, not a sign-in.
-          if (!body.auth) throw new Error('401');
+          if (!body.auth) {
+            if (!closed) setProxySignIn(true);
+            throw new Error('401');
+          }
           // Signed out underneath an open page (a session ended, a password
           // changed): what it showed goes, and the page asks to sign in.
           if (!closed) {
@@ -89,6 +95,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
           setParked(s.alerts);
           setSnap(s);
           setFailed(false);
+          setProxySignIn(false);
         }
       } catch {
         if (!closed) {
@@ -177,7 +184,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   const screen = snap?.household?.screen;
   useEffect(() => setEink(!!screen || look.eink, screen === 'eink-color' || (!screen && look.eink && look.einkColor)), [screen, look.eink, look.einkColor]);
 
-  return <Ctx.Provider value={{ snap, live, dropped, failed, auth }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ snap, live, dropped, failed, proxySignIn, auth }}>{children}</Ctx.Provider>;
 }
 
 /**

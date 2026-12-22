@@ -1725,5 +1725,10 @@
  "None, so every page goes back to its default": "Ninguno, así que cada página vuelve a su configuración predeterminada",
  "None, so the name goes back to Patchboard": "Ninguno, así que vuelve a llamarse Patchboard",
  "A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.": "Un proxy está pasando peticiones a Patchboard, así que los inicios de sesión fallidos cuentan para todos los que llegan a través de él. Pon en TRUSTED_PROXIES la dirección del proxy para que cada visitante cuente por separado.",
- "PATCHBOARD_SECRET_KEY doesn't open your saved keys, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.": "PATCHBOARD_SECRET_KEY no abre tus claves guardadas, así que Patchboard sigue usando secret.key. Revisa la variable por si hay un error de tipeo, o pon CHANGE_SECRET_KEY=1 durante un arranque para pasarlas a ella."
+ "PATCHBOARD_SECRET_KEY doesn't open your saved secrets, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.": "PATCHBOARD_SECRET_KEY no abre tus secretos guardados, así que Patchboard sigue usando secret.key. Revisa la variable por si hay una errata, o pon CHANGE_SECRET_KEY=1 durante un arranque para pasarlos a esa clave.",
+ "Sign in again": "Vuelve a iniciar sesión",
+ "The proxy in front of Patchboard is asking you to sign in again. Reload to do that.": "El proxy delante de Patchboard te pide que vuelvas a iniciar sesión. Recarga la página para hacerlo.",
+ "Can't reach the Patchboard server": "No se puede contactar con el servidor de Patchboard",
+ "The page loaded, but the server didn't answer. Check that the container is running. This page keeps asking and fills in when it answers.": "La página se cargó, pero el servidor no respondió. Comprueba que el contenedor esté en marcha. Esta página sigue preguntando y se completa cuando responda.",
+ "Reload now": "Recargar ahora"
 }

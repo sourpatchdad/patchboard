@@ -6,6 +6,7 @@ import { t as tr, tn, tx } from '../../lib/i18n.ts';
 import { ConnectOne } from '../../components/ConnectOne.tsx';
 import { Section } from '../../components/ui.tsx';
 import { ACTION } from './action.ts';
+import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 interface TraktStatus {
   configured: boolean;
@@ -28,7 +29,7 @@ export function SignedInAccounts() {
     if ('data' in r) {
       setS(r.data);
       setLoadErr('');
-    } else setLoadErr(r.error ?? tr("Can't reach Patchboard. Try again."));
+    } else setLoadErr(r.error ?? tr("Can't reach Patchboard."));
   };
 
   useEffect(() => {
@@ -57,12 +58,12 @@ export function SignedInAccounts() {
   if (!s)
     return loadErr ? (
       <Section title="Signed-in accounts">
-        <p className="crit-text" role="alert">{loadErr}</p>
+        <LoadFailed text={loadErr} retry={load} />
       </Section>
     ) : null;
   return (
     <Section title="Signed-in accounts">
-      {loadErr && <p className="crit-text" role="alert">{loadErr}</p>}
+      {loadErr && <LoadFailed text={loadErr} retry={load} />}
       <dl className="ledger">
         <div className="ledger-row">
           <dt>Trakt</dt>

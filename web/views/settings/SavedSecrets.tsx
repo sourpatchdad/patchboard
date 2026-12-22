@@ -6,6 +6,7 @@ import { t as tr, tx } from '../../lib/i18n.ts';
 import { HoldButton } from '../../components/Hold.tsx';
 import { Section } from '../../components/ui.tsx';
 import { ACTION } from './action.ts';
+import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 /**
  * Keys pasted for live numbers and API numbers widgets. Names and dates only:
@@ -23,7 +24,7 @@ export function SavedSecrets() {
     if ('data' in r && Array.isArray(r.data)) {
       setList(r.data);
       setLoadErr('');
-    } else setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again."));
+    } else setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard."));
   };
   useEffect(() => {
     void load();
@@ -45,12 +46,12 @@ export function SavedSecrets() {
   if (!list)
     return loadErr ? (
       <Section title="Saved secrets">
-        <p className="crit-text" role="alert">{loadErr}</p>
+        <LoadFailed text={loadErr} retry={load} />
       </Section>
     ) : null;
   return (
     <Section title="Saved secrets" count={list.length ? String(list.length) : undefined}>
-      {loadErr && <p className="crit-text" role="alert">{loadErr}</p>}
+      {loadErr && <LoadFailed text={loadErr} retry={load} />}
       <p className="settings-note">
         {tx('Keys you pasted for live numbers. Patchboard keeps them on the server and never shows them again. An API numbers widget can use one as {ref}.', {
           ref: <code>{'${secret:NAME}'}</code>,

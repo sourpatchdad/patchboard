@@ -70,7 +70,7 @@ export function SecuritySummary() {
       )}
       {p.keyNotUsed && (
         <p className="warn-text" role="status">
-          {tr("PATCHBOARD_SECRET_KEY doesn't open your saved keys, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.")}
+          {tr("PATCHBOARD_SECRET_KEY doesn't open your saved secrets, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.")}
         </p>
       )}
       <p className="settings-note">

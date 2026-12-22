@@ -1725,5 +1725,10 @@
  "None, so every page goes back to its default": "Nenhuma, então cada página volta ao padrão",
  "None, so the name goes back to Patchboard": "Nenhum, então o nome volta a ser Patchboard",
  "A proxy is passing requests to Patchboard, so failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address so each visitor counts on their own.": "Um proxy está passando pedidos ao Patchboard, então os logins com falha contam para todos que chegam por ele. Defina TRUSTED_PROXIES com o endereço do proxy para que cada visitante conte separadamente.",
- "PATCHBOARD_SECRET_KEY doesn't open your saved keys, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.": "PATCHBOARD_SECRET_KEY não abre suas chaves salvas, então o Patchboard continua usando secret.key. Confira a variável para ver se há um erro de digitação, ou defina CHANGE_SECRET_KEY=1 por uma inicialização para movê-las para ela."
+ "PATCHBOARD_SECRET_KEY doesn't open your saved secrets, so Patchboard is still using secret.key. Check the variable for a typo, or set CHANGE_SECRET_KEY=1 for one start to move them to it.": "PATCHBOARD_SECRET_KEY não abre seus segredos salvos, então o Patchboard continua usando secret.key. Confira a variável para ver se há um erro de digitação, ou defina CHANGE_SECRET_KEY=1 por uma inicialização para movê-los para ela.",
+ "Sign in again": "Entre novamente",
+ "The proxy in front of Patchboard is asking you to sign in again. Reload to do that.": "O proxy na frente do Patchboard está pedindo que você entre novamente. Recarregue a página para fazer isso.",
+ "Can't reach the Patchboard server": "Não foi possível acessar o servidor do Patchboard",
+ "The page loaded, but the server didn't answer. Check that the container is running. This page keeps asking and fills in when it answers.": "A página carregou, mas o servidor não respondeu. Confira se o contêiner está em execução. Esta página continua perguntando e se completa quando ele responder.",
+ "Reload now": "Recarregar agora"
 }

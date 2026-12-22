@@ -1710,6 +1710,14 @@ html[data-eink] .palette-item[aria-selected='true'] {
   text-decoration-thickness: 1px;
 }
 
+/* A Settings section that couldn't load: the way to ask again sits after the reason. */
+.load-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5em;
+}
+
 /* A checkbox and its words: one style everywhere, themed, with room between. */
 .toggle,
 .check {

@@ -371,7 +371,7 @@ export async function checkPassword(c: Context, password: string): Promise<{ ok:
   const key = attemptKey(ip);
   const early = attempts.get(key);
   if (early && Date.now() < early.until) {
-    return { ok: false, status: 429, error: `Too many attempts. Try again in ${Math.ceil((early.until - Date.now()) / 1000)} s.` };
+    return { ok: false, status: 429, error: `Too many attempts. Try again in ${Math.ceil((early.until - Date.now()) / 1000)} seconds.` };
   }
   const mine = waitingFrom.get(key) ?? 0;
   if (waiting >= MAX_WAITING || mine >= MAX_WAITING_EACH) return { ok: false, status: 429, error: 'Too many sign-in attempts at once. Try again in a minute.' };
@@ -382,7 +382,7 @@ export async function checkPassword(c: Context, password: string): Promise<{ ok:
     if (recentFails.length) await new Promise((r) => setTimeout(r, Math.min(5000, recentFails.length * 250)));
     const a = attempts.get(key) ?? { fails: 0, until: 0 };
     if (Date.now() < a.until) {
-      return { ok: false as const, status: 429 as const, error: `Too many attempts. Try again in ${Math.ceil((a.until - Date.now()) / 1000)} s.` };
+      return { ok: false as const, status: 429 as const, error: `Too many attempts. Try again in ${Math.ceil((a.until - Date.now()) / 1000)} seconds.` };
     }
     if (!passwordMatches(password)) {
       a.fails++;

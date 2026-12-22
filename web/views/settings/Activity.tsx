@@ -4,6 +4,7 @@ import { INTEGRATIONS } from '../../../shared/integrations.ts';
 import { agoLong } from '../../lib/format.ts';
 import { msg, t as tr } from '../../lib/i18n.ts';
 import { Section } from '../../components/ui.tsx';
+import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 interface AuditRow {
   id: number;
@@ -83,13 +84,20 @@ function auditSubject(r: AuditRow): string | undefined {
 export function Activity() {
   const [rows, setRows] = useState<AuditRow[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
+  const load = () =>
+    getJson<AuditRow[]>('/api/audit').then((r) => {
+      if ('data' in r && Array.isArray(r.data)) {
+        setRows(r.data);
+        setLoadErr('');
+      } else setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard."));
+    });
   useEffect(() => {
-    void getJson<AuditRow[]>('/api/audit').then((r) => ('data' in r && Array.isArray(r.data) ? setRows(r.data) : setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard. Try again."))));
+    void load();
   }, []);
   return (
     <Section title="Activity" count={rows ? tr('{n} recent', { n: rows.length }) : undefined} className="span-all">
       {loadErr ? (
-        <p className="crit-text" role="alert">{loadErr}</p>
+        <LoadFailed text={loadErr} retry={load} />
       ) : !rows ? null : !rows.length ? (
         <p className="settings-note">{tr('Nothing yet. Container actions, updates, board changes and sign-ins show here, with who did each.')}</p>
       ) : (
