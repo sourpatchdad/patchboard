@@ -1,0 +1,181 @@
+// How things are arranged and named, shared by every device: the saved look,
+// boards, app order, pages, notes, alert thresholds and the brand name.
+
+import type { Hono } from 'hono';
+import type { RouteDeps } from './deps.ts';
+import { kvGet, kvSet, recordAudit } from '../db.ts';
+import { boardList, getBoard, putBoard, removeBoard } from '../boards.ts';
+import { validateBoard, boardId } from '../../shared/board.ts';
+import { who } from './util.ts';
+import { pinnedEntities } from '../../shared/ha.ts';
+import { config } from '../config.ts';
+import { validateOrder, type AppOrder } from '../../shared/order.ts';
+import { sealOrder } from '../sealwidgets.ts';
+import { setCatalogOrder, getCatalog } from '../catalog.ts';
+import { validatePages, type Pages } from '../../shared/pages.ts';
+import { catalogYaml } from '../../shared/catalog-yaml.ts';
+import { NOTE_KEY } from '../restore.ts';
+import { saveBoardNote } from '../board-notes.ts';
+import { describeThresholds, saveThresholds } from '../setup.ts';
+import { cleanBrand } from '../../shared/brand.ts';
+
+export function registerLayout(app: Hono, { hub }: RouteDeps): void {
+  // The last look saved on any device. A browser or home-screen app with no
+  // saved look of its own starts from it (iOS keeps a home-screen app's
+  // storage apart from Safari's, so without this a fresh install forgets).
+  app.get('/api/appearance', (c) => c.json({ appearance: kvGet<unknown>('appearance') ?? null }));
+
+  app.put('/api/appearance', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const text = await c.req.text();
+    if (text.length > 16_000) return c.json({ error: 'The saved look is over 16,000 characters.' }, 413);
+    let v: unknown;
+    try {
+      v = JSON.parse(text);
+    } catch {
+      return c.json({ error: 'Not JSON' }, 400);
+    }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return c.json({ error: 'Expected an object' }, 400);
+    kvSet('appearance', v);
+    return c.json({ ok: true });
+  });
+
+  // The Home board. Stored on the server so every device shows the same one.
+  app.get('/api/boards', (c) => c.json({ boards: boardList() }));
+
+  app.get('/api/boards/:id', (c) => {
+    const found = getBoard(c.req.param('id'));
+    return found ? c.json(found) : c.json({ error: 'No such board' }, 404);
+  });
+
+  // Add a board. The server picks its address from its name.
+  app.post('/api/boards', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const v = validateBoard(await c.req.json().catch(() => null));
+    if ('error' in v) return c.json({ error: v.error }, 400);
+    if (!v.board.name) return c.json({ error: 'Give it a name' }, 400);
+    const id = boardId(v.board.name, boardList().map((b) => b.id));
+    const put = putBoard(id, v.board);
+    if ('error' in put) return c.json({ error: put.error }, 400);
+    recordAudit(who(c), 'board.add', id, v.board.name);
+    // Entities pinned just now show at once, not at Home Assistant's next poll.
+    if (pinnedEntities(v.board).size) void hub.pollNow('homeassistant');
+    hub.emitBoards();
+    return c.json({ id, board: put.board });
+  });
+
+  // Save a board.
+  app.put('/api/boards/:id', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const id = c.req.param('id');
+    const v = validateBoard(await c.req.json().catch(() => null));
+    if ('error' in v) return c.json({ error: v.error }, 400);
+    if (!getBoard(id)) return c.json({ error: 'No such board' }, 404);
+    const put = putBoard(id, v.board);
+    if ('error' in put) return c.json({ error: put.error }, 400);
+    recordAudit(who(c), 'board.save', id, `${v.board.widgets.length} widgets`);
+    // Entities pinned just now show at once, not at Home Assistant's next poll.
+    if (pinnedEntities(v.board).size) void hub.pollNow('homeassistant');
+    hub.emitBoards(id);
+    // Newly pinned Home Assistant entities show up without waiting for the next poll.
+    if (config.homeassistant || config.demo) void hub.pollNow('homeassistant');
+    return c.json({ board: put.board, custom: true });
+  });
+
+  // Home goes back to the default; any other board is deleted.
+  app.delete('/api/boards/:id', (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const id = c.req.param('id');
+    if (!removeBoard(id)) return c.json({ error: 'No such board' }, 404);
+    recordAudit(who(c), id === 'home' ? 'board.reset' : 'board.delete', id);
+    hub.emitBoards(id);
+    return c.json(getBoard(id) ?? { deleted: true });
+  });
+}
+
+export function registerLayoutSettings(app: Hono, { hub }: RouteDeps): void {
+  // The order apps appear in, when rearranged in the UI. Applied to the catalog
+  // on the server so every view and every device agrees.
+  app.put('/api/app-order', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const v = validateOrder(await c.req.json().catch(() => null));
+    if ('error' in v) return c.json({ error: v.error }, 400);
+    kvSet('app-order', sealOrder(v.order));
+    setCatalogOrder(v.order);
+    hub.emitCatalog();
+    recordAudit(who(c), 'apps.order', 'apps', `${v.order.added?.length ?? 0} added, ${v.order.hidden?.length ?? 0} hidden`);
+    return c.json({ ok: true });
+  });
+
+  app.get('/api/app-order', (c) => c.json(kvGet<AppOrder>('app-order') ?? null));
+
+  app.delete('/api/app-order', (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    kvSet('app-order', null);
+    setCatalogOrder(null);
+    hub.emitCatalog();
+    recordAudit(who(c), 'apps.order.reset', 'apps');
+    return c.json({ ok: true });
+  })
+
+  // What each page shows. One page at a time, so two tabs editing different
+  // pages don't overwrite each other.
+  app.put('/api/pages/:id', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const id = c.req.param('id');
+    const v = validatePages({ [id]: await c.req.json().catch(() => null) });
+    if ('error' in v) return c.json({ error: v.error }, 400);
+    const pages = { ...(kvGet<Pages>('pages') ?? {}), ...v.pages };
+    kvSet('pages', pages);
+    hub.emitPages(pages);
+    recordAudit(who(c), 'pages.save', id);
+    return c.json({ ok: true });
+  });
+
+  // The catalog as arranged in the UI, as a services.yaml to keep in git.
+  app.get('/api/catalog/yaml', (c) =>
+    c.body(catalogYaml(getCatalog()), 200, {
+      'Content-Type': 'text/yaml; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="services.yaml"',
+    }),
+  );
+
+  // The whole setup as one file: board, app layout, page settings. Keys stay
+  // out; setups refer to them by name, so you paste them again after a move.
+  app.get('/api/notes', (c) => c.json(kvGet<Record<string, { text: string; at: number }>>('board-notes') ?? {}));
+
+  app.put('/api/notes/:id', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const id = c.req.param('id');
+    if (!NOTE_KEY.test(id)) return c.json({ error: 'Bad note id' }, 400);
+    const body = await c.req.json<{ text?: unknown; base?: unknown }>().catch(() => ({}) as { text?: unknown; base?: unknown });
+    if (typeof body.text !== 'string' || body.text.length > 20_000) return c.json({ error: 'A note is text, up to 20,000 characters' }, 400);
+    const r = saveBoardNote(id, body.text, typeof body.base === 'number' ? body.base : undefined);
+    if ('conflict' in r) return c.json({ error: 'Changed on another device', note: r.conflict }, 409);
+    return c.json(r.note);
+  });
+
+  // Alert thresholds, shared by every device.
+  app.get('/api/setup/thresholds', (c) => c.json({ thresholds: describeThresholds() }));
+
+  app.put('/api/setup/thresholds', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    if (config.demo) return c.json({ error: "Demo mode doesn't save settings." }, 400);
+    const r = saveThresholds(await c.req.json().catch(() => null));
+    if ('error' in r) return c.json({ error: r.error }, 400);
+    recordAudit(who(c), 'setup.thresholds', 'alerts');
+    hub.refreshAlerts();
+    return c.json({ thresholds: describeThresholds() });
+  });
+
+  // The name in the header and tab, for every device.
+  app.put('/api/brand', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const b = cleanBrand(await c.req.json().catch(() => null));
+    if ('error' in b) return c.json({ error: b.error }, 400);
+    kvSet('brand', b);
+    hub.emitBrand(b);
+    recordAudit(who(c), 'brand.save', 'look', b.name ?? 'Patchboard');
+    return c.json({ brand: b });
+  });
+}
