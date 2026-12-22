@@ -63,7 +63,7 @@ import { prowlarrControl } from './adapters/indexers.ts';
 import { bazarrControl } from './adapters/subtitles.ts';
 import { adguardClient, cleanDomain, type DnsControl, type DnsDomains, PAUSE_MINUTES, piholeClient } from './adapters/dns.ts';
 import { sendWake } from './wake.ts';
-import { adoptEnvironment, candidate, checkThresholds, describeThresholds, saveThresholds, savedThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration } from './setup.ts';
+import { adoptEnvironment, candidate, checkThresholds, describeThresholds, saveThresholds, savedThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration, signInUnreadable, forgetUnreadableSignIn } from './setup.ts';
 import { authLocked, authProblem, envHas, withConfig } from './config.ts';
 import { type HaAction, haActionFor, haAllows, pinnedEntities } from '../shared/ha.ts';
 import { frameUrl, framingAllowed, parseChores } from '../shared/fields.ts';
@@ -3193,8 +3193,10 @@ app.onError((err, c) => {
 });
 
 // Sign-in settings that can't be trusted stop the server, rather than leave
-// it open: AUTH=Password once meant no sign-in at all.
-const authTrouble = authProblem();
+// it open: AUTH=Password once meant no sign-in at all, and a database
+// restored without its secret.key can't read the password it holds.
+if (authLocked() && forgetUnreadableSignIn()) console.warn('settings: sign-in saved with another secret key was removed; the environment decides sign-in now');
+const authTrouble = authProblem() ?? signInUnreadable();
 if (authTrouble) {
   console.error(`Patchboard won't start: ${authTrouble}`);
   process.exit(1);

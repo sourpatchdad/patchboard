@@ -5,7 +5,7 @@
 
 import { INTEGRATIONS, type Integration } from '../shared/integrations.ts';
 import { fieldHint, fieldKind, fieldLabel, fieldsOf, type SetupIntegration, UI_SETUP, CHOICES, THRESHOLDS, type ThresholdState } from '../shared/setup.ts';
-import { envHas, envValue, setSavedSettings } from './config.ts';
+import { authLocked, envHas, envValue, setSavedSettings } from './config.ts';
 import { kvGet, kvSet } from './db.ts';
 import { seal, unsealOr } from './vault.ts';
 
@@ -17,20 +17,55 @@ type Stored = Record<string, { value: string; at: number }>;
  * with secret.key gone) is left out with a warning instead of stopping
  * Patchboard; values that opened with the old key are sealed again.
  */
+/** Saved names no key could open on the last read. */
+let unreadable = new Set<string>();
+
 function read(): Stored {
   const out: Stored = {};
   let reseal = false;
+  const lost = new Set<string>();
   for (const [k, v] of Object.entries(kvGet<Stored>(KV) ?? {})) {
     const r = unsealOr(v.value);
     if (!r) {
       console.warn(`settings: ${k} can't be read with this secret key; set it again in Settings`);
+      lost.add(k);
       continue;
     }
     if (r.stale) reseal = true;
     out[k] = { ...v, value: r.value };
   }
+  unreadable = lost;
   if (reseal) write(out);
   return out;
+}
+
+/**
+ * Sign-in turned on in Settings that this secret key can't read: the
+ * database came back without the secret.key it was sealed with. Read as
+ * missing, it would start with no sign-in at all, so the server refuses to
+ * start instead (index.ts). Sign-in from the environment decides by itself.
+ */
+/**
+ * With sign-in set in the environment, saved sign-in no key can open is
+ * dropped: otherwise taking the variable out later would stop the server
+ * again, and Settings can't replace it while the environment decides.
+ * True when something was dropped.
+ */
+export function forgetUnreadableSignIn(): boolean {
+  const gone = ['AUTH', 'PATCHBOARD_PASSWORD_HASH'].filter((k) => unreadable.has(k));
+  if (!gone.length) return false;
+  const raw = { ...(kvGet<Stored>(KV) ?? {}) };
+  for (const k of gone) {
+    delete raw[k];
+    unreadable.delete(k);
+  }
+  kvSet(KV, raw);
+  return true;
+}
+
+export function signInUnreadable(locked = authLocked()): string | null {
+  if (locked || !(unreadable.has('AUTH') || unreadable.has('PATCHBOARD_PASSWORD_HASH'))) return null;
+  return "sign-in was turned on in Settings, but this secret key can't read it, so Patchboard won't start without sign-in. Put back the secret.key that was in the data folder with this patchboard.db, or set PATCHBOARD_SECRET_KEY to the key it was saved with. To start over, set PATCHBOARD_PASSWORD or AUTH in the environment.";
 }
 function write(s: Stored): void {
   kvSet(KV, Object.fromEntries(Object.entries(s).map(([k, v]) => [k, { ...v, value: seal(v.value) }])));

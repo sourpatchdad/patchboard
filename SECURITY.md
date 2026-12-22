@@ -190,7 +190,11 @@ container it read, without the key. Each try counts toward the same one-per-two-
   or in `PATCHBOARD_SECRET_KEY` if you set one. A copy of `patchboard.db` on
   its own reveals nothing. Anyone who can read both files, or the running
   process, can read the keys, the same as an env file; protect `DATA_DIR`
-  the same way.
+  the same way. A database brought back without its key can't read the
+  password turned on in Settings either, so Patchboard refuses to start
+  rather than start with no sign-in. The log says how out: put the key
+  back, or set `PATCHBOARD_PASSWORD` or `AUTH` in the environment, which
+  then replaces the unreadable sign-in.
 - **Setting up an integration in the UI gets the same guards as any
   change:** sign-in when it's on, the action header, refused under `READ_ONLY`, recorded in
   Activity. An environment variable always wins and shows as locked.
