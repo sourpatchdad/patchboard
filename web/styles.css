@@ -2709,11 +2709,16 @@ ul.plain {
   color: var(--ink-2);
 }
 
+/* What to do after restoring: a step each, a shade above the notes around it. */
 .setup-preview-after {
+  display: grid;
+  gap: 4px;
+  max-width: 58ch;
   margin: 0;
   padding-left: 18px;
-  color: var(--ink);
-  font-size: 14px;
+  list-style: disc;
+  color: var(--ink-2);
+  font-size: 13.5px;
 }
 
 /* A trusted certificate that changed: what happened, and the one way past it. */
@@ -18904,9 +18909,22 @@ html[data-eink] .sq-none {
   gap: 2px;
 }
 
+/* Lined up with the label text: the box's width plus the .check gap. */
 .fr-open p {
   margin: 0 0 0 24px;
   font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .fr-open p {
+    margin-left: 28px;
+  }
+}
+
+.fr-open input[aria-invalid='true'] {
+  outline: 2px solid var(--crit);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 
 .fr-app-list {
@@ -18943,9 +18961,11 @@ html[data-eink] .sq-none {
 }
 
 @media (max-width: 600px) {
+  /* A block, not a grid: as a grid item the sheet stopped at one screen's
+     height, and taller content (large text, many apps) ran out of it. */
   .fr-backdrop {
+    display: block;
     padding: 0;
-    place-items: stretch;
   }
 
   .fr-sheet {
@@ -22341,3 +22361,8 @@ a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
   .is-editing .board-bar .board-undo { flex: 1 1 100%; order: -1; }
 }
 .field[aria-invalid='true'] { border-color: var(--crit); }
+
+/* Focus lands here so a screen reader reads the preview; no ring, since nothing here is a control. */
+.setup-preview-focus:focus {
+  outline: none;
+}

@@ -85,9 +85,10 @@ docker compose up -d
 access to the Docker socket gives, and covers the time zone, pinning a
 version and moving from one to the other.
 
-Open `http://your-server:3200`. One sheet asks for a name and your town,
-with the apps it found already ticked. Press **Open Patchboard** and you're
-done.
+Open `http://your-server:3200`. One sheet asks for a name, your town and
+a password, with the apps it found already ticked. Set the password, or
+tick **Use it without a password** if only you can reach the server, then
+press **Open Patchboard**.
 
 ![First run: one sheet with the name, icon, town, language and units, and the apps Patchboard found](docs/screenshots/first-run.webp)
 

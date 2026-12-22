@@ -139,7 +139,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     let known = auth;
     if (!known) {
       known = await loadAuth();
-      if (!known) return { field: 'done', text: tr("Can't reach Patchboard.") };
+      if (!known) return { field: 'done', text: tr("Can't reach Patchboard. Try again.") };
       setAuth(known);
     }
     if (known.mode === 'none' && !known.locked && !password && !open) return { field: 'open', text: tr('Set a password, or tick Use it without a password.') };
@@ -359,9 +359,9 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
               <p className="fr-muted" id="fr-open-why">
                 {tr('Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.')}
               </p>
+              {note('open')}
             </div>
           )}
-          {note('open')}
 
           <div className="fr-actions">
             <button type="button" className="text-button" onClick={() => restore.current?.click()} disabled={!!snap?.demo || busy}>

@@ -25,6 +25,8 @@
 
 ### Fixed
 
+- **The first-run sheet grows with large text.** On a phone it stopped
+  at one screen's height, and the rest ran past its edge.
 - **A restore without secret.key no longer leaves Patchboard open.** The
   password saved in Settings is sealed with that key, and without it
   Patchboard used to start with no sign-in. Now it refuses to start and

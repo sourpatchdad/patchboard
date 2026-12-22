@@ -1342,6 +1342,16 @@ function SetupFile() {
   /** A file read, previewed and waiting for the hold that replaces everything with it. */
   const [pending, setPending] = useState<{ name: string; body: string; preview: SetupPreviewData } | null>(null);
   const [busy, setBusy] = useState(false);
+  const restoreButton = useRef<HTMLButtonElement>(null);
+  const previewBox = useRef<HTMLDivElement>(null);
+  // A preview that appears takes focus, so a screen reader reads what the file brings;
+  // when it goes (Cancel, or Replace done), focus goes back to the button that started it.
+  const shown = useRef(false);
+  useEffect(() => {
+    if (pending && !shown.current) previewBox.current?.focus();
+    else if (!pending && shown.current) restoreButton.current?.focus();
+    shown.current = !!pending;
+  }, [pending]);
   const load = async (f: File) => {
     setMsg('');
     setErr('');
@@ -1373,7 +1383,7 @@ function SetupFile() {
   return (
     <Section title="Setup file">
       <p className="settings-note">
-        {tr("Your boards, apps, page settings, notes and alert thresholds in one file, to copy a setup to another server or keep a copy of it. Connections, saved secrets and uploaded icons stay behind, so it isn't a full backup.")}{' '}
+        {tr("Boards, apps, page settings, notes and alert thresholds in one file, to move a setup to another server. Connections, saved secrets and uploaded icons stay behind, so it isn't a full backup.")}{' '}
         <a href={HELP.backup} target="_blank" rel="noreferrer">
           {tr('Backing up Patchboard')}
         </a>
@@ -1387,7 +1397,7 @@ function SetupFile() {
         </a>
         {!readOnly && (
           <>
-            <button type="button" className="button button-quiet" aria-disabled={busy || undefined} onClick={() => !busy && fileInput.current?.click()}>
+            <button ref={restoreButton} type="button" className="button button-quiet" aria-disabled={busy || undefined} onClick={() => !busy && fileInput.current?.click()}>
               <Busy on={busy && !pending} word={tr('Reading...')}>{tr('Restore a setup file')}</Busy>
             </button>
             <input ref={fileInput} type="file" accept="application/json,.json,.yaml,.yml,application/yaml,text/yaml" hidden onChange={(e) => {
@@ -1400,10 +1410,14 @@ function SetupFile() {
           </>
         )}
       </div>
-      {pending && <SetupPreview file={pending.name} p={pending.preview} />}
+      {pending && (
+        <div ref={previewBox} tabIndex={-1} className="setup-preview-focus">
+          <SetupPreview file={pending.name} p={pending.preview} />
+        </div>
+      )}
       {pending && (
         <div className="choice-row">
-          <HoldButton danger hint={tr('Hold to replace')} onConfirm={() => void replace()}>
+          <HoldButton danger hint={tr('Hold to replace')} label={tr("Replace this server's setup with {file}?", { file: pending.name })} onConfirm={() => void replace()}>
             {tr('Replace')}
           </HoldButton>
           <button type="button" className="text-button" onClick={() => setPending(null)}>
