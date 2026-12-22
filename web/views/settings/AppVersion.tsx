@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import type { SelfCheck } from '../../../shared/types.ts';
+import { HELP } from '../../lib/docs.ts';
+import { useNow, useStore } from '../../lib/store.tsx';
+import { agoLong } from '../../lib/format.ts';
+import { t as tr } from '../../lib/i18n.ts';
+import { SelfUpdate } from '../../components/Updater.tsx';
+import { VersionLine } from '../../components/WhatsNew.tsx';
+import { Busy } from '../../components/Busy.tsx';
+
+/** Patchboard's version, whether a newer image is out, and updating it from here. */
+export function AppVersion() {
+  const { snap } = useStore();
+  const now = useNow(60_000);
+  const [check, setCheck] = useState<SelfCheck | undefined>();
+  const [busy, setBusy] = useState(false);
+  const me = snap?.self;
+  if (!me) return null;
+  const c = check ?? me.check;
+  const newer = !!(me.container && snap.updates[me.container]);
+  const ro = !!snap.readOnly;
+  const status = newer
+    ? tr('A newer image is out.')
+    : c?.state === 'current'
+      ? tr('Up to date, checked {when}.', { when: agoLong(c.at, now) })
+      : c?.state === 'unknown'
+        ? `${tr("Can't check for updates.")} ${c.reason ?? ''}`
+        : tr('Not checked yet.');
+  const checkNow = async () => {
+    setBusy(true);
+    const res = await fetch('/api/self/check', { method: 'POST', headers: { 'X-Patchboard': 'action' } }).catch(() => null);
+    const body = res?.ok ? ((await res.json()) as { check?: SelfCheck }) : null;
+    if (body?.check) setCheck(body.check);
+    setBusy(false);
+  };
+  return (
+    <div className="app-version">
+      {/* Opens What's new: every release's notes, and the update when there is one. */}
+      <VersionLine />
+      <span className={newer ? 'warn-text' : undefined}>{status}</span>
+      {!ro && (
+        <button type="button" className="text-button" aria-disabled={busy || undefined} onClick={() => !busy && void checkNow()}>
+          <Busy on={!!(busy)} word={tr('Checking...')}>{tr('Check now')}</Busy>
+        </button>
+      )}
+      {/* Update shows when there is one, or when Patchboard can't tell; never beside "Up to date". */}
+      {!ro && me.container && snap.features?.includes('updates') && (newer || c?.state !== 'current') && <SelfUpdate name={me.container} waiting={newer} />}
+      <span className="app-help">
+        {tr('Help:')}{' '}
+        <a href={HELP.tour} target="_blank" rel="noreferrer">
+          {tr('tour')}
+        </a>
+        ,{' '}
+        <a href={HELP.integrations} target="_blank" rel="noreferrer">
+          {tr('connecting apps')}
+        </a>
+        ,{' '}
+        <a href={HELP.configuration} target="_blank" rel="noreferrer">
+          {tr('configuration')}
+        </a>
+      </span>
+    </div>
+  );
+}
