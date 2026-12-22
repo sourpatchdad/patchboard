@@ -339,6 +339,7 @@ function schedule(j: Job, begin: () => Promise<void>): void {
   j.waitingFor = holder() || queue[queue.length - 1]?.j.container;
   for (const s of j.steps) s.status = 'waiting';
   queue.push({ j, begin });
+  if (!config.demo) persist();
   emit(j);
 }
 
@@ -354,6 +355,7 @@ function release(): void {
   next.j.steps[0].status = 'running';
   // Its clock starts now, not when it joined the line.
   next.j.steps[0].startedAt = next.j.startedAt;
+  if (!config.demo) persist();
   emit(next.j);
   // The rest of the line now waits for this one.
   for (const q of queue) {
@@ -402,6 +404,9 @@ function step(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, key: st
     s.status = status;
     if (note !== undefined) s.note = note;
   }
+  // Saved at each step, so a restart partway knows how far it got: one cut
+  // off while recreating may already run the new image, and can roll back.
+  if (!config.demo) persist();
   emit(j);
 }
 

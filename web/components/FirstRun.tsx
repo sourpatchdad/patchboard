@@ -11,6 +11,7 @@ import { LANGUAGES, lang, t as tr, tn } from '../lib/i18n.ts';
 import { useModal } from '../lib/modal.ts';
 import { locale, REGIONS } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
+import { setupFinisher } from '../lib/finish-setup.ts';
 import { uploadAppIcon } from './AppIcon.tsx';
 import { Icon } from './ui.tsx';
 import { Busy } from './Busy.tsx';
@@ -154,23 +155,11 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     else onDone();
   };
 
-  /**
-   * The end of both ways out, Open Patchboard and a restore: the password,
-   * then the sheet marked done. A password counts only once the server says
-   * sign-in is on, so a restore can't leave Patchboard open by mistake.
-   */
-  const complete = async (): Promise<{ field: string; text: string } | null> => {
-    if (password && askPassword) {
-      const e = await post('/api/auth/settings', 'PUT', { mode: 'password', password });
-      if (e) return { field: 'password', text: e };
-      const now = (await fetch('/api/auth/settings')
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null)) as { mode?: string } | null;
-      if (now?.mode !== 'password') return { field: 'password', text: tr("The password didn't save. Try again.") };
-    }
-    const e = await post('/api/first-run/done', 'POST', {});
-    return e ? { field: 'done', text: e } : null;
-  };
+  // The password, then the sheet marked done (web/lib/finish-setup.ts). A retry skips a password already set.
+  const finisher = useRef(
+    setupFinisher(post, () => fetch('/api/auth/settings').then((r) => (r.ok ? r.json() : null)).then((b: { mode?: string } | null) => b?.mode ?? null).catch(() => null), tr),
+  ).current;
+  const complete = () => finisher(password, askPassword);
 
   const pickIcon = async (input: HTMLInputElement) => {
     const file = input.files?.[0];

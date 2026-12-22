@@ -231,19 +231,37 @@ test('a rollback still works after Patchboard restarts', async () => {
   assert.equal(containers.sonarr.Image, OLD, 'the previous image runs again');
 });
 
-test('an update cut off by a restart says so, and keeps its way back', async () => {
-  plan.slowUp = 300;
-  const j = await docker(() => startUpdate(ctr('sonarr'), async () => true, () => {}));
-  // Wait until it has started the recreate, then "restart" under it.
-  await new Promise((ok) => setTimeout(ok, 150));
-  restartUpdaterForTests();
-  const after = latestJobFor('sonarr');
-  assert.equal(after?.id, j.id);
-  assert.equal(after?.status, 'failed');
-  assert.match(after?.error ?? '', /restarted before this finished/);
-  assert.ok(!after?.steps.some((s) => s.status === 'running'), 'no step is left spinning');
-  await new Promise((ok) => setTimeout(ok, 300));
-});
+/** Wait until this container's job reaches a step. */
+async function until(container: string, key: string, status: string): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    if (latestJobFor(container)?.steps.find((s) => s.key === key)?.status === status) return;
+    await new Promise((ok) => setTimeout(ok, 5));
+  }
+  throw new Error(`${container} never reached ${key} ${status}`);
+}
+
+for (const [stage, key] of [['recreating the container', 'recreate'], ['waiting for it to be healthy', 'healthy']] as const) {
+  test(`an update cut off by a restart while ${stage} says so, and can still be rolled back`, async () => {
+    if (key === 'recreate') plan.slowUp = 300;
+    else plan.health = 'starting';
+    const j = await docker(() => startUpdate(ctr('sonarr'), async () => true, () => {}));
+    await until('sonarr', key, 'running');
+    restartUpdaterForTests();
+    const after = latestJobFor('sonarr');
+    assert.equal(after?.id, j.id);
+    assert.equal(after?.status, 'failed');
+    assert.match(after?.error ?? '', /restarted before this finished/);
+    assert.equal(stepOf(after!, key), 'failed', `${key} is where it stopped`);
+    assert.ok(!after?.steps.some((s) => s.status === 'running'), 'no step is left spinning');
+    // The process that was cut off is gone in real life; here it runs on, so let it end first.
+    await new Promise((ok) => setTimeout(ok, 500));
+    plan.slowUp = 0;
+    plan.health = 'healthy';
+    const rb = await docker(async () => settled(await startRollback(j.id, () => {})));
+    assert.equal(rb.status, 'done', rb.error ?? '');
+    assert.equal(containers.sonarr.Image, OLD, 'the previous image runs again');
+  });
+}
 
 test('finished jobs are kept per container, not forever', async () => {
   for (let i = 0; i < 4; i++) {
