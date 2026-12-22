@@ -1,7 +1,8 @@
-// The server's starting point. In order: read saved settings, start the hub
-// that polls every integration, add the middleware every request passes
-// through, register the routes (server/routes, one file per area), add the
-// static client and its fallback, check sign-in, listen, and stop cleanly.
+// The server's starting point. In order: read saved settings, check sign-in
+// before anything is written, seal saved values again (server/reseal.ts),
+// start the hub that polls every integration, add the middleware every
+// request passes through, register the routes (server/routes, one file per
+// area), add the static client and its fallback, listen, and stop cleanly.
 //
 // Hono answers with the first route that matches, so the order of the
 // register calls below is part of how requests are answered. Keep it, and
@@ -28,6 +29,7 @@ import { demoAdapters } from './demo.ts';
 import { Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
 import { seedDemoCar } from './demo-car.ts';
 import { sealOrder } from './sealwidgets.ts';
+import { sealingHeld } from './vault.ts';
 import { kvGet, kvSet, recordAudit } from './db.ts';
 import { householdGuard } from './household.ts';
 import { noteVisitor, hashPassword, readOnlyGuard, requireAuth, securityHeaders } from './security.ts';
@@ -105,7 +107,7 @@ const hub = new Hub(adapters);
   const saved = kvGet<AppOrder>('app-order');
   const v = saved ? validateOrder(saved) : null;
   // Keys typed into an app's live number before they moved to the key store.
-  const order = v && 'order' in v ? sealOrder(v.order) : null;
+  const order = v && 'order' in v ? (sealingHeld() ? v.order : sealOrder(v.order)) : null;
   if (order && v && 'order' in v && order !== v.order) kvSet('app-order', order);
   setCatalogOrder(order);
 }

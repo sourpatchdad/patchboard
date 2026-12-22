@@ -19,7 +19,7 @@
 
 import { config } from './config.ts';
 import { kvGet, kvSet } from './db.ts';
-import { seal, unsealOr } from './vault.ts';
+import { isSealed, seal, sealingHeld, unsealOr } from './vault.ts';
 
 const API = 'https://api.trakt.tv';
 const AUTH = 'https://auth.trakt.tv';
@@ -91,7 +91,12 @@ interface TokenResponse {
 
 /** Saved tokens, sealed. */
 function write(t: Tokens): void {
-  kvSet(KEY, { ...t, access: seal(t.access), refresh: seal(t.refresh) } satisfies Tokens);
+  // While sealing is held (server/vault.ts), tokens an older version saved
+  // plain stay plain, as they were, rather than need a key the original
+  // can't replace.
+  const was = kvGet<Tokens>(KEY);
+  const plain = sealingHeld() && typeof was?.access === 'string' && !isSealed(was.access);
+  kvSet(KEY, plain ? t : ({ ...t, access: seal(t.access), refresh: seal(t.refresh) } satisfies Tokens));
 }
 
 function save(t: TokenResponse, user?: string): void {
@@ -118,6 +123,9 @@ function opened(): { tokens: Tokens; stale: boolean } | 'unreadable' | null {
   if (!access || !refresh) return 'unreadable';
   return { tokens: { ...saved, access: access.value, refresh: refresh.value }, stale: access.stale || refresh.stale };
 }
+
+/** Whether saved tokens are there that no key opens. Reads only. */
+export const traktUnreadable = (): boolean => opened() === 'unreadable';
 
 /**
  * Seal saved tokens again where they want it. One row, written whole, so a

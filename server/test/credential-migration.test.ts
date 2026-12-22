@@ -199,6 +199,26 @@ test('PATCHBOARD_PASSWORD stands in without the key and keeps Trakt; replacing t
   assert.equal(kv(dir)['trakt-tokens'], 'null', 'disconnected on purpose');
 });
 
+test('an older backup back without its key seals nothing, so the original key still opens everything', async () => {
+  // Sign-in sealed with the original key; settings, saved keys and Trakt still plain.
+  const dir = olderInstall({ signIn: true });
+  const keyCopy = join(dir, 'secret.key.copy');
+  copyFileSync(join(dir, 'secret.key'), keyCopy);
+  rmSync(join(dir, 'secret.key'));
+  const before = kv(dir);
+
+  const stand = await start(dir, { PATCHBOARD_PASSWORD: PASSWORD });
+  assert.equal(stand.result, 'up');
+  noSyntheticValues(stand.log);
+  assert.deepEqual(kv(dir), before, 'plain values stay as they were');
+  assert.equal(existsSync(join(dir, 'secret.key')), false, 'no new key is written');
+
+  copyFileSync(keyCopy, join(dir, 'secret.key'));
+  const back = await start(dir);
+  assert.equal(back.result, 'up');
+  assert.deepEqual(openAll(kv(dir), KEY_TEXT), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});
+
 test('a backup taken after the upgrade restores to a new folder with every value', async () => {
   const dir = olderInstall();
   assert.equal((await start(dir)).result, 'up');

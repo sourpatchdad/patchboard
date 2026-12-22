@@ -7,7 +7,7 @@ import { INTEGRATIONS, type Integration } from '../shared/integrations.ts';
 import { fieldHint, fieldKind, fieldLabel, fieldsOf, type SetupIntegration, UI_SETUP, CHOICES, THRESHOLDS, type ThresholdState } from '../shared/setup.ts';
 import { authLocked, envHas, envValue, setSavedSettings } from './config.ts';
 import { kvGet, kvSet } from './db.ts';
-import { seal, unsealOr } from './vault.ts';
+import { seal, sealingHeld, unsealOr } from './vault.ts';
 
 const KV = 'integration-settings';
 type Stored = Record<string, { value: string; at: number }>;
@@ -29,22 +29,34 @@ function read(): Stored {
   return readAll().out;
 }
 
-function readAll(): { out: Stored; stale: boolean } {
+/** Readable values as they are stored, for a save while sealing is held. */
+let asStored: Stored = {};
+
+function readAll(quiet = false): { out: Stored; stale: boolean } {
   const out: Stored = {};
   let stale = false;
   const now: Stored = {};
+  const stored: Stored = {};
   for (const [k, v] of Object.entries(kvGet<Stored>(KV) ?? {})) {
     const r = unsealOr(v.value);
     if (!r) {
-      console.warn(`settings: ${k} can't be read with this secret key; set it again in Settings`);
+      if (!quiet) console.warn(`settings: ${k} can't be read with this secret key; set it again in Settings`);
       now[k] = v;
       continue;
     }
     if (r.stale) stale = true;
     out[k] = { ...v, value: r.value };
+    stored[k] = v;
   }
   lost = now;
+  asStored = stored;
   return { out, stale };
+}
+
+/** Names of saved settings no key opens. Reads only, and says nothing. */
+export function unreadableSettings(): string[] {
+  readAll(true);
+  return Object.keys(lost).sort();
 }
 
 /**
@@ -85,7 +97,12 @@ export function replaceLostSignIn(passwordHash: string, hookToken: string): void
 /** Save these values, sealed. Unreadable ones not set here are kept, unless named in `drop`. */
 function write(s: Stored, drop: string[] = []): void {
   const kept = Object.entries(lost).filter(([k]) => !(k in s) && !drop.includes(k));
-  kvSet(KV, Object.fromEntries([...kept, ...Object.entries(s).map(([k, v]) => [k, { ...v, value: seal(v.value) }] as const)]));
+  // While sealing is held (server/vault.ts), a value this save leaves alone stays exactly as it was stored.
+  const sealed = (k: string, value: string): string => {
+    const was = asStored[k]?.value;
+    return sealingHeld() && was !== undefined && unsealOr(was)?.value === value ? was : seal(value);
+  };
+  kvSet(KV, Object.fromEntries([...kept, ...Object.entries(s).map(([k, v]) => [k, { ...v, value: sealed(k, v.value) }] as const)]));
 }
 
 /** Apply what's saved to the live configuration. Call at startup and after each change. It only reads. */

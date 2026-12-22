@@ -29,8 +29,9 @@
 ### Fixed
 
 - **Trakt's sign-in is encrypted like every other saved key.** The first
-  start seals it, and any secret an older version left in plain text, with
-  nothing to reconnect. Older versions can't read it after.
+  start seals it, and any secret left in plain text, with nothing to
+  reconnect. A restore missing its key waits for it. Older versions
+  can't read it after.
   [BACKUP.md](docs/BACKUP.md#versions)
 - **Settings no longer holds you on Alerts or Apps.** A link that opens
   a notification setup or the Homepage import does so once: another tab

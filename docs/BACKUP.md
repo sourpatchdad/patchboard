@@ -51,8 +51,9 @@ Inside the data folder:
 Outside it, keep with your backup:
 
 - the Compose file, and any env file it reads (keys, `PATCHBOARD_PASSWORD`,
-  `PATCHBOARD_SECRET_KEY` if you set one: with it set, `secret.key` isn't
-  used, and the variable is the key);
+  `PATCHBOARD_SECRET_KEY` if you set one: with it set, the variable is the
+  key, and `secret.key` only opens values saved before you set it until
+  Patchboard has sealed them again);
 - `services.yaml`, if you mount one;
 - your reverse proxy's settings, if one signs people in.
 
@@ -155,7 +156,9 @@ alert thresholds go back to their defaults.
 
 Patchboard keeps what it can't read exactly as it was, so putting the
 right key back brings all of it back. Nothing is dropped until you set it
-again.
+again. Until the key is back, Patchboard also leaves everything else as it
+was, rather than encrypt it with a new key the old one couldn't open; only
+what you save yourself in the meantime uses a new key.
 
 If sign-in was turned on in Settings, Patchboard won't start, rather than
 start with no sign-in, and its log says so. There are three ways on.
@@ -200,9 +203,14 @@ with a note to update first.
 
 Since the release after 1.35.0, Patchboard encrypts Trakt's sign-in on its
 first start, along with any saved secret or connection an older version
-left unencrypted. Nothing has to be entered again. An older version can't
-read Trakt's sign-in once that has happened: go back to one with the
-backup taken before the update, or connect Trakt again there.
+left unencrypted. Nothing has to be entered again. If the data folder had
+no `secret.key` before, because everything else came from the environment,
+it has one now, so back it up with `patchboard.db` from then on.
+
+An older version can't read Trakt's sign-in once that has happened. It
+still shows Trakt as connected, but nothing loads from Trakt. Go back with
+the backup taken before the update, or connect Trakt again there. Updating
+again also brings it back, since the newer version can still read it.
 
 ## Keeping backups safe
 

@@ -9,7 +9,7 @@
 // (server/reseal.ts) and whenever the store is written.
 
 import { kvGet, kvSet } from './db.ts';
-import { seal, unsealOr } from './vault.ts';
+import { seal, sealingHeld, unsealOr } from './vault.ts';
 
 const KEY = 'secrets';
 export const SECRET_NAME = /^[A-Z0-9_]{1,40}$/;
@@ -36,11 +36,21 @@ export function setSecret(name: string, value: string): void {
   // A new value may be for another server: it binds again on first use.
   forgetOrigin(`secret:${name}`);
   // Everything else is sealed again with the current key; one no key opens stays as it was.
-  for (const k of Object.keys(s)) {
+  // While sealing is held (server/vault.ts) the others stay exactly as they are.
+  if (!sealingHeld()) for (const k of Object.keys(s)) {
+    if (k === name) continue;
     const r = unsealOr(s[k].value);
     if (r) s[k].value = seal(r.value);
   }
   kvSet(KEY, s);
+}
+
+/** Names of saved keys no key opens. Reads only. */
+export function unreadableSecrets(): string[] {
+  return Object.entries(read())
+    .filter(([, v]) => typeof v?.value !== 'string' || !unsealOr(v.value))
+    .map(([k]) => k)
+    .sort();
 }
 
 /**

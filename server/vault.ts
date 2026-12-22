@@ -17,7 +17,7 @@
 // folder as it found it.
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from './config.ts';
 
@@ -31,7 +31,9 @@ const digest = (s: string) => createHash('sha256').update(s).digest();
 function existingFileKey(): Buffer | null {
   if (fileKey === undefined) {
     const file = join(config.dataDir, 'secret.key');
-    fileKey = existsSync(file) ? digest(readFileSync(file, 'utf8').trim()) : null;
+    const text = existsSync(file) ? readFileSync(file, 'utf8').trim() : null;
+    if (text === '') console.warn('vault: secret.key is empty, so it protects nothing; put back the key file from a backup, or set PATCHBOARD_SECRET_KEY');
+    fileKey = text === null ? null : digest(text);
   }
   return fileKey;
 }
@@ -55,6 +57,37 @@ function currentKey(): Buffer | null {
   return key;
 }
 
+/**
+ * Write a new secret.key so it is on disk before anything sealed with it is:
+ * the database commits durably, so a key still in a write cache when the
+ * power goes would leave values no key opens. Never replaces a key file.
+ */
+function writeKeyFile(file: string): void {
+  const tmp = `${file}.new`;
+  const fd = openSync(tmp, 'w', 0o600);
+  try {
+    writeSync(fd, randomBytes(32).toString('base64'));
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  if (existsSync(file)) {
+    unlinkSync(tmp);
+    return;
+  }
+  renameSync(tmp, file);
+  try {
+    const dir = openSync(config.dataDir, 'r');
+    try {
+      fsyncSync(dir);
+    } finally {
+      closeSync(dir);
+    }
+  } catch {
+    // Windows can't open a folder to sync it; the rename is still in place.
+  }
+}
+
 /** The key to seal with, writing secret.key first if there is none. */
 function vaultKey(): Buffer {
   const k = currentKey();
@@ -62,7 +95,7 @@ function vaultKey(): Buffer {
   const file = join(config.dataDir, 'secret.key');
   if (!existsSync(file)) {
     mkdirSync(config.dataDir, { recursive: true });
-    writeFileSync(file, randomBytes(32).toString('base64'), { mode: 0o600, flag: 'wx' });
+    writeKeyFile(file);
   }
   fileKey = undefined;
   key = existingFileKey()!;
@@ -114,8 +147,27 @@ export function unseal(stored: string): string {
   return r.value;
 }
 
+/** Whether a stored value is sealed, as opposed to plain from before encryption. */
+export const isSealed = (stored: string): boolean => stored.startsWith(PREFIX);
+
+let held = false;
+
+/**
+ * Some saved value is sealed with a key Patchboard doesn't have
+ * (server/reseal.ts). Until it opens, nothing is sealed again on its own:
+ * sealed now, a value would need a new secret.key, and the original key, put
+ * back later, couldn't open it. A value someone saves on purpose is still
+ * sealed.
+ */
+export function holdSealing(): void {
+  held = true;
+}
+
+export const sealingHeld = (): boolean => held;
+
 /** For tests: forget the cached keys. */
 export function resetVaultForTests(): void {
   key = null;
   fileKey = undefined;
+  held = false;
 }
