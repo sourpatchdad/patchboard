@@ -71,10 +71,12 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
         const res = await fetch('/api/snapshot');
         if (res.status === 401) {
           const body = (await res.json().catch(() => ({}))) as { auth?: 'password' | 'forward' | 'oidc' };
+          // A 401 without Patchboard's answer is a proxy's own: a failed load, not a sign-in.
+          if (!body.auth) throw new Error('401');
           // Signed out underneath an open page (a session ended, a password
           // changed): what it showed goes, and the page asks to sign in.
           if (!closed) {
-            setAuth(body.auth ?? 'password');
+            setAuth(body.auth);
             setSnap(null);
           }
           return;
@@ -113,7 +115,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       // Before opening the line again: is the server there, and does it still let this page in?
       check: async () => {
         try {
-          const res = await fetch('/api/session');
+          const res = await fetch('/api/session', { signal: AbortSignal.timeout(10_000) });
           if (!res.ok) return 'down';
           const s = (await res.json()) as { auth?: string; user?: string | null; household?: string };
           return s.auth && s.auth !== 'none' && !s.user && !s.household ? 'auth' : 'ok';
@@ -130,6 +132,8 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       },
       onDown: () => {
         lineOpen = false;
+        // Held for an e-ink screen: older than the snapshot the next line loads, so dropped.
+        held = [];
         clearTimeout(again);
         setLive(false);
         setDropped(true);

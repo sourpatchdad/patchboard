@@ -35,7 +35,7 @@ class FakeLine implements LineLike {
   }
 }
 
-function harness(server: { answer: 'ok' | 'auth' | 'down' } = { answer: 'ok' }) {
+function harness(server: { answer: 'ok' | 'auth' | 'down' | 'hang' } = { answer: 'ok' }) {
   let now = 0;
   let seq = 0;
   const timers = new Map<number, { at: number; fn: () => void; every?: number }>();
@@ -48,9 +48,9 @@ function harness(server: { answer: 'ok' | 'auth' | 'down' } = { answer: 'ok' }) 
       lines.push(l);
       return l;
     },
-    check: async () => {
+    check: () => {
       checks++;
-      return server.answer;
+      return server.answer === 'hang' ? new Promise<never>(() => {}) : Promise.resolve(server.answer);
     },
     onOpen: () => log.push('open'),
     onDown: () => log.push('down'),
@@ -221,4 +221,17 @@ test('an old line that fires after it was replaced changes nothing', async () =>
   first.onmessage?.({ data: 'late' } as MessageEvent);
   assert.deepEqual(h.log, before, 'handlers were taken off the old line');
   live.stop();
+});
+
+test('a check that never answers, as after sleep on a dead connection, is given up and tried again', async () => {
+  const h = harness({ answer: 'hang' });
+  const live = startLive(h.d);
+  h.lines[0].fail();
+  await h.pass(10 * 60_000);
+  assert.ok(h.checks() >= 5, `${h.checks()} checks in ten minutes`);
+  h.server.answer = 'ok';
+  await h.pass(2 * 60_000);
+  assert.equal(h.lines.length, 2, 'a line opens again once the server answers');
+  live.stop();
+  assert.equal(h.timers.size, 0, 'no timer left behind');
 });

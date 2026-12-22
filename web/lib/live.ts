@@ -50,6 +50,8 @@ export const SILENT_FOR = 70_000;
 /** Back to the front after this long without a word: check now. */
 export const STALE_AFTER = 35_000;
 const WATCH_EVERY = 10_000;
+/** A check that hasn't answered by now counts as the server being down. */
+export const CHECK_FOR = 15_000;
 const OPEN = 1;
 
 export interface Live {
@@ -121,7 +123,13 @@ export function startLive(d: LiveDeps): Live {
   const again = async () => {
     if (stopped || checking) return;
     checking = true;
-    const r = await d.check().catch(() => 'down' as const);
+    // A check can hang on a dead connection after sleep; it never holds the line closed for good.
+    let gaveUp: unknown = null;
+    const r = await Promise.race([
+      d.check().catch(() => 'down' as const),
+      new Promise<'down'>((done) => (gaveUp = d.setTimeout(() => done('down'), CHECK_FOR))),
+    ]);
+    d.clearTimeout(gaveUp);
     checking = false;
     if (stopped) return;
     if (r === 'auth') {

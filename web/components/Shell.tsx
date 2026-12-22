@@ -486,7 +486,7 @@ export function Shell() {
         ) : failed && !snap ? (
           <div className="fatal">
             <h1>Can't reach the Patchboard server</h1>
-            <p>The page loaded, but the server didn't answer. Check that the container is running. This page asks again every few seconds and fills in when it answers.</p>
+            <p>The page loaded, but the server didn't answer. Check that the container is running. This page keeps asking and fills in when it answers.</p>
             <button type="button" className="button" onClick={() => window.location.reload()}>
               Reload now
             </button>
