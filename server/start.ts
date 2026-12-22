@@ -40,7 +40,10 @@ function supervise(every: number): void {
   const server = fileURLToPath(new URL('./index.ts', import.meta.url));
 
   mkdirSync(dataDir, { recursive: true });
-  if (!existsSync(mark) && readdirSync(dataDir).length === 0) writeFileSync(mark, 'Patchboard demo data: emptied at every scheduled reset.\n');
+  // Create the mark only in an empty folder, in one step ('wx' fails if it already exists).
+  if (readdirSync(dataDir).length === 0) {
+    try { writeFileSync(mark, 'Patchboard demo data: emptied at every scheduled reset.\n', { flag: 'wx' }); } catch {}
+  }
   const ours = existsSync(mark);
   if (!ours) say(`${dataDir} holds files this demo did not write, so it is left alone and the demo will not reset. Point DATA_DIR at an empty folder.`);
 

@@ -46,6 +46,11 @@ when tapped.
 - **E-ink shows the check after a save.** It stayed blank there,
   because e-ink stops the animation that draws it.
 
+### Behind the scenes
+
+- **Four code scanning warnings are cleared.** The demo writes its
+  marker file in one step, and the site check compares whole addresses.
+
 ## 1.34.0 (2026-12-18)
 
 Four more apps join the board: Linkding, Maintainerr, Autobrr and

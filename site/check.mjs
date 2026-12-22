@@ -9,7 +9,7 @@
 //
 // `npm run site:check` runs the first on a fresh build, and CI runs it on
 // every push. The Site workflow runs the second after Cloudflare deploys.
-import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 export const ORIGIN = 'https://patchboard.run';
@@ -18,9 +18,10 @@ export const ORIGIN = 'https://patchboard.run';
 export function pagesIn(dir) {
   const out = [];
   const walk = (d) => {
-    for (const f of readdirSync(d)) {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const f = e.name;
       const p = join(d, f);
-      if (statSync(p).isDirectory()) walk(p);
+      if (e.isDirectory()) walk(p);
       else if (f.endsWith('.html')) {
         const rel = relative(dir, p).replace(/\\/g, '/');
         if (rel === '404.html') continue;
@@ -36,6 +37,8 @@ const meta = (html, attr, name) => [...html.matchAll(new RegExp(`<meta ${attr}="
 const links = (html, rel) => [...html.matchAll(new RegExp(`<link rel="${rel}" href="([^"]*)"`, 'g'))].map((m) => m[1]);
 const ids = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 const decode = (s) => s.replace(/&amp;/g, '&');
+/** A file's text, or '' when it is missing (read once, not checked first). */
+const readOr = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
 
 /** Problems in the build at `dir`, one line each. */
 export function checkBuild(dir) {
@@ -81,8 +84,8 @@ export function checkBuild(dir) {
       let ld;
       try { ld = JSON.parse(m[1]); } catch { wrong.push(`${at}: the structured data does not parse`); continue; }
       const walk = (v) => {
-        if (typeof v === 'string' && v.startsWith(ORIGIN)) {
-          const u = new URL(v);
+        const u = typeof v === 'string' && URL.canParse(v) ? new URL(v) : null;
+        if (u && u.origin === ORIGIN) {
           const r = routeOf(u.pathname);
           if (/\.\w+$/.test(u.pathname)) { if (!existsSync(join(dir, u.pathname))) wrong.push(`${at}: structured data names ${v}, not in the build`); }
           else if (!byRoute.has(r)) wrong.push(`${at}: structured data names ${v}, not a page`);
@@ -107,7 +110,7 @@ export function checkBuild(dir) {
       const anchor = decode(u.hash.slice(1));
       if (anchor && !(r === route ? own : ids(target)).has(anchor)) wrong.push(`${at}: ${href} points at no id`);
       if (u.search) wrong.push(`${at}: ${href} carries a query`);
-      if (href.startsWith(ORIGIN)) wrong.push(`${at}: ${href} names the site in full; use a path`);
+      if (/^(https?:)?\/\//.test(href)) wrong.push(`${at}: ${href} names the site in full; use a path`);
     }
 
     // Every file the page loads is in the build, addressed from the root.
@@ -134,12 +137,12 @@ export function checkBuild(dir) {
   }
 
   // The sitemap lists every page a search engine may index, and only those.
-  const sitemap = existsSync(join(dir, 'sitemap.xml')) ? readFileSync(join(dir, 'sitemap.xml'), 'utf8') : '';
+  const sitemap = readOr(join(dir, 'sitemap.xml'));
   const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   const want = indexable.map((r) => `${ORIGIN}${r}`);
   for (const u of want) if (!listed.includes(u)) wrong.push(`sitemap.xml leaves out ${u}`);
   for (const u of listed) if (!want.includes(u)) wrong.push(`sitemap.xml lists ${u}, which is not an indexable page`);
-  const robotsTxt = existsSync(join(dir, 'robots.txt')) ? readFileSync(join(dir, 'robots.txt'), 'utf8') : '';
+  const robotsTxt = readOr(join(dir, 'robots.txt'));
   if (!robotsTxt.includes(`Sitemap: ${ORIGIN}/sitemap.xml`)) wrong.push('robots.txt does not name the sitemap');
   if (/Disallow:\s*\/\s*$/m.test(robotsTxt)) wrong.push('robots.txt shuts the whole site');
 
@@ -152,7 +155,7 @@ export function checkBuild(dir) {
   }
   for (const r of indexable) if (!reach.has(r)) wrong.push(`${r}: no link reaches it from Home`);
 
-  const notFound = existsSync(join(dir, '404.html')) ? readFileSync(join(dir, '404.html'), 'utf8') : '';
+  const notFound = readOr(join(dir, '404.html'));
   if (!notFound) wrong.push('there is no 404.html');
   else if (!/<meta name="robots" content="noindex"/.test(notFound)) wrong.push('404.html is not noindex');
   return { wrong, pages: pages.length, indexable };
