@@ -15,8 +15,7 @@ import { cleanBrand } from '../shared/brand.ts';
 import { stringify as stringifyYaml } from 'yaml';
 import { appIconFor, clearAppIcon, saveAppIcon } from './appicon.ts';
 import { apiRoutes } from './api.ts';
-import { findPlaces, finishFirstRun, finishRefusal, markExistingInstall, openChoiceNeeded } from './firstrun.ts';
-import { createKey, listKeys, revokeKey } from './apikeys.ts';
+import { markExistingInstall } from './firstrun.ts';
 import { type ContainerAction, containerAction, followLogs, inspectContainer } from './adapters/docker.ts';
 import { frigateImage, frigateLive, LIVE_MAX } from './adapters/frigate.ts';
 import { listEntries, markAllRead, markRead } from './adapters/miniflux.ts';
@@ -38,7 +37,7 @@ import { bazarrControl } from './adapters/subtitles.ts';
 import { cleanDomain, PAUSE_MINUTES } from './adapters/dns.ts';
 import { sendWake } from './wake.ts';
 import { adoptEnvironment, candidate, describeThresholds, saveThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
-import { authLocked, authProblem, envHas, envValue, withConfig } from './config.ts';
+import { authProblem, envValue, withConfig } from './config.ts';
 import { type HaAction, haActionFor, haAllows, pinnedEntities } from '../shared/ha.ts';
 import { frameUrl, framingAllowed, parseChores } from '../shared/fields.ts';
 import { tautulliImage } from './adapters/tautulli.ts';
@@ -71,9 +70,8 @@ import { kvGet, kvSet } from './db.ts';
 import { applySetup, exportSetup, NOTE_KEY, previewSetup, readSetup, setupFileName } from './restore.ts';
 import { saveBoardNote } from './board-notes.ts';
 import { type DiunNotice, recordDiunNotice } from './updates.ts';
-import { listAudit, recordAudit, recordEvent } from './db.ts';
+import { recordAudit, recordEvent } from './db.ts';
 import { ProblemFeed } from './problems.ts';
-import { MAX_PAGES } from '../shared/wall.ts';
 import { demoQuotes, quotes } from './markets.ts';
 import { samples } from './samples.ts';
 import { canFindKey, findKey, keyAddresses, keyContainer } from './keyfind.ts';
@@ -82,10 +80,8 @@ import { updateHistory } from './update-history.ts';
 import { composeDigest, digestSettings, gatherDigest, saveDigest } from './digest.ts';
 import { bmp, drawPanel, png, drawNumberPanel, PANEL_FORMAT } from './panel.ts';
 import { historyFor, type Reading, readingOf } from '../shared/reading.ts';
-import { currentPosture } from './posture.ts';
-import { addHouseholdDevice, cleanLook, deviceByPanelToken, householdDevices, householdGuard, householdOf, joinHousehold, newJoinToken, newPanelToken, removeHouseholdDevice, setHouseholdView } from './household.ts';
-import { checkPassword, noteVisitor, currentUser, endAllSessions, hashPassword, hasSession, login, logout, readOnlyGuard, requireAuth, securityHeaders, startSession } from './security.ts';
-import * as oidc from './oidc.ts';
+import { deviceByPanelToken, householdGuard, householdOf, joinHousehold } from './household.ts';
+import { noteVisitor, hashPassword, hasSession, logout, readOnlyGuard, requireAuth, securityHeaders } from './security.ts';
 import { startDeviceFlow, traktDisconnect, traktStatus, whenTraktConnects } from './trakt-auth.ts';
 import { checkSelfImage, eligibility, getBatch, getJob, latestJobFor, selfCheckStatus, startBatch, startDemoRollback, startDemoUpdate, startRollback, startUpdate, stopBatch, watchBatchEnd, watchJob, whoAmI } from './updater.ts';
 import { checkUrl, forgetPin } from './adapters/checks.ts';
@@ -104,6 +100,10 @@ import { downloadControls, itemControls, altSpeedControls, downloadManagers, arr
 import { ICON_TYPES, ICON_MIME, iconDir, ICON_MAX, icons, selfhstIcons, iconIdx, urlIcons } from './icon-store.ts';
 import { who, NAME } from './routes/util.ts';
 import { libSeen, libFail, libName } from './routes/seen.ts';
+import type { RouteDeps } from './routes/deps.ts';
+import { registerFirstRun } from './routes/first-run.ts';
+import { registerAuth } from './routes/auth.ts';
+import { registerHousehold } from './routes/household.ts';
 
 loadSavedSettings();
 if (config.demo) {
@@ -175,227 +175,12 @@ app.use('/api/*', householdGuard());
 app.use('/api/*', requireAuth());
 app.use('/api/*', readOnlyGuard());
 
-// First run (server/firstrun.ts): towns for the place search, and the sheet done.
-app.get('/api/places', async (c) => {
-  try {
-    return c.json({ places: await findPlaces(c.req.query('q') ?? '', c.req.query('lang') ?? 'en', config.demo) });
-  } catch {
-    return c.json({ error: "Can't search places right now. Try again, or set it later in Settings." }, 502);
-  }
-});
-app.post('/api/first-run/done', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  // Sign-in off on a new install: finishing needs the choice made on the sheet (server/firstrun.ts).
-  const needed = openChoiceNeeded();
-  const refused = finishRefusal(await c.req.json().catch(() => null), needed);
-  if (refused) return c.json({ error: refused, needs: 'open' }, 400);
-  finishFirstRun();
-  hub.emitBrand(kvGet('brand') ?? {});
-  recordAudit(who(c), 'setup.first-run', 'patchboard', needed ? 'Chose no sign-in' : undefined);
-  return c.json({ ok: true });
-});
-
+const deps: RouteDeps = { hub };
+registerFirstRun(app, deps);
 // The read-only API for scripts and AI tools (server/api.ts), and its keys.
 app.route('/api/v1', apiRoutes({ snapshot: () => hub.snapshot(), reading: (w, unit) => panelReading(w, unit) }));
-app.get('/api/keys', (c) => c.json({ keys: listKeys() }));
-app.post('/api/keys', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const r = createKey(((await c.req.json().catch(() => ({}))) as { name?: unknown }).name);
-  if ('error' in r) return c.json({ error: r.error }, 400);
-  recordAudit(who(c), 'api-key.add', r.info.name);
-  return c.json(r);
-});
-app.delete('/api/keys/:id', (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const gone = revokeKey(c.req.param('id'));
-  if (!gone) return c.json({ error: 'No such key' }, 404);
-  recordAudit(who(c), 'api-key.revoke', gone.name);
-  return c.json({ ok: true });
-});
-
-// Who's here, how sign-in works, and whether changes are allowed.
-app.get('/api/session', (c) => c.json({ auth: config.auth.mode, user: currentUser(c), readOnly: config.readOnly, household: householdOf(c)?.name, provider: config.auth.mode === 'oidc' ? config.auth.oidc.name : undefined }));
-
-// OIDC: send the browser to the provider, then take it back.
-const oidcRedirect = (c: Parameters<typeof currentUser>[0]) => {
-  if (config.auth.oidc.redirectUrl) return config.auth.oidc.redirectUrl;
-  const u = new URL(c.req.url);
-  const proto = c.req.header('x-forwarded-proto') ?? u.protocol.replace(':', '');
-  return `${proto}://${c.req.header('host') ?? u.host}/api/oidc/callback`;
-};
-
-app.get('/api/oidc/login', async (c) => {
-  if (config.auth.mode !== 'oidc') return c.json({ error: 'OIDC sign-in is not enabled' }, 400);
-  try {
-    return c.redirect(await oidc.start(config.auth.oidc, oidcRedirect(c)));
-  } catch (e) {
-    return c.redirect(`/?signin_error=${encodeURIComponent((e as Error).message)}`);
-  }
-});
-
-app.get('/api/oidc/callback', async (c) => {
-  if (config.auth.mode !== 'oidc') return c.json({ error: 'OIDC sign-in is not enabled' }, 400);
-  const err = c.req.query('error_description') ?? c.req.query('error');
-  if (err) return c.redirect(`/?signin_error=${encodeURIComponent(err.slice(0, 200))}`);
-  try {
-    const { user } = await oidc.finish(config.auth.oidc, c.req.query('code') ?? '', c.req.query('state') ?? '');
-    startSession(c, user);
-    return c.redirect('/');
-  } catch (e) {
-    recordAudit('?', 'auth.failed', 'oidc', (e as Error).message.slice(0, 200));
-    return c.redirect(`/?signin_error=${encodeURIComponent((e as Error).message)}`);
-  }
-});
-
-app.post('/api/login', async (c) => {
-  if (config.auth.mode !== 'password') return c.json({ error: 'Password sign-in is not enabled' }, 400);
-  const body = await c.req.json<{ password?: string }>().catch(() => ({ password: undefined }));
-  const r = await login(c, typeof body.password === 'string' ? body.password.slice(0, 500) : '');
-  return r.ok ? c.json({ ok: true }) : c.json({ error: r.error }, r.status);
-});
-
-// Sign-in from Settings: off, or one password. A reverse proxy or OIDC stays
-// in the environment, where a mistake can't lock anyone out of the fix.
-app.get('/api/auth/settings', (c) =>
-  c.json({
-    mode: config.auth.mode,
-    locked: authLocked(),
-    hookToken: config.auth.mode === 'none' ? undefined : (config.auth.hookToken ?? null),
-    hosts: config.allowedHosts,
-    hostsLocked: envHas('ALLOWED_HOSTS'),
-  }),
-);
-
-// Settings, Security: how this server is set up (server/posture.ts). Names, never values.
-app.get('/api/security', (c) => c.json(currentPosture(!!hub.snapshot().sources.docker?.ok)));
-
-// Other names Patchboard answers to, like the domain a reverse proxy serves.
-app.put('/api/auth/hosts', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  if (envHas('ALLOWED_HOSTS')) return c.json({ error: 'Set in the environment (ALLOWED_HOSTS). Change it there.' }, 409);
-  if (config.demo) return c.json({ error: "Demo mode doesn't change this." }, 400);
-  const body = (await c.req.json().catch(() => null)) as { hosts?: unknown } | null;
-  const hosts = (typeof body?.hosts === 'string' ? body.hosts : '').split(/[\s,]+/).map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[:/].*$/, '')).filter(Boolean);
-  const bad = hosts.find((h) => !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h) || h.length > 253);
-  if (bad) return c.json({ error: `${bad} isn't a host name.` }, 400);
-  if (hosts.length > 20) return c.json({ error: 'Twenty names at most.' }, 400);
-  saveValues({ ALLOWED_HOSTS: hosts.length ? [...new Set(hosts)].join(',') : null });
-  recordAudit(who(c), 'auth.hosts', 'sign-in', hosts.join(', ') || 'none');
-  return c.json({ hosts: config.allowedHosts });
-});
-
-app.put('/api/auth/settings', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  if (authLocked()) return c.json({ error: 'Sign-in is set in the environment. Change it there.' }, 409);
-  if (config.demo) return c.json({ error: "Demo mode doesn't change sign-in." }, 400);
-  const body = (await c.req.json().catch(() => null)) as { mode?: unknown; password?: unknown; current?: unknown } | null;
-  const password = typeof body?.password === 'string' ? body.password : '';
-  const current = typeof body?.current === 'string' ? body.current.slice(0, 500) : '';
-  const was = config.auth.mode;
-  // Counted like a sign-in: a stolen session can't guess the password here either.
-  if (was === 'password') {
-    const r = await checkPassword(c, current);
-    if (!r.ok) return c.json({ error: r.status === 429 ? r.error : 'The current password is wrong.' }, r.status === 429 ? 429 : 403);
-  }
-  if (body?.mode === 'none') {
-    saveValues({ AUTH: null, PATCHBOARD_PASSWORD_HASH: null });
-    endAllSessions();
-    recordAudit(who(c), 'auth.off', 'sign-in');
-    return c.json({ mode: 'none' });
-  }
-  if (body?.mode !== 'password') return c.json({ error: 'Choose no sign-in or a password.' }, 400);
-  if (password.length < 8 || password.length > 200) return c.json({ error: 'Use at least 8 characters.' }, 400);
-  saveValues({ AUTH: 'password', PATCHBOARD_PASSWORD_HASH: hashPassword(password), HOOK_TOKEN: config.auth.hookToken ?? randomBytes(24).toString('base64url') });
-  // A new password signs everyone else out; whoever set it stays in.
-  endAllSessions();
-  startSession(c, 'admin');
-  recordAudit(who(c), was === 'password' ? 'auth.password-changed' : 'auth.on', 'sign-in');
-  return c.json({ mode: 'password' });
-});
-
-app.post('/api/logout', (c) => {
-  logout(c);
-  return c.json({ ok: true });
-});
-
-app.get('/api/audit', (c) => c.json(listAudit(200)));
-
-// Household devices: a link per device, made and removed here.
-app.get('/api/household', (c) => c.json(householdDevices()));
-app.post('/api/household', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown };
-  const made = addHouseholdDevice(typeof body.name === 'string' ? body.name : '');
-  if ('error' in made) return c.json(made, 400);
-  recordAudit(who(c), 'household.add', made.id, typeof body.name === 'string' ? body.name.trim().slice(0, 40) : '');
-  return c.json({ id: made.id, path: `/join/${made.token}`, panel: `/panel/${newPanelToken(made.id)}.png` });
-});
-
-// A fresh link for a device; the old one stops working on the next request.
-app.post('/api/household/:id/link', (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const token = newJoinToken(c.req.param('id'));
-  if (!token) return c.json({ error: 'No such device' }, 404);
-  recordAudit(who(c), 'household.link', c.req.param('id'), '');
-  return c.json({ path: `/join/${token}` });
-});
-
-// A fresh panel address for a device; the old one stops working.
-app.post('/api/household/:id/panel', (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const token = newPanelToken(c.req.param('id'));
-  if (!token) return c.json({ error: 'No such device' }, 404);
-  recordAudit(who(c), 'household.panel', c.req.param('id'), '');
-  return c.json({ panel: `/panel/${token}.png` });
-});
-// Where a device opens, the pages it swipes through, the Monitor's color and
-// its night hours, from Settings; the device follows at once.
-const OPENS = new Set(['/', '/server', '/monitor', '/upcoming', '/reading', '/weather']);
-const isPlace = (v: unknown): v is string => {
-  if (typeof v !== 'string') return false;
-  if (OPENS.has(v) || (/^\/b\/[\w-]+$/.test(v) && !!getBoard(v.slice(3)))) return true;
-  // One widget on its own: /w/<board>/<widget>, for a widget that's on that board.
-  const one = /^\/w\/([\w-]+)\/([\w-]+)$/.exec(v);
-  return !!one && !!getBoard(one[1])?.board.widgets.some((w) => w.id === one[2]);
-};
-app.put('/api/household/:id', async (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; opens?: unknown; pages?: unknown; rotate?: unknown; tint?: unknown; dim?: unknown; screen?: unknown; look?: unknown };
-  let name: string | undefined;
-  if (body.name !== undefined) {
-    name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : '';
-    if (!name || name.length > 40) return c.json({ error: 'Give the device a name of up to 40 characters.' }, 400);
-  }
-  let opens: string | null | undefined;
-  if (body.opens !== undefined) {
-    if (body.opens === null || body.opens === '') opens = null;
-    else if (isPlace(body.opens)) opens = body.opens;
-    else return c.json({ error: 'Pick a page or a board that exists' }, 400);
-  }
-  const tint = body.tint === undefined ? undefined : body.tint === 'blue' || body.tint === 'color' ? body.tint : null;
-  let pages: string[] | null | undefined;
-  if (body.pages !== undefined) {
-    if (body.pages === null) pages = null;
-    else if (Array.isArray(body.pages) && body.pages.length <= MAX_PAGES && body.pages.every(isPlace)) pages = body.pages;
-    else return c.json({ error: 'Pick pages and boards that exist' }, 400);
-  }
-  const rotate = body.rotate === undefined ? undefined : typeof body.rotate === 'number' ? body.rotate : null;
-  const dim = body.dim === undefined ? undefined : typeof body.dim === 'string' ? body.dim : null;
-  const screen = body.screen === undefined ? undefined : body.screen === 'eink' || body.screen === 'eink-color' ? body.screen : null;
-  const look = body.look === undefined ? undefined : (cleanLook(body.look) ?? null);
-  const view = setHouseholdView(c.req.param('id'), { name, opens, pages, rotate, tint, dim, screen, look });
-  if (!view) return c.json({ error: 'No such device' }, 404);
-  recordAudit(who(c), 'household.view', c.req.param('id'), [[view.opens ?? 'wherever', ...(view.pages ?? [])].join(' > '), view.rotate ? `turns every ${view.rotate}s` : '', view.tint ?? 'gray', view.dim ? `dims ${view.dim}` : 'never dims', view.screen === 'eink' ? 'e-ink' : '', name ? `named ${name}` : '', view.look ? `look ${Object.entries(view.look).map(([k, v]) => `${k} ${v}`).join(' ')}` : ''].filter(Boolean).join(', '));
-  hub.emitHousehold(c.req.param('id'), view);
-  return c.json(view);
-});
-app.delete('/api/household/:id', (c) => {
-  if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-  if (!removeHouseholdDevice(c.req.param('id'))) return c.json({ error: 'No such device' }, 404);
-  recordAudit(who(c), 'household.remove', c.req.param('id'), '');
-  return c.json({ ok: true });
-});
-
+registerAuth(app, deps);
+registerHousehold(app, deps);
 // Feeds and Releases widgets: the server reads the addresses saved in the
 // board; the browser names only the board and the widget.
 app.get('/api/rss/:board/:id', async (c) => {
