@@ -20,6 +20,7 @@ import { apiRoutes } from './api.ts';
 import { markExistingInstall } from './firstrun.ts';
 import { frameSources, sealSavedBoards } from './boards.ts';
 import { loadSavedSettings, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
+import { resealAtStart } from './reseal.ts';
 import { authProblem, config, envValue } from './config.ts';
 import { initCatalog, setCatalogOrder } from './catalog.ts';
 import { demoAdapters } from './demo.ts';
@@ -57,6 +58,41 @@ import { registerImages } from './routes/images.ts';
 import { registerPublic, panelReading } from './routes/public.ts';
 
 loadSavedSettings();
+
+// Sign-in settings that can't be trusted stop the server, rather than leave
+// it open: AUTH=Password once meant no sign-in at all, and a database
+// restored without its secret.key can't read the password it holds.
+// The environment's sign-in is checked first, and all of it runs before
+// anything is written: no reseal, no demo data, no secret.key.
+// Saved sign-in this key can't read is kept while PATCHBOARD_PASSWORD or AUTH
+// stands in for it, so putting the key back brings it back. It is replaced
+// only when asked: REPLACE_LOST_SIGN_IN=1 with PATCHBOARD_PASSWORD.
+function lostSignInTrouble(): string | null {
+  const asked = envValue('REPLACE_LOST_SIGN_IN');
+  if (asked !== '1' && asked !== 'true') return null;
+  if (!signInLost()) {
+    console.log('REPLACE_LOST_SIGN_IN: the saved sign-in reads with this key, so nothing was replaced. Take the variable out.');
+    return null;
+  }
+  const password = envValue('PATCHBOARD_PASSWORD');
+  if (!password) return "REPLACE_LOST_SIGN_IN replaces the lost sign-in with PATCHBOARD_PASSWORD, and that isn't set. Set it, or take REPLACE_LOST_SIGN_IN out.";
+  replaceLostSignIn(hashPassword(password), randomBytes(24).toString('base64url'));
+  recordAudit('patchboard', 'auth.replaced', 'sign-in', 'Lost sign-in replaced with PATCHBOARD_PASSWORD');
+  console.warn('settings: the sign-in saved with a lost secret key now uses PATCHBOARD_PASSWORD, sealed with this key. Take PATCHBOARD_PASSWORD and REPLACE_LOST_SIGN_IN out and restart: Settings keeps password sign-in on.');
+  return null;
+}
+const authTrouble = authProblem() ?? lostSignInTrouble() ?? signInUnreadable();
+if (authTrouble) {
+  console.error(`Patchboard won't start: ${authTrouble}`);
+  process.exit(1);
+}
+console.log(`Sign-in: ${config.auth.mode}${config.auth.mode === 'none' ? ' (anyone who can reach this port gets in)' : ''}`);
+if (config.auth.mode === 'oidc' && !config.auth.oidc.allowed.length && !config.auth.oidc.allowAnyone) {
+  console.warn('OIDC_ALLOWED is empty: anyone your provider signs in gets in. List who may, or set OIDC_ALLOW_ANYONE=1 if the provider already decides.');
+}
+// Only now, with sign-in sound, is anything sealed again.
+resealAtStart();
+
 if (config.demo) {
   seedDemoHistory();
   seedDemoSamples();
@@ -184,37 +220,6 @@ app.onError((err, c) => {
   console.error(err);
   return c.json({ error: err.message }, 500);
 });
-
-// Sign-in settings that can't be trusted stop the server, rather than leave
-// it open: AUTH=Password once meant no sign-in at all, and a database
-// restored without its secret.key can't read the password it holds.
-// The environment's sign-in is checked before anything saved changes.
-// Saved sign-in this key can't read is kept while PATCHBOARD_PASSWORD or AUTH
-// stands in for it, so putting the key back brings it back. It is replaced
-// only when asked: REPLACE_LOST_SIGN_IN=1 with PATCHBOARD_PASSWORD.
-function lostSignInTrouble(): string | null {
-  const asked = envValue('REPLACE_LOST_SIGN_IN');
-  if (asked !== '1' && asked !== 'true') return null;
-  if (!signInLost()) {
-    console.log('REPLACE_LOST_SIGN_IN: the saved sign-in reads with this key, so nothing was replaced. Take the variable out.');
-    return null;
-  }
-  const password = envValue('PATCHBOARD_PASSWORD');
-  if (!password) return "REPLACE_LOST_SIGN_IN replaces the lost sign-in with PATCHBOARD_PASSWORD, and that isn't set. Set it, or take REPLACE_LOST_SIGN_IN out.";
-  replaceLostSignIn(hashPassword(password), randomBytes(24).toString('base64url'));
-  recordAudit('patchboard', 'auth.replaced', 'sign-in', 'Lost sign-in replaced with PATCHBOARD_PASSWORD');
-  console.warn('settings: the sign-in saved with a lost secret key now uses PATCHBOARD_PASSWORD, sealed with this key. Take PATCHBOARD_PASSWORD and REPLACE_LOST_SIGN_IN out and restart: Settings keeps password sign-in on.');
-  return null;
-}
-const authTrouble = authProblem() ?? lostSignInTrouble() ?? signInUnreadable();
-if (authTrouble) {
-  console.error(`Patchboard won't start: ${authTrouble}`);
-  process.exit(1);
-}
-console.log(`Sign-in: ${config.auth.mode}${config.auth.mode === 'none' ? ' (anyone who can reach this port gets in)' : ''}`);
-if (config.auth.mode === 'oidc' && !config.auth.oidc.allowed.length && !config.auth.oidc.allowAnyone) {
-  console.warn('OIDC_ALLOWED is empty: anyone your provider signs in gets in. List who may, or set OIDC_ALLOW_ANYONE=1 if the provider already decides.');
-}
 
 const httpServer = serve({ fetch: app.fetch, port: config.port, ...(config.listenHost ? { hostname: config.listenHost } : {}) }, (info) => {
   console.log(`patchboard: listening on :${info.port}`);

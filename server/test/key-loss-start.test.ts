@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -27,6 +27,28 @@ function saved(dir: string): Record<string, unknown> {
   const row = db.prepare("select v from kv where k = 'integration-settings'").get() as { v: string } | undefined;
   db.close();
   return row ? JSON.parse(row.v) : {};
+}
+
+/**
+ * Every row of every table, by table. A start that refuses must leave this
+ * as it was: a table the server creates on opening the database is allowed,
+ * as long as nothing is written into it.
+ */
+function rows(dir: string): Record<string, unknown[]> {
+  const db = new DatabaseSync(join(dir, 'patchboard.db'));
+  const out: Record<string, unknown[]> = {};
+  for (const { name } of db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name").all() as { name: string }[]) {
+    out[name] = db.prepare(`select * from "${name}"`).all().map((r) => JSON.stringify(r)).sort();
+  }
+  db.close();
+  return out;
+}
+
+function unchanged(dir: string, before: Record<string, unknown[]>): void {
+  const after = rows(dir);
+  for (const [t, r] of Object.entries(after)) assert.deepEqual(r, before[t] ?? [], `${t} unchanged`);
+  assert.equal(existsSync(join(dir, 'secret.key')), false, 'no new secret.key');
+  assert.deepEqual(readdirSync(dir).filter((f) => !/^patchboard\.db(-wal|-shm|-journal)?$/.test(f)), [], 'nothing else in the data folder');
 }
 
 /** Start the server; resolves with its exit code if it stops, or 'up' once it answers (and is then stopped). */
@@ -61,20 +83,35 @@ const signIn = async (base: string, password: string) =>
 
 test('without the key and without an override it refuses to start, and changes nothing', async () => {
   const dir = restoredWithoutKey();
-  const before = saved(dir);
+  const before = rows(dir);
   const r = await start(dir, {});
   assert.equal(r.result, 1);
   assert.match(r.log, /won't start without sign-in/);
-  assert.deepEqual(saved(dir), before);
+  unchanged(dir, before);
+});
+
+test('a refused start writes nothing even when other saved values want sealing again', async () => {
+  const dir = restoredWithoutKey();
+  const db = new DatabaseSync(join(dir, 'patchboard.db'));
+  const plain = { AUTH: foreign, PATCHBOARD_PASSWORD_HASH: foreign, SONARR_URL: { value: 'http://sonarr.test:8989', at: 1 } };
+  db.prepare("update kv set v = ? where k = 'integration-settings'").run(JSON.stringify(plain));
+  db.prepare('insert into kv (k, v) values (?, ?)').run('secrets', JSON.stringify({ SYNTHETIC_KEY: { value: 'synthetic-plain-value', at: 1 } }));
+  db.close();
+  const before = rows(dir);
+  const r = await start(dir, { DEMO: '1' });
+  assert.equal(r.result, 1);
+  unchanged(dir, before);
 });
 
 test('an AUTH Patchboard does not know stops it before anything saved changes, even with REPLACE_LOST_SIGN_IN', async () => {
   const dir = restoredWithoutKey();
   const before = saved(dir);
+  const all = rows(dir);
   const r = await start(dir, { AUTH: 'passwrd', PATCHBOARD_PASSWORD: PASSWORD, REPLACE_LOST_SIGN_IN: '1' });
   assert.equal(r.result, 1);
   assert.match(r.log, /isn't a sign-in mode/);
   assert.deepEqual(saved(dir), before);
+  unchanged(dir, all);
 });
 
 test('PATCHBOARD_PASSWORD stands in while the key is missing; taking it out refuses to start again', async () => {
@@ -94,10 +131,12 @@ test('PATCHBOARD_PASSWORD stands in while the key is missing; taking it out refu
 test('REPLACE_LOST_SIGN_IN needs PATCHBOARD_PASSWORD, and says so', async () => {
   const dir = restoredWithoutKey();
   const before = saved(dir);
+  const all = rows(dir);
   const r = await start(dir, { AUTH: 'forward', REPLACE_LOST_SIGN_IN: '1' });
   assert.equal(r.result, 1);
   assert.match(r.log, /needs|isn't set/);
   assert.deepEqual(saved(dir), before);
+  unchanged(dir, all);
 });
 
 test('REPLACE_LOST_SIGN_IN with PATCHBOARD_PASSWORD hands sign-in back to Settings without a moment open', async () => {

@@ -9,8 +9,12 @@
 // has.
 //
 // Setting PATCHBOARD_SECRET_KEY later is safe: while secret.key is still
-// there, values sealed with it still open, and setup.ts seals them again
-// with the new key on the next start.
+// there, values sealed with it still open, and the next start seals them
+// again with the new key (server/reseal.ts).
+//
+// secret.key is written only when something is sealed. Opening a value never
+// creates one, so a start that stops at the sign-in check leaves the data
+// folder as it found it.
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -32,24 +36,36 @@ function existingFileKey(): Buffer | null {
   return fileKey;
 }
 
-function vaultKey(): Buffer {
+/** The key in use, if there is one yet: PATCHBOARD_SECRET_KEY, else secret.key. */
+function currentKey(): Buffer | null {
   if (key) return key;
   const fromEnv = process.env.PATCHBOARD_SECRET_KEY?.trim();
   if (fromEnv) {
     key = digest(fromEnv);
     return key;
   }
+  key = existingFileKey();
+  if (key) {
+    try {
+      chmodSync(join(config.dataDir, 'secret.key'), 0o600);
+    } catch {
+      // Windows and some mounts ignore modes; the file is still apart from the database.
+    }
+  }
+  return key;
+}
+
+/** The key to seal with, writing secret.key first if there is none. */
+function vaultKey(): Buffer {
+  const k = currentKey();
+  if (k) return k;
   const file = join(config.dataDir, 'secret.key');
   if (!existsSync(file)) {
     mkdirSync(config.dataDir, { recursive: true });
     writeFileSync(file, randomBytes(32).toString('base64'), { mode: 0o600, flag: 'wx' });
   }
-  try {
-    chmodSync(file, 0o600);
-  } catch {
-    // Windows and some mounts ignore modes; the file is still apart from the database.
-  }
-  key = digest(readFileSync(file, 'utf8').trim());
+  fileKey = undefined;
+  key = existingFileKey()!;
   return key;
 }
 
@@ -74,11 +90,14 @@ export function seal(plain: string): string {
  */
 export function unsealOr(stored: string): { value: string; stale: boolean } | null {
   if (!stored.startsWith(PREFIX)) return { value: stored, stale: true };
+  const k = currentKey();
+  // No key at all: secret.key is missing and none is set. Nothing sealed opens.
+  if (!k) return null;
   try {
-    return { value: open(stored, vaultKey()), stale: false };
+    return { value: open(stored, k), stale: false };
   } catch {
     const old = existingFileKey();
-    if (old && !old.equals(vaultKey())) {
+    if (old && !old.equals(k)) {
       try {
         return { value: open(stored, old), stale: true };
       } catch {

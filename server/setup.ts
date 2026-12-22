@@ -13,11 +13,6 @@ const KV = 'integration-settings';
 type Stored = Record<string, { value: string; at: number }>;
 
 /**
- * Saved values, unsealed. One no key can open (a new PATCHBOARD_SECRET_KEY
- * with secret.key gone) is left out with a warning instead of stopping
- * Patchboard; values that opened with the old key are sealed again.
- */
-/**
  * Saved values no key could open on the last read, still sealed. They stay
  * in the store as they are, so putting the right key back brings them
  * back; only setting one again, clearing it, or replaceLostSignIn changes
@@ -25,9 +20,18 @@ type Stored = Record<string, { value: string; at: number }>;
  */
 let lost: Stored = {};
 
+/**
+ * Saved values, unsealed. Reading never writes: one no key can open is left
+ * out with a warning, and one that wants sealing again (plain, or opened
+ * only with the old secret.key) waits for resealSettings.
+ */
 function read(): Stored {
+  return readAll().out;
+}
+
+function readAll(): { out: Stored; stale: boolean } {
   const out: Stored = {};
-  let reseal = false;
+  let stale = false;
   const now: Stored = {};
   for (const [k, v] of Object.entries(kvGet<Stored>(KV) ?? {})) {
     const r = unsealOr(v.value);
@@ -36,12 +40,24 @@ function read(): Stored {
       now[k] = v;
       continue;
     }
-    if (r.stale) reseal = true;
+    if (r.stale) stale = true;
     out[k] = { ...v, value: r.value };
   }
   lost = now;
-  if (reseal) write(out);
-  return out;
+  return { out, stale };
+}
+
+/**
+ * Seal again what wants it, once sign-in is known to be sound (index.ts).
+ * One write of the whole store, so a stop part way leaves the old store or
+ * the new one, never a mix; values no key opens are kept as they are.
+ * Returns whether anything was written.
+ */
+export function resealSettings(): boolean {
+  const { out, stale } = readAll();
+  if (!stale) return false;
+  write(out);
+  return true;
 }
 
 /**
@@ -72,7 +88,7 @@ function write(s: Stored, drop: string[] = []): void {
   kvSet(KV, Object.fromEntries([...kept, ...Object.entries(s).map(([k, v]) => [k, { ...v, value: seal(v.value) }] as const)]));
 }
 
-/** Apply what's saved to the live configuration. Call at startup and after each change. */
+/** Apply what's saved to the live configuration. Call at startup and after each change. It only reads. */
 export function loadSavedSettings(): void {
   setSavedSettings(Object.fromEntries(Object.entries(read()).map(([k, v]) => [k, v.value])));
 }

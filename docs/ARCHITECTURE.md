@@ -40,24 +40,28 @@ The order matters, so keep it.
 
 1. **Read saved settings** (`loadSavedSettings` in `server/setup.ts`), so
    `config` has the values saved in Settings wherever the environment leaves
-   a variable unset. In demo mode, seed invented history.
-2. **Build the adapters** (`realAdapters()` in `server/adapter-registry.ts`,
+   a variable unset. This only reads.
+2. **Check sign-in.** Settings that can't be trusted stop the server here,
+   before anything is written, rather than leave it open (an `AUTH` that no
+   longer exists, or a saved password this secret key can't read).
+   `REPLACE_LOST_SIGN_IN=1` with `PATCHBOARD_PASSWORD` is the only way to
+   replace a lost sign-in.
+3. **Seal again** what an older Patchboard saved in plain text, or what an
+   earlier key sealed (`server/reseal.ts`). Each store is one row, written
+   whole. In demo mode, seed invented history.
+4. **Build the adapters** (`realAdapters()` in `server/adapter-registry.ts`,
    or `demoAdapters()`), create the hub, apply the saved app order, load the
    catalog and start polling.
-3. **Add middleware** for every request, in this order: security headers;
+5. **Add middleware** for every request, in this order: security headers;
    the Host and Origin check on `/api/*`; noting visitors; the household
    guard; sign-in; read-only.
-4. **Register the routes:** each `register…(app, deps)` from
+6. **Register the routes:** each `register…(app, deps)` from
    `server/routes/`, with the `/api/v1` read-only API mounted right after
    the first-run routes.
-5. **Serve the client:** cache headers, an uploaded app icon, the static
+7. **Serve the client:** cache headers, an uploaded app icon, the static
    files, and the page itself for any other address. `onError` answers
    uncaught errors.
-6. **Check sign-in.** Settings that can't be trusted stop the server here
-   rather than leave it open (an `AUTH` that no longer exists, or a saved
-   password this secret key can't read). `REPLACE_LOST_SIGN_IN=1` with
-   `PATCHBOARD_PASSWORD` is the only way to replace a lost sign-in.
-7. **Listen.**
+8. **Listen.**
 
 On SIGTERM or SIGINT it closes the push lines, stops taking connections,
 gives requests under way 2 seconds, closes what is left and exits, at the
