@@ -3216,17 +3216,20 @@ if (config.demo && config.demoResetMinutes > 0) {
 // Docker stops a container with SIGTERM. Node running as the container's
 // first process ignores it unless told otherwise, so every update used to
 // wait out Docker's 10 seconds and end in a kill. Close the push lines and
-// the port, let requests already under way finish, then leave. Every write
-// is already on disk when its request answers, so finishing them is enough.
-// A slow request gets 8 seconds, inside Docker's 10.
+// the port, give requests already under way 2 seconds to finish, then
+// close what's left and leave. Every write is on disk by the time its
+// request answers. A camera stream never finishes on its own, so it is
+// closed at the 2 seconds instead of holding the stop until Docker kills it.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     console.log(`patchboard: ${signal}, stopping`);
     hub.closeLines();
-    httpServer.close(() => process.exit(0));
+    const http = httpServer as import('node:http').Server;
+    http.close(() => process.exit(0));
+    setTimeout(() => http.closeAllConnections(), 2000).unref();
     setTimeout(() => {
-      console.warn('patchboard: requests still open after 8 s, stopping anyway');
+      console.warn('patchboard: still stopping after 5 s, leaving anyway');
       process.exit(0);
-    }, 8000).unref();
+    }, 5000).unref();
   });
 }

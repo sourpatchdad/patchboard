@@ -23,8 +23,9 @@
   reverse proxy's error page no longer replaces it, and Patchboard
   leaves other apps' caches on the same address alone.
 - **Stopping waits for requests under way.** Patchboard used to leave
-  half a second after Docker asked it to stop. Now it waits for open
-  requests to finish, up to 8 seconds, inside Docker's 10.
+  half a second after Docker asked it to stop. Now open requests get 2
+  seconds to finish, then camera streams and anything else still open
+  are closed.
 
 ## 1.35.0 (2026-12-21)
 
