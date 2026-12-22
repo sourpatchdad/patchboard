@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.35.0 (2026-12-21)
+
+Audiobook requests join Seerr's in the Requests widget, and a second
+ReadMeABook token lets you approve them there. A Leaving soon widget
+shows what Maintainerr deletes next, and hold buttons no longer jump
+when tapped.
 
 ### New
 
