@@ -4,7 +4,7 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { NAME, who } from './util.ts';
+import { NAME, untilClosed, who } from './util.ts';
 import { since, repoOf, releaseNotes } from '../release-notes.ts';
 import { streamSSE } from 'hono/streaming';
 import { config } from '../config.ts';
@@ -51,11 +51,19 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
   );
   app.get('/api/monitor/feed', (c) =>
     streamSSE(c, async (stream) => {
-      const queue: Promise<void>[] = [];
-      const { backlog, unsubscribe } = problems.subscribe((l) => void queue.push(stream.writeSSE({ data: JSON.stringify(l) })));
-      for (const l of backlog) await stream.writeSSE({ data: JSON.stringify(l) });
-      await new Promise<void>((resolve) => stream.onAbort(() => resolve()));
-      unsubscribe();
+      // Listening for the end first: a screen that leaves while the backlog
+      // goes out still lets its followers go.
+      const closed = untilClosed(stream);
+      const { backlog, unsubscribe } = problems.subscribe((l) => void stream.writeSSE({ data: JSON.stringify(l) }));
+      try {
+        for (const l of backlog) {
+          if (stream.aborted) break;
+          await stream.writeSSE({ data: JSON.stringify(l) });
+        }
+        await closed;
+      } finally {
+        unsubscribe();
+      }
     }),
   );
 

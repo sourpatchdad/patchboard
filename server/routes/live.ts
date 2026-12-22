@@ -6,6 +6,7 @@ import type { RouteDeps } from './deps.ts';
 import { householdOf } from '../household.ts';
 import { config } from '../config.ts';
 import { streamSSE } from 'hono/streaming';
+import { untilClosed } from './util.ts';
 
 export function registerLive(app: Hono, { hub }: RouteDeps): void {
   // A household device gets the same picture with every control turned off,
@@ -36,9 +37,12 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
       // the page tell a quiet line from a dead one (web/lib/live.ts). Named,
       // so a page from before it ignores it; never empty, or the browser drops it.
       const ping = setInterval(() => void stream.writeSSE({ event: 'ping', data: '1' }), 25_000);
-      await new Promise<void>((resolve) => stream.onAbort(resolve));
-      clearInterval(ping);
-      unsubscribe();
+      try {
+        await untilClosed(stream);
+      } finally {
+        clearInterval(ping);
+        unsubscribe();
+      }
     }),
   );
 }

@@ -39,6 +39,9 @@
   activity, thresholds, saved secrets, API keys, Trakt and the catalog
   show a line instead of a blank or broken section, and keep what they
   showed.
+- **Leaving Monitor early stops its log watching.** A screen closed
+  while the first lines were still arriving kept its share of the log
+  followers running until Patchboard restarted.
 - **Walls reconnect on their own.** After a dropped network, a server
   restart, a proxy error or a tablet waking up, the live view comes back
   without a reload, trying less often the longer the server is away.
