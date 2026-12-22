@@ -1,10 +1,24 @@
 import { strict as assert } from 'node:assert';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
+
+// The server starts with only what Node needs, never the developer's own
+// integrations, and a Docker address that leads nowhere.
+function baseEnv(): Record<string, string | undefined> {
+  const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'];
+  const out: Record<string, string | undefined> = { DOCKER_HOST: 'tcp://127.0.0.1:9' };
+  for (const k of keep) if (process['env'][k] !== undefined) out[k] = process['env'][k];
+  return out;
+}
+
+// Each data folder goes once the file's tests are done; the servers they started have exited.
+const folders: string[] = [];
+const made = (dir: string): string => (folders.push(dir), dir);
+after(() => { for (const d of folders) rmSync(d, { recursive: true, force: true }); });
 
 // The server's own start, on a database restored without its secret.key:
 // what each environment does to the sign-in saved in Settings.
@@ -14,7 +28,7 @@ const foreign = { value: 'enc1:AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA==.AAAA', 
 const PASSWORD = 'a synthetic recovery passphrase';
 
 function restoredWithoutKey(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-keyloss-start-'));
+  const dir = made(mkdtempSync(join(tmpdir(), 'pb-keyloss-start-')));
   const db = new DatabaseSync(join(dir, 'patchboard.db'));
   db.exec('create table if not exists kv (k text primary key, v text not null)');
   db.prepare('insert into kv (k, v) values (?, ?)').run('integration-settings', JSON.stringify({ AUTH: foreign, PATCHBOARD_PASSWORD_HASH: foreign, SONARR_KEY: foreign }));
@@ -54,7 +68,7 @@ function unchanged(dir: string, before: Record<string, unknown[]>): void {
 /** Start the server; resolves with its exit code if it stops, or 'up' once it answers (and is then stopped). */
 async function start(dir: string, extra: Record<string, string>, then?: (base: string) => Promise<void>): Promise<{ result: number | 'up'; log: string }> {
   const port = 3270 + Math.floor(Math.random() * 15);
-  const env: Record<string, string | undefined> = { ...process['env'], DATA_DIR: dir, PORT: String(port), ...extra };
+  const env: Record<string, string | undefined> = { ...baseEnv(), DATA_DIR: dir, PORT: String(port), ...extra };
   for (const k of ['AUTH', 'PATCHBOARD_PASSWORD', 'PATCHBOARD_SECRET_KEY', 'REPLACE_LOST_SIGN_IN', 'DEMO']) if (!(k in extra)) delete env[k];
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';

@@ -37,6 +37,7 @@
     "test:a11y": "npm run build && node scripts/check-accessibility.mjs",
     "test:contrast": "npm run build && node scripts/check-contrast.mjs",
     "test:ui": "npm run build && node scripts/check-home.mjs",
+    "test:settings": "npm run build && node scripts/check-settings.mjs",
     "test:fit": "npm run build && node scripts/check-fit.mjs",
     "test:wall": "npm run build && node scripts/check-wall.mjs",
     "test:household": "npm run build && node scripts/check-household.mjs",

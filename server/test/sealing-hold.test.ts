@@ -1,16 +1,24 @@
 import { strict as assert } from 'node:assert';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+
+// Under npm test, inside its data folder, which the next run clears: the
+// database stays open until the process ends, so it cannot go sooner.
+function testRoot(): string {
+  const root = process.env.DATA_DIR ?? tmpdir();
+  mkdirSync(root, { recursive: true });
+  return root;
+}
 
 // A database back without the key its sign-in was sealed with, next to
 // values an older Patchboard left plain. Until that key is back, nothing is
 // sealed on its own, and a save made on purpose touches only what it sets,
 // so the original key, put back, still opens everything. Synthetic values.
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-hold-'));
+const dir = mkdtempSync(join(testRoot(), 'pb-hold-'));
 process.env.DATA_DIR = dir;
 delete process.env.PATCHBOARD_SECRET_KEY;
 const { kvGet, kvSet } = await import('../db.ts');

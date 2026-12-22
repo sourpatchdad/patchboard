@@ -1,15 +1,23 @@
 import { strict as assert } from 'node:assert';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+
+// Under npm test, inside its data folder, which the next run clears: the
+// database stays open until the process ends, so it cannot go sooner.
+function testRoot(): string {
+  const root = process.env.DATA_DIR ?? tmpdir();
+  mkdirSync(root, { recursive: true });
+  return root;
+}
 
 // Trakt's saved sign-in, sealed at rest: an older plain row keeps working
 // and is sealed once, and one this key can't open reads as disconnected
 // with the reason, without being dropped. Synthetic tokens; no request
 // reaches Trakt, since none of them is near expiry.
 
-process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'pb-trakt-'));
+process.env.DATA_DIR = mkdtempSync(join(testRoot(), 'pb-trakt-'));
 process.env.TRAKT_CLIENT_ID = 'synthetic-client-id';
 delete process.env.TRAKT_ACCESS_TOKEN;
 delete process.env.PATCHBOARD_SECRET_KEY;

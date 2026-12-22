@@ -1,8 +1,24 @@
 import { strict as assert } from 'node:assert';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { Hono } from 'hono';
-import { streamSSE } from 'hono/streaming';
-import { untilClosed } from '../routes/util.ts';
+
+// Under npm test, inside its data folder, which the next run clears: the
+// database stays open until the process ends, so it cannot go sooner.
+function testRoot(): string {
+  const root = process.env.DATA_DIR ?? tmpdir();
+  mkdirSync(root, { recursive: true });
+  return root;
+}
+
+const dir = mkdtempSync(join(testRoot(), 'pb-streams-'));
+process.env.DATA_DIR = dir;
+const { untilClosed } = await import('../routes/util.ts');
+const { ProblemFeed } = await import('../problems.ts');
+const { registerContainers } = await import('../routes/containers.ts');
+const { registerLive } = await import('../routes/live.ts');
 
 // A streamed answer whose client leaves while it is still sending the
 // backlog: the subscription must still be let go. A stream announces its end
@@ -22,50 +38,56 @@ test('untilClosed settles for a client already gone, and for one that goes later
   assert.equal(settled, true);
 });
 
-function feed(listen: 'late' | 'first') {
-  let listeners = 0;
-  let ended = false;
-  const app = new Hono();
-  app.get('/feed', (c) =>
-    streamSSE(c, async (stream) => {
-      const closed = listen === 'first' ? untilClosed(stream) : null;
-      listeners++;
-      try {
-        // A backlog that takes a while to send.
-        for (let i = 0; i < 20; i++) {
-          if (stream.aborted) break;
-          await stream.writeSSE({ data: String(i) });
-          await tick(10);
-        }
-        await (closed ?? new Promise<void>((resolve) => stream.onAbort(resolve)));
-      } finally {
-        listeners--;
-        ended = true;
-      }
-    }),
-  );
-  return { app, count: () => listeners, ended: () => ended };
-}
+// The real routes, with a stand-in hub: a client that reads one line of
+// the backlog and leaves must not keep its subscription.
 
-async function leaveEarly(app: Hono) {
-  const res = await app.request('/feed');
+/** Subscriptions still held, across every ProblemFeed, with a long backlog for each. */
+let held = 0;
+const subscribe = ProblemFeed.prototype.subscribe;
+ProblemFeed.prototype.subscribe = function (this: InstanceType<typeof ProblemFeed>, onLine) {
+  const r = subscribe.call(this, onLine);
+  held++;
+  let gone = false;
+  const backlog = Array.from({ length: 200 }, (_, i) => ({ at: Date.now(), container: 'synthetic', level: 'error', text: `line ${i}` })) as typeof r.backlog;
+  return {
+    backlog,
+    unsubscribe: () => {
+      if (!gone) held--;
+      gone = true;
+      r.unsubscribe();
+    },
+  };
+};
+
+let live = 0;
+const hub = {
+  containers: () => [],
+  snapshot: () => ({}),
+  subscribe: () => {
+    live++;
+    return () => live--;
+  },
+};
+
+async function leaveEarly(app: Hono, path: string) {
+  const res = await app.request(path);
   const reader = res.body!.getReader();
   await reader.read();
   await reader.cancel();
 }
 
-test('a client that leaves during the backlog lets its subscription go', async () => {
-  const f = feed('first');
-  await leaveEarly(f.app);
-  await tick(400);
-  assert.equal(f.ended(), true);
-  assert.equal(f.count(), 0);
+test('the Monitor feed lets its subscription go when a client leaves during the backlog', async () => {
+  const app = new Hono();
+  registerContainers(app, { hub } as never);
+  await leaveEarly(app, '/api/monitor/feed');
+  await tick(200);
+  assert.equal(held, 0);
 });
 
-test('listening after the backlog, as before, never lets go: the bug this guards', async () => {
-  const f = feed('late');
-  await leaveEarly(f.app);
-  await tick(400);
-  assert.equal(f.ended(), false, 'still waiting for an end it already missed');
-  assert.equal(f.count(), 1);
+test('the live view lets its subscription go when a client leaves', async () => {
+  const app = new Hono();
+  registerLive(app, { hub } as never);
+  await leaveEarly(app, '/api/events');
+  await tick(200);
+  assert.equal(live, 0);
 });

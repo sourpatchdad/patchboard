@@ -1,10 +1,18 @@
 import { strict as assert } from 'node:assert';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import type { Container, DayState, UptimeData } from '../../shared/types.ts';
+
+// Under npm test, inside its data folder, which the next run clears: the
+// database stays open until the process ends, so it cannot go sooner.
+function testRoot(): string {
+  const root = process.env.DATA_DIR ?? tmpdir();
+  mkdirSync(root, { recursive: true });
+  return root;
+}
 
 // The uptime grids read only the window and each container's last change
 // before it. This checks the answer against the way they were worked out
@@ -12,7 +20,7 @@ import type { Container, DayState, UptimeData } from '../../shared/types.ts';
 // synthetic history: ties, actions mixed in, stops not settled yet, days
 // before tracking began.
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-uptime-'));
+const dir = mkdtempSync(join(testRoot(), 'pb-uptime-'));
 process.env.DATA_DIR = dir;
 const { kvSet, recordEvent } = await import('../db.ts');
 const { uptimeDays } = await import('../uptime.ts');

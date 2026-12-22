@@ -1,13 +1,27 @@
 import { strict as assert } from 'node:assert';
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { HttpError } from '../http.ts';
 import { bodyMax, DEFAULT_BODY_MAX, limitBodies, onUncaught } from '../limits.ts';
+
+// The server starts with only what Node needs, never the developer's own
+// integrations, and a Docker address that leads nowhere.
+function baseEnv(): Record<string, string | undefined> {
+  const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'];
+  const out: Record<string, string | undefined> = { DOCKER_HOST: 'tcp://127.0.0.1:9' };
+  for (const k of keep) if (process['env'][k] !== undefined) out[k] = process['env'][k];
+  return out;
+}
+
+// Each data folder goes once the file's tests are done; the servers they started have exited.
+const folders: string[] = [];
+const made = (dir: string): string => (folders.push(dir), dir);
+after(() => { for (const d of folders) rmSync(d, { recursive: true, force: true }); });
 
 const MB = 1024 * 1024;
 
@@ -105,9 +119,9 @@ test('an uncaught error answers with a plain message and logs the details withou
 // The real server: a signed-out client can't make it read a large body, and
 // sign-in itself is limited. Synthetic password, a throwaway data folder.
 test('the server refuses oversized bodies on sign-in, and signed out never reads an upload', { timeout: 60_000 }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-limits-'));
+  const dir = made(mkdtempSync(join(tmpdir(), 'pb-limits-')));
   const port = 3330 + Math.floor(Math.random() * 15);
-  const env: Record<string, string | undefined> = { ...process['env'], DATA_DIR: dir, PORT: String(port), PATCHBOARD_PASSWORD: 'a synthetic limits passphrase' };
+  const env: Record<string, string | undefined> = { ...baseEnv(), DATA_DIR: dir, PORT: String(port), PATCHBOARD_PASSWORD: 'a synthetic limits passphrase' };
   for (const k of ['AUTH', 'DEMO', 'PATCHBOARD_SECRET_KEY', 'REPLACE_LOST_SIGN_IN']) delete env[k];
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';

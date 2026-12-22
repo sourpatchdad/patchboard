@@ -5,7 +5,21 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileS
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
+
+// The server starts with only what Node needs, never the developer's own
+// integrations, and a Docker address that leads nowhere.
+function baseEnv(): Record<string, string | undefined> {
+  const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'];
+  const out: Record<string, string | undefined> = { DOCKER_HOST: 'tcp://127.0.0.1:9' };
+  for (const k of keep) if (process['env'][k] !== undefined) out[k] = process['env'][k];
+  return out;
+}
+
+// Each data folder goes once the file's tests are done; the servers they started have exited.
+const folders: string[] = [];
+const made = (dir: string): string => (folders.push(dir), dir);
+after(() => { for (const d of folders) rmSync(d, { recursive: true, force: true }); });
 
 // The server's own start on data an older Patchboard left: settings, saved
 // keys and Trakt's sign-in in plain text. Each start seals what wants it,
@@ -35,9 +49,9 @@ function openWith(keyText: string, stored: string): string {
 }
 
 /** A data folder as an older Patchboard left it: everything in plain text, and a secret.key. */
-function olderInstall(opts: { signIn?: boolean } = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-migrate-'));
-  writeFileSync(join(dir, 'secret.key'), KEY_TEXT, { mode: 0o600 });
+function olderInstall(opts: { signIn?: boolean; noKey?: boolean } = {}): string {
+  const dir = made(mkdtempSync(join(tmpdir(), 'pb-migrate-')));
+  if (!opts.noKey) writeFileSync(join(dir, 'secret.key'), KEY_TEXT, { mode: 0o600 });
   const db = new DatabaseSync(join(dir, 'patchboard.db'));
   db.exec('create table if not exists kv (k text primary key, v text not null)');
   const settings: Record<string, { value: string; at: number }> = Object.fromEntries(Object.entries(SETTINGS).map(([k, v]) => [k, { value: v, at: 1 }]));
@@ -77,7 +91,7 @@ function openAll(rows: Kv, keyText: string) {
 
 async function start(dir: string, extra: Record<string, string> = {}, then?: (base: string) => Promise<void>): Promise<{ result: number | 'up'; log: string }> {
   const port = 3310 + Math.floor(Math.random() * 15);
-  const env: Record<string, string | undefined> = { ...process['env'], DATA_DIR: dir, PORT: String(port), ...extra };
+  const env: Record<string, string | undefined> = { ...baseEnv(), DATA_DIR: dir, PORT: String(port), ...extra };
   for (const k of ['AUTH', 'PATCHBOARD_PASSWORD', 'PATCHBOARD_SECRET_KEY', 'REPLACE_LOST_SIGN_IN', 'DEMO', 'TRAKT_CLIENT_ID', 'TRAKT_ACCESS_TOKEN']) if (!(k in extra)) delete env[k];
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
@@ -222,7 +236,7 @@ test('an older backup back without its key seals nothing, so the original key st
 test('a backup taken after the upgrade restores to a new folder with every value', async () => {
   const dir = olderInstall();
   assert.equal((await start(dir)).result, 'up');
-  const restored = mkdtempSync(join(tmpdir(), 'pb-migrate-restore-'));
+  const restored = made(mkdtempSync(join(tmpdir(), 'pb-migrate-restore-')));
   // docs/BACKUP.md: VACUUM INTO, then copy the database and secret.key.
   const db = new DatabaseSync(join(dir, 'patchboard.db'));
   db.exec(`VACUUM INTO '${join(restored, 'patchboard.db').replace(/'/g, "''")}'`);
@@ -235,8 +249,29 @@ test('a backup taken after the upgrade restores to a new folder with every value
   assert.equal(readFileSync(join(restored, 'secret.key'), 'utf8'), KEY_TEXT);
 });
 
+test('an older install that never had secret.key gets one, and everything opens with it', async () => {
+  const dir = olderInstall({ noKey: true });
+  const r = await start(dir);
+  assert.equal(r.result, 'up');
+  noSyntheticValues(r.log);
+  const made = readFileSync(join(dir, 'secret.key'), 'utf8');
+  assert.ok(made.trim().length >= 32, 'a real key was written');
+  assert.equal(existsSync(join(dir, 'secret.key.new')), false, 'nothing half written left behind');
+  assert.deepEqual(openAll(kv(dir), made), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});
+
+test('with PATCHBOARD_SECRET_KEY and no secret.key, an upgrade seals with the variable and writes no file', async () => {
+  const dir = olderInstall({ noKey: true });
+  const phrase = 'a synthetic environment key phrase';
+  const r = await start(dir, { PATCHBOARD_SECRET_KEY: phrase });
+  assert.equal(r.result, 'up');
+  noSyntheticValues(r.log);
+  assert.equal(existsSync(join(dir, 'secret.key')), false);
+  assert.deepEqual(openAll(kv(dir), phrase), { settings: SETTINGS, secret: SECRET, trakt: TRAKT });
+});
+
 test('a fresh install writes no secret.key until something is saved', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-migrate-fresh-'));
+  const dir = made(mkdtempSync(join(tmpdir(), 'pb-migrate-fresh-')));
   const r = await start(dir);
   assert.equal(r.result, 'up');
   assert.doesNotMatch(r.log, /sealed|can't be read/);
