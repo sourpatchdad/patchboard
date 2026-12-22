@@ -4,6 +4,9 @@
 
 ### Better
 
+- **Uptime grids load faster on busy servers.** They read only the
+  days shown and each container's last change before them, so a restart
+  loop or a busy month of history no longer slows the page.
 - **The first-run sheet asks before leaving sign-in off.** The password
   is recommended, and going on without one takes a tick that says who
   can then use Patchboard. Sign-in set in the environment, and servers
