@@ -4,7 +4,6 @@
 
 import { HELP } from '../lib/docs.ts';
 import { HoldButton } from '../components/Hold.tsx';
-import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useUrlChoice } from '../lib/url.ts';
@@ -18,7 +17,6 @@ import { PhoneTabs } from '../components/PhoneTabs.tsx';
 import { AppIconSection } from '../components/AppIcon.tsx';
 import { ApiKeys } from '../components/ApiKeys.tsx';
 import { HeaderSettings } from '../components/HeaderSettings.tsx';
-import { THRESHOLDS, type ThresholdState } from '../../shared/setup.ts';
 import {
   ACCENTS,
   type Appearance,
@@ -46,6 +44,9 @@ import { SignedInAccounts } from './settings/SignedInAccounts.tsx';
 import { SavedSecrets } from './settings/SavedSecrets.tsx';
 import { CatalogCheck } from './settings/CatalogCheck.tsx';
 import { SetupFile } from './settings/SetupFile.tsx';
+import { Digest } from './settings/Digest.tsx';
+import { Thresholds } from './settings/Thresholds.tsx';
+import { Activity } from './settings/Activity.tsx';
 
 type Tab = 'look' | 'home' | 'devices' | 'alerts' | 'connections' | 'activity';
 
@@ -367,7 +368,7 @@ export function Settings() {
             <Integrations which="notify" />
             <Digest />
           </div>
-          <Alerts />
+          <Thresholds />
         </>
       )}
       {tab === 'activity' && <Activity />}
@@ -580,322 +581,5 @@ function Portability() {
       </div>
       {msg && <p className="settings-note" role="status">{msg}</p>}
     </Section>
-  );
-}
-interface AuditRow {
-  id: number;
-  at: number;
-  who: string;
-  action: string;
-  target: string;
-  detail?: string;
-}
-
-const ACTION_TEXT: Record<string, string> = {
-  'container.restart': msg('restarted'),
-  'container.stop': msg('stopped'),
-  'container.start': msg('started'),
-  'container.update': msg('updated'),
-  'container.rollback': msg('rolled back an update'),
-  'board.save': msg('saved the Home board'),
-  'board.reset': msg('reset the Home board'),
-  'apps.order': msg('rearranged the apps'),
-  'apps.order.reset': msg('put the apps back in catalog order'),
-  'secret.set': msg('saved the key'),
-  'secret.delete': msg('removed the key'),
-  'icon.upload': msg('uploaded an icon'),
-  'pages.save': msg('customized a page'),
-  'setup.import': msg('restored a setup file'),
-  'update.dismiss': msg('dismissed an image update mark for'),
-  'trakt.connect': msg('started a Trakt sign-in'),
-  'trakt.disconnect': msg('disconnected Trakt'),
-  'auth.signin': msg('signed in'),
-  'household.add': msg('made a household link'),
-  'household.remove': msg('removed a household device'),
-  'household.join': msg('opened its household link'),
-  'household.view': msg('changed what a household device shows'),
-  'auth.failed': msg('failed to sign in'),
-  'auth.hosts': msg('changed the addresses Patchboard answers on'),
-  'auth.off': msg('turned sign-in off'),
-  'board.add': msg('added a board'),
-  'board.delete': msg('deleted a board'),
-  'brand.save': msg('renamed the dashboard'),
-  'setup.save': msg('saved the settings for'),
-  'setup.find-key': msg('connected with the key from its settings'),
-  'digest.save': msg('changed the weekly summary'),
-  'update.hold': msg('held the version of'),
-  'update.release': msg('released the version hold on'),
-  'digest.send': msg('sent the weekly summary'),
-  'setup.remove': msg('removed the connection'),
-  'setup.test': msg('tested the connection to'),
-  'setup.thresholds': msg('changed the alert thresholds'),
-  'wake': msg('woke'),
-  'downloads.pause': msg('paused every download in'),
-  'downloads.resume': msg('resumed every download in'),
-  'downloads.altspeed': msg('switched alternative speed limits in'),
-  'downloads.item.pause': msg('paused'),
-  'downloads.item.resume': msg('resumed'),
-  'downloads.item.remove': msg('removed the download'),
-  'arr.search': msg('searched again for'),
-  'arr.retry': msg('tried another release for'),
-  'arr.remove': msg('removed from the queue'),
-  'requests.approve': msg('approved'),
-  'requests.decline': msg('declined'),
-  'ha.toggle': msg('switched'),
-  'ha.run': msg('ran'),
-  'proxmox.start': msg('started'),
-  'proxmox.shutdown': msg('shut down'),
-  'proxmox.reboot': msg('rebooted'),
-};
-
-/** What an action was done to, in words: a title or name over an id. */
-function auditSubject(r: AuditRow): string | undefined {
-  if (r.action.startsWith('auth.')) return undefined;
-  if (r.action.startsWith('requests.')) return r.detail || tr('request {id}', { id: r.target });
-  if (r.action.startsWith('setup.') && r.action !== 'setup.thresholds' && r.action !== 'setup.import') return INTEGRATIONS.find((i) => i.id === r.target)?.name ?? r.target;
-  return r.detail && (r.action.startsWith('downloads.item.') || r.action.startsWith('arr.')) ? r.detail : r.target;
-}
-
-/** Who changed what, newest first: every action, update, board edit and sign-in. */
-function Activity() {
-  const [rows, setRows] = useState<AuditRow[] | null>(null);
-  useEffect(() => {
-    void (async () => setRows(await (await fetch('/api/audit')).json()))();
-  }, []);
-  return (
-    <Section title="Activity" count={rows ? tr('{n} recent', { n: rows.length }) : undefined} className="span-all">
-      {!rows?.length ? (
-        <p className="settings-note">{tr('Nothing yet. Container actions, updates, board changes and sign-ins show here, with who did each.')}</p>
-      ) : (
-        <ul className="audit">
-          {rows.slice(0, 60).map((r) => (
-            <li key={r.id}>
-              <span className={`mono audit-who${r.who === 'local' ? ' is-local' : ''}`}>{r.who}</span>
-              <span>
-                {ACTION_TEXT[r.action] ? tr(ACTION_TEXT[r.action]) : r.action.replace(/[._]/g, ' ')}
-                {auditSubject(r) && !['board.save', 'board.reset', 'apps.order', 'apps.order.reset', 'icon.upload', 'pages.save', 'brand.save', 'trakt.connect', 'trakt.disconnect', 'setup.import', 'setup.thresholds'].includes(r.action) && (
-                  <>
-                    {' '}
-                    <span className={r.action.startsWith('container.') || r.action.startsWith('secret.') || r.action.startsWith('update.') ? 'ident' : undefined}>{auditSubject(r)}</span>
-                  </>
-                )}
-                {r.detail && r.action.startsWith('auth.') ? <span className="ledger-aside"> {tr('from {place}', { place: r.detail })}</span> : null}
-              </span>
-              <time>{agoLong(r.at)}</time>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  );
-}
-/** Settings, Alerts: thresholds with sensible defaults, one form, saved together. */
-/**
- * The weekly summary: off until turned on, sent on the day and hour picked to
- * the channels above. The preview is what it would say right now.
- */
-function Digest() {
-  const ro = !!useStore().snap?.readOnly;
-  const [d, setD] = useState<{ on: boolean; day: number; hour: number; preview: { title: string; body: string }; channels: string[] } | null>(null);
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const load = () =>
-    void fetch('/api/digest')
-      .then((r) => r.json())
-      .then(setD)
-      .catch(() => {});
-  useEffect(load, []);
-  if (!d) return null;
-  const save = async (patch: Partial<{ on: boolean; day: number; hour: number }>) => {
-    setNote(null);
-    const res = await fetch('/api/digest', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify(patch) }).catch(() => null);
-    if (!res?.ok) return setNote({ ok: false, text: (await res?.json().catch(() => ({})))?.error ?? tr('Not saved: Patchboard did not answer') });
-    load();
-  };
-  const sendNow = async () => {
-    setBusy(true);
-    setNote(null);
-    const res = await fetch('/api/digest/send', { method: 'POST', headers: { 'x-patchboard': 'action' } }).catch(() => null);
-    setNote(res?.ok ? { ok: true, text: tr('Sent. It should land wherever alerts do.') } : { ok: false, text: (await res?.json().catch(() => ({})))?.error ?? tr('Not sent: Patchboard did not answer') });
-    setBusy(false);
-  };
-  const none = !d.channels.length;
-  // Sunday, November 29, 2026 starts the week the names are read from.
-  const weekday = (i: number) => new Date(2026, 10, 29 + i).toLocaleDateString(locale(), { weekday: 'long' });
-  const hourName = (h: number) => new Date(2026, 10, 29, h).toLocaleTimeString(locale(), { hour: 'numeric' });
-  return (
-    <Section title="Weekly summary" className="span-all digest">
-      <label className="check">
-        <input type="checkbox" checked={d.on} disabled={ro || none} onChange={(e) => void save({ on: e.target.checked })} />
-        {tr('Send a summary of the week')}
-      </label>
-      {none ? (
-        <p className="settings-note">{tr('Set up a way to be told above first.')}</p>
-      ) : (
-        <div className="choice-row digest-when">
-          <select className="field" aria-label={tr('Day')} value={d.day} disabled={ro || !d.on} onChange={(e) => void save({ day: Number(e.target.value) })}>
-            {Array.from({ length: 7 }, (_, i) => (
-              <option key={i} value={i}>
-                {weekday(i)}
-              </option>
-            ))}
-          </select>
-          <select className="field" aria-label={tr('Hour')} value={d.hour} disabled={ro || !d.on} onChange={(e) => void save({ hour: Number(e.target.value) })}>
-            {Array.from({ length: 24 }, (_, h) => (
-              <option key={h} value={h}>
-                {hourName(h)}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      <figure className="digest-preview" aria-label={tr('What it would say now')}>
-        <strong>{d.preview.title}</strong>
-        {d.preview.body.split('\n').map((l) => (
-          <span key={l}>{l}</span>
-        ))}
-      </figure>
-      {!ro && !none && (
-        <button type="button" className="button button-quiet" disabled={busy} onClick={() => void sendNow()}>
-          <Busy on={!!(busy)} word={tr('Sending...')}>{tr('Send one now')}</Busy>
-        </button>
-      )}
-      {note && (
-        <p className={note.ok ? 'settings-note' : 'crit-text'} role="status">
-          {note.text}
-        </p>
-      )}
-    </Section>
-  );
-}
-
-// Numbers typed but not saved, kept while you look at another tab.
-let alertsDraft: Record<string, string> | null = null;
-
-function Alerts() {
-  const { snap } = useStore();
-  const readOnly = !!snap?.readOnly;
-  const { temp: unit } = useAppearance();
-  const [state, setState] = useState<ThresholdState[] | null>(null);
-  const [values, setValuesNow] = useState<Record<string, string>>({});
-  const setValues = (v: Record<string, string>) => {
-    alertsDraft = v;
-    setValuesNow(v);
-  };
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const take = (list: ThresholdState[], keep?: Record<string, string> | null) => {
-    setState(list);
-    alertsDraft = null;
-    setValuesNow({ ...Object.fromEntries(list.map((t) => [t.name, t.value])), ...keep });
-    if (keep) alertsDraft = keep;
-  };
-  useEffect(() => {
-    void fetch('/api/setup/thresholds')
-      .then((r) => r.json())
-      .then((b) => take(b.thresholds as ThresholdState[], alertsDraft));
-  }, []);
-  if (!state) return null;
-  const changed = state.some((t) => !t.locked && (values[t.name] ?? '') !== t.value);
-  // A number outside its range is caught at the field, before Save.
-  const outside = (t: (typeof THRESHOLDS)[number]) => {
-    const v = (values[t.name] ?? '').trim();
-    if (t.kind !== 'number' || !v || state.find((x) => x.name === t.name)?.locked) return false;
-    const n = Number(v);
-    return !Number.isFinite(n) || (t.min !== undefined && n < t.min) || (t.max !== undefined && n > t.max);
-  };
-  // A warning at or above its alarm would never show: say so at the warning.
-  const above = (t: (typeof THRESHOLDS)[number]) => {
-    if (!t.name.includes('_WARN')) return false;
-    const pair = THRESHOLDS.find((x) => x.name === t.name.replace('_WARN', '_CRIT'));
-    if (!pair || outside(t) || outside(pair)) return false;
-    const num = (x: (typeof THRESHOLDS)[number]) => Number((values[x.name] ?? '').trim() || x.default);
-    return num(t) >= num(pair);
-  };
-  const invalid = THRESHOLDS.some((t) => outside(t) || above(t));
-  const save = async () => {
-    setBusy(true);
-    setMsg(null);
-    try {
-      const body = Object.fromEntries(state.filter((t) => !t.locked).map((t) => [t.name, values[t.name] ?? '']));
-      const res = await fetch('/api/setup/thresholds', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify(body) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? `HTTP ${res.status}`);
-      take(j.thresholds);
-      setMsg({ ok: true, text: tr('Saved. Needs attention uses the new numbers now.') });
-    } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
-    } finally {
-      setBusy(false);
-    }
-  };
-  // Drive temperatures are stored in °C; show the °F equivalent beside them.
-  const asF = (c: string) => (c && Number.isFinite(Number(c)) ? `${Math.round(Number(c) * 1.8 + 32)}°F` : '');
-  // Thresholds for things this server has: no tire pressures without a car.
-  const has = (ids: string[]) => ids.some((id) => !!snap?.sources[id as keyof NonNullable<typeof snap>['sources']]);
-  const shown = (g: string) => (g === 'Car' ? has(['tessie']) : g === 'Sync' ? has(['syncthing']) : g === 'Drives' ? has(['truenas', 'scrutiny', 'unraid', 'synology', 'qnap']) : true);
-  const groups = [...new Set(THRESHOLDS.map((t) => t.group))].filter(shown);
-  return (
-    <>
-      {groups.map((g) => (
-        <Section key={g} title={g}>
-          <div className="thresholds">
-            {THRESHOLDS.filter((t) => t.group === g).map((t) => {
-              const st = state.find((x) => x.name === t.name)!;
-              return (
-                <label key={t.name} className="threshold">
-                  <span className="threshold-label">{tr(t.label)}</span>
-                  <span className="threshold-input">
-                    {st.locked ? (
-                      <span className="setup-locked">
-                        {tr('{value} (set in the environment, {name})', { value: `${st.value || tr('none')} ${t.unit ?? ''}`.trim(), name: t.name })}
-                      </span>
-                    ) : (
-                      <>
-                        <input
-                          className={`field ${t.kind === 'number' ? 'field-num' : ''}`}
-                          type={t.kind === 'number' ? 'number' : 'text'}
-                          inputMode={t.kind === 'number' ? 'numeric' : undefined}
-                          min={t.min}
-                          max={t.max}
-                          placeholder={t.kind === 'list' ? 'example.com' : t.kind === 'pairs' ? 'Laptop=7' : t.default}
-                          value={values[t.name] ?? ''}
-                          disabled={readOnly}
-                          aria-invalid={outside(t) || above(t) || undefined}
-                          aria-describedby={`hint-${t.name}`}
-                          onChange={(e) => setValues({ ...values, [t.name]: e.target.value })}
-                        />
-                        {t.unit && <span className="threshold-unit">{tr(t.unit)}</span>}
-                        {t.unit === '°C' && unit === 'f' && <span className="threshold-unit">{asF(values[t.name] ?? '')}</span>}
-                      </>
-                    )}
-                  </span>
-                  <small className="threshold-hint" id={`hint-${t.name}`}>
-                    {outside(t) && <span className="crit-text" role="alert">{tr('Between {min} and {max}.', { min: String(t.min), max: String(t.max) })} </span>}
-                    {above(t) && <span className="crit-text" role="alert">{tr('Lower than the alarm.')} </span>}
-                    {tr(t.hint)}
-                    {t.kind === 'number' && !st.locked && ` ${tr('Default {value}.', { value: `${t.default}${t.unit === '°C' ? '°C' : t.unit?.startsWith('%') ? '%' : t.unit === 'days' && t.default === '1' ? ` ${tr('day')}` : t.unit ? ` ${tr(t.unit)}` : ''}` })}`}
-                  </small>
-                </label>
-              );
-            })}
-          </div>
-        </Section>
-      ))}
-      {!readOnly && (
-        <div className={`thresholds-save${changed ? ' is-changed' : ''}`}>
-          <button type="button" className="button" disabled={!changed || invalid} aria-disabled={busy || undefined} onClick={() => !busy && void save()}>
-            <Busy on={!!(busy)} word={tr('Saving...')}>{tr('Save')}</Busy>
-          </button>
-          {changed && (
-            <button type="button" className="text-button" onClick={() => take(state)}>
-              {tr('Undo changes')}
-            </button>
-          )}
-          {/* A problem is announced and reads as one; a confirmation is a quiet note. */}
-          {msg && <span className={msg.ok ? 'settings-note' : 'crit-text'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</span>}
-        </div>
-      )}
-    </>
   );
 }
