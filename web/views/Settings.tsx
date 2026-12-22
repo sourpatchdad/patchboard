@@ -4,29 +4,21 @@
 
 import { HELP } from '../lib/docs.ts';
 import { HoldButton } from '../components/Hold.tsx';
-import { CATEGORIES, INTEGRATIONS, type Integration } from '../../shared/integrations.ts';
-import { useEffect, useRef, useState } from 'react';
-import { usePhone } from '../lib/phone.ts';
+import { INTEGRATIONS } from '../../shared/integrations.ts';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ConnectOne, runningHere } from '../components/ConnectOne.tsx';
-import { PAGE_NAMES } from '../components/AppSheet.tsx';
-import { WIDGET_INFO } from '../../shared/board.ts';
-import { feedsOf, sourceOf } from '../../shared/feeds.ts';
 import { useUrlChoice } from '../lib/url.ts';
-import { land, useLanding } from '../lib/landing.ts';
-import type { CatalogAudit, RegistryCheckSummary, SelfCheck } from '../../shared/types.ts';
-import { opening, Section } from '../components/ui.tsx';
-import { IntegrationForm, type SetupResult } from '../components/IntegrationSetup.tsx';
-import { HomepageImport } from '../components/HomepageImport.tsx';
+import { useLanding } from '../lib/landing.ts';
+import type { SelfCheck } from '../../shared/types.ts';
+import { Section } from '../components/ui.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { SecuritySummary } from '../components/SecuritySummary.tsx';
-import { SetupPreview, type SetupPreviewData } from '../components/SetupPreview.tsx';
 import { BrandName } from '../components/BrandName.tsx';
 import { PhoneTabs } from '../components/PhoneTabs.tsx';
 import { AppIconSection } from '../components/AppIcon.tsx';
 import { ApiKeys } from '../components/ApiKeys.tsx';
 import { HeaderSettings } from '../components/HeaderSettings.tsx';
-import { type SetupIntegration, THRESHOLDS, type ThresholdState } from '../../shared/setup.ts';
+import { THRESHOLDS, type ThresholdState } from '../../shared/setup.ts';
 import {
   ACCENTS,
   type Appearance,
@@ -41,15 +33,19 @@ import {
 import { contrast, FONTS, type FontSet } from '../lib/themes.ts';
 import { useNow, useStore } from '../lib/store.tsx';
 import { agoLong } from '../lib/format.ts';
-import { useJson } from '../lib/api.ts';
 import { SelfUpdate } from '../components/Updater.tsx';
 import { VersionLine } from '../components/WhatsNew.tsx';
 import { CURRENCIES, currency, locale, money, num, REGIONS } from '../lib/region.ts';
-import { LANGUAGES, msg, t as tr, tn, tx } from '../lib/i18n.ts';
+import { LANGUAGES, msg, t as tr } from '../lib/i18n.ts';
 import { copyText } from '../lib/copy.ts';
 import { Devices } from '../components/Devices.tsx';
 import { tabKeys } from '../lib/tabs.ts';
 import { Busy } from '../components/Busy.tsx';
+import { Integrations, NOTIFY } from './settings/Integrations.tsx';
+import { SignedInAccounts } from './settings/SignedInAccounts.tsx';
+import { SavedSecrets } from './settings/SavedSecrets.tsx';
+import { CatalogCheck } from './settings/CatalogCheck.tsx';
+import { SetupFile } from './settings/SetupFile.tsx';
 
 type Tab = 'look' | 'home' | 'devices' | 'alerts' | 'connections' | 'activity';
 
@@ -68,23 +64,6 @@ const TABS: [Tab, string, string][] = [
   ['connections', msg('Connections'), msg('Shared by every device.')],
   ['activity', msg('Activity'), msg('Who changed what, newest first.')],
 ];
-
-
-/**
- * The sentence a search found, when it isn't the one a description starts
- * with: a long description shows two lines, and the match may be in its
- * fifth sentence. Search reads the English; this shows the same sentence in
- * the reader's language when both split the same way.
- */
-function foundIn(english: string, said: string, q: string): string | null {
-  if (!q) return null;
-  const split = (s: string) => s.match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map((x) => x.trim()) ?? [s];
-  const en = split(english);
-  const k = en.findIndex((s) => s.toLowerCase().includes(q));
-  if (k <= 0) return null;
-  const local = split(said);
-  return local.length === en.length ? local[k] : en[k];
-}
 
 export function Settings() {
   const a = useAppearance();
@@ -365,14 +344,14 @@ export function Settings() {
           {part === 'integrations' && (
             <>
               <Integrations />
-              <Connections />
+              <SignedInAccounts />
             </>
           )}
           {part === 'access' && (
             <>
               <SecuritySummary />
               <SignIn />
-              <Keys />
+              <SavedSecrets />
               <ApiKeys />
             </>
           )}
@@ -449,34 +428,6 @@ function FinishSetup() {
     </p>
   );
 }
-
-/** Patchboard's own last look at the registries: when, how many, and what it couldn't check. */
-function RegistryLine() {
-  const { data } = useJson<RegistryCheckSummary | null>('/api/updates/registry');
-  if (!data) return null;
-  const when = agoLong(data.at);
-  const n = data.newer.length;
-  const u = data.unknown.length;
-  return (
-    <small className="registry-line">
-      {data.checked === 1 ? tr('Registry check {when}: 1 container.', { when }) : tr('Registry check {when}: {n} containers.', { when, n: data.checked })}{' '}
-      {n > 0 && (n === 1 ? tr('1 has a newer image.') : tr('{n} have a newer image.', { n }))}
-      {u > 0 && (
-        <details>
-          <summary>{u === 1 ? tr("1 couldn't be checked") : tr("{n} couldn't be checked", { n: u })}</summary>
-          <ul>
-            {data.unknown.map((x) => (
-              <li key={x.name}>
-                {x.name}: {x.reason}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </small>
-  );
-}
-
 /** Patchboard's version, whether a newer image is out, and updating it from here. */
 function AppVersion() {
   const { snap } = useStore();
@@ -631,216 +582,6 @@ function Portability() {
     </Section>
   );
 }
-
-interface TraktStatus {
-  configured: boolean;
-  canConnect: boolean;
-  connected: boolean;
-  user?: string;
-  expiresAt?: number;
-  pending?: { userCode: string; verifyUrl: string; expiresAt: number };
-  error?: string;
-}
-
-const ACTION = { 'X-Patchboard': 'action' };
-
-/** Trakt sign-in: shows the code to type at trakt.tv/activate and waits. */
-function Connections() {
-  const readOnly = !!useStore().snap?.readOnly;
-  const [s, setS] = useState<TraktStatus | null>(null);
-  const [err, setErr] = useState('');
-  const load = async () => setS((await (await fetch('/api/trakt')).json()) as TraktStatus);
-
-  useEffect(() => {
-    void load();
-  }, []);
-  useEffect(() => {
-    if (!s?.pending) return;
-    const t = setInterval(() => void load(), 3000);
-    return () => clearInterval(t);
-  }, [s?.pending?.userCode]);
-
-  const connect = async () => {
-    setErr('');
-    const res = await fetch('/api/trakt/connect', { method: 'POST', headers: ACTION });
-    const body = (await res.json()) as { error?: string };
-    if (!res.ok) setErr(body.error ?? tr("Couldn't start the Trakt sign-in. Try again."));
-    await load();
-  };
-  const disconnect = async () => {
-    await fetch('/api/trakt/disconnect', { method: 'POST', headers: ACTION });
-    await load();
-  };
-
-  if (!s) return null;
-  return (
-    <Section title="Signed-in accounts">
-      <dl className="ledger">
-        <div className="ledger-row">
-          <dt>Trakt</dt>
-          <dd>
-            {!s.configured ? (
-              <span className="ledger-aside">
-                {tr('Add your Trakt app\'s Client ID first.')} <ConnectOne sources={['trakt']} label={tr('Add it')} />
-              </span>
-            ) : s.pending ? (
-              <span className="trakt-code">
-                {tx('Go to {link} and enter {code}', {
-                  link: (
-                    <a href={s.pending.verifyUrl} target="_blank" rel="noreferrer">
-                      {s.pending.verifyUrl.replace(/^https?:\/\//, '')}
-                    </a>
-                  ),
-                  code: <code className="big-code">{s.pending.userCode}</code>,
-                })}
-                <span className="ledger-aside">
-                  {tn(Math.max(0, Math.round((s.pending.expiresAt - Date.now()) / 60_000)), 'Waiting. The code works for {n} more minute.', 'Waiting. The code works for {n} more minutes.')}
-                </span>
-              </span>
-            ) : s.connected ? (
-              <>
-                <span>{s.user ? tx('Connected as {user}', { user: <span className="mono">{s.user}</span> }) : tr('Connected')}</span>
-                {s.expiresAt && <span className="ledger-aside">{tr('renews on its own, next by {date}', { date: new Date(s.expiresAt).toLocaleDateString(locale()) })}</span>}
-                {s.canConnect && !readOnly && (
-                  <button type="button" className="text-button" onClick={() => void disconnect()}>
-                    {tr('Disconnect')}
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                <span className="ledger-aside">{tr('Not connected.')}</span>
-                {s.canConnect && !readOnly && (
-                  <button type="button" className="button button-quiet" onClick={() => void connect()}>
-                    {tr('Connect Trakt')}
-                  </button>
-                )}
-              </>
-            )}
-            {(err || s.error) && <span className="ledger-note">{err || s.error}</span>}
-          </dd>
-        </div>
-      </dl>
-    </Section>
-  );
-}
-
-/** Catalog vs. Docker: entries pointing at nothing, and apps not listed yet. */
-function CatalogCheck() {
-  const [copied, setCopied] = useState(false);
-  const readOnly = !!useStore().snap?.readOnly;
-  const [adoptState, setAdoptState] = useState<'idle' | 'busy' | 'done'>('idle');
-  const [adoptErr, setAdoptErr] = useState('');
-  // First run links here with ?import=homepage to open the import straight away.
-  const { search } = useLocation();
-  const [importing, setImporting] = useState(() => new URLSearchParams(search).get('import') === 'homepage');
-  const adoptYaml = async () => {
-    setAdoptState('busy');
-    setAdoptErr('');
-    try {
-      const res = await fetch('/api/catalog/adopt', { method: 'POST', headers: { 'x-patchboard': 'action' } });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-      setAdoptState('done');
-    } catch (e) {
-      // Inline, as every other refusal is.
-      setAdoptErr((e as Error).message);
-      setAdoptState('idle');
-    }
-  };
-  const [audit, setAudit] = useState<CatalogAudit | null>(null);
-  useEffect(() => {
-    void (async () => setAudit(await (await fetch('/api/catalog/audit')).json()))();
-  }, []);
-  if (!audit) return null;
-  const clean = !audit.missing.length && !audit.discovered.length;
-  const discoveredParts = { link: <Link to="/apps?arrange=1">{tr('Apps, Edit apps')}</Link>, services: <code>services:</code> };
-  return (
-    <section className="section span-all" id="catalog">
-      <header className="section-head">
-        <h2>{tr('Catalog')}</h2>
-        <span className="section-count">{(audit.yamlApps ?? 0) > 0 ? 'config/services.yaml' : 'apps saved in Patchboard'}</span>
-      </header>
-      <p className="settings-note">
-        {tx('Keep your catalog in git? {download} writes the apps as you arranged them here, with groups, order, icons and apps you added. Hidden apps and live numbers stay in Patchboard.', {
-          download: (
-            <a href="/api/catalog/yaml" download>
-              {tr('Download services.yaml')}
-            </a>
-          ),
-        })}
-      </p>
-      {(audit.yamlApps ?? 0) > 0 && !readOnly && (
-        <div className="adopt">
-          <p>
-            <strong>
-              {audit.yamlLinks
-                ? tr('services.yaml lists {apps} and {links}.', { apps: tn(audit.yamlApps ?? 0, '{n} app', '{n} apps'), links: tn(audit.yamlLinks, '{n} link', '{n} links') })
-                : tn(audit.yamlApps ?? 0, 'services.yaml lists {n} app.', 'services.yaml lists {n} apps.')}
-            </strong>{' '}
-            {tr('Copy them into Patchboard with their groups, order, icons and checks, then delete the file yourself. Patchboard never edits it.')}
-          </p>
-          <button type="button" className="button" disabled={adoptState === 'busy'} onClick={() => void adoptYaml()}>
-            {adoptState === 'busy' ? tr('Copying...') : adoptState === 'done' ? tr('Copied. Safe to delete services.yaml') : tr('Copy into Patchboard')}
-          </button>
-          {adoptErr && <p className="crit-text" role="alert">{adoptErr}</p>}
-        </div>
-      )}
-      {!readOnly && (
-        <div className="adopt">
-          <p>
-            <strong>{tr('Coming from Homepage?')}</strong>{' '}{tr('Paste its services.yaml and bookmarks.yaml, and the apps, groups, icons and links come over beside what you have.')}
-          </p>
-          <button type="button" className="button button-quiet" onClick={() => setImporting(true)}>
-            {tr('Import from Homepage')}
-          </button>
-        </div>
-      )}
-      {importing && <HomepageImport onClose={() => setImporting(false)} />}
-      {clean && <p className="settings-note">{tr('Every catalog entry matches a container, and every running app is listed.')}</p>}
-      {audit.missing.length > 0 && (
-        <dl className="ledger">
-          {audit.missing.map((m) => (
-            <div className="ledger-row" key={m.service}>
-              <dt>{m.service}</dt>
-              <dd>
-                <span className="warn-text">
-                  {tx('No container named {name}', { name: <span className="mono">{m.container}</span> })}
-                </span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {audit.discovered.length > 0 && (
-        <>
-          <p className="settings-note">
-            {audit.discovered.length === 1
-              ? tx("One running app isn't listed. Add it in one click from {link}, or paste this entry under a group's {services} in services.yaml.", discoveredParts)
-              : tx("{n} running apps aren't listed. Add them in one click from {link}, or paste these entries under a group's {services} in services.yaml.", { ...discoveredParts, n: audit.discovered.length })}
-          </p>
-          <div className="rb-body">
-            <pre>
-              <code>{audit.yaml}</code>
-              <button
-                type="button"
-                className="copy"
-                onClick={async () => {
-                  if (!(await copyText(audit.yaml ?? ''))) return;
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1600);
-                }}
-              >
-                {copied ? tr('Copied') : tr('Copy')}
-              </button>
-            </pre>
-          </div>
-        </>
-      )}
-    </section>
-  );
-}
-
 interface AuditRow {
   id: number;
   at: number;
@@ -948,489 +689,6 @@ function Activity() {
     </Section>
   );
 }
-
-/**
- * Keys pasted for live numbers and API numbers widgets. Names and dates only:
- * the server never sends a value back, so this list is safe to show.
- */
-function Keys() {
-  const readOnly = !!useStore().snap?.readOnly;
-  const [list, setList] = useState<{ name: string; at: number }[] | null>(null);
-  const [name, setName] = useState('');
-  const [value, setValue] = useState('');
-  const [err, setErr] = useState('');
-  const load = async () => setList((await (await fetch('/api/secrets')).json()) as { name: string; at: number }[]);
-  useEffect(() => {
-    void load();
-  }, []);
-  const add = async () => {
-    setErr('');
-    const n = name.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_');
-    const res = await fetch(`/api/secrets/${n}`, { method: 'PUT', headers: ACTION, body: JSON.stringify({ value }) });
-    if (!res.ok) return setErr(((await res.json()) as { error?: string }).error ?? `HTTP ${res.status}`);
-    setName('');
-    setValue('');
-    await load();
-  };
-  const remove = async (n: string) => {
-    await fetch(`/api/secrets/${n}`, { method: 'DELETE', headers: ACTION });
-    await load();
-  };
-  if (!list) return null;
-  return (
-    <Section title="Saved secrets" count={list.length ? String(list.length) : undefined}>
-      <p className="settings-note">
-        {tx('Keys you pasted for live numbers. Patchboard keeps them on the server and never shows them again. An API numbers widget can use one as {ref}.', {
-          ref: <code>{'${secret:NAME}'}</code>,
-        })}
-      </p>
-      {list.length > 0 && (
-        <ul className="audit keys">
-          {list.map((k) => (
-            <li key={k.name}>
-              <span className="mono">{k.name}</span>
-              <time>{agoLong(k.at)}</time>
-              {!readOnly && (
-                <HoldButton className="text-button" danger hint={tr('Hold to remove. Anything using it stops working.')} onConfirm={() => void remove(k.name)}>
-                  {tr('Remove')}
-                </HoldButton>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!readOnly && (
-        <div className="key-add">
-          <input className="field mono" value={name} placeholder="NAME" aria-label={tr('Key name')} onChange={(e) => setName(e.target.value)} />
-          <input className="field mono" type="password" autoComplete="off" value={value} placeholder={tr('Paste the key')} aria-label={tr('Key')} onChange={(e) => setValue(e.target.value)} />
-          <button type="button" className="button button-quiet" disabled={!name.trim() || !value.trim()} onClick={() => void add()}>
-            {tr('Save key')}
-          </button>
-          {err && <span className="crit-text" role="alert">{err}</span>}
-        </div>
-      )}
-    </Section>
-  );
-}
-
-/**
- * What a connection lights up, shown rather than told: the widgets and pages
- * it fills, as the names you'll see them by. A service that feeds none of
- * them (a way to be told, Docker itself) gets its description's opening.
- */
-function WhatItLightsUp({ id, adds }: { id: string; adds: string }) {
-  const { widgets, pages } = feedsOf(id);
-  // A page and a widget by the same name (Downloads, Requests) are one label.
-  const names = [...new Set([...pages.map((p) => tr(PAGE_NAMES[p] ?? p)), ...widgets.map((w) => tr(WIDGET_INFO[w].name))])];
-  if (!names.length) return <>{opening(adds).first}</>;
-  const shown = names.slice(0, 5);
-  return (
-    <span className="int-feeds">
-      {shown.map((n) => (
-        <span key={n} className="quiet-tag">
-          {n}
-        </span>
-      ))}
-      {names.length > shown.length && <span className="int-feeds-more">+{names.length - shown.length}</span>}
-    </span>
-  );
-}
-
-/** The ways Patchboard tells you about trouble: listed under Alerts, beside the thresholds. */
-const NOTIFY = new Set(CATEGORIES.find(([name]) => name === 'Notifications')?.[1] ?? []);
-
-/**
- * Every connection: what's on (and whether it's answering), then what you
- * could turn on and exactly how, each set up in place. The apps and services
- * are under Connections; the ways to be told about trouble, under Alerts. The
- * list lives in shared/integrations.ts, the same one docs/INTEGRATIONS.md is
- * built from.
- */
-function Integrations({ which = 'services' }: { which?: 'services' | 'notify' }) {
-  const { snap } = useStore();
-  const [setup, setSetup] = useState<{ integrations: SetupIntegration[]; demo: boolean } | null>(null);
-  const [adopting, setAdopting] = useState(false);
-  // Every hook before the early return below: React needs the same hooks on every render.
-  const [moveErr, setMoveErr] = useState('');
-  const [find, setFind] = useState('');
-  const [show, setShow] = useState<'here' | 'all' | 'on' | 'off'>('all');
-  // A phone lists what is on; the rest of each group waits behind one line.
-  const phone = usePhone();
-  const [more, setMore] = useState<ReadonlySet<string>>(new Set());
-  /** Running here and not connected: shown first, once, when there are any. */
-  const ledWithHere = useRef(false);
-  // A link from elsewhere (an empty page, a storage note) opens one integration.
-  const wanted = new URLSearchParams(useLocation().search).get('setup');
-  const [open, setOpen] = useState<string | null>(wanted);
-  const [results, setResults] = useState<Record<string, SetupResult | null>>({});
-  // Saved this visit: its row stays in view while its first reading comes in,
-  // instead of folding back into "more to add" as the form closes.
-  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
-  // What a save that connected said. It stays under the row after the form folds, until you leave the page.
-  const [found, setFound] = useState<Readonly<Record<string, string>>>({});
-  const held = (id: string) => open === id || saved.has(id);
-  useEffect(() => {
-    fetch('/api/setup/integrations')
-      .then((r) => r.json())
-      .then((b) => setSetup(b as { integrations: SetupIntegration[]; demo: boolean }))
-      .catch(() => setSetup({ integrations: [], demo: false }));
-  }, []);
-  useEffect(() => {
-    if (setup && wanted) land(`int-${wanted}`);
-  }, [!!setup]);
-  if (!snap) return null;
-  const status = (i: Integration): { on: boolean; text: string; tone: 'ok' | 'warn' | 'off'; why?: string } => {
-    if (i.id === 'updates' && snap.features?.includes('no-docker-cli'))
-      return { on: false, text: tr('Off'), tone: 'off', why: tr('This is the slim image, which has no Docker CLI. Use the full image to update containers from here.') };
-    // Hardcover and Goodreads fill one Books widget; with both saved, Hardcover is the one used.
-    if (i.id === 'goodreads' && snap.features?.includes('hardcover') && setupOf('goodreads')?.fromUi)
-      return { on: false, text: tr('Saved, Hardcover is in use'), tone: 'off' };
-    if (!i.source) return snap.features?.includes(i.id) ? { on: true, text: tr('On'), tone: 'ok' } : { on: false, text: tr('Off'), tone: 'off' };
-    const s = snap.sources[i.id as keyof typeof snap.sources];
-    if (!s) return { on: false, text: tr('Off'), tone: 'off' };
-    if (!s.ok) return { on: true, text: s.error ? tr("Can't reach it: {error}", { error: s.error }) : s.updatedAt ? tr("Can't reach it") : tr('Connecting'), tone: s.error ? 'warn' : 'off' };
-    return { on: true, text: s.updatedAt ? tr('On, updated {when}', { when: agoLong(s.updatedAt) }) : tr('On'), tone: 'ok' };
-  };
-  const setupOf = (id: string) => setup?.integrations.find((x) => x.id === id);
-  const rows = INTEGRATIONS.filter((i) => (which === 'notify') === NOTIFY.has(i.id)).map((i) => ({ i, st: status(i) }));
-  const on = rows.filter((r) => r.st.on);
-  const off = rows.filter((r) => !r.st.on);
-  const here = runningHere(snap);
-  const isHere = (r: (typeof rows)[number]) => !r.st.on && here.has(sourceOf(r.i.id)) && !!setupOf(r.i.id);
-  const waiting = rows.filter(isHere);
-  if (which === 'services' && setup && !ledWithHere.current) {
-    ledWithHere.current = true;
-    if (waiting.length && !wanted) queueMicrotask(() => setShow('here'));
-  }
-  const row = ({ i, st }: { i: Integration; st: ReturnType<typeof status> }) => {
-    const su = setupOf(i.id);
-    const locked = su ? su.fields.every((f) => f.locked) : false;
-    return (
-      <li
-        key={i.id}
-        id={`int-${i.id}`}
-        className={`integration tone-${st.tone} ${open === i.id ? 'is-open' : ''} ${st.why ? 'has-why' : ''} ${i.id === 'diun' ? 'has-extra' : ''}`}
-        onKeyDown={(e) => {
-          // Escape closes an open setup panel, as it closes every other panel.
-          if (e.key === 'Escape' && open === i.id) {
-            e.stopPropagation();
-            setOpen(null);
-            setResults((prev) => ({ ...prev, [i.id]: null }));
-            document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus();
-          }
-        }}
-      >
-        <span className="integration-name">
-          {i.name} {which === 'services' && !st.on && here.has(sourceOf(i.id)) && <span className="quiet-tag">{tr('Running here')}</span>}
-        </span>
-        <span className="integration-adds">
-          <span className="integration-line" title={tr(i.adds)}>{foundIn(i.adds, tr(i.adds), find.trim().toLowerCase()) ?? <WhatItLightsUp id={i.id} adds={tr(i.adds)} />}</span>
-          {st.why ? <small>{st.why}</small> : !su && !st.on && i.where && <small>{i.where}</small>}
-          {i.id === 'diun' && <RegistryLine />}
-        </span>
-        <span className="integration-end">
-          <span className={`integration-status tone-${st.tone}`}>
-            {/* Off says nothing Set up doesn't. */}
-            {st.on || st.why || !su ? (phone && st.tone === 'ok' && open !== i.id ? tr('On') : st.text) : ''}
-            {locked && st.on && <small>{' '}{tr('From the environment')}</small>}
-          </span>
-          {su ? (
-            <button type="button" className={`text-button${st.on ? ' is-quiet' : ''}`} aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => setOpen(open === i.id ? null : i.id)}>
-              {/* The form below has Cancel; this stays its name and only shows it's open. */}
-              {st.on ? <span className="integration-word">{tr('Edit')}</span> : tr('Set up')}
-              <svg className="integration-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-                <path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          ) : (
-            st.on && <span className="integration-slot" aria-hidden />
-          )}
-          {!su && !st.on && !st.why && (
-            <span className="integration-env">
-              {[...i.env, ...(i.optional ?? []).map((v) => tr('{name} (optional)', { name: v }))].map((v) => (
-                <code key={v}>{v}</code>
-              ))}
-            </span>
-          )}
-        </span>
-        {found[i.id] && open !== i.id && st.on && <p className="integration-found">{found[i.id]}</p>}
-        {open === i.id && su && setup && (
-          <div className="integration-form">
-            <IntegrationForm
-              integration={i}
-              setup={su}
-              demo={setup.demo}
-              readOnly={!!snap.readOnly}
-              onSaved={(all) => setSetup({ ...setup, integrations: all })}
-              // Closing clears its message with its typed values, and focus goes back to the row's link, as Escape does.
-              onClose={({ focus } = { focus: true }) => {
-                setOpen(null);
-                setResults((prev) => ({ ...prev, [i.id]: null }));
-                if (focus) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus());
-              }}
-              result={results[i.id] ?? null}
-              setResult={(r) => {
-                setResults((prev) => ({ ...prev, [i.id]: r }));
-                if (r?.done) {
-                  setSaved((prev) => new Set(prev).add(i.id));
-                  setFound((prev) => ({ ...prev, [i.id]: r.text }));
-                }
-              }}
-            />
-          </div>
-        )}
-      </li>
-    );
-  };
-  // Values still living only in the environment: offer to move them in.
-  const envOnly = setup?.integrations.flatMap((x) => x.fields.filter((f) => f.locked && !f.savedToo)) ?? [];
-  const movedIn = setup?.integrations.flatMap((x) => x.fields.filter((f) => f.savedToo).map((f) => f.name)) ?? [];
-  const adopt = async () => {
-    setAdopting(true);
-    setMoveErr('');
-    try {
-      const res = await fetch('/api/setup/adopt-env', { method: 'POST', headers: { 'x-patchboard': 'action' } });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-      setSetup({ ...setup!, integrations: body.integrations });
-    } catch (e) {
-      setMoveErr((e as Error).message);
-    } finally {
-      setAdopting(false);
-    }
-  };
-  return (
-    <Section title={which === 'notify' ? msg('Where alerts go') : msg('Connections')} count={tr('{on} of {all} on', { on: on.length, all: rows.length })} className="span-all" id={which === 'notify' ? 'notifications' : 'integrations'}>
-      {which === 'services' && (
-        <p className="settings-note">
-          {tr('Keys stay encrypted on this server and never reach a browser. A variable in your environment wins over this page and shows here as locked.')}
-        </p>
-      )}
-      {which === 'services' && !setup?.demo && !snap.readOnly && envOnly.length > 0 && (
-        <div className="adopt">
-          <p>
-            <strong>{tn(envOnly.length, '{n} setting comes from your .env.', '{n} settings come from your .env.')}</strong>{' '}
-            {tr('Save them in Patchboard, encrypted, and you can remove those lines. Nothing changes until you do; the .env keeps winning while it has them.')}
-          </p>
-          <button type="button" className="button" disabled={adopting} onClick={() => void adopt()}>
-            <Busy on={!!(adopting)} word={tr('Saving...')}>{tr('Save them in Patchboard')}</Busy>
-          </button>
-          {moveErr && <p className="crit-text" role="alert">{moveErr}</p>}
-        </div>
-      )}
-      {movedIn.length > 0 && (
-        <p className="settings-note adopt-done">
-          {tx('Saved here too, so these can come out of your .env: {names}. Then recreate Patchboard with {command}: a restart keeps the old environment.', {
-            names: <span className="mono">{movedIn.join(', ')}</span>,
-            command: <code>docker compose up -d</code>,
-          })}
-        </p>
-      )}
-      {which === 'services' && <div className="int-tools">
-        <input className="field" type="search" value={find} placeholder={tr('Find a connection')} aria-label={tr('Find a connection')} onChange={(e) => setFind(e.target.value)} />
-        <span className="seg" role="group" aria-label={tr('Show')}>
-          {(
-            [
-              ...(waiting.length ? [['here', tr('Running here {n}', { n: waiting.length })] as const] : []),
-              ['all', tr('All {n}', { n: rows.length })],
-              ['on', tr('On {n}', { n: on.length })],
-              ['off', tr('Not set up {n}', { n: off.length })],
-            ] as const
-          ).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>
-              {label}
-            </button>
-          ))}
-        </span>
-      </div>}
-      {/* Categories in a set order, A to Z inside, in two columns that stand on
-          their own: opening a form grows only its column, so nothing beside it moves. */}
-      {(() => {
-        const q = find.trim().toLowerCase();
-        const cats = CATEGORIES.map(([cat, ids]) => ({
-          cat,
-          list: rows
-            .filter((r) => ids.includes(r.i.id))
-            // An open form stays put whatever the filter; search also knows the variable names (SONARR_KEY).
-            .filter((r) => (show === 'here' ? isHere(r) : show === 'on' ? r.st.on : show === 'off' ? !r.st.on : true) || held(r.i.id))
-            .filter((r) => !q || `${r.i.name} ${r.i.adds} ${[...r.i.env, ...(r.i.optional ?? [])].join(' ')}`.toLowerCase().includes(q) || held(r.i.id))
-            // One Patchboard can't reach leads its group; the rest are A to Z.
-            .sort((a, b) => Number(b.st.tone === 'warn') - Number(a.st.tone === 'warn') || a.i.name.localeCompare(b.i.name)),
-        })).filter((c) => c.list.length);
-        // With nothing filtered, a group shows what is on and folds the rest behind one line.
-        const folds = which === 'services' && show === 'all' && !q;
-        // Balance by rows: each category goes to the shorter column, in order.
-        const cols: (typeof cats)[] = [[], []];
-        const size = [0, 0];
-        for (const c of cats) {
-          const k = size[0] <= size[1] ? 0 : 1;
-          cols[k].push(c);
-          size[k] += (folds ? c.list.filter((r) => r.st.on || held(r.i.id)).length + 1 : c.list.length) + 1;
-        }
-        return (
-          <div className="int-cols">
-            {cols.map((col, k) => (
-              <ul className="integrations" key={k}>
-                {col.flatMap(({ cat, list }) => [
-                  // Where alerts go is one group: it needs no heading of its own.
-                  which === 'services' && <li key={`cat-${cat}`} className="integrations-divider">
-                    <h3 className="jw-sub">
-                      {tr(cat)} <span className="int-cat-count">{tr('{n} on', { n: list.filter((r) => r.st.on).length })}</span>
-                    </h3>
-                  </li>,
-                  ...(() => {
-                    if (!folds) return list.map(row);
-                    const kept = list.filter((r) => r.st.on || held(r.i.id));
-                    const rest = list.filter((r) => !(r.st.on || held(r.i.id)));
-                    if (!rest.length) return kept.map(row);
-                    const opened = more.has(cat);
-                    return [
-                      ...kept.map(row),
-                      <li key={`more-${cat}`} className="int-more">
-                        <button
-                          type="button"
-                          aria-expanded={opened}
-                          onClick={() =>
-                            setMore((m) => {
-                              const next = new Set(m);
-                              if (!next.delete(cat)) next.add(cat);
-                              return next;
-                            })
-                          }
-                        >
-                          <svg className="int-more-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-                            <path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                          <span>{tr('{n} more to add: {names}', { n: rest.length, names: rest.map((r) => r.i.name).join(', ') })}</span>
-                        </button>
-                      </li>,
-                      ...(opened ? rest.map(row) : []),
-                    ];
-                  })(),
-                ])}
-              </ul>
-            ))}
-          </div>
-        );
-      })()}
-      {find.trim() && !rows.some((r) => `${r.i.name} ${r.i.adds}`.toLowerCase().includes(find.trim().toLowerCase())) && (
-        <p className="settings-note">{tr('Nothing called that. App numbers on tiles work for any app with a JSON API: Apps, Edit apps.')}</p>
-      )}
-      <p className="settings-note">
-        {tx('More on each: {link}.', {
-          link: (
-            <a href="https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md" target="_blank" rel="noreferrer">
-              {tr('the integrations guide')}
-            </a>
-          ),
-        })}
-      </p>
-    </Section>
-  );
-}
-
-/**
- * The whole setup as a file: the board, apps (groups, hidden, icons, live
- * numbers) and what each page shows. For a backup, a move to a new server,
- * or sharing a layout. Keys aren't in it.
- */
-function SetupFile() {
-  const fileInput = useRef<HTMLInputElement>(null);
-  const readOnly = !!useStore().snap?.readOnly;
-  const [msg, setMsg] = useState('');
-  const [err, setErr] = useState('');
-  /** A file read, previewed and waiting for the hold that replaces everything with it. */
-  const [pending, setPending] = useState<{ name: string; body: string; preview: SetupPreviewData } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const restoreButton = useRef<HTMLButtonElement>(null);
-  const previewBox = useRef<HTMLDivElement>(null);
-  // A preview that appears takes focus, so a screen reader reads what the file brings;
-  // when it goes (Cancel, or Replace done), focus goes back to the button that started it.
-  const shown = useRef(false);
-  useEffect(() => {
-    if (pending && !shown.current) previewBox.current?.focus();
-    else if (!pending && shown.current) restoreButton.current?.focus();
-    shown.current = !!pending;
-  }, [pending]);
-  const load = async (f: File) => {
-    setMsg('');
-    setErr('');
-    setPending(null);
-    const body = await f.text().catch(() => null);
-    if (body === null) return setErr(tr("Patchboard couldn't read that file."));
-    // The server reads JSON or YAML and checks the whole file the way Replace will, and says what it holds.
-    setBusy(true);
-    const res = await fetch('/api/setup/preview', { method: 'POST', headers: { ...ACTION, 'Content-Type': 'text/plain' }, body }).catch(() => null);
-    setBusy(false);
-    if (!res) return setErr(tr("Can't reach Patchboard. Choose the file once more to try again."));
-    const out = (await res.json().catch(() => ({}))) as SetupPreviewData & { error?: string };
-    if (!res.ok) return setErr(out.error ?? `HTTP ${res.status}`);
-    setPending({ name: f.name, body, preview: out });
-  };
-  const replace = async () => {
-    if (!pending || busy) return;
-    setBusy(true);
-    setErr('');
-    const res = await fetch('/api/setup', { method: 'PUT', headers: { ...ACTION, 'Content-Type': 'text/plain' }, body: pending.body }).catch(() => null);
-    setBusy(false);
-    // Not reached: the file stays ready, so holding Replace again tries again.
-    if (!res) return setErr(tr("Can't reach Patchboard. Hold Replace to try again."));
-    // A file the server refused won't work on a second try; one it failed to save might.
-    if (res.ok || res.status < 500) setPending(null);
-    if (!res.ok) return setErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-    setMsg(tr('Replaced. Every open tab shows the new boards.'));
-  };
-  return (
-    <Section title="Setup file">
-      <p className="settings-note">
-        {tr("Boards, apps, page settings, notes and alert thresholds in one file, to move a setup to another server. Connections, saved secrets and uploaded icons stay behind, so it isn't a full backup.")}{' '}
-        <a href={HELP.backup} target="_blank" rel="noreferrer">
-          {tr('Backing up Patchboard')}
-        </a>
-      </p>
-      <div className="choice-row">
-        <a className="button button-quiet" href="/api/setup" download>
-          {tr('Download setup')}
-        </a>
-        <a className="button button-quiet" href="/api/setup?format=yaml" download>
-          {tr('As YAML')}
-        </a>
-        {!readOnly && (
-          <>
-            <button ref={restoreButton} type="button" className="button button-quiet" aria-disabled={busy || undefined} onClick={() => !busy && fileInput.current?.click()}>
-              <Busy on={busy && !pending} word={tr('Reading...')}>{tr('Restore a setup file')}</Busy>
-            </button>
-            <input ref={fileInput} type="file" accept="application/json,.json,.yaml,.yml,application/yaml,text/yaml" hidden onChange={(e) => {
-              const f = e.target.files?.[0];
-              // Cleared, so choosing the same file again after Cancel still counts.
-              e.target.value = '';
-              if (f) void load(f);
-            }}
-            />
-          </>
-        )}
-      </div>
-      {pending && (
-        <div ref={previewBox} tabIndex={-1} className="setup-preview-focus">
-          <SetupPreview file={pending.name} p={pending.preview} />
-        </div>
-      )}
-      {pending && (
-        <div className="choice-row">
-          <HoldButton danger hint={tr('Hold to replace')} label={tr("Replace this server's setup with {file}?", { file: pending.name })} onConfirm={() => void replace()}>
-            {tr('Replace')}
-          </HoldButton>
-          <button type="button" className="text-button" onClick={() => setPending(null)}>
-            {tr('Cancel')}
-          </button>
-        </div>
-      )}
-      {msg && <p className="settings-note">{msg}</p>}
-      {err && <p className="crit-text" role="alert">{err}</p>}
-    </Section>
-  );
-}
-
 /** Settings, Alerts: thresholds with sensible defaults, one form, saved together. */
 /**
  * The weekly summary: off until turned on, sent on the day and hour picked to

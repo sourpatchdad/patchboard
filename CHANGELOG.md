@@ -62,6 +62,8 @@
 - **Every route's guards are checked.** A test asks each of the server's
   routes what it answers to a signed-out visitor, a household device and
   read-only mode, so moving code can't quietly open one.
+- **Settings is split into a file per section.** The page keeps its tabs
+  and links, and each section moved unchanged into web/views/settings.
 
 ## 1.35.0 (2026-12-21)
 
