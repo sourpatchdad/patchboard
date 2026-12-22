@@ -1354,7 +1354,7 @@ function SetupFile() {
     const res = await fetch('/api/setup', { method: 'PUT', headers: { ...ACTION, 'Content-Type': 'text/plain' }, body: pending.body }).catch(() => null);
     setBusy(false);
     // Not reached: the file stays ready, so holding Replace again tries again.
-    if (!res) return setErr(tr("Can't reach Patchboard."));
+    if (!res) return setErr(tr("Can't reach Patchboard. Hold Replace to try again."));
     // A file the server refused won't work on a second try; one it failed to save might.
     if (res.ok || res.status < 500) setPending(null);
     if (!res.ok) return setErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);

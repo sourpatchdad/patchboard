@@ -1677,9 +1677,10 @@
  "{name}: press and hold, or press twice": "{name}: mantén pulsado o pulsa dos veces",
  "Can't load this note right now. Nothing in it has changed.": "Ahora no se puede cargar esta nota. No ha cambiado nada en ella.",
  "Can't reach Patchboard. This is the last copy it had.": "No se puede conectar con Patchboard. Esta es la última copia que tenía.",
- "Changed on another device. Check it again.": "Se cambió en otro dispositivo. Revísala de nuevo.",
- "Changed on another device. Their copy is showing; save again to replace it with yours.": "Se cambió en otro dispositivo. Ahora ves esa copia; guarda de nuevo para reemplazarla por la tuya.",
  "Patchboard couldn't read that file.": "Patchboard no pudo leer ese archivo.",
  "The password didn't save. Try again.": "La contraseña no se guardó. Inténtalo de nuevo.",
- "Try again": "Reintentar"
+ "Try again": "Reintentar",
+ "Changed on another device while you wrote. Save again to replace it with yours, or Cancel to see it.": "Se cambió en otro dispositivo mientras escribías. Guarda de nuevo para reemplazarla por la tuya, o pulsa Cancelar para verla.",
+ "Changed on another device, so that tick didn't save. Tick it again.": "Se cambió en otro dispositivo, así que esa marca no se guardó. Márcala de nuevo.",
+ "Can't reach Patchboard. Hold Replace to try again.": "No se puede conectar con Patchboard. Mantén pulsado Reemplazar para intentarlo de nuevo."
 }

@@ -193,7 +193,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
 
   const note = (field: string) =>
     err?.field === field && (
-      <p className="crit-text" role="alert">
+      <p className="crit-text" role="alert" id={`fr-err-${field}`}>
         {err.text}
       </p>
     );
@@ -325,7 +325,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
           {askPassword && (
             <label className="fr-row fr-field">
               <span>{tr('Password')}</span>
-              <input className="field" type="password" value={password} placeholder={tr('Optional')} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
+              <input className="field" type="password" aria-invalid={err?.field === 'password' || undefined} aria-describedby={err?.field === 'password' ? 'fr-err-password' : undefined} value={password} placeholder={tr('Optional')} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
             </label>
           )}
           {note('password')}

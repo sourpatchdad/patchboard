@@ -1677,9 +1677,10 @@
  "{name}: press and hold, or press twice": "{name}: ingedrukt houden of twee keer drukken",
  "Can't load this note right now. Nothing in it has changed.": "Deze notitie kan nu niet laden. Er is niets aan veranderd.",
  "Can't reach Patchboard. This is the last copy it had.": "Patchboard is niet bereikbaar. Dit is de laatste versie.",
- "Changed on another device. Check it again.": "Op een ander apparaat gewijzigd. Controleer het opnieuw.",
- "Changed on another device. Their copy is showing; save again to replace it with yours.": "Op een ander apparaat gewijzigd. Die versie staat nu hier; sla opnieuw op om haar door de jouwe te vervangen.",
  "Patchboard couldn't read that file.": "Patchboard kon dat bestand niet lezen.",
  "The password didn't save. Try again.": "Het wachtwoord is niet opgeslagen. Probeer het opnieuw.",
- "Try again": "Opnieuw proberen"
+ "Try again": "Opnieuw proberen",
+ "Changed on another device while you wrote. Save again to replace it with yours, or Cancel to see it.": "Op een ander apparaat gewijzigd terwijl je schreef. Sla opnieuw op om haar door de jouwe te vervangen, of tik op Annuleren om haar te zien.",
+ "Changed on another device, so that tick didn't save. Tick it again.": "Op een ander apparaat gewijzigd, dus dat vinkje is niet opgeslagen. Vink het opnieuw aan.",
+ "Can't reach Patchboard. Hold Replace to try again.": "Patchboard is niet bereikbaar. Houd Vervangen ingedrukt om het opnieuw te proberen."
 }

@@ -620,7 +620,7 @@ export function NotesWidget({ id }: { id: string }) {
     const res = await put(next, at);
     if (res?.status === 409) {
       show(((await res.json().catch(() => ({}))) as { note?: { text: string; at: number } }).note);
-      setErr(tr('Changed on another device. Their copy is showing; save again to replace it with yours.'));
+      setErr(tr('Changed on another device while you wrote. Save again to replace it with yours, or Cancel to see it.'));
       return false;
     }
     if (!res?.ok) {
@@ -633,7 +633,7 @@ export function NotesWidget({ id }: { id: string }) {
   if (text === null)
     return unreached ? (
       <Section title="Notes" className="notes" action={{ label: 'Try again', onClick: load }}>
-        <p className="warn-text">{tr("Can't load this note right now. Nothing in it has changed.")}</p>
+        <p className="warn-text" role="status">{tr("Can't load this note right now. Nothing in it has changed.")}</p>
       </Section>
     ) : null;
   /** Tick one box. Another device saved first: tick the same line in their copy, so both changes stay. */
@@ -652,7 +652,7 @@ export function NotesWidget({ id }: { id: string }) {
       const again = n < 0 ? null : await put(flip(lines, n), theirs.at);
       if (again?.ok) return show((await again.json()) as { text: string; at: number });
       show(theirs);
-      return setErr(tr('Changed on another device. Check it again.'));
+      return setErr(tr("Changed on another device, so that tick didn't save. Tick it again."));
     }
     if (!res?.ok) return setErr((await res?.json().catch(() => ({}))).error ?? 'Not saved: Patchboard did not answer');
     show((await res.json()) as { text: string; at: number });
@@ -669,7 +669,7 @@ export function NotesWidget({ id }: { id: string }) {
             <button type="button" className="text-button" onClick={() => setEditing(false)}>
               Cancel
             </button>
-            {err && <span className="warn-text">{err}</span>}
+            {err && <span className="warn-text" role="alert">{err}</span>}
           </div>
         </div>
       ) : !text.trim() ? (
@@ -691,8 +691,8 @@ export function NotesWidget({ id }: { id: string }) {
           })}
         </ul>
       )}
-      {!editing && err && <p className="warn-text">{err}</p>}
-      {!editing && !err && unreached && <p className="warn-text">{tr("Can't reach Patchboard. This is the last copy it had.")}</p>}
+      {!editing && err && <p className="warn-text" role="alert">{err}</p>}
+      {!editing && !err && unreached && <p className="warn-text" role="status">{tr("Can't reach Patchboard. This is the last copy it had.")}</p>}
     </Section>
   );
 }

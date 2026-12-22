@@ -1677,9 +1677,10 @@
  "{name}: press and hold, or press twice": "{name} : maintenez appuyé ou appuyez deux fois",
  "Can't load this note right now. Nothing in it has changed.": "Impossible de charger cette note pour l'instant. Rien n'y a changé.",
  "Can't reach Patchboard. This is the last copy it had.": "Patchboard est injoignable. Voici la dernière copie reçue.",
- "Changed on another device. Check it again.": "Modifiée sur un autre appareil. Vérifiez-la à nouveau.",
- "Changed on another device. Their copy is showing; save again to replace it with yours.": "Modifiée sur un autre appareil. La copie de cet appareil s'affiche ; enregistrez à nouveau pour la remplacer par la vôtre.",
  "Patchboard couldn't read that file.": "Patchboard n'a pas pu lire ce fichier.",
  "The password didn't save. Try again.": "Le mot de passe n'a pas été enregistré. Réessayez.",
- "Try again": "Réessayer"
+ "Try again": "Réessayer",
+ "Changed on another device while you wrote. Save again to replace it with yours, or Cancel to see it.": "Modifiée sur un autre appareil pendant que vous écriviez. Enregistrez à nouveau pour la remplacer par la vôtre, ou touchez Annuler pour la voir.",
+ "Changed on another device, so that tick didn't save. Tick it again.": "Modifiée sur un autre appareil, cette case n'a donc pas été enregistrée. Cochez-la à nouveau.",
+ "Can't reach Patchboard. Hold Replace to try again.": "Patchboard est injoignable. Maintenez Remplacer pour réessayer."
 }
