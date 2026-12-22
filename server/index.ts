@@ -1,3 +1,13 @@
+// The server's starting point. In order: read saved settings, start the hub
+// that polls every integration, add the middleware every request passes
+// through, register the routes (server/routes, one file per area), add the
+// static client and its fallback, check sign-in, listen, and stop cleanly.
+//
+// Hono answers with the first route that matches, so the order of the
+// register calls below is part of how requests are answered. Keep it, and
+// keep the middleware above them. server/test/route-guards.test.ts holds the
+// whole route table and fails on any change to it.
+
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
@@ -10,19 +20,16 @@ import { apiRoutes } from './api.ts';
 import { markExistingInstall } from './firstrun.ts';
 import { frameSources, sealSavedBoards } from './boards.ts';
 import { loadSavedSettings, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
-import { authProblem, envValue } from './config.ts';
-import { initCatalog } from './catalog.ts';
-import { config } from './config.ts';
+import { authProblem, config, envValue } from './config.ts';
+import { initCatalog, setCatalogOrder } from './catalog.ts';
 import { demoAdapters } from './demo.ts';
 import { Hub, seedDemoHistory, seedDemoSamples } from './hub.ts';
 import { seedDemoCar } from './demo-car.ts';
 import { sealOrder } from './sealwidgets.ts';
-import { kvGet, kvSet } from './db.ts';
-import { recordAudit } from './db.ts';
+import { kvGet, kvSet, recordAudit } from './db.ts';
 import { householdGuard } from './household.ts';
 import { noteVisitor, hashPassword, readOnlyGuard, requireAuth, securityHeaders } from './security.ts';
 import { whenTraktConnects } from './trakt-auth.ts';
-import { setCatalogOrder } from './catalog.ts';
 import { type AppOrder, validateOrder } from '../shared/order.ts';
 import { realAdapters } from './adapter-registry.ts';
 import type { RouteDeps } from './routes/deps.ts';
