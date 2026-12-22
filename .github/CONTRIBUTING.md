@@ -80,8 +80,9 @@ House rules:
   matching file in `docs/`, CHANGELOG.md and the example compose files.
   Run `npm run screenshots` when the change shows on screen.
 - **Check every screen size.** Look at a change at 1440 by 900, 1920 by 1080
-  and on phones 402 and 360 pixels wide, with touch. Pages should fit a desktop screen with little or no
-  scrolling, and nothing on a phone should scroll sideways.
+  and on phones 402 and 360 pixels wide, with touch. Pages should fit a
+  desktop screen with little or no scrolling, and nothing on a phone should
+  scroll sideways.
 - **Color means trouble.** Healthy things stay neutral. Styles use the theme
   tokens in `web/lib/themes.ts`, never raw colors.
   [docs/DESIGN.md](../docs/DESIGN.md) has the reasons.

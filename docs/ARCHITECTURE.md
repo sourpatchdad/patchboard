@@ -39,16 +39,17 @@ flowchart LR
 The order matters, so keep it.
 
 1. **Read saved settings** (`loadSavedSettings` in `server/setup.ts`), so
-   `config` has the values saved in Settings over the environment's. In demo
-   mode, seed invented history.
+   `config` has the values saved in Settings wherever the environment leaves
+   a variable unset. In demo mode, seed invented history.
 2. **Build the adapters** (`realAdapters()` in `server/adapter-registry.ts`,
    or `demoAdapters()`), create the hub, apply the saved app order, load the
    catalog and start polling.
 3. **Add middleware** for every request, in this order: security headers;
    the Host and Origin check on `/api/*`; noting visitors; the household
    guard; sign-in; read-only.
-4. **Register the routes.** The `/api/v1` read-only API comes first, then
-   each `register…(app, deps)` from `server/routes/`.
+4. **Register the routes:** each `register…(app, deps)` from
+   `server/routes/`, with the `/api/v1` read-only API mounted right after
+   the first-run routes.
 5. **Serve the client:** cache headers, an uploaded app icon, the static
    files, and the page itself for any other address. `onError` answers
    uncaught errors.
@@ -69,18 +70,19 @@ child and, for a public demo, restarts it on a schedule.
 ## Requests and routes
 
 Hono answers with the first route that matches, so registration order is
-part of behavior. Three pairs depend on it:
-`/api/downloads/:id/altspeed` before `/api/downloads/:id/:action`,
+part of behavior. These depend on it:
+`/api/downloads/:id/altspeed` and `/api/downloads/:id/add` before
+`/api/downloads/:id/:action`,
 `/api/requests/find` before `/api/requests/:which`, and `/api/ha/todo/:entity`
 before `/api/ha/:entity/:action`. `server/test/route-guards.test.ts` holds the
 whole route table, middleware included, and fails on any change to it. When
 you add, remove or move a route, update the table there in the same commit.
 
-Each file in `server/routes/` exports one or two functions:
+Each route file in `server/routes/` exports one or two register functions:
 
 ```ts
 export function registerDns(app: Hono, { hub }: RouteDeps): void {
-  app.post('/api/dns/pause', async (c) => { ... });
+  app.post('/api/dns/:id/:action', async (c) => { ... });
 }
 ```
 
@@ -106,8 +108,8 @@ No route file imports another route file or `index.ts`.
 Rules every route follows:
 
 - **A change is a POST, PUT or DELETE** that requires the
-  `X-Patchboard: action` header and writes to the audit log
-  (`recordAudit(who(c), …)`). The middleware handles sign-in, household and
+  `X-Patchboard: action` header. A change to settings, connections or
+  containers also writes to the audit log (`recordAudit(who(c), …)`). The middleware handles sign-in, household and
   read-only; the route checks the header itself.
 - **Validate the parameters** before using them, and check that a target is
   one the user chose (a container in the catalog, an entity on a board).
@@ -170,7 +172,8 @@ A setting read through `config` takes the first of these that has it:
 `PORT`, `DEMO`, `READ_ONLY`, `PATCHBOARD_SECRET_KEY` and
 `REPLACE_LOST_SIGN_IN` come from the environment only. A restore from a
 setup file (`server/restore.ts`) replaces boards, app layout, pages and the
-brand, and never touches connections or keys. [BACKUP.md](BACKUP.md) has the
+brand, and notes when the file has them; it merges alert thresholds. It
+never touches connections or keys. [BACKUP.md](BACKUP.md) has the
 details for users.
 
 ## The browser
@@ -203,9 +206,9 @@ which section each shows. Each section is a file in `web/views/settings/`:
 | Every tab | `FinishSetup.tsx` above, `AppVersion.tsx` below |
 
 Tabs and parts are in the URL (`?tab=`, `?part=`). A section mounts when its
-tab shows and loads its data then. `action.ts` has the POST helper the
-sections share; `appearanceSeg.tsx` draws the segmented choices of Look and
-Home.
+tab shows and loads its data then. `action.ts` holds the action header the
+sections send with a change; `appearanceSeg.tsx` draws the segmented choices
+of Look and Home.
 
 ## Adding things
 

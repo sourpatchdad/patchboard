@@ -61,7 +61,8 @@
 
 - **Every route's guards are checked.** A test reads the server's routes in
   order and asks each what it answers signed out, from a household device,
-  in read-only mode, without the action header and from another site.
+  in read-only mode and without the action header, and checks the guards
+  against other sites.
 - **Settings is split into a file per section.** The page keeps its tabs
   and links, and each section moved unchanged into web/views/settings.
 - **The server is split into route modules.** index.ts starts Patchboard and
