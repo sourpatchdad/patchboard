@@ -192,9 +192,12 @@ container it read, without the key. Each try counts toward the same one-per-two-
   process, can read the keys, the same as an env file; protect `DATA_DIR`
   the same way. A database brought back without its key can't read the
   password turned on in Settings either, so Patchboard refuses to start
-  rather than start with no sign-in. The log says how out: put the key
-  back, or set `PATCHBOARD_PASSWORD` or `AUTH` in the environment, which
-  then replaces the unreadable sign-in.
+  rather than start with no sign-in. Setting `PATCHBOARD_PASSWORD` or
+  `AUTH` lets it start while the key is missing, and changes nothing saved:
+  take the variable out without the key and it refuses again, put the key
+  back and the saved sign-in returns. Only `REPLACE_LOST_SIGN_IN=1` beside
+  `PATCHBOARD_PASSWORD` replaces the lost sign-in, with that password
+  ([BACKUP.md](docs/BACKUP.md#without-the-key)).
 - **Setting up an integration in the UI gets the same guards as any
   change:** sign-in when it's on, the action header, refused under `READ_ONLY`, recorded in
   Activity. An environment variable always wins and shows as locked.

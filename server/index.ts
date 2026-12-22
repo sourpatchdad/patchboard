@@ -63,8 +63,8 @@ import { prowlarrControl } from './adapters/indexers.ts';
 import { bazarrControl } from './adapters/subtitles.ts';
 import { adguardClient, cleanDomain, type DnsControl, type DnsDomains, PAUSE_MINUTES, piholeClient } from './adapters/dns.ts';
 import { sendWake } from './wake.ts';
-import { adoptEnvironment, candidate, checkThresholds, describeThresholds, saveThresholds, savedThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration, signInUnreadable, forgetUnreadableSignIn } from './setup.ts';
-import { authLocked, authProblem, envHas, withConfig } from './config.ts';
+import { adoptEnvironment, candidate, checkThresholds, describeThresholds, saveThresholds, savedThresholds, checkValues, clearIntegration, describeSetup, loadSavedSettings, missing, saveValues, setupIntegration, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
+import { authLocked, authProblem, envHas, envValue, withConfig } from './config.ts';
 import { type HaAction, haActionFor, haAllows, pinnedEntities } from '../shared/ha.ts';
 import { frameUrl, framingAllowed, parseChores } from '../shared/fields.ts';
 import { systemAdapter } from './adapters/system.ts';
@@ -3195,8 +3195,25 @@ app.onError((err, c) => {
 // Sign-in settings that can't be trusted stop the server, rather than leave
 // it open: AUTH=Password once meant no sign-in at all, and a database
 // restored without its secret.key can't read the password it holds.
-if (authLocked() && forgetUnreadableSignIn()) console.warn('settings: sign-in saved with another secret key was removed; the environment decides sign-in now');
-const authTrouble = authProblem() ?? signInUnreadable();
+// The environment's sign-in is checked before anything saved changes.
+// Saved sign-in this key can't read is kept while PATCHBOARD_PASSWORD or AUTH
+// stands in for it, so putting the key back brings it back. It is replaced
+// only when asked: REPLACE_LOST_SIGN_IN=1 with PATCHBOARD_PASSWORD.
+function lostSignInTrouble(): string | null {
+  const asked = envValue('REPLACE_LOST_SIGN_IN');
+  if (asked !== '1' && asked !== 'true') return null;
+  if (!signInLost()) {
+    console.log('REPLACE_LOST_SIGN_IN: the saved sign-in reads with this key, so nothing was replaced. Take the variable out.');
+    return null;
+  }
+  const password = envValue('PATCHBOARD_PASSWORD');
+  if (!password) return "REPLACE_LOST_SIGN_IN replaces the lost sign-in with PATCHBOARD_PASSWORD, and that isn't set. Set it, or take REPLACE_LOST_SIGN_IN out.";
+  replaceLostSignIn(hashPassword(password), randomBytes(24).toString('base64url'));
+  recordAudit('patchboard', 'auth.replaced', 'sign-in', 'Lost sign-in replaced with PATCHBOARD_PASSWORD');
+  console.warn('settings: the sign-in saved with a lost secret key now uses PATCHBOARD_PASSWORD, sealed with this key. Take PATCHBOARD_PASSWORD and REPLACE_LOST_SIGN_IN out and restart: Settings keeps password sign-in on.');
+  return null;
+}
+const authTrouble = authProblem() ?? lostSignInTrouble() ?? signInUnreadable();
 if (authTrouble) {
   console.error(`Patchboard won't start: ${authTrouble}`);
   process.exit(1);

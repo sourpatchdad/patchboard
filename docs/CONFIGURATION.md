@@ -70,6 +70,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `AUTH` | `none` | `none`, `forward` (a reverse proxy's user header), `oidc` or `password`. Anything else stops it starting. Sign-in and keys turns on a password without it. |
 | `TRUSTED_USER_HEADER` | `Remote-User` | The header your forward-auth proxy sets. |
 | `PATCHBOARD_PASSWORD` | empty | The password, set here instead of in Settings; turns sign-in on by itself. Also how you get back in after forgetting one. |
+| `REPLACE_LOST_SIGN_IN` | `0` | `1`, with `PATCHBOARD_PASSWORD`, when the secret key that sealed the sign-in saved in Settings is gone for good: that sign-in becomes this password, saved in Settings. Take both out after one start ([BACKUP.md](BACKUP.md#without-the-key)). |
 | `OIDC_ISSUER` | empty | Your provider's issuer URL, for `AUTH=oidc`. |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | empty | The client you created at the provider. Leave the secret empty for a public client. |
 | `OIDC_REDIRECT_URL` | from the request | `https://dash.example.com/api/oidc/callback`. Set it behind a reverse proxy, and register the same URL at the provider. |

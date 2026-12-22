@@ -152,15 +152,38 @@ set in Settings are encrypted with `secret.key` (or
 can't be read; boards, apps, notes, icons and history still can, and
 alert thresholds go back to their defaults.
 
-If sign-in was turned on in Settings, Patchboard won't start, rather than
-start with no sign-in, and its log says so. Either put the right
-`secret.key` back, or set `PATCHBOARD_PASSWORD` (or `AUTH`) in the
-environment and start; the unreadable saved sign-in is dropped then.
-Every connection and saved secret has to be entered again: the log names
-each one Patchboard couldn't read.
+Patchboard keeps what it can't read exactly as it was, so putting the
+right key back brings all of it back. Nothing is dropped until you set it
+again.
 
-To move sign-in back to Settings later, take the variable out, restart,
-and turn on a password at once: until then sign-in is off.
+If sign-in was turned on in Settings, Patchboard won't start, rather than
+start with no sign-in, and its log says so. There are three ways on.
+
+**Put the key back.** Copy the `secret.key` that was in the data folder
+with this `patchboard.db` back beside it, or set `PATCHBOARD_SECRET_KEY` to
+the key it was saved with, and start. Everything comes back as it was.
+
+**Get in while you look for it.** Set `PATCHBOARD_PASSWORD` in the
+environment and start. That password signs you in, and nothing saved
+changes. Take the variable out while the key is still missing and
+Patchboard refuses to start again; put the key back first and your own
+sign-in returns.
+
+**Replace it, when the key is gone for good.** Set both:
+
+```yaml
+environment:
+  PATCHBOARD_PASSWORD: the password you want from now on
+  REPLACE_LOST_SIGN_IN: "1"
+```
+
+Start once. The log says the lost sign-in now uses that password, saved
+in Settings with the new key. Take both lines out and start again:
+sign-in stays on, with the same password, and Settings can change it.
+Patchboard asks for a password at every step.
+
+Connections and saved secrets that can't be read still have to be
+entered again; the log names each one.
 
 ## Versions
 

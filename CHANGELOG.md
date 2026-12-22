@@ -27,10 +27,10 @@
 
 - **The first-run sheet grows with large text.** On a phone it stopped
   at one screen's height, and the rest ran past its edge.
-- **A restore without secret.key no longer leaves Patchboard open.** The
-  password saved in Settings is sealed with that key, and without it
-  Patchboard used to start with no sign-in. Now it refuses to start and
-  says how to recover. [BACKUP.md](docs/BACKUP.md)
+- **A restore without secret.key no longer leaves Patchboard open.** It
+  used to start with no sign-in. Now it refuses to start, keeps the saved
+  sign-in for the key's return, and says how to recover.
+  [BACKUP.md](docs/BACKUP.md#without-the-key)
 - **Restoring a setup on the first-run sheet keeps your password.** It
   used to drop the password you typed, leaving sign-in off. The sheet
   now checks sign-in is on before it closes, and a failed step stays
