@@ -64,7 +64,7 @@ export function uptimeDays(containers: Container[], days: number, expectStopped:
     const prior = priorOf.get(c.name);
     const unsettled = pending[c.name];
     if (c.state !== 'running' && unsettled && !list.some((e) => e.at >= unsettled.at) && !(prior && prior.at >= unsettled.at)) {
-      // A stop not unsettled yet, from before the window: it decides how the window opens.
+      // A stop not settled yet, from before the window: it decides how the window opens.
       if (unsettled.at < windowStart) list.unshift({ at: unsettled.at, kind: 'container.stopped' });
       else list.push({ at: unsettled.at, kind: 'container.stopped' });
     }

@@ -109,9 +109,30 @@ while (t < NOW - MIN && count < 20_000) {
 names.push('quiet-one', 'quiet-two');
 recordEvent('container.stopped' as never, 'old-only', undefined, NOW - 150 * DAY);
 names.push('old-only');
+// Edges: a stop not settled yet from before the window with nothing since,
+// a change exactly at the 7-day window's first midnight, and an unsettled
+// stop at the same moment as a recorded change.
+recordEvent('container.started' as never, 'held-stop', undefined, NOW - 50 * DAY);
+const sevenDayStart = (() => {
+  const d = new Date(localMidnight(NOW));
+  d.setDate(d.getDate() - 6);
+  return d.getTime();
+})();
+recordEvent('container.started' as never, 'on-the-edge', undefined, NOW - 20 * DAY);
+recordEvent('container.stopped' as never, 'on-the-edge', undefined, sevenDayStart);
+const tieAt = NOW - 3 * DAY;
+recordEvent('container.started' as never, 'tied', undefined, tieAt);
 
 const containers: Container[] = names.map((name, i) => ({ name, state: i % 4 === 0 ? 'exited' : 'running', health: i % 7 === 0 ? 'unhealthy' : undefined }) as unknown as Container);
+const extra = [
+  { name: 'held-stop', state: 'exited' },
+  { name: 'on-the-edge', state: 'exited' },
+  { name: 'tied', state: 'exited' },
+] as unknown as Container[];
+containers.push(...extra);
 const pending: Record<string, { at: number }> = {
+  'held-stop': { at: NOW - 35 * DAY },
+  tied: { at: tieAt },
   'app-0': { at: NOW - 2 * MIN },
   'app-4': { at: NOW - 100 * DAY },
   'app-8': { at: NOW - 45 * DAY },
@@ -140,6 +161,17 @@ test('the uptime grids come out the same as before, day for day, on the same his
     const want = earlier(all, containers, c.days, exp, c.now, c.since, pending);
     assert.deepEqual(got, want, `days ${c.days}, now ${new Date(c.now).toISOString()}`);
   }
+});
+
+test('a stop not settled yet from before the window decides how it opens, as before', () => {
+  kvSet('tracking-since', NOW - historyDays * DAY);
+  for (const days of [7, 30, 90]) {
+    const got = uptimeDays(extra, days, new Set(), NOW);
+    const want = earlier(all, extra, days, new Set(), NOW, NOW - historyDays * DAY, pending);
+    assert.deepEqual(got, want, `days ${days}`);
+  }
+  // Stopped all through a 30-day window, from a stop 35 days ago that isn't settled yet.
+  assert.ok(uptimeDays(extra, 30, new Set(), NOW).containers['held-stop'].every((d) => d === 'down'));
 });
 
 test('the grids are not all one state, so the comparison means something', () => {
