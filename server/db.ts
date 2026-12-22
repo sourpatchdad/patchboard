@@ -155,6 +155,22 @@ export function kvSet(key: string, value: unknown): void {
   setKv.run(key, JSON.stringify(value));
 }
 
+/**
+ * Run `fn` as one write: every change it makes lands together, or, when it
+ * throws, none of them does. Not nested: `fn` doesn't call this again.
+ */
+export function transaction<T>(fn: () => T): T {
+  db.exec('begin immediate');
+  try {
+    const out = fn();
+    db.exec('commit');
+    return out;
+  } catch (err) {
+    db.exec('rollback');
+    throw err;
+  }
+}
+
 // Who did what: actions, updates, board changes, sign-ins. Kept 180 days.
 const insertAudit = db.prepare('insert into audit (at, who, action, target, detail) values (?, ?, ?, ?, ?)');
 const selectAudit = db.prepare('select id, at, who, action, target, detail from audit order by at desc limit ?');

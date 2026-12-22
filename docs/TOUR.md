@@ -536,7 +536,12 @@ still guards it.
 One prefilled sheet: name and icon, your town, this browser's language,
 clock, units and region, and running containers that look like apps,
 grouped by stack. Open Patchboard accepts it; Restore a setup file brings
-another server's boards and apps. All of it lives in Settings later.
+another server's boards and apps. A password typed on the sheet is set
+either way. All of it lives in Settings later.
+
+A restore checks the whole file first and writes it in one go: when it
+fails, the setup you had stays. A file from a newer Patchboard is refused
+with a note to update first.
 
 ![First run](screenshots/first-run.webp)
 

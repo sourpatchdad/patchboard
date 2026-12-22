@@ -15,7 +15,7 @@ import type { Container, UpdateJob } from '../../shared/types.ts';
 import { withConfig } from '../config.ts';
 import { clearUpdate, pendingUpdates, recordDiunNotice } from '../updates.ts';
 import { changesLink } from '../selfcheck.ts';
-import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchBatchEnd, watchJob } from '../updater.ts';
+import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, restartUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchBatchEnd, watchJob } from '../updater.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'pb-update-'));
 const composeFile = join(dir, 'compose.yml');
@@ -220,6 +220,42 @@ test('an unhealthy container fails the update, and rollback puts the old image b
   assert.equal(containers.sonarr.Image, OLD, 'and the container runs it');
 });
 
+test('a rollback still works after Patchboard restarts', async () => {
+  const j = await docker(async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+  assert.equal(j.status, 'done', j.error ?? '');
+  assert.equal(containers.sonarr.Image, NEW);
+  restartUpdaterForTests();
+  assert.equal(latestJobFor('sonarr')?.id, j.id, 'the page still finds the update, and offers to undo it');
+  const rb = await docker(async () => settled(await startRollback(j.id, () => {})));
+  assert.equal(rb.status, 'done', rb.error ?? '');
+  assert.equal(containers.sonarr.Image, OLD, 'the previous image runs again');
+});
+
+test('an update cut off by a restart says so, and keeps its way back', async () => {
+  plan.slowUp = 300;
+  const j = await docker(() => startUpdate(ctr('sonarr'), async () => true, () => {}));
+  // Wait until it has started the recreate, then "restart" under it.
+  await new Promise((ok) => setTimeout(ok, 150));
+  restartUpdaterForTests();
+  const after = latestJobFor('sonarr');
+  assert.equal(after?.id, j.id);
+  assert.equal(after?.status, 'failed');
+  assert.match(after?.error ?? '', /restarted before this finished/);
+  assert.ok(!after?.steps.some((s) => s.status === 'running'), 'no step is left spinning');
+  await new Promise((ok) => setTimeout(ok, 300));
+});
+
+test('finished jobs are kept per container, not forever', async () => {
+  for (let i = 0; i < 4; i++) {
+    containers.sonarr.Image = OLD;
+    await docker(async () => settled(await startUpdate(ctr('sonarr'), async () => true, () => {})));
+  }
+  restartUpdaterForTests();
+  const { kvGet } = await import('../db.ts');
+  const saved = kvGet<{ container: string }[]>('update-jobs') ?? [];
+  assert.equal(saved.filter((x) => x.container === 'sonarr').length, 2, 'the newest two');
+});
+
 test('an update that never comes back healthy puts the previous image back on its own', async () => {
   plan.health = 'unhealthy';
   useDockerForTests({ autoRollback: true });
@@ -368,7 +404,8 @@ test("a container's updates and rollbacks stay in its history, newest first, and
   const after = updateHistory('sonarr');
   if (j.to === j.from) assert.equal(after.length, before, 'nothing new: nothing recorded');
   else {
-    assert.equal(after.length, before + 1);
+    // Twenty per container at most: earlier tests may have filled it.
+    assert.equal(after.length, Math.min(before + 1, 20));
     assert.deepEqual([after[0].kind, after[0].status], ['update', 'done']);
     assert.equal(after[0].to, j.to);
     assert.ok(after.every((r, i) => i === 0 || r.at <= after[i - 1].at), 'newest first');

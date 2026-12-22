@@ -254,7 +254,55 @@ export async function eligibility(c: Container): Promise<UpdateEligibility> {
   return { ok: true };
 }
 
-const jobs = new Map<string, UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[] }>();
+const jobs = new Map<string, UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[]; self?: boolean }>();
+
+// Jobs outlive a restart, with what a rollback needs: the image the container
+// ran before and the Compose command that made it. Kept: anything running or
+// waiting, the current Update all run's, and each container's newest two
+// (its update and a rollback of it) from the last 30 days.
+const SAVED = 'update-jobs';
+const KEEP_PER_CONTAINER = 2;
+const KEEP_MS = 30 * 86_400_000;
+
+/** Drop finished jobs past what's kept, then save the rest. Patchboard's own update isn't saved: a helper finishes it after this process ends. */
+function persist(): void {
+  const live = (j: Job) => j.status === 'running' || j.status === 'queued';
+  const inBatch = new Set(batch?.entries.map((e) => e.jobId) ?? []);
+  const seen = new Map<string, number>();
+  for (const j of [...jobs.values()].sort((a, b) => b.startedAt - a.startedAt)) {
+    if (live(j) || inBatch.has(j.id)) continue;
+    const n = (seen.get(j.container) ?? 0) + 1;
+    seen.set(j.container, n);
+    if (n > KEEP_PER_CONTAINER || Date.now() - (j.finishedAt ?? j.startedAt) > KEEP_MS) jobs.delete(j.id);
+  }
+  kvSet(
+    SAVED,
+    [...jobs.values()].filter((j) => !j.self).map(({ listeners: _, ...rest }) => rest),
+  );
+}
+
+/**
+ * At startup: the saved jobs back in place. One that was running when
+ * Patchboard stopped is marked failed, so the page says so and still offers
+ * the rollback; one that was waiting its turn never started.
+ */
+function loadSaved(): void {
+  for (const saved of kvGet<Omit<Job, 'listeners'>[]>(SAVED) ?? []) {
+    const j: Job = { ...saved, listeners: new Set() };
+    if (j.status === 'queued') {
+      j.status = 'cancelled';
+      j.waitingFor = undefined;
+      j.finishedAt = Date.now();
+    } else if (j.status === 'running') {
+      j.status = 'failed';
+      j.error = 'Patchboard restarted before this finished. Check the container, then update or roll back again.';
+      for (const st of j.steps) if (st.status === 'running') st.status = 'failed';
+      j.finishedAt = Date.now();
+      remember(j);
+    }
+    jobs.set(j.id, j);
+  }
+}
 let running: string | null = null;
 /** Containers whose update is being set up (eligibility, inspect), so a double click makes one job. */
 const preparing = new Set<string>();
@@ -415,7 +463,7 @@ function remember(j: UpdateJob, auto = false): void {
   });
 }
 
-type Job = UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[] };
+type Job = UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[]; self?: boolean };
 
 export async function startUpdate(c: Container, isAnswering: () => Promise<boolean | null>, onDone: () => void): Promise<UpdateJob> {
   // Pressed again while it runs or waits: the same job, not a second one.
@@ -456,10 +504,13 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
     compose,
   };
   jobs.set(j.id, j);
+  persist();
 
   schedule(j, async () => {
     try {
       const self = c.name === (await whoAmI());
+      j.self = self;
+      if (self) persist();
       // Asked before the pull: if the pull then brings nothing new, this
       // digest is the image Patchboard runs, and the hourly check knows it.
       const before = self ? await remoteDigest(r.Config.Image) : null;
@@ -505,6 +556,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
     } finally {
       j.finishedAt = Date.now();
       remember(j);
+      persist();
       // Recreated on the new image and it never came back healthy: put the
       // previous one back now, instead of leaving it broken until someone looks.
       const unhealthy = j.status === 'failed' && j.steps.find((s) => s.key === 'healthy')?.status === 'failed';
@@ -530,7 +582,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
 /** Put the previous image back under the same tag and recreate on it. `auto`: Patchboard did it after a failed update. */
 export async function startRollback(fromJobId: string, onDone: () => void, auto = false): Promise<UpdateJob> {
   const prev = jobs.get(fromJobId);
-  if (!prev?.oldImageId || !prev.compose) throw new Error('Nothing to roll back to.');
+  if (!prev?.oldImageId || !prev.compose || prev.self) throw new Error('Nothing to roll back to.');
   // Only after a recreate: a failed pull left the container on its old image.
   if (prev.steps.find((s) => s.key === 'recreate')?.status === 'waiting') throw new Error('Nothing changed, so there is nothing to roll back.');
   // A rollback is urgent, so it doesn't wait in line: it asks you to wait instead.
@@ -568,6 +620,7 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
   };
   jobs.set(j.id, j);
   running = j.id;
+  persist();
 
   void (async () => {
     try {
@@ -598,6 +651,7 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
     } finally {
       j.finishedAt = Date.now();
       remember(j, auto);
+      persist();
       emit(j);
       onDone();
       release();
@@ -693,17 +747,28 @@ export function stopBatch(): UpdateBatch | null {
     j.finishedAt = Date.now();
     emit(j);
   }
+  persist();
   return getBatch();
 }
 
 /** Tests start from an empty line. */
 export function resetUpdaterForTests(): void {
   jobs.clear();
+  kvSet(SAVED, null);
   queue.length = 0;
   running = null;
   batch = null;
   toldBatch = '';
   onBatchEnd = null;
+}
+
+/** Tests: forget what's in memory and start the way a restarted Patchboard does. */
+export function restartUpdaterForTests(): void {
+  jobs.clear();
+  queue.length = 0;
+  running = null;
+  batch = null;
+  loadSaved();
 }
 
 /** Demo mode: a rollback with the same steps as the real one, timed. */
@@ -805,3 +870,6 @@ export function startDemoUpdate(name: string, onDone: () => void): UpdateJob {
   });
   return publicJob(j);
 }
+
+// Jobs saved before a restart, back in place. The demo starts empty every time.
+if (!config.demo) loadSaved();

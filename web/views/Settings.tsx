@@ -1338,16 +1338,25 @@ function SetupFile() {
   const [err, setErr] = useState('');
   /** A file read and waiting for the hold that replaces everything with it. */
   const [pending, setPending] = useState<{ name: string; body: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   const load = async (f: File) => {
     setMsg('');
     setErr('');
     // The server reads JSON or YAML and checks the whole file before it changes anything.
-    setPending({ name: f.name, body: await f.text() });
+    const body = await f.text().catch(() => null);
+    if (body === null) return setErr(tr("Patchboard couldn't read that file."));
+    setPending({ name: f.name, body });
   };
   const replace = async () => {
-    if (!pending) return;
-    const res = await fetch('/api/setup', { method: 'PUT', headers: { ...ACTION, 'Content-Type': 'text/plain' }, body: pending.body });
-    setPending(null);
+    if (!pending || busy) return;
+    setBusy(true);
+    setErr('');
+    const res = await fetch('/api/setup', { method: 'PUT', headers: { ...ACTION, 'Content-Type': 'text/plain' }, body: pending.body }).catch(() => null);
+    setBusy(false);
+    // Not reached: the file stays ready, so holding Replace again tries again.
+    if (!res) return setErr(tr("Can't reach Patchboard."));
+    // A file the server refused won't work on a second try; one it failed to save might.
+    if (res.ok || res.status < 500) setPending(null);
     if (!res.ok) return setErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
     setMsg(tr('Replaced. Every open tab shows the new boards.'));
   };

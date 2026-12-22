@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Restoring a setup on the first-run sheet keeps your password.** It
+  used to drop the password you typed, leaving sign-in off. The sheet
+  now checks sign-in is on before it closes, and a failed step stays
+  open with the reason.
+- **A failed restore leaves your setup as it was.** The whole file is
+  written in one go, and other devices hear about it once it lands. A
+  file from a newer Patchboard is refused first.
+- **Rollback survives a restart.** The previous image is kept on disk,
+  and an update cut off by a restart says so. Each container keeps its
+  newest two finished updates from the last 30 days.
+- **Two people ticking one note no longer undo each other.** A ticked
+  box lands on the newer copy, so both changes stay. A note that fails
+  to load keeps its last copy on screen.
+- **Restore in Settings recovers from a dropped connection.** The file
+  stays ready, so holding Replace again tries again.
+- **The installed app keeps only a real page as its offline copy.** A
+  reverse proxy's error page no longer replaces it, and Patchboard
+  leaves other apps' caches on the same address alone.
+- **Stopping waits for requests under way.** Patchboard used to leave
+  half a second after Docker asked it to stop. Now it waits for open
+  requests to finish, up to 8 seconds, inside Docker's 10.
+
 ## 1.35.0 (2026-12-21)
 
 Audiobook requests join Seerr's in the Requests widget, and a second

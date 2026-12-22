@@ -1674,5 +1674,12 @@
  "Press again to confirm": "Appuyez encore pour confirmer",
  "Press {name} again to confirm.": "Appuyez encore sur {name} pour confirmer.",
  "{name}: press again to confirm": "{name} : appuyez encore pour confirmer",
- "{name}: press and hold, or press twice": "{name} : maintenez appuyé ou appuyez deux fois"
+ "{name}: press and hold, or press twice": "{name} : maintenez appuyé ou appuyez deux fois",
+ "Can't load this note right now. Nothing in it has changed.": "Impossible de charger cette note pour l'instant. Rien n'y a changé.",
+ "Can't reach Patchboard. This is the last copy it had.": "Impossible de joindre Patchboard. Voici la dernière copie reçue.",
+ "Changed on another device. Check it again.": "Modifiée sur un autre appareil. Vérifiez-la à nouveau.",
+ "Changed on another device. Their copy is showing; save again to replace it with yours.": "Modifiée sur un autre appareil. Sa copie s'affiche ; enregistrez à nouveau pour la remplacer par la vôtre.",
+ "Patchboard couldn't read that file.": "Patchboard n'a pas pu lire ce fichier.",
+ "The password didn't save. Try again.": "Le mot de passe n'a pas été enregistré. Réessayez.",
+ "Try again": "Réessayer"
 }

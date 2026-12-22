@@ -147,14 +147,29 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
       const e = await saveLayout(adoptAll(chosen, existing));
       if (e) return fail('apps', e);
     }
-    if (password && askPassword) {
-      const e = await post('/api/auth/settings', 'PUT', { mode: 'password', password });
-      if (e) return fail('password', e);
-    }
-    await post('/api/first-run/done', 'POST', {});
+    const done = await complete();
+    if (done) return fail(done.field, done.text);
     // A new language shows everywhere once the page draws again.
     if (a.lang !== startLang.current) location.reload();
     else onDone();
+  };
+
+  /**
+   * The end of both ways out, Open Patchboard and a restore: the password,
+   * then the sheet marked done. A password counts only once the server says
+   * sign-in is on, so a restore can't leave Patchboard open by mistake.
+   */
+  const complete = async (): Promise<{ field: string; text: string } | null> => {
+    if (password && askPassword) {
+      const e = await post('/api/auth/settings', 'PUT', { mode: 'password', password });
+      if (e) return { field: 'password', text: e };
+      const now = (await fetch('/api/auth/settings')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)) as { mode?: string } | null;
+      if (now?.mode !== 'password') return { field: 'password', text: tr("The password didn't save. Try again.") };
+    }
+    const e = await post('/api/first-run/done', 'POST', {});
+    return e ? { field: 'done', text: e } : null;
   };
 
   const pickIcon = async (input: HTMLInputElement) => {
@@ -167,12 +182,23 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     if (e) setErr({ field: 'name', text: e });
   };
 
+  /** Restore a setup file in place of this sheet. A password typed above is kept, the same as Open Patchboard keeps it. */
   const restoreFile = async (input: HTMLInputElement) => {
     const file = input.files?.[0];
-    if (!file) return;
-    const res = await fetch('/api/setup', { method: 'PUT', headers: { 'X-Patchboard': 'action', 'Content-Type': 'text/plain' }, body: await file.text() });
-    if (!res.ok) return setErr({ field: 'restore', text: (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`) });
-    await post('/api/first-run/done', 'POST', {});
+    // Cleared, so choosing the same file again after a failure still counts.
+    input.value = '';
+    if (!file || busy) return;
+    setErr(null);
+    if (password && password.length < 8) return setErr({ field: 'password', text: tr('Use at least 8 characters.') });
+    setBusy(true);
+    const fail = (field: string, text: string) => (setErr({ field, text }), setBusy(false));
+    const body = await file.text().catch(() => null);
+    if (body === null) return fail('restore', tr("Patchboard couldn't read that file."));
+    const res = await fetch('/api/setup', { method: 'PUT', headers: { 'X-Patchboard': 'action', 'Content-Type': 'text/plain' }, body }).catch(() => null);
+    if (!res) return fail('restore', tr("Can't reach Patchboard."));
+    if (!res.ok) return fail('restore', (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`));
+    const done = await complete();
+    if (done) return fail(done.field, done.text);
     location.reload();
   };
 
@@ -316,7 +342,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
           {note('password')}
 
           <div className="fr-actions">
-            <button type="button" className="text-button" onClick={() => restore.current?.click()} disabled={!!snap?.demo}>
+            <button type="button" className="text-button" onClick={() => restore.current?.click()} disabled={!!snap?.demo || busy}>
               {tr('Restore a setup file')}
             </button>
             <input ref={restore} type="file" accept="application/json,.json,.yaml,.yml" hidden onChange={(e) => void restoreFile(e.currentTarget)} />
@@ -325,6 +351,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
             </button>
           </div>
           {note('restore')}
+          {note('done')}
         </form>
       </div>
     </div>

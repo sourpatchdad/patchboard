@@ -100,6 +100,8 @@ import { type Pages, validatePages } from '../shared/pages.ts';
 import { demoAppStat, demoJson } from './demo-ops.ts';
 import { IGNORABLE_ALERT, IGNORED_ALERTS } from './alerts.ts';
 import { kvGet, kvSet } from './db.ts';
+import { applySetup, checkSetup, exportSetup, NOTE_KEY } from './restore.ts';
+import { saveBoardNote } from './board-notes.ts';
 import { type DiunNotice, recordDiunNotice } from './updates.ts';
 import { listAudit, recordAudit, recordEvent } from './db.ts';
 import { ProblemFeed } from './problems.ts';
@@ -2537,35 +2539,17 @@ app.get('/api/catalog/yaml', (c) =>
 
 // The whole setup as one file: board, app layout, page settings. Keys stay
 // out; setups refer to them by name, so you paste them again after a move.
-// Notes widgets: one text per widget, keyed by board and widget (noteKey).
-const NOTE_KEY = /^[\w.-]{1,80}$/;
-
-/** Notes from a setup file: every key and text checked, or the reason not. */
-function cleanNotes(raw: unknown): { notes: Record<string, { text: string; at: number }> } | { error: string } {
-  if (raw == null) return { notes: {} };
-  if (typeof raw !== 'object' || Array.isArray(raw)) return { error: 'Expected a map of notes' };
-  const out: Record<string, { text: string; at: number }> = {};
-  const entries = Object.entries(raw as Record<string, { text?: unknown; at?: unknown }>);
-  if (entries.length > 200) return { error: 'At most 200 notes' };
-  for (const [k, v] of entries) {
-    if (!NOTE_KEY.test(k) || typeof v?.text !== 'string' || v.text.length > 20_000) return { error: `Bad note ${k.slice(0, 40)}` };
-    out[k] = { text: v.text, at: typeof v.at === 'number' ? v.at : Date.now() };
-  }
-  return { notes: out };
-}
-
 app.get('/api/notes', (c) => c.json(kvGet<Record<string, { text: string; at: number }>>('board-notes') ?? {}));
 
 app.put('/api/notes/:id', async (c) => {
   if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
   const id = c.req.param('id');
   if (!NOTE_KEY.test(id)) return c.json({ error: 'Bad note id' }, 400);
-  const body = await c.req.json<{ text?: unknown }>().catch(() => ({}) as { text?: unknown });
+  const body = await c.req.json<{ text?: unknown; base?: unknown }>().catch(() => ({}) as { text?: unknown; base?: unknown });
   if (typeof body.text !== 'string' || body.text.length > 20_000) return c.json({ error: 'A note is text, up to 20,000 characters' }, 400);
-  const all = kvGet<Record<string, { text: string; at: number }>>('board-notes') ?? {};
-  all[id] = { text: body.text, at: Date.now() };
-  kvSet('board-notes', all);
-  return c.json(all[id]);
+  const r = saveBoardNote(id, body.text, typeof body.base === 'number' ? body.base : undefined);
+  if ('conflict' in r) return c.json({ error: 'Changed on another device', note: r.conflict }, 409);
+  return c.json(r.note);
 });
 
 // Alert thresholds, shared by every device.
@@ -2595,18 +2579,7 @@ app.put('/api/brand', async (c) => {
 // The whole setup as one file, JSON or YAML (?format=yaml). Import takes either.
 app.get('/api/setup', (c) => {
   const yaml = c.req.query('format') === 'yaml';
-  const body = {
-    patchboard: 'setup',
-    version: 1,
-    exportedAt: new Date().toISOString(),
-    board: kvGet('board') ?? null,
-    boards: exportExtras(),
-    apps: kvGet('app-order') ?? null,
-    pages: kvGet('pages') ?? {},
-    brand: kvGet('brand') ?? {},
-    notes: kvGet('board-notes') ?? {},
-    thresholds: savedThresholds(),
-  };
+  const body = exportSetup();
   const name = `patchboard-setup-${new Date().toISOString().slice(0, 10)}`;
   if (yaml)
     return c.body(`# Patchboard setup. Import it in Settings, Connections, Backup.\n# Keys and integrations aren't in it.\n${stringifyYaml(body, { lineWidth: 0 })}`, 200, {
@@ -2630,40 +2603,22 @@ app.put('/api/setup', async (c) => {
   } catch {
     return c.json({ error: "Patchboard can't read that file as JSON or YAML." }, 400);
   }
-  const raw = (parsed && typeof parsed === 'object' ? parsed : null) as { patchboard?: string; board?: unknown; boards?: unknown; apps?: unknown; pages?: unknown; brand?: unknown; notes?: unknown; thresholds?: unknown } | null;
-  if (!raw || raw.patchboard !== 'setup') return c.json({ error: "That isn't a Patchboard setup file." }, 400);
-  // Check everything before changing anything.
-  const board = raw.board ? validateBoard(raw.board) : null;
-  if (board && 'error' in board) return c.json({ error: `Board: ${board.error}` }, 400);
-  const boards = importExtras(raw.boards);
-  if ('error' in boards) return c.json({ error: `Boards: ${boards.error}` }, 400);
-  const apps = raw.apps ? validateOrder(raw.apps) : null;
-  if (apps && 'error' in apps) return c.json({ error: `Apps: ${apps.error}` }, 400);
-  const pages = raw.pages ? validatePages(raw.pages) : null;
-  if (pages && 'error' in pages) return c.json({ error: `Pages: ${pages.error}` }, 400);
-  const brand = raw.brand ? cleanBrand(raw.brand) : {};
-  if ('error' in brand) return c.json({ error: `Name: ${brand.error}` }, 400);
-  const notes = cleanNotes(raw.notes);
-  if ('error' in notes) return c.json({ error: `Notes: ${notes.error}` }, 400);
-  // Thresholds set in the environment win, so a file's own are only checked against the rest.
-  const thresholds = raw.thresholds && !config.demo ? checkThresholds(raw.thresholds) : null;
-  if (thresholds && 'error' in thresholds) return c.json({ error: `Alerts: ${thresholds.error}` }, 400);
-  saveHome(board ? board.board : null);
-  saveExtras(boards.boards);
-  hub.emitBoards('*');
-  kvSet('app-order', apps ? sealOrder(apps.order) : null);
-  setCatalogOrder(apps ? apps.order : null);
-  kvSet('pages', pages ? pages.pages : {});
-  hub.emitCatalog();
-  hub.emitPages(pages ? pages.pages : {});
-  kvSet('brand', brand);
-  hub.emitBrand(brand);
-  // An older file has no notes; leave the ones here alone.
-  if (raw.notes != null) kvSet('board-notes', notes.notes);
-  if (thresholds) {
-    saveThresholds(raw.thresholds);
-    hub.refreshAlerts();
+  const checked = checkSetup(parsed, { demo: config.demo });
+  if ('error' in checked) return c.json({ error: checked.error }, 400);
+  const { plan } = checked;
+  try {
+    applySetup(plan);
+  } catch (err) {
+    console.error('patchboard: setup restore failed, nothing changed:', (err as Error).message);
+    return c.json({ error: "Patchboard couldn't save that setup, so it kept the one it had. Try again." }, 500);
   }
+  // Written: now tell every device.
+  setCatalogOrder(plan.apps);
+  hub.emitBoards('*');
+  hub.emitCatalog();
+  hub.emitPages(plan.pages);
+  hub.emitBrand(plan.brand);
+  if (plan.thresholds) hub.refreshAlerts();
   recordAudit(who(c), 'setup.import', 'setup');
   return c.json({ ok: true });
 });
@@ -3261,12 +3216,17 @@ if (config.demo && config.demoResetMinutes > 0) {
 // Docker stops a container with SIGTERM. Node running as the container's
 // first process ignores it unless told otherwise, so every update used to
 // wait out Docker's 10 seconds and end in a kill. Close the push lines and
-// the port, give the goodbyes half a second to go out, then leave.
+// the port, let requests already under way finish, then leave. Every write
+// is already on disk when its request answers, so finishing them is enough.
+// A slow request gets 8 seconds, inside Docker's 10.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     console.log(`patchboard: ${signal}, stopping`);
     hub.closeLines();
-    httpServer.close();
-    setTimeout(() => process.exit(0), 500).unref();
+    httpServer.close(() => process.exit(0));
+    setTimeout(() => {
+      console.warn('patchboard: requests still open after 8 s, stopping anyway');
+      process.exit(0);
+    }, 8000).unref();
   });
 }

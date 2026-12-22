@@ -587,38 +587,75 @@ const SAMPLE_NOTE = ['Groceries', '- [ ] Milk', '- [x] Coffee', '- [ ] Furnace f
 export function NotesWidget({ id }: { id: string }) {
   const readOnly = !!useStore().snap?.readOnly;
   const [text, setText] = useState<string | null>(null);
+  /** When the copy shown was saved, 0 for a note not written yet. A save names it, so another device's save isn't overwritten. */
+  const [at, setAt] = useState(0);
+  /** The last load failed: before any copy arrived, or a refresh of the one shown. */
+  const [unreached, setUnreached] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
   const { preview } = useWidget();
   // A preview with nothing written yet shows what a note looks like, not an empty one.
   const own = (text: string) => text || (preview ? SAMPLE_NOTE : '');
+  const show = (n: { text: string; at: number } | undefined) => {
+    setText(own(n?.text ?? ''));
+    setAt(n?.at ?? 0);
+  };
+  // A failed load keeps what's shown: a network blip never looks like an emptied note.
   const load = () =>
     void fetch('/api/notes')
-      .then((r) => r.json())
-      .then((all: Record<string, { text: string }>) => setText(own(all[id]?.text ?? '')))
-      .catch(() => setText(own('')));
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((all: Record<string, { text: string; at: number }>) => (show(all[id]), setUnreached(false)))
+      .catch(() => setUnreached(true));
   useEffect(() => {
     load();
     const t = setInterval(() => !editing && load(), 30_000);
     return () => clearInterval(t);
   }, [id, editing]);
-  /** True once saved. A failure keeps the draft open with the reason beside it. */
+  const put = (next: string, base: number) =>
+    fetch(`/api/notes/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify({ text: next, base }) }).catch(() => null);
+  /** True once saved. A failure keeps the draft open with the reason beside it; another device's save since shows theirs and keeps the draft. */
   const save = async (next: string): Promise<boolean> => {
     setErr('');
-    const res = await fetch(`/api/notes/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify({ text: next }) }).catch(() => null);
+    const res = await put(next, at);
+    if (res?.status === 409) {
+      show(((await res.json().catch(() => ({}))) as { note?: { text: string; at: number } }).note);
+      setErr(tr('Changed on another device. Their copy is showing; save again to replace it with yours.'));
+      return false;
+    }
     if (!res?.ok) {
       setErr((await res?.json().catch(() => ({}))).error ?? 'Not saved: Patchboard did not answer');
       return false;
     }
-    setText(next);
+    show((await res.json()) as { text: string; at: number });
     return true;
   };
-  if (text === null) return null;
-  const toggle = (i: number) => {
-    const ls = text.split('\n');
-    ls[i] = ls[i].replace(/^(\s*- \[)( |x)(\])/i, (_, a, b, c) => `${a}${b === ' ' ? 'x' : ' '}${c}`);
-    void save(ls.join('\n'));
+  if (text === null)
+    return unreached ? (
+      <Section title="Notes" className="notes" action={{ label: 'Try again', onClick: load }}>
+        <p className="warn-text">{tr("Can't load this note right now. Nothing in it has changed.")}</p>
+      </Section>
+    ) : null;
+  /** Tick one box. Another device saved first: tick the same line in their copy, so both changes stay. */
+  const toggle = async (i: number) => {
+    const flip = (lines: string[], n: number) => {
+      lines[n] = lines[n].replace(/^(\s*- \[)( |x)(\])/i, (_, a, b, c) => `${a}${b === ' ' ? 'x' : ' '}${c}`);
+      return lines.join('\n');
+    };
+    setErr('');
+    const line = text.split('\n')[i];
+    const res = await put(flip(text.split('\n'), i), at);
+    if (res?.status === 409) {
+      const theirs = ((await res.json().catch(() => ({}))) as { note?: { text: string; at: number } }).note ?? { text: '', at: 0 };
+      const lines = theirs.text.split('\n');
+      const n = lines.indexOf(line);
+      const again = n < 0 ? null : await put(flip(lines, n), theirs.at);
+      if (again?.ok) return show((await again.json()) as { text: string; at: number });
+      show(theirs);
+      return setErr(tr('Changed on another device. Check it again.'));
+    }
+    if (!res?.ok) return setErr((await res?.json().catch(() => ({}))).error ?? 'Not saved: Patchboard did not answer');
+    show((await res.json()) as { text: string; at: number });
   };
   return (
     <Section title="Notes" className="notes" action={readOnly || editing ? undefined : { label: text ? 'Edit' : 'Write', onClick: () => (setDraft(text), setEditing(true)) }}>
@@ -645,7 +682,7 @@ export function NotesWidget({ id }: { id: string }) {
               return (
                 <li key={i} className={`notes-check ${box[1].toLowerCase() === 'x' ? 'is-done' : ''}`}>
                   <label>
-                    <input type="checkbox" checked={box[1].toLowerCase() === 'x'} disabled={readOnly} onChange={() => toggle(i)} />
+                    <input type="checkbox" checked={box[1].toLowerCase() === 'x'} disabled={readOnly} onChange={() => void toggle(i)} />
                     <span>{box[2]}</span>
                   </label>
                 </li>
@@ -655,6 +692,7 @@ export function NotesWidget({ id }: { id: string }) {
         </ul>
       )}
       {!editing && err && <p className="warn-text">{err}</p>}
+      {!editing && !err && unreached && <p className="warn-text">{tr("Can't reach Patchboard. This is the last copy it had.")}</p>}
     </Section>
   );
 }
