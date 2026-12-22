@@ -1685,5 +1685,20 @@
  "Recommended": "Recomendada",
  "Use it without a password": "Usarlo sin contraseña",
  "Set a password, or tick Use it without a password.": "Pon una contraseña o marca Usarlo sin contraseña.",
- "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Cualquiera que pueda abrir esta dirección ve tu servidor y puede usar sus controles. Adecuado para Tailscale o una red doméstica protegida con cortafuegos."
+ "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Cualquiera que pueda abrir esta dirección ve tu servidor y puede usar sus controles. Adecuado para Tailscale o una red doméstica protegida con cortafuegos.",
+ "Security": "Seguridad",
+ "{mode}, set in the environment": "{mode}, definido en el entorno",
+ "Read-only, set in the environment": "Solo lectura, definido en el entorno",
+ "Through the Docker socket": "A través del socket de Docker",
+ "Through the address in DOCKER_HOST": "A través de la dirección de DOCKER_HOST",
+ "Not reached right now": "Ahora no responde",
+ "and 1 more host": "y 1 host más",
+ "and {n} more hosts": "y {n} hosts más",
+ "Runs as": "Se ejecuta como",
+ "A user other than root": "Un usuario distinto de root",
+ "Encrypted with PATCHBOARD_SECRET_KEY": "Cifrados con PATCHBOARD_SECRET_KEY",
+ "Encrypted with secret.key in the data folder": "Cifrados con secret.key en la carpeta de datos",
+ "Someone reached Patchboard from the internet in the last day, and sign-in is off. Turn on a password below, or put it behind your proxy's sign-in.": "Alguien accedió a Patchboard desde internet en el último día y el inicio de sesión está desactivado. Activa una contraseña abajo o ponlo detrás del inicio de sesión de tu proxy.",
+ "The Docker socket gives control of the whole server, even mounted read-only.": "El socket de Docker da control de todo el servidor, aunque se monte como solo lectura.",
+ "Choosing an install": "Elegir una instalación"
 }

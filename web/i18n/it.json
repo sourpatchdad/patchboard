@@ -1685,5 +1685,20 @@
  "Recommended": "Consigliata",
  "Use it without a password": "Usalo senza password",
  "Set a password, or tick Use it without a password.": "Imposta una password o spunta Usalo senza password.",
- "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Chiunque possa aprire questo indirizzo vede il tuo server e può usarne i comandi. Va bene su Tailscale o su una rete di casa dietro firewall."
+ "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Chiunque possa aprire questo indirizzo vede il tuo server e può usarne i comandi. Va bene su Tailscale o su una rete di casa dietro firewall.",
+ "Security": "Sicurezza",
+ "{mode}, set in the environment": "{mode}, definito nell'ambiente",
+ "Read-only, set in the environment": "Sola lettura, definito nell'ambiente",
+ "Through the Docker socket": "Tramite il socket di Docker",
+ "Through the address in DOCKER_HOST": "Tramite l'indirizzo in DOCKER_HOST",
+ "Not reached right now": "Al momento non raggiungibile",
+ "and 1 more host": "e 1 altro host",
+ "and {n} more hosts": "e altri {n} host",
+ "Runs as": "Gira come",
+ "A user other than root": "Un utente diverso da root",
+ "Encrypted with PATCHBOARD_SECRET_KEY": "Cifrati con PATCHBOARD_SECRET_KEY",
+ "Encrypted with secret.key in the data folder": "Cifrati con secret.key nella cartella dei dati",
+ "Someone reached Patchboard from the internet in the last day, and sign-in is off. Turn on a password below, or put it behind your proxy's sign-in.": "Qualcuno ha raggiunto Patchboard da internet nell'ultimo giorno e l'accesso è disattivato. Attiva una password qui sotto o mettilo dietro l'accesso del tuo proxy.",
+ "The Docker socket gives control of the whole server, even mounted read-only.": "Il socket di Docker dà il controllo dell'intero server, anche se montato in sola lettura.",
+ "Choosing an install": "Scegliere un'installazione"
 }

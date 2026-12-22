@@ -19,6 +19,7 @@ import { opening, Section } from '../components/ui.tsx';
 import { IntegrationForm, type SetupResult } from '../components/IntegrationSetup.tsx';
 import { HomepageImport } from '../components/HomepageImport.tsx';
 import { SignIn } from '../components/SignIn.tsx';
+import { SecuritySummary } from '../components/SecuritySummary.tsx';
 import { BrandName } from '../components/BrandName.tsx';
 import { PhoneTabs } from '../components/PhoneTabs.tsx';
 import { AppIconSection } from '../components/AppIcon.tsx';
@@ -368,6 +369,7 @@ export function Settings() {
           )}
           {part === 'access' && (
             <>
+              <SecuritySummary />
               <SignIn />
               <Keys />
               <ApiKeys />

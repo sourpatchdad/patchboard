@@ -1685,5 +1685,20 @@
  "Recommended": "Aanbevolen",
  "Use it without a password": "Gebruiken zonder wachtwoord",
  "Set a password, or tick Use it without a password.": "Stel een wachtwoord in of vink Gebruiken zonder wachtwoord aan.",
- "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Iedereen die dit adres kan openen, ziet je server en kan de bediening gebruiken. Prima op Tailscale of een thuisnetwerk achter een firewall."
+ "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Iedereen die dit adres kan openen, ziet je server en kan de bediening gebruiken. Prima op Tailscale of een thuisnetwerk achter een firewall.",
+ "Security": "Beveiliging",
+ "{mode}, set in the environment": "{mode}, ingesteld in de omgeving",
+ "Read-only, set in the environment": "Alleen lezen, ingesteld in de omgeving",
+ "Through the Docker socket": "Via de Docker-socket",
+ "Through the address in DOCKER_HOST": "Via het adres in DOCKER_HOST",
+ "Not reached right now": "Nu niet bereikbaar",
+ "and 1 more host": "en nog 1 host",
+ "and {n} more hosts": "en nog {n} hosts",
+ "Runs as": "Draait als",
+ "A user other than root": "Een andere gebruiker dan root",
+ "Encrypted with PATCHBOARD_SECRET_KEY": "Versleuteld met PATCHBOARD_SECRET_KEY",
+ "Encrypted with secret.key in the data folder": "Versleuteld met secret.key in de datamap",
+ "Someone reached Patchboard from the internet in the last day, and sign-in is off. Turn on a password below, or put it behind your proxy's sign-in.": "Iemand heeft Patchboard de afgelopen dag vanaf internet bereikt, en inloggen staat uit. Schakel hieronder een wachtwoord in, of zet het achter de login van je proxy.",
+ "The Docker socket gives control of the whole server, even mounted read-only.": "De Docker-socket geeft controle over de hele server, ook als hij alleen-lezen is gekoppeld.",
+ "Choosing an install": "Een installatie kiezen"
 }

@@ -2676,6 +2676,20 @@ ul.plain {
   font-size: 14.5px;
 }
 
+/* Settings, Security: labels that wrap in a long language instead of
+   cutting off, and variable names in the face for text you copy. */
+.ledger-wrap .ledger-row dt {
+  white-space: normal;
+  line-height: 1.5;
+  padding-top: 2px;
+}
+
+.security-env {
+  font-family: var(--f-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 /* A trusted certificate that changed: what happened, and the one way past it. */
 .cert-changed {
   flex-basis: 100%;

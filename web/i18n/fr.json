@@ -1685,5 +1685,20 @@
  "Recommended": "Recommandé",
  "Use it without a password": "L'utiliser sans mot de passe",
  "Set a password, or tick Use it without a password.": "Définissez un mot de passe ou cochez L'utiliser sans mot de passe.",
- "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Toute personne pouvant ouvrir cette adresse voit votre serveur et peut utiliser ses commandes. Adapté à Tailscale ou à un réseau domestique protégé par un pare-feu."
+ "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Toute personne pouvant ouvrir cette adresse voit votre serveur et peut utiliser ses commandes. Adapté à Tailscale ou à un réseau domestique protégé par un pare-feu.",
+ "Security": "Sécurité",
+ "{mode}, set in the environment": "{mode}, défini dans l'environnement",
+ "Read-only, set in the environment": "Lecture seule, défini dans l'environnement",
+ "Through the Docker socket": "Par le socket Docker",
+ "Through the address in DOCKER_HOST": "Par l'adresse de DOCKER_HOST",
+ "Not reached right now": "Injoignable pour l'instant",
+ "and 1 more host": "et 1 autre hôte",
+ "and {n} more hosts": "et {n} autres hôtes",
+ "Runs as": "S'exécute en tant que",
+ "A user other than root": "Un utilisateur autre que root",
+ "Encrypted with PATCHBOARD_SECRET_KEY": "Chiffrés avec PATCHBOARD_SECRET_KEY",
+ "Encrypted with secret.key in the data folder": "Chiffrés avec secret.key dans le dossier de données",
+ "Someone reached Patchboard from the internet in the last day, and sign-in is off. Turn on a password below, or put it behind your proxy's sign-in.": "Quelqu'un a atteint Patchboard depuis internet ces dernières 24 heures, et la connexion est désactivée. Activez un mot de passe ci-dessous, ou placez-le derrière la connexion de votre proxy.",
+ "The Docker socket gives control of the whole server, even mounted read-only.": "Le socket Docker donne le contrôle de tout le serveur, même monté en lecture seule.",
+ "Choosing an install": "Choisir une installation"
 }

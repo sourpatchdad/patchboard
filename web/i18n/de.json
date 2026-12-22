@@ -1685,5 +1685,20 @@
  "Recommended": "Empfohlen",
  "Use it without a password": "Ohne Passwort nutzen",
  "Set a password, or tick Use it without a password.": "Lege ein Passwort fest oder hake Ohne Passwort nutzen an.",
- "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Wer diese Adresse öffnen kann, sieht deinen Server und kann ihn steuern. Das ist in einem über Tailscale oder eine Firewall geschützten Heimnetz geeignet."
+ "Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.": "Wer diese Adresse öffnen kann, sieht deinen Server und kann ihn steuern. Das ist in einem über Tailscale oder eine Firewall geschützten Heimnetz geeignet.",
+ "Security": "Sicherheit",
+ "{mode}, set in the environment": "{mode}, in der Umgebung festgelegt",
+ "Read-only, set in the environment": "Nur lesen, in der Umgebung festgelegt",
+ "Through the Docker socket": "Über den Docker-Socket",
+ "Through the address in DOCKER_HOST": "Über die Adresse in DOCKER_HOST",
+ "Not reached right now": "Gerade nicht erreichbar",
+ "and 1 more host": "und 1 weiterer Host",
+ "and {n} more hosts": "und {n} weitere Hosts",
+ "Runs as": "Läuft als",
+ "A user other than root": "Ein anderer Benutzer als root",
+ "Encrypted with PATCHBOARD_SECRET_KEY": "Verschlüsselt mit PATCHBOARD_SECRET_KEY",
+ "Encrypted with secret.key in the data folder": "Verschlüsselt mit secret.key im Datenordner",
+ "Someone reached Patchboard from the internet in the last day, and sign-in is off. Turn on a password below, or put it behind your proxy's sign-in.": "Jemand hat Patchboard am letzten Tag aus dem Internet erreicht, und die Anmeldung ist aus. Aktiviere unten ein Passwort oder stell Patchboard hinter die Anmeldung deines Proxys.",
+ "The Docker socket gives control of the whole server, even mounted read-only.": "Der Docker-Socket gibt Kontrolle über den ganzen Server, auch schreibgeschützt eingebunden.",
+ "Choosing an install": "Die passende Installation wählen"
 }

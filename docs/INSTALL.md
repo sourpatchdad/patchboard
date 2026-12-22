@@ -1,0 +1,147 @@
+# Installing Patchboard
+
+Two ways to run it. Both are one Compose file and the same image, and you
+can move from one to the other later without losing anything.
+
+| | [Standard](../examples/docker-compose.yml) | [Hardened](../examples/hardened.yml) |
+|---|---|---|
+| Sees containers, stats, logs and stacks | Yes | Yes |
+| Start, stop and restart buttons | Yes | No, until you allow them in the proxy |
+| Updates containers from the UI | Yes | No (slim image, no Docker CLI) |
+| Changes from the UI (boards, settings, actions) | Yes | No (`READ_ONLY=1`) |
+| Sign-in | Off until you set a password | Your reverse proxy (`AUTH=forward`) |
+| Reaches Docker through | The Docker socket, mounted into the container | A socket proxy that allows reads only |
+| Runs as | root | The unprivileged `node` user, read-only root filesystem |
+| Port | Every address on the host | `127.0.0.1` only, for the proxy in front |
+
+**Standard** is for a home server where you are the only admin and the
+network is yours: Tailscale, or a LAN behind a firewall. It is the one the
+README starts with.
+
+**Hardened** is for a server other people can reach, a machine that holds
+things you can't afford to lose to a bug in a dashboard, or anyone who
+wants a dashboard that only looks. It needs a reverse proxy with sign-in
+(Authelia, Authentik, Cloudflare Access, oauth2-proxy) in front of it.
+Because `READ_ONLY=1` refuses every change, boards, apps and connections
+can't be set up from the UI there. Set them up first without that line,
+then add it, or take it out for a while when you want to change something.
+
+The two ends aren't the only choices. Each line in the hardened file
+stands alone: you can keep the standard file and add only the socket proxy,
+or only `READ_ONLY=1`, or only a password. [SECURITY.md](../SECURITY.md)
+explains each.
+
+## What Docker access means
+
+Patchboard reads Docker through its socket, `/var/run/docker.sock`. Whoever
+can talk to that socket can start a container that mounts the host's disk,
+which is root on the host. Mounting it `:ro` doesn't change that: `:ro`
+stops writes to the socket file, not the requests sent through it. So in
+the standard install, anyone who can use Patchboard's controls, and any
+bug that lets someone send Docker a request through Patchboard, reaches as
+far as root on the host.
+
+A [socket proxy](https://github.com/Tecnativa/docker-socket-proxy) sits
+between them and passes on only the kinds of request you allow. The
+hardened file allows reads (`CONTAINERS`, `IMAGES`, `EVENTS`, `INFO`,
+`NETWORKS`) and refuses every change (`POST=0`). Restart buttons need
+`POST=1` plus `ALLOW_START`, `ALLOW_STOP` and `ALLOW_RESTARTS`. Updates need
+image pulls and container creation, which comes close to full access
+again.
+
+Settings, Connections, Sign-in and keys shows which of these your server
+uses, under Security.
+
+## Sign-in before anyone else can reach it
+
+A new install starts with sign-in off. The first-run sheet recommends a
+password, and it won't finish without one unless you tick Use it without
+a password. That tick only records your choice. Until a password is set,
+anyone who reaches the port first can open the sheet and finish it
+themselves, so set sign-in in the environment before the first start if:
+
+- the port is open to the internet, through a forwarded port or a tunnel;
+- the network is shared: a dorm, an office, a building's Wi-Fi;
+- you can't open Patchboard yourself right after it starts.
+
+Pick one:
+
+```yaml
+environment:
+  - PATCHBOARD_PASSWORD=a long passphrase   # one password for everyone
+  # or
+  - AUTH=forward                             # your reverse proxy signs people in
+  - TRUSTED_USER_HEADER=Remote-User
+```
+
+Or bind the port to an address only you can reach, such as
+`"127.0.0.1:3200:3200"` behind a proxy on the same host, or your Tailscale
+address, `"100.64.0.5:3200:3200"`. With `AUTH=forward`, bind it this way
+always: anyone who can reach the port directly can send the header.
+
+A password set in the environment can't be changed in Settings; change it
+there and restart. [SECURITY.md](../SECURITY.md) covers OIDC as well.
+
+## Time zone
+
+Set `TZ` to where you are, as a name from the
+[tz database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones):
+`America/Chicago`, `Europe/Berlin`, `Australia/Sydney`. It decides when the
+server's day starts: what counts as today on calendars, and when the
+weekly summary and anything else on a schedule runs. Without it, or with a
+name Node doesn't know, Patchboard runs on UTC, so Monday at 8 arrives at
+the wrong hour. Each browser still shows times in its own language and
+clock style.
+
+To check it, ask Patchboard's own runtime, which is what uses it:
+
+```sh
+docker exec patchboard node -e "console.log(new Date().toString())"
+```
+
+## Which version
+
+`latest` follows releases, about one a week. To choose when you update,
+pin a version instead:
+
+```yaml
+image: ghcr.io/sourpatchdad/patchboard:1.35.0       # exactly this release
+image: ghcr.io/sourpatchdad/patchboard:1.35         # fixes to 1.35 only
+image: ghcr.io/sourpatchdad/patchboard:1.35.0-slim  # the same, without updates from the UI
+```
+
+Every release is listed on the
+[releases page](https://github.com/sourpatchdad/patchboard/releases), with
+its notes. To update a pinned install, change the number and run
+`docker compose up -d`. Take a [backup](BACKUP.md) first. A new version
+can change how it saves boards and settings when it first starts, and an
+older version isn't tested against what a newer one saved, so the way back
+is the backup, not the old number. [RELEASING.md](RELEASING.md) lists every
+tag.
+
+## Changing an install you already run
+
+Everything Patchboard keeps is in its data folder, `./data` in the
+standard file, or the `patchboard-data` volume in the hardened one. Keep
+that folder and you keep your boards, apps, connections and keys, whatever
+else you change.
+
+1. **Back it up.** Stop Patchboard and copy the data folder, as
+   [BACKUP.md](BACKUP.md) describes.
+2. **Change one thing at a time.** Add the socket proxy, or `READ_ONLY=1`,
+   or sign-in, then `docker compose up -d` and check Settings, Connections,
+   Sign-in and keys, under Security, before the next change.
+3. **Running as `node`** (`user: node`): the files in a folder the
+   standard install made belong to root, and the `node` user can't write
+   them. Give them to it first: `sudo chown -R 1000:1000 ./data`. A new
+   named volume needs nothing; the image makes `/data` belong to `node`.
+4. **Moving from `./data` to a named volume** means copying the folder into
+   it, `secret.key` included. Without `secret.key`, Patchboard starts but
+   can't read the keys you saved, and asks for each again. To skip the
+   copy, keep `./data:/data` in the hardened file.
+5. **`AUTH=forward`** only works with your proxy in front and the port
+   bound as above. Set it last, after the proxy reaches Patchboard.
+
+If a change goes wrong, put the old Compose file back and run
+`docker compose up -d`. If the data folder was changed too, restore the
+copy from step 1.

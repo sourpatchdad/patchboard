@@ -114,6 +114,7 @@ import { updateHistory } from './update-history.ts';
 import { composeDigest, digestSettings, gatherDigest, saveDigest } from './digest.ts';
 import { bmp, drawPanel, png, drawNumberPanel, PANEL_FORMAT } from './panel.ts';
 import { historyFor, type Reading, readingOf } from '../shared/reading.ts';
+import { currentPosture } from './posture.ts';
 import { addHouseholdDevice, cleanLook, deviceByPanelToken, householdDevices, householdGuard, householdOf, joinHousehold, newJoinToken, newPanelToken, removeHouseholdDevice, setHouseholdView } from './household.ts';
 import { checkPassword, noteVisitor, currentUser, endAllSessions, hashPassword, hasSession, login, logout, passwordMatches, readOnlyGuard, requireAuth, securityHeaders, startSession } from './security.ts';
 import * as oidc from './oidc.ts';
@@ -423,6 +424,9 @@ app.get('/api/auth/settings', (c) =>
     hostsLocked: envHas('ALLOWED_HOSTS'),
   }),
 );
+
+// Settings, Security: how this server is set up (server/posture.ts). Names, never values.
+app.get('/api/security', (c) => c.json(currentPosture(!!hub.snapshot().sources.docker?.ok)));
 
 // Other names Patchboard answers to, like the domain a reverse proxy serves.
 app.put('/api/auth/hosts', async (c) => {

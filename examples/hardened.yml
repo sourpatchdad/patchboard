@@ -1,5 +1,6 @@
 # Look, don't touch: read-only Docker access, no changes from the UI, and
-# sign-in by a reverse proxy in front of it. SECURITY.md explains each line.
+# sign-in by a reverse proxy in front of it. docs/INSTALL.md compares it with
+# the standard file; SECURITY.md explains each line.
 
 services:
   patchboard:
@@ -9,12 +10,12 @@ services:
     user: node
     read_only: true
     environment:
-      - TZ=America/New_York
+      - TZ=America/New_York # where you are, as a tz database name
       - DOCKER_HOST=tcp://socket-proxy:2375
       - READ_ONLY=1
       - AUTH=forward
       - TRUSTED_USER_HEADER=Remote-User
-      - ALLOWED_HOSTS=dash.example.com
+      - ALLOWED_HOSTS=dash.example.com # the name your proxy serves it on
     ports:
       - "127.0.0.1:3200:3200"
     volumes:

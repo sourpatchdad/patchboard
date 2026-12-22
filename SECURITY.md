@@ -35,6 +35,9 @@ it anywhere.
 
 ## Three choices when you deploy
 
+[docs/INSTALL.md](docs/INSTALL.md) compares the standard and hardened
+installs and how to move between them. This part explains each choice.
+
 ### Who can reach it
 
 A new install starts with sign-in off. The first-run sheet recommends a

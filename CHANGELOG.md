@@ -8,6 +8,12 @@
   is recommended, and going on without one takes a tick that says who
   can then use Patchboard. Sign-in set in the environment, and servers
   already set up, skip it.
+- **Settings shows how your server is secured.** Sign-in and keys opens
+  with sign-in, whether changes are allowed, how Patchboard reaches Docker
+  and what comes from the environment. It names variables, never values.
+- **The README offers the hardened install beside the standard one.**
+  [INSTALL.md](docs/INSTALL.md) compares them, and covers the time zone,
+  pinning a version and switching an existing install.
 
 ### Fixed
 

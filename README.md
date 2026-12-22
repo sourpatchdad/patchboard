@@ -60,12 +60,30 @@ socket, a read-only filesystem, and a fresh start every 30 minutes.
 
 ## Install
 
+**Standard**, for a home server only you can reach. Restart and update
+buttons work, and sign-in is off until you set a password.
+
 ```sh
 mkdir patchboard && cd patchboard
 base=https://raw.githubusercontent.com/sourpatchdad/patchboard/main
 curl -fsSL $base/examples/docker-compose.yml -o docker-compose.yml
 docker compose up -d
 ```
+
+**Hardened**, for a server other people can reach. It only looks: Docker
+through a proxy that allows reads, no changes from the UI, and sign-in by
+your reverse proxy. Set `ALLOWED_HOSTS` in the file to your domain first.
+
+```sh
+mkdir patchboard && cd patchboard
+base=https://raw.githubusercontent.com/sourpatchdad/patchboard/main
+curl -fsSL $base/examples/hardened.yml -o docker-compose.yml
+docker compose up -d
+```
+
+[INSTALL.md](docs/INSTALL.md) compares the two line by line, says what
+access to the Docker socket gives, and covers the time zone, pinning a
+version and moving from one to the other.
 
 Open `http://your-server:3200`. One sheet asks for a name and your town,
 with the apps it found already ticked. Press **Open Patchboard** and you're
@@ -95,12 +113,14 @@ connect with one press, most others with one pasted key.
 
 Good to know:
 
-- **Sign-in is off** on a home network. Before you expose it, turn on a
-  password (Settings, Connections, Sign-in and keys) or use `AUTH=forward`.
-  [SECURITY.md](SECURITY.md)
+- **Sign-in is off** on a new standard install, and the first-run sheet
+  asks for a password. If others can reach the port before you open it,
+  set `PATCHBOARD_PASSWORD` first.
+  [Before anyone else can reach it](docs/INSTALL.md#sign-in-before-anyone-else-can-reach-it)
 - **No config files needed.** Environment variables and `services.yaml`
   still work if you keep config in git. [CONFIGURATION.md](docs/CONFIGURATION.md)
-- **Tags:** `latest` for releases (about weekly), `1` to stay on 1.x, `edge`
+- **Tags:** `latest` for releases (about weekly), `1.35.0` to stay on one
+  release, `1` to stay on 1.x, `edge`
   for the beta, `dev` for work in progress. `latest-slim` is about 90 MB
   smaller and can't update containers. Either idles at about 50 MB of
   memory. Releases are on Docker Hub too, as `sourpatchdad/patchboard`;
