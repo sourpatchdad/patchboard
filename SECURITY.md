@@ -185,7 +185,8 @@ container it read, without the key. Each try counts toward the same one-per-two-
   sign-in. With sign-in off, a visitor from the internet puts "Patchboard is
   open to the internet" at the top of Needs attention.
   The setup file export carries no keys and no addresses.
-- **Saved keys are encrypted at rest** with AES-256-GCM. The key that seals
+- **Saved keys are encrypted at rest** with AES-256-GCM, Trakt's sign-in
+  included. The key that seals
   them sits apart from the database, in `DATA_DIR/secret.key` (owner-only),
   or in `PATCHBOARD_SECRET_KEY` if you set one. A copy of `patchboard.db` on
   its own reveals nothing. Anyone who can read both files, or the running

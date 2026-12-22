@@ -3,7 +3,11 @@
 // hands over tokens. Only a Client ID is needed: Trakt deprecated client
 // secrets in 2026 and no longer issues them to new apps (it's still sent if
 // configured). Tokens live 7 days and are kept in SQLite (the data volume,
-// never the browser); Patchboard refreshes them a day early.
+// never the browser), sealed like every other saved key (server/vault.ts);
+// Patchboard refreshes them a day early. Tokens an older Patchboard saved in
+// plain text are sealed at the next start (server/reseal.ts). Tokens this
+// secret key can't open are kept as they are, so putting the key back
+// brings Trakt back; connecting again replaces them.
 //
 // Trakt's rules this follows (developer.trakt.tv, trakt/trakt-api contracts):
 // - Every OAuth call goes to auth.trakt.tv, never the API host (required
@@ -15,6 +19,7 @@
 
 import { config } from './config.ts';
 import { kvGet, kvSet } from './db.ts';
+import { seal, unsealOr } from './vault.ts';
 
 const API = 'https://api.trakt.tv';
 const AUTH = 'https://auth.trakt.tv';
@@ -84,13 +89,47 @@ interface TokenResponse {
   created_at: number;
 }
 
+/** Saved tokens, sealed. */
+function write(t: Tokens): void {
+  kvSet(KEY, { ...t, access: seal(t.access), refresh: seal(t.refresh) } satisfies Tokens);
+}
+
 function save(t: TokenResponse, user?: string): void {
-  kvSet(KEY, {
+  write({
     access: t.access_token,
     refresh: t.refresh_token,
     expiresAt: (t.created_at ? t.created_at * 1000 : Date.now()) + t.expires_in * 1000,
     user,
-  } satisfies Tokens);
+  });
+}
+
+const UNREADABLE = "Trakt's sign-in can't be read with this secret key. Put back the key it was saved with, or connect Trakt again.";
+
+/**
+ * The saved tokens, opened. 'unreadable' when this key can't open them;
+ * stale when they were plain or sealed with an earlier key.
+ */
+function opened(): { tokens: Tokens; stale: boolean } | 'unreadable' | null {
+  const saved = kvGet<Tokens>(KEY);
+  if (!saved) return null;
+  if (typeof saved.access !== 'string' || typeof saved.refresh !== 'string') return 'unreadable';
+  const access = unsealOr(saved.access);
+  const refresh = unsealOr(saved.refresh);
+  if (!access || !refresh) return 'unreadable';
+  return { tokens: { ...saved, access: access.value, refresh: refresh.value }, stale: access.stale || refresh.stale };
+}
+
+/**
+ * Seal saved tokens again where they want it. One row, written whole, so a
+ * stop part way leaves the old row or the new one. Tokens no key opens stay
+ * as they are.
+ */
+export function resealTraktTokens(): 'sealed' | 'unreadable' | null {
+  const o = opened();
+  if (o === 'unreadable') return 'unreadable';
+  if (!o?.stale) return null;
+  write(o.tokens);
+  return 'sealed';
 }
 
 async function whoAmI(token: string): Promise<string | undefined> {
@@ -163,11 +202,12 @@ let refreshing: Promise<string> | null = null;
 /** A valid access token, refreshed first if it expires within a day. */
 export async function traktToken(): Promise<string> {
   const t = config.trakt!;
-  const saved = kvGet<Tokens>(KEY);
-  if (!saved) {
+  const o = opened();
+  if (!o || o === 'unreadable') {
     if (t.staticToken) return t.staticToken;
-    throw new Error('Not connected. Connect Trakt in Settings.');
+    throw new Error(o ? UNREADABLE : 'Not connected. Connect Trakt in Settings.');
   }
+  const saved = o.tokens;
   if (saved.expiresAt - Date.now() > 24 * 3_600_000) return saved.access;
   // Single-use refresh tokens: a second concurrent refresh would invalidate
   // the first one's result, so everyone waits on the same request.
@@ -198,7 +238,8 @@ export async function traktToken(): Promise<string> {
 export function traktStatus(): TraktStatus {
   const t = config.trakt;
   if (!t) return { configured: false, canConnect: false, connected: false };
-  const saved = kvGet<Tokens>(KEY);
+  const o = opened();
+  const saved = o && o !== 'unreadable' ? o.tokens : null;
   return {
     configured: true,
     canConnect: true,
@@ -206,7 +247,7 @@ export function traktStatus(): TraktStatus {
     user: saved?.user,
     expiresAt: saved?.expiresAt,
     pending: pending ? { userCode: pending.userCode, verifyUrl: pending.verifyUrl, expiresAt: pending.expiresAt } : undefined,
-    error: lastError,
+    error: lastError ?? (o === 'unreadable' && !t.staticToken ? UNREADABLE : undefined),
   };
 }
 

@@ -25,6 +25,10 @@
 
 ### Fixed
 
+- **Trakt's sign-in is encrypted like every other saved key.** The first
+  start seals it, and any secret an older version left in plain text, with
+  nothing to reconnect. Older versions can't read it after.
+  [BACKUP.md](docs/BACKUP.md#versions)
 - **Sign-in limits trust only the proxies you name.** Set `TRUSTED_PROXIES`
   to the reverse proxy or tunnel in front of Patchboard, and failed
   sign-ins count per visitor. Until then they count per proxy, and Settings

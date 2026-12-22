@@ -4,8 +4,9 @@
 // the server makes a request, and never appear in a response or an error.
 //
 // Sealed with AES-256-GCM before they reach SQLite (server/vault.ts), with the
-// key kept apart from the database. Keys saved before encryption existed are
-// sealed the next time the store is written.
+// key kept apart from the database. Keys saved before encryption existed, or
+// sealed with an earlier key, are sealed again at the next start
+// (server/reseal.ts) and whenever the store is written.
 
 import { kvGet, kvSet } from './db.ts';
 import { seal, unsealOr } from './vault.ts';
@@ -40,6 +41,26 @@ export function setSecret(name: string, value: string): void {
     if (r) s[k].value = seal(r.value);
   }
   kvSet(KEY, s);
+}
+
+/**
+ * Seal again the keys that want it, in one write of the whole store. Keys no
+ * key opens are kept as they are; their names are returned, never values.
+ */
+export function resealSecrets(): { sealed: number; unreadable: string[] } {
+  const s = read();
+  let sealed = 0;
+  const unreadable: string[] = [];
+  for (const [k, v] of Object.entries(s)) {
+    const r = typeof v?.value === 'string' ? unsealOr(v.value) : null;
+    if (!r) unreadable.push(k);
+    else if (r.stale) {
+      s[k] = { ...v, value: seal(r.value) };
+      sealed++;
+    }
+  }
+  if (sealed) kvSet(KEY, s);
+  return { sealed, unreadable: unreadable.sort() };
 }
 
 export function deleteSecret(name: string): boolean {

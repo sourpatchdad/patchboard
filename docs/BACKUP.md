@@ -24,6 +24,7 @@ or keeping a copy of it. It is not a way back from a lost disk.
 | Uploaded app icons and the server's own icon | No, only references | Yes |
 | Sign-in set in Settings, its password and webhook token | No | Yes, encrypted |
 | Where alerts go: Discord, email, ntfy and the rest | No | Yes, encrypted |
+| Trakt's sign-in | No | Yes, encrypted |
 | API keys and household devices | No | Yes |
 | Look settings shared by every device | No | Yes |
 | History: charts, uptime, updates, the activity log | No | Yes |
@@ -42,7 +43,7 @@ Inside the data folder:
 | File | What it is | If it's missing |
 |---|---|---|
 | `patchboard.db`, with `patchboard.db-wal` and `patchboard.db-shm` while it runs | Everything listed above | Patchboard starts new, with the first-run sheet |
-| `secret.key` | The key that encrypts connections, secrets and sign-in | See [Without the key](#without-the-key) |
+| `secret.key` | The key that encrypts connections, secrets, sign-in and Trakt's sign-in | See [Without the key](#without-the-key) |
 | `icons/` | App icons you uploaded | Those apps show a letter |
 | `app-icon/` | The server's own icon | The Patchboard icon shows |
 | `icon-cache/` | Icons downloaded from the icon sites | Nothing; Patchboard downloads them again |
@@ -146,8 +147,8 @@ Check these before you delete the old copy:
 
 ### Without the key
 
-Connections, saved secrets, where alerts go, alert thresholds and sign-in
-set in Settings are encrypted with `secret.key` (or
+Connections, saved secrets, where alerts go, alert thresholds, Trakt's
+sign-in and sign-in set in Settings are encrypted with `secret.key` (or
 `PATCHBOARD_SECRET_KEY`). Bring the database back without it and those
 can't be read; boards, apps, notes, icons and history still can, and
 alert thresholds go back to their defaults.
@@ -183,7 +184,8 @@ sign-in stays on, with the same password, and Settings can change it.
 Patchboard asks for a password at every step.
 
 Connections and saved secrets that can't be read still have to be
-entered again; the log names each one.
+entered again; the log names each one. Trakt shows as not connected, with
+the reason, until you connect it again in Settings.
 
 ## Versions
 
@@ -195,6 +197,12 @@ taken before the update along with that version's image.
 
 A setup file works the same way: one from a newer Patchboard is refused
 with a note to update first.
+
+Since the release after 1.35.0, Patchboard encrypts Trakt's sign-in on its
+first start, along with any saved secret or connection an older version
+left unencrypted. Nothing has to be entered again. An older version can't
+read Trakt's sign-in once that has happened: go back to one with the
+backup taken before the update, or connect Trakt again there.
 
 ## Keeping backups safe
 
