@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -390,10 +390,14 @@ const port = 3350 + Math.floor(Math.random() * 20);
 const base = `http://127.0.0.1:${port}`;
 const data = mkdtempSync(join(tmpdir(), 'pb-guards-'));
 const tableFile = join(data, 'routes.txt');
+// The page the fallback serves, so the test doesn't depend on a client build (CI's check job has none).
+const staticDir = join(data, 'web');
+mkdirSync(staticDir);
+writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Patchboard</title>');
 const hook = pathToFileURL(join(import.meta.dirname, 'route-table', 'index.mjs')).href;
 
 async function start(extra: Record<string, string>) {
-  const env: Record<string, string | undefined> = { ...process.env, DATA_DIR: data, PORT: String(port), PATCHBOARD_PASSWORD: PASSWORD, ROUTE_TABLE_OUT: tableFile, ...extra };
+  const env: Record<string, string | undefined> = { ...process.env, DATA_DIR: data, PORT: String(port), PATCHBOARD_PASSWORD: PASSWORD, ROUTE_TABLE_OUT: tableFile, STATIC_DIR: staticDir, ...extra };
   for (const k of ['AUTH', 'DEMO', ...(extra.READ_ONLY ? [] : ['READ_ONLY'])]) delete env[k];
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', hook, 'server/index.ts'], { env, stdio: 'ignore' });
   for (let i = 0; i < 150; i++) {
