@@ -79,12 +79,21 @@ Or bind the port to an address only you can reach, such as
 address, `"100.64.0.5:3200:3200"`. With `AUTH=forward`, bind it this way
 always: anyone who can reach the port directly can send the header.
 
-With a password or OIDC behind a reverse proxy or tunnel, also set
-`TRUSTED_PROXIES` to the proxy's own address, such as `172.18.0.2`, rather
-than its whole Docker network, which also covers connections Docker hands
-to a published port. Patchboard then counts failed sign-ins for each
-visitor instead of for the proxy as a whole. The proxy has to add the
-address it heard from to `X-Forwarded-For`;
+Behind a reverse proxy or tunnel, also set `TRUSTED_PROXIES` to the
+proxy's own address, such as `172.18.0.2`, rather than its whole Docker
+network, which also covers connections Docker hands to a published port.
+Patchboard then counts failed password sign-ins for each visitor instead
+of for the proxy as a whole, and Activity shows each visitor's address.
+
+It takes addresses, not names. `docker inspect -f
+'{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' caddy` shows a
+proxy container's address; give it a fixed one in Compose
+(`ipv4_address`), or it can change when the container is recreated. A
+proxy installed on the host reaches Patchboard from the Docker network's
+gateway, such as `172.18.0.1`: list that only with the port bound to
+`127.0.0.1` as above. With a chain, such as a tunnel in front of Caddy,
+list each hop that runs on your network. The proxy has to add the address
+it heard from to `X-Forwarded-For`;
 [CONFIGURATION.md](CONFIGURATION.md#sign-in-and-safety) says how.
 
 A password set in the environment can't be changed in Settings; change it

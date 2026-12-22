@@ -29,9 +29,9 @@
 ### Fixed
 
 - **Trakt's sign-in is encrypted like every other saved key.** The first
-  start seals it, and any secret left in plain text, with nothing to
-  reconnect. A restore missing its key waits for it. Older versions
-  can't read it after.
+  start encrypts it, and anything an older version left unencrypted;
+  nothing needs connecting again. Back up any new `secret.key`. After
+  going back a version, connect Trakt again.
   [BACKUP.md](docs/BACKUP.md#versions)
 - **Settings no longer holds you on Alerts or Apps.** A link that opens
   a notification setup or the Homepage import does so once: another tab
@@ -43,18 +43,19 @@
 - **Leaving Monitor early stops its log watching.** A screen closed
   while the first lines were still arriving kept its share of the log
   followers running until Patchboard restarted.
-- **Walls reconnect on their own.** After a dropped network, a server
-  restart, a proxy error or a tablet waking up, the live view comes back
-  without a reload, trying less often the longer the server is away.
+- **Walls reconnect on their own.** After a dropped network, a restart,
+  a proxy error or a tablet waking, the live view comes back, asking
+  less often the longer the server is away. Reload walls once after this
+  update.
 - **Requests have a size limit.** Uploads keep room for the largest
   icon, setup file or download each takes, and anything larger is refused
   with a message instead of being read.
 - **An unexpected error says so plainly.** The page gets a short message,
   and the server log keeps the details with keys taken out.
 - **Sign-in limits trust only the proxies you name.** Behind a proxy, set
-  `TRUSTED_PROXIES` to it so failed sign-ins count per visitor; until then
-  they count per proxy, and Settings says so. Browsers that signed in
-  before skip the wait. [CONFIGURATION.md](docs/CONFIGURATION.md#sign-in-and-safety)
+  `TRUSTED_PROXIES` to it so failed sign-ins and Activity go by visitor,
+  not by proxy; Settings says when it's missing. A browser signed in
+  since skips the wait. [CONFIGURATION.md](docs/CONFIGURATION.md#sign-in-and-safety)
 - **The first-run sheet grows with large text.** On a phone it stopped
   at one screen's height, and the rest ran past its edge.
 - **A restore without secret.key no longer leaves Patchboard open.** It
@@ -90,6 +91,9 @@
 
 ### Behind the scenes
 
+- **Settings has a browser check.** `npm run test:settings` walks its
+  links and Back, and fails each section's request three ways to see it
+  say so.
 - **Every route's guards are checked.** A test reads the server's routes in
   order and asks each what it answers signed out, from a household device,
   in read-only mode and without the action header, and checks the guards

@@ -158,7 +158,11 @@ Patchboard keeps what it can't read exactly as it was, so putting the
 right key back brings all of it back. Nothing is dropped until you set it
 again. Until the key is back, Patchboard also leaves everything else as it
 was, rather than encrypt it with a new key the old one couldn't open; only
-what you save yourself in the meantime uses a new key.
+what you save yourself in the meantime uses a new key. Anything an older
+version saved unencrypted stays that way until then, Trakt's sign-in
+included. So put the key back before entering anything again if you can:
+what you enter in the meantime can't be read once the old key is back,
+and would have to be entered once more.
 
 If sign-in was turned on in Settings, Patchboard won't start, rather than
 start with no sign-in, and its log says so. There are three ways on.
