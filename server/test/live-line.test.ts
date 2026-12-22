@@ -115,9 +115,24 @@ test('a server that stays down is asked less and less often, a minute apart at m
   await h.pass(LONGEST_WAIT);
   assert.equal(h.open().length, 1, 'back within a minute of the server');
   h.lines[1].up();
+  h.lines[1].ping();
   h.lines[1].fail();
   await h.pass(FIRST_WAIT);
-  assert.equal(h.lines.length, 3, 'a good connection starts the waits over');
+  assert.equal(h.lines.length, 3, 'a line that got a word through starts the waits over');
+  live.stop();
+});
+
+test('a line that opens and then goes quiet every time still waits longer each time', async () => {
+  // A proxy that holds the stream back: it opens, nothing arrives, the watch drops it.
+  const h = harness();
+  const live = startLive(h.d);
+  for (let t = 0; t < 60 * 60_000; t += 1_000) {
+    for (const l of h.open()) if (l.readyState === 0) l.up();
+    await h.pass(1_000);
+  }
+  // Each round is the silent spell plus a wait growing to a minute: about 28 lines an hour, not 45.
+  assert.ok(h.lines.length <= 32, `${h.lines.length} lines in an hour`);
+  assert.ok(h.checks() <= 32, `${h.checks()} checks in an hour`);
   live.stop();
 });
 

@@ -9,7 +9,10 @@
 // in; if sign-in is needed, it stops and lets the page say so. The server
 // sends a ping every 25 seconds, so a line silent for 70 seconds is taken
 // as dead even when the browser hasn't noticed. Coming back online, or to
-// the front after a while away, tries at once.
+// the front after a while away, tries at once. The wait starts over only
+// once a word gets through, not when the line opens: a proxy that holds the
+// stream back lets it open and then starves it, and that should wait longer
+// each time like any other failure.
 //
 // Pure, with its browser parts passed in, so server/test can run it.
 
@@ -77,17 +80,19 @@ export function startLive(d: LiveDeps): Live {
     line = l;
     l.onopen = () => {
       if (line !== l) return;
-      tries = 0;
       heard = d.now();
       d.onOpen();
     };
     l.onmessage = (m) => {
       if (line !== l) return;
+      tries = 0;
       heard = d.now();
       d.onMessage(m.data as string);
     };
     l.addEventListener('ping', () => {
-      if (line === l) heard = d.now();
+      if (line !== l) return;
+      tries = 0;
+      heard = d.now();
     });
     // Any failure: the browser's own retry would keep trying every few
     // seconds for as long as the server is gone. Close it and wait instead.

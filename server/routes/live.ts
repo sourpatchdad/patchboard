@@ -23,8 +23,10 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
     );
   });
 
-  app.get('/api/events', (c) =>
-    streamSSE(c, async (stream) => {
+  app.get('/api/events', (c) => {
+    // nginx holds a response back until its buffer fills unless told not to.
+    c.header('X-Accel-Buffering', 'no');
+    return streamSSE(c, async (stream) => {
       // A household device's own view changes reach that device and no one else.
       const device = householdOf(c);
       const unsubscribe = hub.subscribe((e) => {
@@ -36,6 +38,8 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
       // A ping every 25 s keeps proxies from closing an idle line, and lets
       // the page tell a quiet line from a dead one (web/lib/live.ts). Named,
       // so a page from before it ignores it; never empty, or the browser drops it.
+      // The first goes now: a page counts its line as working once a word gets through.
+      void stream.writeSSE({ event: 'ping', data: '1' });
       const ping = setInterval(() => void stream.writeSSE({ event: 'ping', data: '1' }), 25_000);
       try {
         await untilClosed(stream);
@@ -43,6 +47,6 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
         clearInterval(ping);
         unsubscribe();
       }
-    }),
-  );
+    });
+  });
 }
