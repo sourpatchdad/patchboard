@@ -51,7 +51,15 @@ import { hookTurnedAway, openToInternetAt } from './security.ts';
 
 type Sources = Partial<Record<SourceId, SourceState>>;
 
-const data = <T>(s: Sources, id: SourceId) => (s[id]?.ok ? (s[id]!.data as T) : null);
+/**
+ * Sources that report trouble someone else found: a failed drive, a firing
+ * alert, a failed backup. When one can't be read, its last word stands beside
+ * "Can't reach", or the alert would clear and a "Fixed" go out for a drive
+ * that is still failing.
+ */
+const LAST_WORD_STANDS = new Set<SourceId>(['truenas', 'scrutiny', 'pbs', 'mailcow', 'netdata', 'prometheus', 'grafana']);
+
+const data = <T>(s: Sources, id: SourceId) => (s[id]?.ok || LAST_WORD_STANDS.has(id) ? ((s[id]?.data ?? null) as T | null) : null);
 
 /** How long an integration fails before Patchboard mentions it. */
 export const SOURCE_GRACE_MS = 2 * 60_000;

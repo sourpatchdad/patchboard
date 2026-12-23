@@ -50,8 +50,7 @@
   saving a list with one rule in it.
 - **An app that changes its answer no longer looks healthy.** Scrutiny,
   Proxmox Backup Server, Mailcow, Netdata, Grafana and TrueNAS now say they
-  can't be read and keep the last reading, instead of showing no failing
-  drives, jobs or alerts.
+  can't be read, and what they last warned about stays in Needs attention.
 - **Glances 5 works.** It changed its API, so hosts that upgraded showed
   HTTP 404. Glances 3 and 4 still work, and an upgrade is picked up on
   its own. A host that wants a password now says so.
@@ -124,7 +123,7 @@
 - **Adding an integration has a small example to copy.** CONTRIBUTING
   points at one app with a plain widget, says what no check covers, and
   takes new text in English only.
-- **A demo starts in under a second.** It wrote its day of sample history
+- **A demo starts in about a second.** It wrote its day of sample history
   one minute at a time, which took ten seconds or more on some disks. Now it
   is one write.
 - **CI starts the images it builds.** It asks each for its icons, fonts,

@@ -204,7 +204,7 @@ function toNet(rt: Json): TruenasData['net'] {
 export function truenasAdapter(): Adapter<TruenasData> {
   const { url, apiKey, verifyTls } = config.truenas!;
   const rpc = new Rpc(url, apiKey, verifyTls);
-  const optional = <T>(p: Promise<T>, fallback: T): Promise<T> => 
+  const optional = <T>(p: Promise<T>, fallback: T): Promise<T> =>
     p.then(
       (v) => {
         said = true;
@@ -216,16 +216,18 @@ export function truenasAdapter(): Adapter<TruenasData> {
   let said = false;
   const answered = new Set<string>();
   const list = async (method: string, params: Json[] = []): Promise<Json[]> => {
+    let rows: Json;
     try {
-      const rows = expectList<Json>(await rpc.call(method, params), `TrueNAS ${method} didn't answer with a list`);
-      answered.add(method);
-      said = true;
-      return rows;
+      rows = await rpc.call(method, params);
     } catch (err) {
       // An API key can be too narrow for a method from the start: that panel stays empty.
       if (answered.has(method)) throw err;
       return [];
     }
+    expectList<Json>(rows, `TrueNAS ${method} didn't answer with a list`);
+    answered.add(method);
+    said = true;
+    return rows;
   };
 
   return {
@@ -249,7 +251,7 @@ export function truenasAdapter(): Adapter<TruenasData> {
         optional(rpc.call('cloudsync.query'), [] as Json[]),
       ]);
 
-      if (!said) throw new Error("TrueNAS answered, but with none of what Patchboard asks for. Check what the API key may read");
+      if (!said) throw new Error('TrueNAS answered, but with none of what Patchboard asks for. Check what the API key may read');
       const poolList = (pools as Json[]).map(toPool);
       return {
         hostname: String(info.hostname ?? 'TrueNAS'),

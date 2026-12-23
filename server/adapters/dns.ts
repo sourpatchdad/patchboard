@@ -326,6 +326,6 @@ export function adguardClient(): DnsClient {
     const { user_rules: rules } = await getJson<{ user_rules?: string[] | null }>(`${url}/control/filtering/status`, { headers: auth });
     // null is AdGuard's empty list. A missing one is not: saving a change
     // sends the whole list back, and would replace every rule with one.
-    return rules === null ? [] : expectList(rules, "AdGuard Home didn't list its own rules, so nothing was changed");
+    return rules === null ? [] : expectList(rules, "AdGuard Home didn't list its own rules, so they can't be shown or changed");
   }
 }

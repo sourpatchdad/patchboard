@@ -3,7 +3,10 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { WebSocketServer } from 'ws';
+import type { Catalog, SourceId, SourceState } from '../../shared/types.ts';
 import type { Adapter } from '../adapters/adapter.ts';
+import { computeAlerts } from '../alerts.ts';
+import { plan } from '../notify.ts';
 import { adguardClient } from '../adapters/dns.ts';
 import { grafanaAdapter, netdataAdapter, prometheusAdapter } from '../adapters/monitoring.ts';
 import { mailcowAdapter, pbsAdapter } from '../adapters/monitors.ts';
@@ -80,7 +83,7 @@ test('AdGuard: blocking a domain changes nothing when the rules can not be read,
   await withConfig({ ADGUARD_URL: url }, async () => {
     const { domains } = adguardClient();
     answer = () => ({ enabled: true, custom_rules: ['||kept.example^'] });
-    await assert.rejects(domains!.put('ads.example', 'deny'), /nothing was changed/);
+    await assert.rejects(domains!.put('ads.example', 'deny'), /can't be shown or changed/);
     assert.deepEqual(posted, [], 'no list was sent');
     answer = () => ({ user_rules: null });
     await domains!.put('ads.example', 'deny');
@@ -93,6 +96,7 @@ test('AdGuard: blocking a domain changes nothing when the rules can not be read,
 
 test('TrueNAS: pools, disks and alerts that stop answering keep their last reading; a narrow key still works', async () => {
   let refuse: (method: string) => boolean = () => false;
+  let strange = '';
   const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' });
   await new Promise((r) => wss.once('listening', r));
   wss.on('connection', (ws) => ws.on('message', (raw) => {
@@ -101,7 +105,7 @@ test('TrueNAS: pools, disks and alerts that stop answering keep their last readi
       'auth.login_with_api_key': true, 'core.subscribe': 'x', 'system.info': { hostname: 'nas', version: '25.10' },
       'pool.query': [{ name: 'tank', status: 'DEGRADED', healthy: false }], 'alert.list': [{ uuid: 'a', level: 'CRITICAL', formatted: 'Pool tank is DEGRADED' }],
     };
-    ws.send(JSON.stringify({ jsonrpc: '2.0', id, ...(refuse(method) ? { error: { message: 'Method does not exist' } } : { result: results[method] ?? [] }) }));
+    ws.send(JSON.stringify({ jsonrpc: '2.0', id, ...(refuse(method) ? { error: { message: 'Method does not exist' } } : { result: method === strange ? { moved: true } : (results[method] ?? []) }) }));
   }));
   const optional = (m: string) => !/^(auth|core|system)\./.test(m);
   try {
@@ -121,6 +125,10 @@ test('TrueNAS: pools, disks and alerts that stop answering keep their last readi
       const narrow = truenasAdapter();
       refuse = (m) => m === 'pool.query' || m === 'alert.list';
       assert.deepEqual((await narrow.fetch()).pools, [], 'a key that never could read pools keeps the rest');
+      strange = 'pool.query';
+      refuse = () => false;
+      await assert.rejects(truenasAdapter().fetch(), /pool\.query didn't answer with a list/, 'a changed answer is an error from the first poll');
+      strange = '';
       refuse = optional;
       await assert.rejects(truenasAdapter().fetch(), /none of what Patchboard asks for/);
     });
@@ -128,4 +136,18 @@ test('TrueNAS: pools, disks and alerts that stop answering keep their last readi
     for (const c of wss.clients) c.terminate();
     wss.close();
   }
+});
+
+test('trouble already reported stays while its source cannot be read, and no "Fixed" goes out', () => {
+  const source = (id: SourceId, data: unknown, ok: boolean): SourceState => ({ id, label: id, ok, updatedAt: Date.now(), data, ...(ok ? {} : { error: "didn't answer with a list", failingSince: Date.now() - 60 * 60_000 }) });
+  const nas = { hostname: 'nas', version: '25.10', pools: [{ name: 'tank', status: 'DEGRADED', healthy: false, usedPct: 10, freeBytes: 1, disks: [], scan: null }], disks: [], datasets: [], snapshots: null, alerts: [], cloudSync: [], net: null };
+  const drives = { drives: [{ id: 'w1', name: 'sda', model: 'Synthetic', capacity: 1, status: 'failed' }], webUrl: '' };
+  const alerts = (ok: boolean) => computeAlerts({ truenas: source('truenas', nas, ok), scrutiny: source('scrutiny', drives, ok) }, { groups: [] } as unknown as Catalog);
+  const trouble = alerts(true).filter((a) => a.level === 'critical');
+  assert.equal(trouble.length, 2, 'the pool and the drive');
+  const failing = alerts(false);
+  for (const t of trouble) assert.ok(failing.some((a) => a.id === t.id), `${t.title} is still listed`);
+  assert.equal(failing.filter((a) => a.id.startsWith('src-')).length, 2, "beside the line that says it can't be reached");
+  const sent = Object.fromEntries(trouble.map((a) => [a.id, a.title]));
+  assert.deepEqual(plan(failing, Date.now(), { seen: new Map(), sent }, 'critical'), [], 'nothing is called fixed');
 });
