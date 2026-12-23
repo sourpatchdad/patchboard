@@ -111,19 +111,59 @@ this, and CI runs it:
 5. Run `npm run release:check -- v1.2.0`. It checks the tag against
    `package.json` and both lockfile versions, and requires one matching,
    nonempty changelog section.
-6. Merge `dev` into `main`, then tag and push:
+6. Merge `dev` into `main` and push both:
 
    ```sh
    git checkout main
    git merge --ff-only dev
-   git tag -a v1.2.0 -m "Patchboard 1.2.0"
-   git push --atomic origin main dev v1.2.0
+   git push --atomic origin main dev
    ```
 
-The release workflow runs this preflight before it publishes any image. A
-version or notes mismatch stops the publication jobs. When the check passes,
-the workflow builds the image, moves `latest`, `1` and `1.2`, and publishes
-the GitHub Release. It fails when CHANGELOG.md has no section for the tag.
+7. Wait for CI on `main` to pass on that commit, then tag it and push the
+   tag. A tag can't be moved, so it goes last:
+
+   ```sh
+   git tag -a v1.2.0 -m "Patchboard 1.2.0"
+   git push origin v1.2.0
+   ```
+
+The release workflow then goes step by step, and a step that fails stops
+every one after it:
+
+1. **Preflight.** The version and notes agree, the commit is on `main`, and
+   CI passed there on this very commit. It waits up to 45 minutes for a CI
+   run still going. A pre-release may come from `dev`.
+2. **Build.** The full and slim images for amd64 and arm64, pushed without
+   a tag.
+3. **Check.** Each image is pulled and started on both kinds of processor:
+   healthy, every packaged file served, the right version, the Docker CLI
+   only in the full one.
+4. **Publish.** `1.2.0-slim` and `1.2.0`, then the tags people follow:
+   `1.2`, `1` and `latest`, each after its `-slim` twin, `latest` last. One
+   that already points at a newer version stays there.
+5. **Docker Hub and the notes**, side by side: the copy, in the same order,
+   and the GitHub Release.
+
+## If a release stops halfway
+
+Open the run, fix what it names, and choose Re-run all jobs. Version tags
+it already made are kept and used, never rebuilt, so running it again is
+safe at any point.
+
+| It stopped at | What people have | What to do |
+|---|---|---|
+| Preflight, Build or Check | Nothing changed. No tag was made. | Re-run. If the code is at fault, fix it on `dev` and release the next patch version: the tag stays where it is. |
+| Publish, at a version tag | Nothing changed for anyone following a tag. | Re-run. |
+| Publish, at a tag people follow | Both version tags are whole. Some followed tags have moved. | Re-run: it finishes them. |
+| Docker Hub | GHCR is complete. Docker Hub may be part way, in the same order. | Re-run, or run the Docker Hub workflow by hand with the tag. |
+| Notes | Every image is out. The GitHub Release is missing. | Re-run. |
+
+Tags can't move together. A registry moves one at a time and the two
+registries know nothing of each other, so for some seconds `1` can be the
+new version while `latest` is the old one, and Docker Hub is minutes behind
+GHCR. Each tag always points at one whole, checked image. Untagged builds a
+stopped run leaves behind are removed by Prune images after a day, which is
+why to re-run all jobs and not only the failed ones.
 
 ## If a release is bad
 
@@ -135,10 +175,14 @@ tags people follow.
 
    ```sh
    docker buildx imagetools create -t ghcr.io/sourpatchdad/patchboard:latest ghcr.io/sourpatchdad/patchboard:1.1.4
+   docker buildx imagetools create -t ghcr.io/sourpatchdad/patchboard:latest-slim ghcr.io/sourpatchdad/patchboard:1.1.4-slim
    ```
 
    When the bad release is the first of its minor (1.2.0), leave its minor
    tag alone: `1.2` never means 1.1.4.
+
+   Don't run the bad version's release workflow again afterward: it would
+   move those tags forward to it. The same goes for its Docker Hub copy.
 
 2. Say so at the top of the bad version's GitHub Release, with what to do
    for people who already have it. [BACKUP.md](BACKUP.md#versions) covers

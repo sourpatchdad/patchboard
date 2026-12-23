@@ -133,6 +133,9 @@
 
 ### Behind the scenes
 
+- **A release moves `latest` only when it is whole.** The full and slim
+  images are built, then started on amd64 and arm64, before any tag people
+  follow moves. A release that stops halfway can be run again.
 - **Edge and dev images wait for their checks.** Each is built once every
   check has passed on its commit, and an older commit finishing late can't
   replace a newer one.

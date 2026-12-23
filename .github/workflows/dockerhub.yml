@@ -15,6 +15,13 @@ on:
       tag:
         required: true
         type: string
+    secrets:
+      DOCKERHUB_REPO:
+        required: false
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -25,9 +32,15 @@ on:
 permissions:
   contents: read
 
+# One copy at a time: two would both read which version is the latest.
+concurrency:
+  group: dockerhub
+  cancel-in-progress: false
+
 jobs:
   copy:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       # An `if` can't read a secret, so a step looks and the rest follow it.
       - id: setup
@@ -42,9 +55,9 @@ jobs:
             echo "Docker Hub is not set up for this repository: nothing to copy."
           fi
       - if: steps.setup.outputs.ready == 'true'
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - if: steps.setup.outputs.ready == 'true'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -56,31 +69,39 @@ jobs:
           SRC: ghcr.io/${{ github.repository }}
           DST: docker.io/${{ vars.DOCKERHUB_REPO || secrets.DOCKERHUB_REPO }}
         run: |
-          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "Not a version tag: $TAG"; exit 1 ;; esac
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Not a version tag: $TAG"; exit 1; }
           v="${TAG#v}"
-          tags="$v"
-          # A pre-release (1.2.0-rc.1) keeps to its own tag. So does an older
-          # version copied by hand: 1.2, 1 and latest move only when GHCR's
-          # latest is this version.
-          case "$v" in
-            *-*) ;;
-            *)
-              if [ "$(docker buildx imagetools inspect "$SRC:latest" --format '{{json .Manifest.Digest}}')" = "$(docker buildx imagetools inspect "$SRC:$v" --format '{{json .Manifest.Digest}}')" ]; then
-                tags="$v ${v%.*} ${v%%.*} latest"
-                echo "current=true" >> "$GITHUB_OUTPUT"
-              fi
-              ;;
-          esac
-          for t in $tags; do
-            for s in "" "-slim"; do
-              docker buildx imagetools create --tag "$DST:$t$s" "$SRC:$t$s"
-            done
+          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest.Digest}}'; }
+          # The same image under the same name, read back once it is there.
+          copy() {
+            docker buildx imagetools create --tag "$DST:$1" "$SRC:$1"
+            [ "$(digest "$DST:$1")" = "$(digest "$SRC:$1")" ] || { echo "$1 on Docker Hub is not the image on GHCR."; exit 1; }
+          }
+          # Both images have to be on GHCR before either is copied, and both
+          # version tags on Docker Hub before a tag people follow moves.
+          full="$(digest "$SRC:$v")"
+          slim="$(digest "$SRC:$v-slim")"
+          copy "$v-slim"
+          copy "$v"
+          # A pre-release (1.2.0-rc.1) keeps to its own tag. The others follow
+          # GHCR: each moves only where GHCR's is this version, so an older
+          # version copied by hand leaves them alone. latest goes last.
+          case "$v" in *-*) exit 0 ;; esac
+          for t in "${v%.*}" "${v%%.*}" latest; do
+            now_slim="$(digest "$SRC:$t-slim")"
+            now_full="$(digest "$SRC:$t")"
+            if [ "$now_slim" = "$slim" ]; then copy "$t-slim"; fi
+            if [ "$now_full" = "$full" ]; then
+              copy "$t"
+              if [ "$t" = latest ]; then echo "current=true" >> "$GITHUB_OUTPUT"; fi
+            fi
           done
       # Docker Hub shows the README but has no repository behind it, so the
       # script turns every relative link and picture into a full address.
       - if: steps.copy.outputs.current == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ inputs.tag }}
       # A failure here leaves the images as copied: the overview is a nicety,
       # and a token without the right to edit the repository is the usual cause.

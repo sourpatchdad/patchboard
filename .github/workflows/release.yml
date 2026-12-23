@@ -1,11 +1,17 @@
 name: Release
 
-# A version tag publishes a release. v1.2.0 pushes the image for amd64 and
+# A version tag publishes a release. v1.2.0 becomes the image for amd64 and
 # arm64 as 1.2.0, 1.2, 1 and latest, the slim image as 1.2.0-slim,
-# 1.2-slim, 1-slim and latest-slim, and opens a GitHub Release with that
-# version's CHANGELOG section. A pre-release tag (v1.2.0-rc.1) pushes only
+# 1.2-slim, 1-slim and latest-slim, and a GitHub Release with that
+# version's CHANGELOG section. A pre-release tag (v1.2.0-rc.1) gets only
 # its own tag and never moves latest. With Docker Hub set up, the same
-# images are copied there. docs/RELEASING.md has the steps.
+# images are copied there.
+#
+# In order, each step only after the one before it: the version, the notes and
+# CI on this commit; both images, pushed without a name; both started on both
+# kinds of processor; the version tags; the tags people follow; then Docker
+# Hub and the notes. A run that stops can be run again: it keeps the version
+# tags it made. docs/RELEASING.md has the steps, and what to do when one fails.
 
 on:
   push:
@@ -14,106 +20,209 @@ on:
 permissions:
   contents: read
 
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  TAG: ${{ github.ref_name }}
+
 jobs:
   preflight:
     runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      actions: read
+      packages: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      full: ${{ steps.plan.outputs.full }}
+      slim: ${{ steps.plan.outputs.slim }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
+          package-manager-cache: false
       - name: Validate version and release notes before publishing
-        env:
-          TAG: ${{ github.ref_name }}
         run: node scripts/release-check.ts "$TAG"
+      - id: version
+        run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      # A release comes from main, where it ran as edge. A pre-release may
+      # come from dev.
+      - name: CI passed on this commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          case "$TAG" in
+            *-*) node scripts/ci-passed.ts "$GITHUB_SHA" main dev ;;
+            *)
+              git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$TAG is not on main."; exit 1; }
+              node scripts/ci-passed.ts "$GITHUB_SHA" main
+              ;;
+          esac
+      - name: What an earlier run published
+        id: plan
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release-images.ts plan "$TAG"
 
-  image:
+  build:
     needs: preflight
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
+    strategy:
+      matrix:
+        target: [full, slim]
+    name: build (${{ matrix.target }})
+    # Each of the two writes its own.
+    outputs:
+      full: ${{ steps.digest.outputs.full }}
+      slim: ${{ steps.digest.outputs.slim }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v4
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # For its labels: the version, with -slim for the slim image, and the commit.
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/${{ github.repository }}
-          flavor: latest=auto
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-      - uses: docker/build-push-action@v7
+          images: ${{ env.IMAGE }}
+          flavor: |
+            latest=false
+            suffix=${{ matrix.target == 'slim' && '-slim' || '' }}
+          tags: type=semver,pattern={{version}}
+      - id: build
+        if: needs.preflight.outputs[matrix.target] == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          target: ${{ matrix.target }}
           platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           labels: ${{ steps.meta.outputs.labels }}
           # A signed record of how the image was built, and a list of what's in it.
           provenance: mode=max
           sbom: true
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-      # The slim image: no Docker CLI. onlatest=true matters: without it the
-      # suffix skips `latest`, and the slim build would overwrite it.
-      - id: meta-slim
-        uses: docker/metadata-action@v6
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.target }}
+      - id: digest
+        env:
+          TARGET: ${{ matrix.target }}
+          DIGEST: ${{ steps.build.outputs.digest || needs.preflight.outputs[matrix.target] }}
+        run: |
+          case "$DIGEST" in sha256:*) echo "$TARGET=$DIGEST" >> "$GITHUB_OUTPUT" ;; *) echo "The build gave no digest."; exit 1 ;; esac
+
+  # The images themselves, as people will pull them, each on its own kind of
+  # processor.
+  check:
+    needs: [preflight, build]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [full, slim]
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    name: check (${{ matrix.target }}, ${{ matrix.runner }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          images: ghcr.io/${{ github.repository }}
-          flavor: |
-            latest=auto
-            suffix=-slim,onlatest=true
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-      - uses: docker/build-push-action@v7
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          context: .
-          target: slim
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta-slim.outputs.tags }}
-          labels: ${{ steps.meta-slim.outputs.labels }}
-          provenance: mode=max
-          sbom: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          node-version: 26
+          package-manager-cache: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          TARGET: ${{ matrix.target }}
+          DIGEST: ${{ needs.build.outputs[matrix.target] }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: node scripts/check-image.ts "$IMAGE@$DIGEST" "$TARGET" "$VERSION"
+
+  publish:
+    needs: [preflight, build, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    # Two releases at once would read the same `latest`.
+    concurrency:
+      group: release-tags
+      cancel-in-progress: false
+    outputs:
+      latest: ${{ steps.tags.outputs.latest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: The version tags, then the ones people follow
+        id: tags
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FULL: ${{ needs.build.outputs.full }}
+          SLIM: ${{ needs.build.outputs.slim }}
+        run: node scripts/release-images.ts publish "$TAG" "$FULL" "$SLIM"
 
   # The same images on Docker Hub, once the repository is set up for it.
   dockerhub:
-    needs: image
+    needs: publish
+    permissions:
+      contents: read
     uses: ./.github/workflows/dockerhub.yml
     with:
       tag: ${{ github.ref_name }}
-    secrets: inherit
+    secrets:
+      DOCKERHUB_REPO: ${{ secrets.DOCKERHUB_REPO }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
   notes:
+    needs: publish
     runs-on: ubuntu-latest
-    needs: image
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
+          package-manager-cache: false
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          LATEST: ${{ needs.publish.outputs.latest }}
         run: |
-          v="${TAG#v}"
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "$TAG has its GitHub Release already."; exit 0; fi
           node scripts/release-check.ts "$TAG" notes.md
           pre=""
-          case "${v%%+*}" in *-*) pre="--prerelease" ;; esac
-          gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag $pre
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
+          gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag --latest="$LATEST" $pre
