@@ -6,7 +6,7 @@
 // meant for whoever runs the server (logs, settings, keys, activity).
 //
 // The link is the credential. Patchboard keeps only its hash, and removing a
-// device ends it on the next request. A removed device is then treated like
+// device ends it at once, open pages included. A removed device is then treated like
 // any other visitor: a sign-in page when sign-in is on, full access when the
 // network is the only gate.
 

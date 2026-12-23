@@ -98,7 +98,7 @@ if (config.auth.mode === 'oidc' && !config.auth.oidc.allowed.length && !config.a
 resealAtStart();
 if (endSessionsOfOldSignIn()) {
   recordAudit('patchboard', 'auth.changed', 'sign-in', 'Changed in the environment: every browser signs in again');
-  console.log('Sign-in changed since the last start, so every browser signs in again. Household devices stay.');
+  console.log('Sign-in changed since the last start, so every browser signed in before signs in again. Household devices stay.');
 }
 
 if (config.demo) {

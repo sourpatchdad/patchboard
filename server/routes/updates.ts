@@ -3,7 +3,7 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { NAME, openLine, untilClosed, who } from './util.ts';
+import { NAME, headOnly, openLine, untilClosed, who } from './util.ts';
 import { recordAudit } from '../db.ts';
 import type { Container, UpdateJob } from '../../shared/types.ts';
 import { config } from '../config.ts';
@@ -131,6 +131,7 @@ export function registerUpdates(app: Hono, { hub }: RouteDeps): void {
   app.get('/api/jobs/:id', (c) => {
     const id = c.req.param('id');
     if (!getJob(id)) return c.json({ error: 'No such job' }, 404);
+    if (headOnly(c)) return c.body(null, 200);
     const line = openLine(c);
     return streamSSE(c, async (stream) => {
       const closed = untilClosed(stream, line.signal);

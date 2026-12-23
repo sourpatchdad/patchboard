@@ -25,11 +25,17 @@ export function untilClosed(stream: { aborted: boolean; onAbort(fn: () => void):
 }
 
 /**
+ * HEAD asks for the headers alone, and Hono answers it by running the GET
+ * route: a stream opened that way would never be read or closed.
+ */
+export const headOnly = (c: Context): boolean => c.req.method === 'HEAD';
+
+/**
  * Every streamed answer takes one of these before it starts and ends when
  * `signal` fires: whoever opened it signed out, or is no longer who they
  * were. Close it when the stream is over.
  */
 export function openLine(c: Context): { signal: AbortSignal; close: () => void } {
   const who = accessNow(c);
-  return holdLine(() => accessNow(c) === who);
+  return holdLine(() => who !== null && accessNow(c) === who);
 }

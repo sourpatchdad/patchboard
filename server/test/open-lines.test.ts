@@ -149,6 +149,9 @@ test("a camera's live picture ends when its browser signs out", async () => {
       await allEnd([mine], 'signed out');
       assert.equal(theirs.closed, false, 'the other viewer keeps it');
       theirs.leave();
+      // Asked for the headers alone, a stream is not opened, so it takes no place.
+      for (const path of ['/api/live/frigate?camera=porch', '/api/events', '/api/monitor/feed', '/api/logs/x']) for (let i = 0; i < 4; i++) assert.equal((await call(s, 'HEAD', path, two)).status, 200, path);
+      (await listen(s, '/api/live/frigate?camera=porch', two)).leave();
     });
   } finally {
     frigate.closeAllConnections();
@@ -174,7 +177,7 @@ test('turning sign-in on or changing the password in Settings ends open streams,
     assert.equal(await works(s, other), 401);
   });
   const log = await run(dir, {}, async (s) => assert.equal(await works(s, mine), 200, 'and across a restart'));
-  assert.doesNotMatch(log, /every browser signs in again/);
+  assert.doesNotMatch(log, /every browser signed in before/);
 });
 
 test('a password or provider changed in the environment signs every browser out, and only then', async () => {
@@ -198,6 +201,22 @@ test('a password or provider changed in the environment signs every browser out,
     assert.equal((await call(s, 'GET', '/api/snapshot', device)).status, 200, 'a household device stays');
     cookie = await signIn(s, OTHER);
   });
-  assert.match(log, /every browser signs in again/);
-  await run(dir, { AUTH: 'oidc', OIDC_ISSUER: 'http://127.0.0.1:9', OIDC_CLIENT_ID: 'x', OIDC_CLIENT_SECRET: 'x', OIDC_REDIRECT_URL: 'http://localhost/api/oidc/callback', OIDC_ALLOWED: 'user:x' }, async (s) => assert.equal(await works(s, cookie), 401, 'a provider instead'));
+  assert.match(log, /every browser signed in before/);
+  const oidc = { AUTH: 'oidc', OIDC_ISSUER: 'http://127.0.0.1:9', OIDC_CLIENT_ID: 'x', OIDC_CLIENT_SECRET: 'x', OIDC_REDIRECT_URL: 'http://localhost/api/oidc/callback', OIDC_ALLOWED: 'user:x' };
+  await run(dir, oidc, async (s) => assert.equal(await works(s, cookie), 401, 'a provider instead'));
+  const slash = await run(dir, { ...oidc, OIDC_ISSUER: 'http://127.0.0.1:9/' }, async () => {});
+  assert.doesNotMatch(slash, /every browser signed in before/, 'the same provider written with a slash');
+});
+
+test('a session does not come back with its password after sign-in was off or left to a proxy', async () => {
+  const dir = folder();
+  let cookie = '';
+  await run(dir, { PATCHBOARD_PASSWORD: PASSWORD }, async (s) => void (cookie = await signIn(s, PASSWORD)));
+  await run(dir, { AUTH: 'none' }, async () => {});
+  await run(dir, { PATCHBOARD_PASSWORD: PASSWORD }, async (s) => {
+    assert.equal(await works(s, cookie), 401);
+    cookie = await signIn(s, PASSWORD);
+  });
+  await run(dir, { AUTH: 'forward' }, async () => {});
+  await run(dir, { PATCHBOARD_PASSWORD: PASSWORD }, async (s) => assert.equal(await works(s, cookie), 401));
 });

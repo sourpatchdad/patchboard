@@ -4,7 +4,7 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { NAME, openLine, untilClosed, who } from './util.ts';
+import { NAME, headOnly, openLine, untilClosed, who } from './util.ts';
 import { since, repoOf, releaseNotes } from '../release-notes.ts';
 import { streamSSE } from 'hono/streaming';
 import { config } from '../config.ts';
@@ -26,6 +26,7 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
     const tail = Math.min(Number(c.req.query('tail') ?? 300) || 300, 2000);
     const since = Math.floor(Number(c.req.query('since'))) || undefined;
+    if (headOnly(c)) return c.body(null, 200);
     const line = openLine(c);
     return streamSSE(c, async (stream) => {
       const ac = new AbortController();
@@ -53,6 +54,7 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     config.demo ? demoLogs : followLogs,
   );
   app.get('/api/monitor/feed', (c) => {
+    if (headOnly(c)) return c.body(null, 200);
     const line = openLine(c);
     return streamSSE(c, async (stream) => {
       // Listening for the end first: a screen that leaves while the backlog

@@ -270,16 +270,15 @@ function hashMatches(given: string, saved: string): boolean {
 export function endAllSessions(): void {
   kvSet('sessions', {});
   kvSet('known-devices', {});
-  const now = signInMark();
-  if (now) kvSet('sign-in-mark', now);
+  kvSet('sign-in-mark', signInMark());
   recheckLines();
 }
 
 /** What the sign-in in use is, to tell later whether it changed: never the password itself. */
-function signInMark(): string | null {
+function signInMark(): string {
   const { mode, password, passwordHash, oidc } = config.auth;
-  if (mode === 'oidc') return `oidc:${sha(JSON.stringify([oidc.issuer, oidc.clientId]))}`;
-  if (mode !== 'password') return null;
+  if (mode === 'oidc') return `oidc:${sha(JSON.stringify([oidc.issuer.replace(/\/+$/, ''), oidc.clientId]))}`;
+  if (mode !== 'password') return mode;
   // The same password in both places is one sign-in: taking it out of the
   // environment once Settings holds it signs nobody out.
   if (password && !hashMatches(password, passwordHash ?? '')) return `env:${hashPassword(password)}`;
@@ -293,7 +292,6 @@ function signInMark(): string | null {
  */
 export function endSessionsOfOldSignIn(): boolean {
   const now = signInMark();
-  if (!now) return false;
   const was = kvGet<string>('sign-in-mark');
   const same = was?.startsWith('env:') && config.auth.password ? hashMatches(config.auth.password, was.slice(4)) : was === now;
   if (same) return false;
