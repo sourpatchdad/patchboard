@@ -35,6 +35,13 @@
 
 ### Fixed
 
+- **Blocking a domain never costs AdGuard Home its rules.** When its own
+  list can't be read, Patchboard changes nothing and says so, instead of
+  saving a list with one rule in it.
+- **An app that changes its answer no longer looks healthy.** Scrutiny,
+  Proxmox Backup Server, Mailcow, Netdata, Grafana and TrueNAS now say they
+  can't be read and keep the last reading, instead of showing no failing
+  drives, jobs or alerts.
 - **Glances 5 works.** It changed its API, so hosts that upgraded showed
   HTTP 404. Glances 3 and 4 still work, and an upgrade is picked up on
   its own. A host that wants a password now says so.

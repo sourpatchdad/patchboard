@@ -4,12 +4,12 @@
 
 import type { DriveHealth, ScrutinyData } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { getJson } from '../http.ts';
+import { expectKeyed, getJson } from '../http.ts';
 import { type Adapter, MINUTE } from './adapter.ts';
 
 export interface ScrutinySummary {
   data?: {
-    summary?: Record<
+    summary?: null | Record<
       string,
       {
         device?: { wwn?: string; device_name?: string; model_name?: string; serial_number?: string; capacity?: number; device_status?: number; host_id?: string };
@@ -21,9 +21,13 @@ export interface ScrutinySummary {
 
 /** Scrutiny's device_status is a bit field: 1 SMART failed, 2 Scrutiny's thresholds failed. */
 export function toDrives(raw: ScrutinySummary): DriveHealth[] {
-  return Object.entries(raw.data?.summary ?? {})
+  // No drives yet can be null; no summary at all is another answer.
+  const summary = raw.data?.summary === null ? {} : expectKeyed(raw.data?.summary, "Scrutiny didn't list its drives");
+  return Object.entries(summary)
     .map(([wwn, d]) => {
-      const st = d.device?.device_status ?? 0;
+      const st = d.device?.device_status;
+      // Never a guess: a failing drive must not read as a healthy one.
+      if (typeof st !== 'number') throw new Error("Scrutiny didn't say whether its drives are healthy");
       return {
         id: d.device?.wwn ?? wwn,
         name: d.device?.device_name?.replace(/^\/dev\//, '') ?? wwn,

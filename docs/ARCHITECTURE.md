@@ -276,7 +276,9 @@ updates through a stand-in Docker (two). CI runs them on Linux.
 What a change needs:
 
 - **An adapter:** a test of its mapping against a fixture shaped like the
-  app's real response, in `server/test/`.
+  app's real response, in `server/test/`. Where an empty answer would read
+  as good news (no alerts, no failing drives), a missing list is an error:
+  `expectList` in `server/http.ts`.
 - **A route:** its line in the route table in `route-guards.test.ts`, and an
   entry in the exceptions there if it answers signed out, on a household
   device or in read-only mode.

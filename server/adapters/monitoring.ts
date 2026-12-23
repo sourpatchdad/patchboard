@@ -8,7 +8,7 @@
 
 import type { MonitorAlert, MonitorData } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { getJson } from '../http.ts';
+import { expectKeyed, expectList, getJson } from '../http.ts';
 import { type Adapter, SECOND } from './adapter.ts';
 
 export interface NetdataAlarms {
@@ -17,7 +17,7 @@ export interface NetdataAlarms {
 }
 
 export function fromNetdata(r: NetdataAlarms): MonitorAlert[] {
-  return Object.entries(r.alarms ?? {})
+  return Object.entries(expectKeyed(r.alarms, "Netdata didn't list its alarms"))
     .filter(([, a]) => a.status === 'WARNING' || a.status === 'CRITICAL')
     .map(([key, a]) => ({
       id: key,
@@ -83,7 +83,7 @@ export function prometheusAdapter(): Adapter<MonitorData> {
       } catch {
         // Not Prometheus: try Alertmanager below.
       }
-      return { alerts: fromPrometheus(await getJson<PromAlert[]>(`${url}/api/v2/alerts`, { headers })), webUrl: url };
+      return { alerts: fromPrometheus(expectList(await getJson<PromAlert[]>(`${url}/api/v2/alerts`, { headers }), "That address didn't list any alerts, as Prometheus or as Alertmanager")), webUrl: url };
     },
   };
 }
@@ -96,7 +96,7 @@ export function grafanaAdapter(): Adapter<MonitorData> {
     intervalMs: 30 * SECOND,
     async fetch() {
       const list = await getJson<PromAlert[]>(`${url}/api/alertmanager/grafana/api/v2/alerts?active=true&silenced=false&inhibited=false`, { headers: { Authorization: `Bearer ${key}` } });
-      return { alerts: fromGrafana(Array.isArray(list) ? list : []), webUrl: `${url}/alerting/list?view=state` };
+      return { alerts: fromGrafana(expectList(list, "Grafana didn't list its alerts")), webUrl: `${url}/alerting/list?view=state` };
     },
   };
 }

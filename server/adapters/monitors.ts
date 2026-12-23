@@ -6,7 +6,7 @@
 
 import type { KumaMonitor, KumaState, UptimeKumaData } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { fetchText, getJson, HttpError, request } from '../http.ts';
+import { expectKeyed, expectList, fetchText, getJson, HttpError, request } from '../http.ts';
 import { type Adapter, SECOND } from './adapter.ts';
 
 export interface GatusEndpoint {
@@ -166,7 +166,11 @@ export function mailcowAdapter(): Adapter<UptimeKumaData> {
         getJson<Record<string, MailcowContainer>>(`${url}/api/v1/get/status/containers`, { headers }),
         getJson<unknown[]>(`${url}/api/v1/get/mailq/all`, { headers }),
       ]);
-      return { link: url, monitors: fromMailcow(containers ?? {}, Array.isArray(queue) ? queue : [], queueMax) };
+      const known = Object.values(expectKeyed(containers, "Mailcow didn't list its containers"));
+      if (!known.some((c) => c?.container)) throw new Error("Mailcow didn't list its containers");
+      // An empty queue can come as {}; anything else that isn't a list is no queue.
+      const empty = queue && typeof queue === 'object' && !Array.isArray(queue) && !Object.keys(queue).length;
+      return { link: url, monitors: fromMailcow(containers, empty ? [] : expectList(queue, "Mailcow didn't list its mail queue"), queueMax) };
     },
   };
 }
@@ -404,7 +408,7 @@ export function pbsAdapter(): Adapter<UptimeKumaData> {
       // Two days of jobs: enough to hold last night's run and the one before it.
       const since = Math.floor(Date.now() / 1000) - 2 * 86_400;
       const [stores, tasks] = await Promise.all([get<PbsDatastore[]>('/status/datastore-usage'), get<PbsTask[]>(`/nodes/localhost/tasks?since=${since}&limit=500`)]);
-      return { link: url, monitors: fromPbs(Array.isArray(stores) ? stores : [], Array.isArray(tasks) ? tasks : []) };
+      return { link: url, monitors: fromPbs(expectList(stores, "Proxmox Backup Server didn't list its datastores"), expectList(tasks, "Proxmox Backup Server didn't list its jobs")) };
     },
   };
 }

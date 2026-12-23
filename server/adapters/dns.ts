@@ -8,7 +8,7 @@
 import { domainToASCII } from 'node:url';
 import type { DnsBlockedBy, DnsData, DnsLists, DnsQuery } from '../../shared/types.ts';
 import { config } from '../config.ts';
-import { getJson, request } from '../http.ts';
+import { expectList, getJson, request } from '../http.ts';
 import { type Adapter, oneAtATime, SECOND } from './adapter.ts';
 
 /** null resumes; a number pauses for that many minutes. */
@@ -323,6 +323,9 @@ export function adguardClient(): DnsClient {
     },
   };
   async function userRules(): Promise<string[]> {
-    return (await getJson<{ user_rules?: string[] }>(`${url}/control/filtering/status`, { headers: auth })).user_rules ?? [];
+    const { user_rules: rules } = await getJson<{ user_rules?: string[] | null }>(`${url}/control/filtering/status`, { headers: auth });
+    // null is AdGuard's empty list. A missing one is not: saving a change
+    // sends the whole list back, and would replace every rule with one.
+    return rules === null ? [] : expectList(rules, "AdGuard Home didn't list its own rules, so nothing was changed");
   }
 }
