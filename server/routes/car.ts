@@ -50,7 +50,7 @@ export function registerCar(app: Hono, { hub }: RouteDeps): void {
     const view = /^([a-z0-9]+)\.webp$/.exec(c.req.param('file'))?.[1];
     if (!art || !view || !art.views.some((v) => v.view === view)) return c.json({ error: 'No such drawing' }, 404);
     try {
-      const data = readFileSync(new URL(`./car-art/${art.id}/${view}.webp`, import.meta.url));
+      const data = readFileSync(new URL(`../car-art/${art.id}/${view}.webp`, import.meta.url));
       return c.body(data, 200, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=86400' });
     } catch {
       return c.json({ error: 'No such drawing' }, 404);

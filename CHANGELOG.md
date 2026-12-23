@@ -98,6 +98,8 @@
 
 ### Behind the scenes
 
+- **A test fetches every built-in car drawing,** so moving the route that
+  serves them can't leave the Car widget without its picture again.
 - **Settings has a browser check.** `npm run test:settings` walks its
   links and Back, and fails each section's request three ways to see it
   say so.
