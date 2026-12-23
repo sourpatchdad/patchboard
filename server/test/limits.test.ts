@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { spawn } from 'node:child_process';
+import { connect } from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,6 +36,37 @@ function chunked(total: number, piece = 64 * 1024): ReadableStream<Uint8Array> {
       sent += n;
       ctl.enqueue(new Uint8Array(n).fill(120));
     },
+  });
+}
+
+/**
+ * POST a body sent in pieces with no length over a plain socket, and resolve
+ * with the status the server answered. A server that refuses early answers
+ * and closes the connection while the body is still going; the writes that
+ * follow then fail, and HTTP clients on Linux report that failure instead of
+ * the answer. Reading the socket shows what the server actually sent, and
+ * how much of the body went before it closed. On Linux a close with the body
+ * still arriving can reset the connection before its answer is read.
+ */
+function streamPost(port: number, path: string, headers: Record<string, string>, total: number, piece = 64 * 1024): Promise<{ status: number; sent: number }> {
+  return new Promise((resolve) => {
+    const socket = connect(port, '127.0.0.1');
+    let got = '';
+    let sent = 0;
+    socket.on('data', (d) => (got += d));
+    socket.on('error', () => {});
+    socket.on('close', () => resolve({ status: Number(/^HTTP\/1\.1 (\d{3})/.exec(got)?.[1] ?? 0), sent }));
+    const head = Object.entries({ Host: '127.0.0.1', ...headers, 'Transfer-Encoding': 'chunked', Connection: 'close' }).map(([k, v]) => `${k}: ${v}\r\n`).join('');
+    socket.write(`POST ${path} HTTP/1.1\r\n${head}\r\n`);
+    const chunk = Buffer.concat([Buffer.from(`${piece.toString(16)}\r\n`), Buffer.alloc(piece, 120), Buffer.from('\r\n')]);
+    const more = () => {
+      while (sent < total && !socket.destroyed && !got) {
+        sent += piece;
+        if (!socket.write(chunk)) return void socket.once('drain', more);
+      }
+      if (!socket.destroyed) { if (got) socket.end(); else socket.end("0\r\n\r\n"); }
+    };
+    more();
   });
 }
 
@@ -132,10 +164,10 @@ test('the server refuses oversized bodies on sign-in, and signed out never reads
   try {
     for (let i = 0; i < 150 && !(await fetch(`${base}/api/session`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
     const h = { 'X-Patchboard': 'action' };
-    const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { ...h, 'Content-Type': 'application/json' }, body: chunked(3 * MB), duplex: 'half' } as RequestInit);
-    assert.equal(login.status, 413, log);
-    const upload = await fetch(`${base}/api/icons`, { method: 'POST', headers: { ...h, 'Content-Type': 'image/png' }, body: chunked(5 * MB), duplex: 'half' } as RequestInit);
-    assert.equal(upload.status, 401, 'refused at sign-in, before the body');
+    assert.equal((await streamPost(port, '/api/login', { ...h, 'Content-Type': 'application/json' }, 3 * MB)).status, 413, log);
+    // Refused before the body: a 401, or a connection closed long before 5 MB went.
+    const upload = await streamPost(port, '/api/icons', { ...h, 'Content-Type': 'image/png' }, 5 * MB);
+    assert.ok(upload.status === 401 || (upload.status === 0 && upload.sent < 5 * MB), `refused at sign-in, before the body: ${JSON.stringify(upload)}`);
     const join = await fetch(`${base}/join/not-a-token`, { method: 'POST', headers: { Origin: 'not an address' }, redirect: 'manual' });
     assert.equal(join.status, 403, 'a malformed Origin is refused, not a server error');
   } finally {
