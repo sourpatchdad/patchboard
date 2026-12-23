@@ -122,6 +122,9 @@ Rules every route follows:
 - **A household device** reaches only what `householdGuard` in
   `server/household.ts` allows. Data from a source in `HOUSEHOLD_HIDDEN`
   (`routes/live.ts`) never reaches one.
+- **An answer that stays open** (a stream, a camera) takes a line from
+  `openLine` in `routes/util.ts` and ends when its signal fires: access can
+  end while it is open, and behind a sign-in proxy it lasts an hour at most.
 
 ## Integrations
 
@@ -280,6 +283,14 @@ Five tests skip on Windows, which has no SIGTERM to send and can't run a
 shell script as a program: a clean stop, a demo that resets itself (two), and
 updates through a stand-in Docker (two). CI runs them on Linux.
 
+Images come from the same place. `ci.yml` ends in one job, `checks`, that
+passes only when every other did, and a push to `dev` or `main` builds its
+image after it. A release asks for that job's answer on its own commit.
+What publishes and what is removed is decided in `scripts/edge-image.ts`,
+`ci-passed.ts`, `release-images.ts` and `prune-images.ts`, each tested
+against a registry made up in `server/test/fake-registry.ts`.
+[RELEASING.md](RELEASING.md) describes the whole of it.
+
 What a change needs:
 
 - **An adapter:** a test of its mapping against a fixture shaped like the
@@ -293,5 +304,7 @@ What a change needs:
   the page, a manifest, `sw.js` or `shared/car-art.ts` names it:
   `check-assets.mjs` follows those, and CI runs it against both images.
   Otherwise add it there.
+- **A job in `ci.yml`:** its name in the `needs` of `checks`; a test fails
+  without it.
 - **Anything on screen:** run the browser checks above, and look at phone
   sizes 402 and 360 with touch, in the default look and in e-ink.

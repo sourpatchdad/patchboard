@@ -202,6 +202,21 @@ tags people follow.
    going back a version: some releases save data an older one can't read.
 3. Fix it on `dev` and ship a patch release the usual way.
 
+## Before a release candidate goes out
+
+The checks can't stand in for these. Do them on the `edge` image of the
+commit you mean to tag, and write down what you saw:
+
+- a real TrueNAS: pull it, open it, turn on a password, restart it
+- the installed iPhone app: open it, sign out, sign in
+- VoiceOver on the first-run sheet and the restore preview
+- a wall left open through the update, then reconnecting by itself
+- an install of the last release: back it up, update it, restore the backup
+  with the last release's image
+- a run of CI on `main` that published `edge`, and one failed run that
+  published nothing
+- `node scripts/check-live.mjs --pinned` and `--latest`
+
 ## Upgrades to test
 
 An upgrade is tested from the latest release: start its image on an empty

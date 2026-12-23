@@ -136,6 +136,28 @@ older version isn't tested against what a newer one saved, so the way back
 is the backup, not the old number. [RELEASING.md](RELEASING.md) lists every
 tag.
 
+## Updating from 1.35.0 or earlier
+
+The release after 1.35.0 changes how sign-in and keys are kept. It needs
+nothing entered again, and these few minutes:
+
+1. **Back up first**, with Patchboard stopped, as [BACKUP.md](BACKUP.md)
+   describes. That copy is the way back: 1.35.0 can't read a Trakt sign-in
+   the new version has encrypted.
+2. **Update**, change nothing else in that restart, and check Settings,
+   Connections, Sign-in and keys, under Security.
+3. **Back up `secret.key`.** The first start makes one if there was none.
+4. **Behind a reverse proxy with a password**, set `TRUSTED_PROXIES`.
+   Until then everyone behind the proxy shares one count of failed tries.
+5. **Reload each wall once.** From then on a wall reconnects by itself.
+6. **Change a password or provider set in the environment later**, not in
+   the restart that updates. From the second start on, a changed
+   `PATCHBOARD_PASSWORD`, provider or `OIDC_ALLOWED` signs every browser out.
+
+On TrueNAS or Unraid the steps are the same. The app's own form or template
+is where a new variable goes, as an additional environment variable. The
+TrueNAS catalog offers a release some days after it is out here.
+
 ## Changing an install you already run
 
 Everything Patchboard keeps is in its data folder, `./data` in the
@@ -157,7 +179,9 @@ else you change.
    can't read the keys you saved, and asks for each again. To skip the
    copy, keep `./data:/data` in the hardened file.
 5. **`AUTH=forward`** only works with your proxy in front and the port
-   bound as above. Set it last, after the proxy reaches Patchboard.
+   bound as above. Set it last, after the proxy reaches Patchboard. Have
+   the proxy ask for sign-in on every path, `/api/` included: open pages
+   pass it again within the hour, and a path it lets through carries no name.
 
 If a change goes wrong, put the old Compose file back and run
 `docker compose up -d`. If the data folder was changed too, restore the
