@@ -42,6 +42,7 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
       // so a page from before it ignores it; never empty, or the browser drops it.
       // The first goes now: a page counts its line as working once a word gets through.
       void stream.writeSSE({ event: 'ping', data: '1' });
+      line.onRenew(() => void stream.writeSSE({ event: 'renew', data: '1' }));
       const ping = setInterval(() => void stream.writeSSE({ event: 'ping', data: '1' }), 25_000);
       try {
         await untilClosed(stream, line.signal);

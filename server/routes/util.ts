@@ -1,7 +1,8 @@
 // Helpers the route modules share.
 
 import type { Context } from 'hono';
-import { holdLine } from '../lines.ts';
+import { config } from '../config.ts';
+import { type HeldLine, holdLine } from '../lines.ts';
 import { accessNow, currentUser } from '../security.ts';
 
 export const who = (c: Parameters<typeof currentUser>[0]) => currentUser(c) ?? '?';
@@ -33,9 +34,10 @@ export const headOnly = (c: Context): boolean => c.req.method === 'HEAD';
 /**
  * Every streamed answer takes one of these before it starts and ends when
  * `signal` fires: whoever opened it signed out, or is no longer who they
- * were. Close it when the stream is over.
+ * were. Behind a proxy that signs people in it also fires within the hour,
+ * so the proxy is asked again. Close it when the stream is over.
  */
-export function openLine(c: Context): { signal: AbortSignal; close: () => void } {
+export function openLine(c: Context): HeldLine {
   const who = accessNow(c);
-  return holdLine(() => who !== null && accessNow(c) === who);
+  return holdLine(() => who !== null && accessNow(c) === who, config.auth.mode === 'forward' ? config.auth.forwardRecheckMs : 0);
 }

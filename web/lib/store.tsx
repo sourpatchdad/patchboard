@@ -11,7 +11,7 @@ interface Store {
   /** The live connection was refused or lost, as against not opened yet. */
   dropped: boolean;
   failed: boolean;
-  /** The last load failed because a proxy in front of Patchboard asked to sign in again. */
+  /** A proxy in front of Patchboard asked to sign in again. */
   proxySignIn: boolean;
   /** The server answered 401: sign-in needed, and how. */
   auth: 'password' | 'forward' | 'oidc' | null;
@@ -71,7 +71,12 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     const load = async () => {
       clearTimeout(again);
       try {
-        const res = await fetch('/api/snapshot');
+        const res = await fetch('/api/snapshot', { redirect: 'manual' });
+        // Patchboard never redirects this: a proxy sent it to its own sign-in.
+        if (res.type === 'opaqueredirect') {
+          if (!closed) setProxySignIn(true);
+          throw new Error('redirected');
+        }
         if (res.status === 401) {
           const body = (await res.json().catch(() => ({}))) as { auth?: 'password' | 'forward' | 'oidc' };
           // A 401 without Patchboard's answer is a proxy's own: a failed load, not a sign-in.
@@ -96,6 +101,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
           setSnap(s);
           setFailed(false);
           setProxySignIn(false);
+          setAuth(null);
         }
       } catch {
         if (!closed) {
@@ -122,10 +128,14 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       // Before opening the line again: is the server there, and does it still let this page in?
       check: async () => {
         try {
-          const res = await fetch('/api/session', { signal: AbortSignal.timeout(10_000) });
+          const res = await fetch('/api/session', { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+          // Patchboard answers this one to anybody, so a redirect or a refusal is the proxy's.
+          // The one refusal of its own, for an address it isn't told about, is JSON.
+          if (res.type === 'opaqueredirect' || res.status === 401 || (res.status === 403 && !(res.headers.get('content-type') ?? '').includes('json'))) return 'proxy';
           if (!res.ok) return 'down';
           const s = (await res.json()) as { auth?: string; user?: string | null; household?: string };
-          return s.auth && s.auth !== 'none' && !s.user && !s.household ? 'auth' : 'ok';
+          if (!s.auth || s.auth === 'none' || s.user || s.household) return 'ok';
+          return s.auth === 'forward' ? 'proxy' : 'auth';
         } catch {
           return 'down';
         }
@@ -133,6 +143,8 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       // Resync on every (re)connect so nothing missed while offline lingers.
       onOpen: () => {
         lineOpen = true;
+        // Held for an e-ink screen from the line before: the snapshot loading now is newer.
+        held = [];
         setLive(true);
         setDropped(false);
         void load();
@@ -147,6 +159,12 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       },
       // The snapshot's 401 says which sign-in, and the page shows it.
       onAuth: () => void load(),
+      // Signed out at the proxy: what the page showed goes, as with any sign-out.
+      onProxy: () => {
+        setProxySignIn(true);
+        setFailed(true);
+        setSnap(null);
+      },
       onMessage: (data) => {
         const e = JSON.parse(data) as ServerEvent;
         // A mute answers a tap here, so it shows now, not at the next minute.

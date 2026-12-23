@@ -46,13 +46,23 @@ export function useUpdateJob(name: string) {
   const [hidden, setHidden] = useState(false);
 
   const follow = useCallback((id: string) => {
-    const es = new EventSource(`/api/jobs/${id}`);
-    es.onmessage = (m) => {
-      const j = JSON.parse(m.data as string) as UpdateJob;
-      setJob(j);
-      if (!active(j)) es.close();
+    let es: EventSource;
+    const open = () => {
+      const since = Date.now();
+      es = new EventSource(`/api/jobs/${id}`);
+      es.onmessage = (m) => {
+        const j = JSON.parse(m.data as string) as UpdateJob;
+        setJob(j);
+        if (!active(j)) es.close();
+      };
+      // A long pull can outlast the line, which ends within the hour behind a
+      // sign-in proxy. One that ends sooner is a lost job or server.
+      es.onerror = () => {
+        es.close();
+        if (Date.now() - since > 60_000) open();
+      };
     };
-    es.onerror = () => es.close();
+    open();
     return () => es.close();
   }, []);
 

@@ -14,6 +14,15 @@
 // stream back lets it open and then starves it, and that should wait longer
 // each time like any other failure.
 //
+// Behind a proxy that signs people in, the server asks for a new line now
+// and then ("renew"), so the proxy is asked again whether this page may
+// stay. The new line opens beside the old one and takes over at its first
+// word, so nothing on the page moves. If it can't open, that counts as a
+// dropped line, and the check says why. A proxy that wants a sign-in has to
+// say so twice in a row before the page gives up what it shows, and the page
+// goes on asking, less and less often: a wall comes back by itself once
+// someone signs it in.
+//
 // Pure, with its browser parts passed in, so server/test can run it.
 
 /** The parts of EventSource this uses. */
@@ -29,11 +38,13 @@ export interface LineLike {
 export interface LiveDeps {
   open(): LineLike;
   /** Whether the server answers and lets this page in. */
-  check(): Promise<'ok' | 'auth' | 'down'>;
+  check(): Promise<'ok' | 'auth' | 'proxy' | 'down'>;
   onOpen(): void;
   onDown(): void;
   /** Sign-in is needed: the line stays closed until the page reloads. */
   onAuth(): void;
+  /** The proxy in front wants a sign-in. It is asked again later. */
+  onProxy(): void;
   onMessage(data: string): void;
   now(): number;
   setTimeout(fn: () => void, ms: number): unknown;
@@ -62,17 +73,25 @@ export interface Live {
 
 export function startLive(d: LiveDeps): Live {
   let line: LineLike | null = null;
+  /** The line meant to take over, until it says something. */
+  let next: LineLike | null = null;
   let wait: unknown = null;
   let tries = 0;
   let heard = d.now();
   let checking = false;
+  let refused = 0;
   let stopped = false;
 
+  const end = (l: LineLike | null) => {
+    if (!l) return;
+    l.onopen = l.onerror = l.onmessage = null;
+    l.close();
+  };
+
   const close = () => {
-    if (!line) return;
-    line.onopen = line.onerror = line.onmessage = null;
-    line.close();
-    line = null;
+    end(next);
+    end(line);
+    line = next = null;
   };
 
   const open = () => {
@@ -80,26 +99,46 @@ export function startLive(d: LiveDeps): Live {
     heard = d.now();
     const l = d.open();
     line = l;
+    follow(l);
+  };
+
+  /** Hear a line: the one in use, or the next one, which takes over at its first word. */
+  const follow = (l: LineLike) => {
+    const takeOver = () => {
+      if (next !== l) return;
+      end(line);
+      line = l;
+      next = null;
+      // What changed between the two lines comes with a fresh snapshot.
+      d.onOpen();
+    };
     l.onopen = () => {
       if (line !== l) return;
       heard = d.now();
       d.onOpen();
     };
     l.onmessage = (m) => {
+      takeOver();
       if (line !== l) return;
       tries = 0;
       heard = d.now();
       d.onMessage(m.data as string);
     };
     l.addEventListener('ping', () => {
+      takeOver();
       if (line !== l) return;
       tries = 0;
       heard = d.now();
     });
+    l.addEventListener('renew', () => {
+      if (line !== l || next || stopped) return;
+      next = d.open();
+      follow(next);
+    });
     // Any failure: the browser's own retry would keep trying every few
     // seconds for as long as the server is gone. Close it and wait instead.
     l.onerror = () => {
-      if (line !== l) return;
+      if (line !== l && next !== l) return;
       drop();
     };
   };
@@ -137,6 +176,11 @@ export function startLive(d: LiveDeps): Live {
       d.clearInterval(watch);
       return d.onAuth();
     }
+    if (r === 'proxy') {
+      if (++refused >= 2) d.onProxy();
+      return later();
+    }
+    refused = 0;
     if (r === 'down') return later();
     open();
   };

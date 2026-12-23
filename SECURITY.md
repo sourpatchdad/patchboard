@@ -76,9 +76,16 @@ start. Household devices stay, since their links are their own.
 
 Live updates, logs and camera pictures stay open while a page is. Patchboard
 closes them when the browser that opened them signs out, its session runs
-out, or its household link is replaced or removed. Behind a proxy that signs
-people in, Patchboard can't see that session end: an open page keeps
-updating until it reconnects.
+out, or its household link is replaced or removed.
+
+With `AUTH=forward` only the proxy knows whether someone may still be here,
+and it is asked once, when a page connects. So Patchboard ends each open
+connection within an hour, and the page connects again through the proxy
+without a flicker, each screen at its own moment. Once the proxy asks for a
+sign-in instead, the page clears what it showed and says so, and it goes on
+by itself after someone signs in. Someone you take away at the proxy can see
+updates for up to an hour; `FORWARD_RECHECK_MINUTES` makes that shorter.
+Behind such a proxy with `AUTH=none`, an open page isn't asked again.
 
 OIDC sessions use the same hashed tokens with a SameSite=Lax cookie, so the
 cookie arrives on the redirect back from the provider. Changes still need the

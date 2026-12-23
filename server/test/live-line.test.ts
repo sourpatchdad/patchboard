@@ -12,9 +12,9 @@ class FakeLine implements LineLike {
   onerror: LineLike['onerror'] = null;
   onmessage: LineLike['onmessage'] = null;
   closed = false;
-  pings: (() => void)[] = [];
+  named: Record<string, (() => void)[]> = {};
   addEventListener(type: string, fn: () => void) {
-    if (type === 'ping') this.pings.push(fn);
+    (this.named[type] ??= []).push(fn);
   }
   close() {
     this.closed = true;
@@ -31,11 +31,14 @@ class FakeLine implements LineLike {
     this.onmessage?.({ data } as MessageEvent);
   }
   ping() {
-    for (const p of this.pings) p();
+    for (const f of this.named.ping ?? []) f();
+  }
+  renew() {
+    for (const f of this.named.renew ?? []) f();
   }
 }
 
-function harness(server: { answer: 'ok' | 'auth' | 'down' | 'hang' } = { answer: 'ok' }) {
+function harness(server: { answer: 'ok' | 'auth' | 'proxy' | 'down' | 'hang' } = { answer: 'ok' }) {
   let now = 0;
   let seq = 0;
   const timers = new Map<number, { at: number; fn: () => void; every?: number }>();
@@ -55,6 +58,7 @@ function harness(server: { answer: 'ok' | 'auth' | 'down' | 'hang' } = { answer:
     onOpen: () => log.push('open'),
     onDown: () => log.push('down'),
     onAuth: () => log.push('auth'),
+    onProxy: () => log.push('proxy'),
     onMessage: (m) => log.push(`msg:${m}`),
     now: () => now,
     setTimeout: (fn, ms) => (timers.set(++seq, { at: now + ms, fn }), seq),
@@ -234,4 +238,69 @@ test('a check that never answers, as after sleep on a dead connection, is given 
   assert.equal(h.lines.length, 2, 'a line opens again once the server answers');
   live.stop();
   assert.equal(h.timers.size, 0, 'no timer left behind');
+});
+
+test('asked to renew, the next line opens beside the old one and takes over at its first word', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  h.lines[0].up();
+  h.lines[0].ping();
+  h.lines[0].renew();
+  h.lines[0].renew();
+  assert.equal(h.lines.length, 2, 'one new line however often it is asked');
+  h.lines[0].say('old');
+  h.lines[1].up();
+  assert.equal(h.open().length, 2, 'open is not enough: a proxy can hold a stream back');
+  h.lines[1].ping();
+  assert.deepEqual([h.lines[0].closed, h.lines[1].closed], [true, false]);
+  assert.deepEqual(h.log, ['open', 'msg:old', 'open'], 'never shown as down');
+  h.lines[1].say('new');
+  assert.equal(h.log.at(-1), 'msg:new');
+  assert.equal(h.checks(), 0, 'nothing else asked');
+  live.stop();
+  assert.equal(h.open().length + h.timers.size, 0);
+});
+
+test('a renewal that is refused drops the line; the board goes only once the proxy says no twice, and it comes back by itself', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  h.lines[0].up();
+  h.lines[0].ping();
+  h.lines[0].renew();
+  h.server.answer = 'proxy';
+  h.lines[1].fail();
+  assert.equal(h.open().length, 0);
+  await h.pass(FIRST_WAIT);
+  assert.deepEqual(h.log, ['open', 'down'], 'one refusal can be the proxy starting');
+  await h.pass(2 * FIRST_WAIT);
+  assert.deepEqual(h.log, ['open', 'down', 'proxy']);
+  const asked = h.checks();
+  await h.pass(60 * 60_000);
+  assert.ok(h.checks() - asked <= 64, `${h.checks() - asked} checks in an hour`);
+  assert.equal(h.lines.length, 2, 'no line opened meanwhile');
+  h.server.answer = 'ok';
+  await h.pass(LONGEST_WAIT);
+  assert.equal(h.open().length, 1);
+  h.lines[2].up();
+  assert.equal(h.log.at(-1), 'open');
+  live.stop();
+});
+
+test('a renewal nobody answers is given up with its old line', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  h.lines[0].up();
+  h.lines[0].ping();
+  h.lines[0].renew();
+  h.lines[0].fail();
+  assert.equal(h.open().length, 0);
+  await h.pass(FIRST_WAIT);
+  assert.equal(h.open().length, 1);
+  h.lines[2].up();
+  h.lines[2].ping();
+  h.lines[2].renew();
+  live.nudge();
+  assert.equal(h.open().length, 2, 'a healthy line is left alone');
+  live.stop();
+  assert.equal(h.open().length, 0, 'stopping ends both');
 });

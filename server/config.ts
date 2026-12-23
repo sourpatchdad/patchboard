@@ -64,6 +64,12 @@ export function authProblem(): string | null {
 /** True when the environment sets this variable, so the UI can't change it. */
 export const envHas = (key: string): boolean => fromEnv(key) !== undefined;
 
+/** Minutes, an hour at most: how long a stream may last before the proxy is asked again. */
+export function recheckMs(raw: string | undefined): number {
+  const n = Number(raw);
+  return Math.min(60, Number.isFinite(n) && n > 0 ? Math.max(n, 0.05) : 60) * 60_000;
+}
+
 /** A folder mounted at its usual place inside the container, or nothing. */
 const mounted = (path: string): string | undefined => (process.platform !== 'win32' && existsSync(path) ? path : undefined);
 
@@ -124,6 +130,8 @@ function build(str: Lookup) {
     auth: {
       mode: authMode(str('AUTH'), str('PATCHBOARD_PASSWORD'), str('PATCHBOARD_PASSWORD_HASH')),
       userHeader: (str('TRUSTED_USER_HEADER') ?? 'Remote-User').toLowerCase(),
+      /** With AUTH=forward, how long a stream lasts before it has to pass the proxy again. Environment only. */
+      forwardRecheckMs: recheckMs(fromEnv('FORWARD_RECHECK_MINUTES')),
       password: str('PATCHBOARD_PASSWORD'),
       /** A password set in Settings, stored as an scrypt hash, never in the clear. */
       passwordHash: str('PATCHBOARD_PASSWORD_HASH'),

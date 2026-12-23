@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { cleanVars, startServer, type RunningServer } from '../../scripts/start-server.ts';
+import { recheckMs } from '../config.ts';
 import { holdLine, openLines } from '../lines.ts';
 
 // A streamed answer lasts as long as the access of whoever opened it, and
@@ -82,6 +83,85 @@ test('a line ends when access does, on the half-minute look too, and the timer s
   t.mock.timers.tick(30_000);
   assert.equal(c.signal.aborted, true, 'the look starts again with the next line');
   c.close();
+});
+
+test('a line with a longest life asks for the next one well before it ends, each at its own moment', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const HOUR = 3_600_000;
+  const asked: number[] = [];
+  const ended: number[] = [];
+  let now = 0;
+  const lines = Array.from({ length: 40 }, () => {
+    const l = holdLine(() => true, HOUR);
+    l.onRenew(() => asked.push(now));
+    l.signal.addEventListener('abort', () => ended.push(now));
+    return l;
+  });
+  const forever = holdLine(() => true);
+  forever.onRenew(() => assert.fail('only a line that ends is renewed'));
+  const left = holdLine(() => true, HOUR);
+  left.onRenew(() => assert.fail('closed before'));
+  left.close();
+  for (; now < HOUR; ) t.mock.timers.tick((now += 60_000, 60_000));
+  assert.equal(asked.length, 40);
+  assert.equal(ended.length, 40, 'an old page, which never answers the ask, is ended within the hour');
+  assert.ok(Math.min(...asked) >= 0.4 * HOUR && Math.max(...asked) <= 0.77 * HOUR);
+  assert.ok(Math.min(...ended) - Math.max(...asked) >= 60_000, 'the next has time to open');
+  for (const times of [asked, ended]) assert.ok(new Set(times).size >= 5, 'spread out');
+  assert.equal(forever.signal.aborted, false);
+  for (const l of [...lines, forever]) l.close();
+  assert.equal(openLines(), 0);
+});
+
+test('FORWARD_RECHECK_MINUTES is an hour unless it is less', () => {
+  for (const [raw, minutes] of [[undefined, 60], ['', 60], ['15', 15], ['90', 60], ['0', 60], ['-1', 60], ['soon', 60]] as const) assert.equal(recheckMs(raw), minutes * 60_000, String(raw));
+});
+
+test('behind a sign-in proxy every stream has to pass the proxy again, and one it refuses stays shut', async () => {
+  await run(folder(), { DEMO: '1', AUTH: 'forward', FORWARD_RECHECK_MINUTES: '0.05' }, async (s) => {
+    let signedIn = true;
+    const asked: string[] = [];
+    // The way Authelia and its kind do it: ask per request, pass the name along, or send away.
+    const proxy = http.createServer((req, res) => {
+      asked.push(req.url!);
+      if (!signedIn) return res.writeHead(302, { Location: 'https://sign-in.example.org/' }).end();
+      const up = http.request(s.base + req.url!, { headers: { ...req.headers, 'Remote-User': 'sam' }, agent: false }, (r) => {
+        res.writeHead(r.statusCode!, r.headers);
+        r.on('error', () => {});
+        r.once('close', () => res.destroy());
+        r.pipe(res);
+      });
+      up.on('error', () => res.destroy());
+      up.end();
+    });
+    await new Promise<void>((r) => proxy.listen(0, '127.0.0.1', r));
+    const through = { ...s, base: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}` };
+    try {
+      let heard = '';
+      http.get(`${through.base}/api/events`, { agent: false }, (r) => r.on('data', (d) => (heard += d)).on('error', () => {}));
+      const all = await Promise.all(['/api/events', '/api/monitor/feed', '/api/logs/jellyfin'].map((p) => listen(through, p, '')));
+      await allEnd(all, 'three seconds up');
+      assert.match(heard, /event: renew\n/, 'the page was asked first');
+      await listen(through, '/api/events', '');
+      signedIn = false;
+      const before = asked.length;
+      await assert.rejects(listen(through, '/api/events', ''), /answered 302/);
+      assert.equal(asked.length, before + 1);
+    } finally {
+      proxy.closeAllConnections();
+      proxy.close();
+    }
+  });
+});
+
+test('a password, a provider or no sign-in at all leaves a stream open past that time', async () => {
+  await run(folder(), { DEMO: '1', PATCHBOARD_PASSWORD: PASSWORD, FORWARD_RECHECK_MINUTES: '0.05' }, async (s) => {
+    const cookie = await signIn(s, PASSWORD);
+    const line = await listen(s, '/api/events', cookie);
+    await new Promise((r) => setTimeout(r, 3500));
+    assert.equal(line.closed, false);
+    line.leave();
+  });
 });
 
 test('every route that streams holds a line', () => {
