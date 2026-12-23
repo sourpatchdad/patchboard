@@ -25,6 +25,12 @@ export interface History {
   head(): string;
 }
 
+/** Point the branch's tag at an image, once the image is whole and says it is this commit. */
+export async function move(registry: Registry, digest: string, tag: string, sha: string): Promise<void> {
+  mustBe(await registry.describe(digest), digest, { revision: sha });
+  await registry.tag(digest, tag);
+}
+
 /** Nothing under these reaches an image. */
 const OUTSIDE = /\.md$|^(docs|examples|site)\//;
 
@@ -89,8 +95,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`:${tag} ${publish ? 'moves' : 'stays'}. ${why}`);
     if (what === 'check' && GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `publish=${publish}\n`);
     if (what === 'move' && publish) {
-      mustBe(await registry.describe(digest), digest, { revision: GITHUB_SHA });
-      await registry.tag(digest, tag);
+      await move(registry, digest, tag, GITHUB_SHA);
       console.log(`:${tag} is ${digest}`);
     }
   } catch (e) {

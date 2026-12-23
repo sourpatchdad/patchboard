@@ -105,14 +105,14 @@ test('a release waits for the CI of its own commit, and takes nothing else for i
   assert.equal(newest([run({ head_sha: OLD }), run({ event: 'pull_request' }), run({ head_branch: 'dev' }), run({ path: '.github/workflows/other.yml' })], NEW, 'main'), undefined);
   assert.equal(newest([run({ id: 1 }), run({ id: 2, run_number: 7 })], NEW, 'main')!.id, 2);
 
-  let step: (n: number) => { runs: Run[]; jobs: Job[] } | number = () => 500;
+  let step: (n: number) => { runs: Run[]; jobs: Job[]; second?: Job[] } | number = () => 500;
   let asked = 0;
   let last: ReturnType<typeof step> = 500;
   const github = http.createServer((req, res) => {
     const jobs = req.url!.includes('/jobs');
     if (!jobs) last = step(asked++);
     if (typeof last === 'number') return res.writeHead(last).end();
-    res.end(JSON.stringify(jobs ? { jobs: last.jobs } : { workflow_runs: last.runs }));
+    res.end(JSON.stringify(jobs ? { jobs: (req.url!.includes('/runs/2/') && last.second) || last.jobs } : { workflow_runs: last.runs }));
   });
   await new Promise<void>((r) => github.listen(0, '127.0.0.1', r));
   const ask = async (s: typeof step, branches = ['main'], wait = 20_000) => {
@@ -130,7 +130,9 @@ test('a release waits for the CI of its own commit, and takes nothing else for i
     assert.equal((await ask(() => ({ runs: [run()], jobs: [job('success', 'test')] }))).state, 'failed', 'a run that ended before its result');
     assert.match((await ask(() => ({ runs: [run({ head_branch: 'dev' })], jobs: [job('success')] }), ['main'], 60)).why, /Waited .*no CI run yet/, 'dev is not main');
     assert.equal((await ask(() => ({ runs: [run({ head_branch: 'dev' })], jobs: [job('success')] }), ['main', 'dev'])).state, 'passed', 'either will do for a pre-release');
-    assert.equal((await ask(() => ({ runs: [run({ status: 'completed' }), run({ id: 2, head_branch: 'dev', status: 'in_progress' })], jobs: [job('success')] }), ['main', 'dev'])).state, 'passed');
+    const both = { runs: [run(), run({ id: 2, head_branch: 'dev' })], jobs: [job('failure')], second: [job('success')] };
+    assert.equal((await ask(() => both, ['main', 'dev'])).state, 'passed', 'the other one failing changes nothing');
+    assert.equal((await ask(() => both)).state, 'failed', 'a stable release asks main alone');
     assert.equal((await ask((n) => (n < 3 ? 502 : { runs: [run()], jobs: [job('success')] }))).state, 'passed', 'a short hiccup');
     await assert.rejects(ask(() => 502), /HTTP 502/);
   } finally {

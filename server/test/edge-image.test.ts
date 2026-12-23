@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { parse } from 'yaml';
-import { decide, historyOf, publishedCommit } from '../../scripts/edge-image.ts';
+import { move, decide, historyOf, publishedCommit } from '../../scripts/edge-image.ts';
 import { mustBe, Registry } from '../../scripts/registry.ts';
 import { fakeRegistry } from './fake-registry.ts';
 
@@ -79,6 +79,8 @@ test('the published image says its commit, and an unclear answer stops everythin
     for (const [bad, why] of [[reg.add('dev', b), /says revision/], [reg.add('dev', a, ['linux/amd64']), /holds linux\/amd64; it needs/], [reg.add('dev', a, []), /no platforms/]] as const) {
       const d = await r.describe(bad);
       assert.throws(() => mustBe(d, 'x', { revision: a }), why);
+      await assert.rejects(move(r, bad, 'dev', a), why);
+      assert.equal(reg.tags.get('dev'), image, 'the tag stays where it was');
     }
     await assert.rejects(r.tag(`sha256:${'0'.repeat(64)}`, 'dev'), /not in the registry/);
     assert.deepEqual(reg.writes, ['dev']);
