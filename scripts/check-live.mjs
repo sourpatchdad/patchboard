@@ -108,7 +108,9 @@ async function run(name) {
   console.log(`\n== ${name}`);
   if (!targets.length) return say('none', name, name, `nothing ${level} to check`);
   // Everything but the other level's own servers: a helper, such as a worker, serves without being named.
-  const left = every.filter((t) => !targets.includes(t)).map((t) => t.from.id);
+  // So does the other half of a pair, which a target names as its `peer`.
+  const peers = targets.map((t) => t.peer?.service);
+  const left = every.filter((t) => !targets.includes(t) && !peers.includes(t.from.id)).map((t) => t.from.id);
   const wantedServices = left.length ? all.map((s) => s.id).filter((id) => !left.includes(id)) : [];
   // Always from empty, so a check asserts exact counts.
   compose(name, 'down', '--volumes', '--remove-orphans');
