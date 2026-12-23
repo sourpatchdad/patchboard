@@ -45,11 +45,14 @@ that one locally. The pull request template has the rest of the checklist.
 
 A CHANGELOG.md entry goes under Unreleased, in one of the groups New,
 Better, Fixed or Behind the scenes. It starts with a bold headline of at most
-12 words, and the whole line stays within 40 words.
+12 words, and the whole line stays within 40 words. `changelog:check` reads what
+is there; only CI notices that an entry is missing.
 
 Every word a person reads goes through `t()`. `i18n:check` fails until a
 new string is in all six catalogs in `web/i18n/`: add it at the end of each
-file, indented one space like the lines above it.
+file, indented one space like the lines above it. Write only the languages you
+speak. For the others, put the English in as the value too and name them in
+the pull request; the maintainer translates them before a release.
 
 ### Checking against the real app
 
@@ -108,10 +111,13 @@ House rules:
 ## Adding an integration
 
 An integration reads one app's API on a timer and hands the browser typed
-data. Linkding is a complete example of an integration with its own widget:
-search its id across the repository. Uptime Kuma
-(`server/adapters/uptimekuma.ts`) shows one that feeds a widget that already
-exists. A new one touches these files:
+data. Maintainerr is the one to copy: a small adapter
+(`server/adapters/maintainerr.ts`) with a plain list widget of its own
+(`web/board/LeavingWidget.tsx`). Search the repository for
+`maintainerr` and for its widget's type, `leaving`, and you see every step
+below. Uptime Kuma (`server/adapters/uptimekuma.ts`)
+shows one that feeds a widget that already exists. A new one touches these
+files:
 
 1. **`shared/types.ts`:** add the id to `SourceId` and an interface for the
    data the browser gets. Keep it to what a screen shows.
@@ -166,6 +172,13 @@ file per area. A new route also goes in the route table in
 5. **`web/board/ready.ts`:** the type in one of the `KINDS`, the gallery's
    sections.
 6. **`web/styles.css`:** its rules, with theme tokens only.
+7. **Two lists no check covers,** both optional: `PHONE_SHORT` in
+   `web/board/Board.tsx`, when a phone should show only the first five rows,
+   and `ALSO` in `web/board/Gallery.tsx`, for other words people search by.
+
+To see it, run `npm run dev:demo` and add it to a board. Nothing checks for
+missing styles, words outside `t()` or an adapter without a test, so look
+for those yourself.
 
 ## The site
 

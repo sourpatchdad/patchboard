@@ -121,6 +121,9 @@
 
 ### Behind the scenes
 
+- **Adding an integration has a small example to copy.** CONTRIBUTING
+  points at one app with a plain widget, says what no check covers, and
+  takes new text in English only.
 - **A demo starts in under a second.** It wrote its day of sample history
   one minute at a time, which took ten seconds or more on some disks. Now it
   is one write.

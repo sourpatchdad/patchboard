@@ -219,11 +219,12 @@ of Look and Home.
 ### An integration
 
 [CONTRIBUTING.md](../.github/CONTRIBUTING.md#adding-an-integration) lists
-the files. A forgotten step fails a check that names the file to open:
+the files. Most forgotten steps fail a check that names the file to open:
 `npm run typecheck` for the factory and the widget's render case, and
 `server/test/registration.test.ts` for the lists (the catalog, what reads
 the source, the gallery section, demo data, field labels, and that the
-variables listed are the ones that turn it on).
+variables listed are the ones that turn it on). Styles, search words and an
+adapter's own test are not checked.
 
 ### A widget
 
