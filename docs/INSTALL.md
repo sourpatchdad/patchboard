@@ -196,9 +196,11 @@ else you change.
    bound as above. Set it last, after the proxy reaches Patchboard. Have
    the proxy ask for sign-in on every path, `/api/` included: open pages
    pass it again within the hour, and a path it lets through carries no name.
-   Three kinds of address carry a token of their own and can't sign in there,
-   so let them through if you use them from outside: `/api/hooks/` for Diun,
-   `/api/v1` for API keys, `/panel/` for e-paper panels.
+   Two kinds of address carry a token of their own and can't sign in there,
+   so let them through if you use them from outside: `/api/hooks/` for Diun
+   and `/panel/` for e-paper panels. Let `/api/v1`, for API keys, through
+   only if the proxy removes `TRUSTED_USER_HEADER` from what visitors send:
+   without a key, Patchboard believes that header there too.
 
 If a change goes wrong, put the old Compose file back and run
 `docker compose up -d`. If the data folder was changed too, restore the

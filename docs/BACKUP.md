@@ -276,6 +276,17 @@ older versions aren't tested against what a newer one saved. So update
 after a backup, not before, and to go back a version, restore the backup
 taken before the update along with that version's image.
 
+Since the release after 1.35.0, Patchboard encrypts Trakt's sign-in on its
+first start, along with any saved secret or connection an older version
+left unencrypted. Nothing has to be entered again. If the data folder had
+no `secret.key` before, because everything else came from the environment,
+it has one now, so back it up with `patchboard.db` from then on.
+
+An older version can't read Trakt's sign-in once that has happened. It
+still shows Trakt as connected, but nothing loads from Trakt. Go back with
+the backup taken before the update, or connect Trakt again there. Updating
+again also brings it back, since the newer version can still read it.
+
 ### Going back a version
 
 `docker compose start` would run the new version on the restored copy and
@@ -298,17 +309,6 @@ A setup file goes to the same version or a newer one. From the release after
 1.35.0 on, Patchboard refuses one whose format is newer than it knows, with a
 note to update first. 1.35.0 and earlier don't check.
 
-Since the release after 1.35.0, Patchboard encrypts Trakt's sign-in on its
-first start, along with any saved secret or connection an older version
-left unencrypted. Nothing has to be entered again. If the data folder had
-no `secret.key` before, because everything else came from the environment,
-it has one now, so back it up with `patchboard.db` from then on.
-
-An older version can't read Trakt's sign-in once that has happened. It
-still shows Trakt as connected, but nothing loads from Trakt. Go back with
-the backup taken before the update, or connect Trakt again there. Updating
-again also brings it back, since the newer version can still read it.
-
 ## Keeping backups safe
 
 A backup with `secret.key` in it opens every key Patchboard holds, and the
@@ -320,6 +320,5 @@ encrypt it if it leaves your network. To keep the key apart, set
 a password manager, and leave `secret.key` out of the archive; without the
 key, the archive alone reveals no connection or secret. On a server that
 already has saved keys, [move them to the variable](#changing-the-key) first,
-and leave `secret.key` out only once Settings, Connections, Sign-in and keys
-says they are encrypted with `PATCHBOARD_SECRET_KEY`. Until then only the file
-opens them.
+and leave `secret.key` out only once the log has said that every saved value
+opens with the variable. Until then only the file opens them.
