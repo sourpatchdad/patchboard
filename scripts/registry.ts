@@ -15,7 +15,23 @@ export interface Manifest { digest: string; type: string; raw: string; parts: Pa
 /** What an image index holds, by platform: the labels of each. */
 export interface Described { digest: string; platforms: Record<string, Record<string, string>> }
 
+/** A question asked up to three times while the answer is "not now": 429, 5xx, or none at all. Everything asked here can be asked twice. */
+export async function patiently(send: () => Promise<Response>): Promise<Response> {
+  for (let left = 2; ; left--) {
+    const res = await send().catch((e: Error) => e);
+    const busy = res instanceof Error || res.status === 429 || res.status >= 500;
+    if (!busy || !left) {
+      if (res instanceof Error) throw res;
+      return res;
+    }
+    const asked = res instanceof Error ? 0 : Number(res.headers.get('retry-after')) * 1000 || 0;
+    await new Promise((r) => setTimeout(r, Math.min(30_000, Math.max(asked, Registry.pause * (3 - left)))));
+  }
+}
+
 export class Registry {
+  /** Milliseconds before the second try. */
+  static pause = 2000;
   base: string;
   repo: string;
   auth: string;
@@ -34,7 +50,7 @@ export class Registry {
     const scope = `repository:${this.repo}:${init.method === 'PUT' ? 'pull,push' : 'pull'}`;
     const send = () => {
       const token = this.tokens.get(scope);
-      return fetch(`${this.base}/v2/${this.repo}/${path}`, { ...init, headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(30_000) });
+      return patiently(() => fetch(`${this.base}/v2/${this.repo}/${path}`, { ...init, headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(30_000) }));
     };
     const res = await send();
     const wants = /^Bearer realm="([^"]+)"(?:,service="([^"]+)")?/i.exec(res.headers.get('www-authenticate') ?? '');
@@ -42,11 +58,24 @@ export class Registry {
     const url = new URL(wants[1]);
     if (wants[2]) url.searchParams.set('service', wants[2]);
     url.searchParams.set('scope', scope);
-    const got = await fetch(url, { headers: this.auth ? { Authorization: this.auth } : {}, signal: AbortSignal.timeout(30_000) });
+    const got = await patiently(() => fetch(url, { headers: this.auth ? { Authorization: this.auth } : {}, signal: AbortSignal.timeout(30_000) }));
     if (!got.ok) throw new Error(`The registry gave no token for ${scope}: HTTP ${got.status}`);
     const body = (await got.json()) as { token?: string; access_token?: string };
     this.tokens.set(scope, body.token ?? body.access_token ?? '');
     return send();
+  }
+
+  /** Every tag there is. */
+  async tags(): Promise<string[]> {
+    const all: string[] = [];
+    for (let last = ''; ; ) {
+      const res = await this.ask(`tags/list?n=1000${last ? `&last=${encodeURIComponent(last)}` : ''}`);
+      if (!res.ok) throw new Error(`Listing the registry's tags: HTTP ${res.status}`);
+      const batch = ((await res.json()) as { tags: string[] | null }).tags ?? [];
+      all.push(...batch);
+      if (!batch.length || !/rel="?next/.test(res.headers.get('link') ?? '')) return all;
+      last = batch.at(-1)!;
+    }
   }
 
   /** The manifest behind a tag or digest, or null when the registry says there is none. */

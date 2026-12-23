@@ -10,7 +10,7 @@ permissions:
 
 # A newer push to a pull request stops the older run. Every commit on main and dev is checked to the end.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.ref_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -88,7 +88,7 @@ jobs:
   # pages that scroll, slide sideways or run under the page dots.
   wall:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

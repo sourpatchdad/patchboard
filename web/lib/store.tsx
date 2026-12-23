@@ -2,7 +2,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from '
 import { setParked } from './services.ts';
 import { useAppearance } from './appearance.ts';
 import { EINK_MS, einkOn, setEink, useEink } from './eink.ts';
-import { startLive } from './live.ts';
+import { readSession, startLive } from './live.ts';
 import type { ServerEvent, Snapshot, SourceId, SourceState } from '../../shared/types.ts';
 
 interface Store {
@@ -14,7 +14,7 @@ interface Store {
   /** A proxy in front of Patchboard asked to sign in again. */
   proxySignIn: boolean;
   /** The server answered 401: sign-in needed, and how. */
-  auth: 'password' | 'forward' | 'oidc' | null;
+  auth: 'password' | 'forward' | 'oidc' | 'removed' | null;
 }
 
 const Ctx = createContext<Store>({ snap: null, live: false, dropped: false, failed: false, proxySignIn: false, auth: null });
@@ -78,7 +78,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
           throw new Error('redirected');
         }
         if (res.status === 401) {
-          const body = (await res.json().catch(() => ({}))) as { auth?: 'password' | 'forward' | 'oidc' };
+          const body = (await res.json().catch(() => ({}))) as { auth?: 'password' | 'forward' | 'oidc'; removed?: boolean };
           // A 401 without Patchboard's answer is a proxy's own: a failed load, not a sign-in.
           if (!body.auth) {
             if (!closed) setProxySignIn(true);
@@ -87,7 +87,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
           // Signed out underneath an open page (a session ended, a password
           // changed): what it showed goes, and the page asks to sign in.
           if (!closed) {
-            setAuth(body.auth);
+            setAuth(body.removed ? 'removed' : body.auth);
             setSnap(null);
           }
           return;
@@ -128,14 +128,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       // Before opening the line again: is the server there, and does it still let this page in?
       check: async () => {
         try {
-          const res = await fetch('/api/session', { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
-          // Patchboard answers this one to anybody, so a redirect or a refusal is the proxy's.
-          // The one refusal of its own, for an address it isn't told about, is JSON.
-          if (res.type === 'opaqueredirect' || res.status === 401 || (res.status === 403 && !(res.headers.get('content-type') ?? '').includes('json'))) return 'proxy';
-          if (!res.ok) return 'down';
-          const s = (await res.json()) as { auth?: string; user?: string | null; household?: string };
-          if (!s.auth || s.auth === 'none' || s.user || s.household) return 'ok';
-          return s.auth === 'forward' ? 'proxy' : 'auth';
+          return await readSession(await fetch('/api/session', { redirect: 'manual', signal: AbortSignal.timeout(10_000) }));
         } catch {
           return 'down';
         }

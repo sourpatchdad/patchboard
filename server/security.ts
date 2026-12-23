@@ -296,7 +296,7 @@ function signInMark(): string {
 export function endSessionsOfOldSignIn(): boolean {
   const now = signInMark();
   const was = kvGet<string>('sign-in-mark');
-  const same = was?.startsWith('env:') && config.auth.password ? hashMatches(config.auth.password, was.slice(4)) : was === now;
+  const same = was?.startsWith('env:') && config.auth.mode === 'password' && config.auth.password ? hashMatches(config.auth.password, was.slice(4)) : was === now;
   if (same) return false;
   if (!was || (/^oidc:[0-9a-f]+$/.test(was) && now.startsWith(`${was}:`))) {
     kvSet('sign-in-mark', now);

@@ -113,13 +113,6 @@ function CameraLive({ name, web, onClose, onStep }: { name: string; web?: string
   const { snap } = useStore();
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [name]);
-  // Behind a sign-in proxy a stream ends within the hour, and a picture that
-  // ends just stops moving. A fresh one before that keeps it live.
-  const [turn, setTurn] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTurn((n) => n + 1), 25 * 60_000);
-    return () => clearInterval(t);
-  }, []);
   // A TV remote's arrows, or a keyboard's, move to the next camera here instead of turning the
   // page. Taken ahead of a wall screen's page turning; fast-forward and rewind still turn it.
   useEffect(() => {
@@ -177,7 +170,7 @@ function CameraLive({ name, web, onClose, onStep }: { name: string; web?: string
         ) : failed ? (
           <p className="settings-note">Couldn't start the live view. Three can be open at once; close one elsewhere, or try again.</p>
         ) : (
-          <img key={`${name} ${turn}`} className="cam-live-feed" src={`/api/live/frigate?camera=${encodeURIComponent(name)}`} alt={`${cameraName(name)}, live`} onError={() => setFailed(true)} onClick={onClose} />
+          <img key={name} className="cam-live-feed" src={`/api/live/frigate?camera=${encodeURIComponent(name)}`} alt={`${cameraName(name)}, live`} onError={() => setFailed(true)} onClick={onClose} />
         )}
       </div>
     </div>,

@@ -16,7 +16,7 @@
 import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Registry } from './registry.ts';
+import { patiently, Registry } from './registry.ts';
 
 export interface Version { id: number; name: string; created_at: string; metadata?: { container?: { tags?: string[] } } }
 export interface Going { version: Version; why: string }
@@ -33,7 +33,7 @@ const MOST = 400;
 
 export const tagsOf = (v: Version): string[] => v.metadata?.container?.tags ?? [];
 
-/** Everything in the package, each under the reason it stays or goes. `partsOf` has the parts of every tagged image. */
+/** Everything in the package, each under the reason it stays or goes. `partsOf` has what every image in it holds. */
 export function inventory(versions: Version[], partsOf: Map<string, string[]>, now: number, keep = KEEP): Inventory {
   const out: Inventory = { releases: [], following: [], perCommit: [], other: [], pieces: [], young: [], going: [] };
   const tagged = versions.filter((v) => tagsOf(v).length);
@@ -58,10 +58,13 @@ export function inventory(versions: Version[], partsOf: Map<string, string[]>, n
     else if (tags.some((t) => FOLLOWING.test(t))) out.following.push(v);
     else out.other.push(v);
   }
+  const young = (v: Version) => now - Date.parse(v.created_at) <= SETTLE_MS;
+  // A new image can hold a platform an older build made first: nothing changed there.
+  for (const v of versions) if (!tagsOf(v).length && young(v)) for (const d of partsOf.get(v.name) ?? []) inUse.set(d, 'an image less than a day old');
   for (const v of versions) {
     if (tagsOf(v).length) continue;
     if (inUse.has(v.name)) out.pieces.push(v);
-    else if (now - Date.parse(v.created_at) <= SETTLE_MS) out.young.push(v);
+    else if (young(v)) out.young.push(v);
     else out.going.push({ version: v, why: doomed.has(v.name) ? `part of ${doomed.get(v.name)}` : 'no tag points at it' });
   }
   return out;
@@ -88,31 +91,41 @@ export function describe(i: Inventory): string {
 
 interface Api { versions(): Promise<Version[]>; one(id: number): Promise<Version | null>; remove(id: number): Promise<void> }
 
-/** Tags first, then what they held: a run cut short leaves loose pieces for the next one, never a tag that can't be pulled. */
-export async function removeAll(going: Going[], only: Set<number>, api: Api, most = MOST, say: (line: string) => void = console.log): Promise<number> {
-  const agreed = going.filter((g) => only.has(g.version.id));
-  if (agreed.length < going.length) say(`${going.length - agreed.length} not in the inventory: left for the next run.`);
-  const order = [...agreed].sort((a, b) => tagsOf(b.version).length - tagsOf(a.version).length);
+/**
+ * Whole images first, then the pieces: a run cut short leaves loose pieces for
+ * the next one, never a tag that can't be pulled. An image that stays, for
+ * whatever reason, keeps every piece it holds.
+ */
+export async function removeAll(going: Going[], partsOf: Map<string, string[]>, only: Set<number>, api: Api, most = MOST, say: (line: string) => void = console.log): Promise<number> {
+  const holds = (g: Going) => partsOf.get(g.version.name) ?? [];
+  const stays = new Set<string>();
   let done = 0;
-  for (const { version } of order.slice(0, most)) {
+  for (const g of [...going.filter((x) => holds(x).length), ...going.filter((x) => !holds(x).length)]) {
+    const { version } = g;
+    if (stays.has(version.name)) continue;
+    if (!only.has(version.id) || done >= most) {
+      for (const d of holds(g)) stays.add(d);
+      continue;
+    }
     const now = await api.one(version.id);
     if (!now) continue;
-    // Tagged since the inventory, by a release or a build: in use after all.
+    // Tagged since the inventory, by a release or by hand: in use after all.
     if (tagsOf(now).join() !== tagsOf(version).join()) {
-      say(`${version.name.slice(7, 19)} is ${tagsOf(now).join(', ')} now: it stays.`);
+      say(`${version.name.slice(7, 19)} is ${tagsOf(now).join(', ') || 'without its tag'} now: it stays, with what it holds.`);
+      for (const d of holds(g)) stays.add(d);
       continue;
     }
     await api.remove(version.id);
     done++;
   }
-  if (order.length > most) say(`Stopped at ${most}. The next run goes on.`);
+  if (done >= most) say(`Stopped at ${most}. The next run goes on.`);
   return done;
 }
 
 export function github(owner: string, name: string, token: string, base = 'https://api.github.com'): Api {
   const at = `${base}/users/${owner}/packages/container/${name}/versions`;
   const ask = async (url: string, method = 'GET') => {
-    const res = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, signal: AbortSignal.timeout(30_000) });
+    const res = await patiently(() => fetch(url, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, signal: AbortSignal.timeout(30_000) }));
     if (!res.ok && res.status !== 404) throw new Error(`${method} a package version: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
     return res;
   };
@@ -124,7 +137,7 @@ export function github(owner: string, name: string, token: string, base = 'https
         if (!res.ok) throw new Error('The package was not found.');
         const batch = (await res.json()) as Version[];
         for (const v of batch) all.set(v.id, v);
-        if (batch.length < 100) return [...all.values()];
+        if (!batch.length || (batch.length < 100 && !/rel="?next/.test(res.headers.get('link') ?? ''))) return [...all.values()];
       }
     },
     async one(id) {
@@ -132,24 +145,33 @@ export function github(owner: string, name: string, token: string, base = 'https
       return res.ok ? ((await res.json()) as Version) : null;
     },
     async remove(id) {
-      await ask(`${at}/${id}`, 'DELETE');
+      // It was there a moment ago: "not found" is how GitHub says a token may not.
+      if (!(await ask(`${at}/${id}`, 'DELETE')).ok) throw new Error('DELETE a package version: HTTP 404. The token may not delete here.');
     },
   };
 }
 
-/** The parts of every tagged image. One that can't be read, or isn't there, stops the run. */
+/** What every image holds. A tagged one that can't be read, or a tag the list leaves out, stops the run. */
 export async function readParts(versions: Version[], registry: Registry): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
-  const todo = versions.filter((v) => tagsOf(v).length);
-  await Promise.all(
-    Array.from({ length: 8 }, async () => {
+  const listed = new Set(versions.flatMap(tagsOf));
+  const missing = (await registry.tags()).filter((t) => !listed.has(t));
+  if (missing.length) throw new Error(`The registry has ${missing.join(', ')} and the package's list doesn't. Nothing was removed.`);
+  const read = async (todo: Version[]) => {
+    const one = async () => {
       for (let v = todo.pop(); v; v = todo.pop()) {
         const m = await registry.manifest(v.name);
+        if (!m && !tagsOf(v).length) continue;
         if (!m) throw new Error(`${tagsOf(v).join(', ')} is listed, and the registry doesn't have it. Nothing was removed.`);
         out.set(v.name, m.parts.map((p) => p.digest));
       }
-    }),
-  );
+    };
+    await Promise.all(Array.from({ length: 8 }, one));
+  };
+  await read(versions.filter((v) => tagsOf(v).length));
+  // Then the untagged ones that are no piece of those: they may hold pieces themselves.
+  const pieces = new Set([...out.values()].flat());
+  await read(versions.filter((v) => !tagsOf(v).length && !pieces.has(v.name)));
   return out;
 }
 
@@ -160,10 +182,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!GITHUB_TOKEN || (what && what !== 'remove')) throw new Error('Set GITHUB_TOKEN. Say nothing for an inventory, or remove.');
     const api = github(OWNER, PACKAGE, GITHUB_TOKEN);
     const versions = await api.versions();
-    const all = inventory(versions, await readParts(versions, new Registry(`ghcr.io/${OWNER}/${PACKAGE}`)), Date.now());
+    const parts = await readParts(versions, new Registry(`ghcr.io/${OWNER}/${PACKAGE}`));
+    const all = inventory(versions, parts, Date.now());
     if (what === 'remove') {
       const only = new Set(ONLY.split(/[\s,]+/).filter(Boolean).map(Number));
-      console.log(`Removed ${await removeAll(all.going, only, api)}.`);
+      console.log(`Removed ${await removeAll(all.going, parts, only, api)}.`);
     } else {
       const text = describe(all);
       console.log(text);

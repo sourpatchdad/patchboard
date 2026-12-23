@@ -478,7 +478,8 @@ function useProblemFeed(): FeedLine[] {
   const [lines, setLines] = useState<FeedLine[]>([]);
   const n = useRef(0);
   useEffect(() => {
-    const es = new EventSource('/api/monitor/feed');
+    let es: EventSource;
+    let again: ReturnType<typeof setTimeout>;
     type Raw = { at: number; container: string; level: 'warn' | 'error'; text: string };
     const add = (prev: FeedLine[], l: Raw): FeedLine[] => {
       const text = plainLine(l.text, l.container);
@@ -502,7 +503,7 @@ function useProblemFeed(): FeedLine[] {
     // A reconnect sends the server's backlog again. A line already here is not
     // a repeat of its message, so it is neither counted nor shown twice.
     const got = new Set<string>();
-    es.onmessage = (m) => {
+    const take = (m: MessageEvent) => {
       const l = JSON.parse(m.data as string) as Raw;
       const id = `${l.at}\n${l.container}\n${l.text}`;
       if (got.has(id)) return;
@@ -511,8 +512,18 @@ function useProblemFeed(): FeedLine[] {
       if (einkOn()) held.push(l);
       else setLines((prev) => add(prev, l));
     };
+    const open = () => {
+      es = new EventSource('/api/monitor/feed');
+      es.onmessage = take;
+      // The browser tries again after a dropped line, and gives up for good on an error page.
+      es.onerror = () => {
+        if (es.readyState === EventSource.CLOSED) again = setTimeout(open, 30_000);
+      };
+    };
+    open();
     return () => {
       clearInterval(flush);
+      clearTimeout(again);
       es.close();
     };
   }, []);

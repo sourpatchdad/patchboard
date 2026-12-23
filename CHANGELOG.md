@@ -44,6 +44,12 @@
 - **A household device can be removed in read-only mode.** With sign-in
   on, Settings, Devices keeps Remove device under `READ_ONLY=1`, and says
   so when a removal fails. Making or changing a device still needs it off.
+- **A removed household device stays out behind a sign-in proxy.** With
+  `AUTH=forward` it used to come back as whoever had signed it in there. Now
+  it is refused. Sign a lost one out at the proxy too.
+  [SECURITY.md](SECURITY.md#whether-it-can-change-anything)
+- **The sign-in page keeps its margin on a phone.** Its text and password
+  field ran to the edge of the screen.
 - **Signing out at your proxy reaches open pages.** With `AUTH=forward`,
   every page passes the proxy again within the hour, without a flicker. One
   the proxy turns away clears and says to sign in.

@@ -23,8 +23,7 @@ env:
   CHANNEL: ${{ github.ref_name == 'main' && 'edge' || 'dev' }}
 
 jobs:
-  # Asked before joining the line below, where a newer arrival replaces the
-  # one waiting: a commit that has nothing to publish must not take its place.
+  # Asked first, so a commit with nothing to publish builds nothing.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -56,9 +55,11 @@ jobs:
     permissions:
       contents: read
       packages: write
-    # One at a time for each branch, and never stopped halfway.
+    # One at a time for each branch, none stopped halfway, and none dropped
+    # while it waits: whichever comes last, the newest commit ends on top.
     concurrency:
       group: publish-${{ github.ref_name }}
+      queue: max
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

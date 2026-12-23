@@ -193,6 +193,9 @@ export function Devices() {
               ))}
             </p>
           )}
+          {auth === 'forward' && list.length > 0 && (
+            <p className="settings-note">{tr('Sign a lost device out at your proxy too: its sign-in there is separate.')}</p>
+          )}
           {auth === 'none' && list.length > 0 && (
             <p className="settings-note">{tr('With sign-in off, a removed device keeps full access, like any browser on your network.')}</p>
           )}
@@ -212,9 +215,9 @@ export function Devices() {
             onRemove={async () => {
               setErr('');
               const res = await fetch(`/api/household/${picked.id}`, { method: 'DELETE', headers: ACTION }).catch(() => null);
-              // Gone already, from another screen, is as good as removed.
-              if (!res || (!res.ok && res.status !== 404)) {
-                const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+              const body = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+              // Gone already, from another screen, is as good as removed. A proxy's sign-in page is not.
+              if (!body?.ok && !(res?.status === 404 && body?.error)) {
                 return setErr(body?.error ?? tr("{name} wasn't removed. Try again.", { name: picked.name }));
               }
               setLink(null);

@@ -23,6 +23,7 @@ permissions: {}
 
 concurrency:
   group: prune-images
+  queue: max
   cancel-in-progress: false
 
 jobs:

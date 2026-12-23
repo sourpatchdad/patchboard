@@ -59,7 +59,7 @@ export function useUpdateJob(name: string) {
       // sign-in proxy. One that ends sooner is a lost job or server.
       es.onerror = () => {
         es.close();
-        if (Date.now() - since > 60_000) open();
+        if (Date.now() - since > 30_000) open();
       };
     };
     open();

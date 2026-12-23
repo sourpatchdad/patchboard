@@ -169,6 +169,7 @@ jobs:
     # Two releases at once would read the same `latest`.
     concurrency:
       group: release-tags
+      queue: max
       cancel-in-progress: false
     outputs:
       latest: ${{ steps.tags.outputs.latest }}

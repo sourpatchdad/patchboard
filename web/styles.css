@@ -5440,8 +5440,9 @@ button:has(> .arrow:only-child) {
 /* ---------- Sign-in and activity ---------- */
 
 .signin {
-  max-width: 420px;
+  max-width: 452px;
   margin: calc(12vh / var(--zoom)) auto 0;
+  padding: 0 16px;
   display: grid;
   gap: 14px;
 }

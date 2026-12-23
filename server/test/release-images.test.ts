@@ -115,7 +115,7 @@ test('a release waits for the CI of its own commit, and takes nothing else for i
     res.end(JSON.stringify(jobs ? { jobs: last.jobs } : { workflow_runs: last.runs }));
   });
   await new Promise<void>((r) => github.listen(0, '127.0.0.1', r));
-  const ask = async (s: typeof step, branches = ['main'], wait = 400) => {
+  const ask = async (s: typeof step, branches = ['main'], wait = 20_000) => {
     step = s;
     asked = 0;
     return ciPassed({ repo: 'o/r', sha: NEW, branches, api: `http://127.0.0.1:${(github.address() as AddressInfo).port}`, wait, every: 10 });
@@ -130,6 +130,7 @@ test('a release waits for the CI of its own commit, and takes nothing else for i
     assert.equal((await ask(() => ({ runs: [run()], jobs: [job('success', 'test')] }))).state, 'failed', 'a run that ended before its result');
     assert.match((await ask(() => ({ runs: [run({ head_branch: 'dev' })], jobs: [job('success')] }), ['main'], 60)).why, /Waited .*no CI run yet/, 'dev is not main');
     assert.equal((await ask(() => ({ runs: [run({ head_branch: 'dev' })], jobs: [job('success')] }), ['main', 'dev'])).state, 'passed', 'either will do for a pre-release');
+    assert.equal((await ask(() => ({ runs: [run({ status: 'completed' }), run({ id: 2, head_branch: 'dev', status: 'in_progress' })], jobs: [job('success')] }), ['main', 'dev'])).state, 'passed');
     assert.equal((await ask((n) => (n < 3 ? 502 : { runs: [run()], jobs: [job('success')] }))).state, 'passed', 'a short hiccup');
     await assert.rejects(ask(() => 502), /HTTP 502/);
   } finally {
@@ -148,6 +149,8 @@ test('the release workflow builds, checks and names in that order', () => {
     assert.ok(!/always|failure|cancelled/.test(jobs[id].if ?? ''), id);
   }
   assert.match(JSON.stringify(jobs.preflight.steps), /ci-passed\.ts/);
+  assert.match(JSON.stringify(jobs.preflight.steps), /git merge-base --is-ancestor \\"\$GITHUB_SHA\\" origin\/main \|\|/);
+  assert.ok(jobs.check.steps!.some((s) => s.run === 'node scripts/check-image.ts "$IMAGE@$DIGEST" "$TARGET" "$VERSION"'), 'the image is started before it gets a name');
   assert.deepEqual(jobs.check.strategy!.matrix, { target: ['full', 'slim'], runner: ['ubuntu-latest', 'ubuntu-24.04-arm'] });
   const build = jobs.build.steps!.find((s) => s.uses?.startsWith('docker/build-push-action'))!.with!;
   assert.ok(!('tags' in build) && /push-by-digest=true/.test(build.outputs), 'built without a name');

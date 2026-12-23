@@ -35,6 +35,7 @@ permissions:
 # One copy at a time: two would both read which version is the latest.
 concurrency:
   group: dockerhub
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -71,18 +72,20 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Not a version tag: $TAG"; exit 1; }
           v="${TAG#v}"
-          digest() { docker buildx imagetools inspect "$1" --format '{{json .Manifest.Digest}}'; }
-          # The same image under the same name, read back once it is there.
+          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}'; }
+          # Point a tag at an image named by its digest, and read it back.
           copy() {
-            docker buildx imagetools create --tag "$DST:$1" "$SRC:$1"
-            [ "$(digest "$DST:$1")" = "$(digest "$SRC:$1")" ] || { echo "$1 on Docker Hub is not the image on GHCR."; exit 1; }
+            docker buildx imagetools create --tag "$DST:$1" "$SRC@$2"
+            local now
+            now="$(digest "$DST:$1")"
+            [ "$now" = "$2" ] || { echo "$1 on Docker Hub is $now, not $2."; exit 1; }
           }
           # Both images have to be on GHCR before either is copied, and both
           # version tags on Docker Hub before a tag people follow moves.
           full="$(digest "$SRC:$v")"
           slim="$(digest "$SRC:$v-slim")"
-          copy "$v-slim"
-          copy "$v"
+          copy "$v-slim" "$slim"
+          copy "$v" "$full"
           # A pre-release (1.2.0-rc.1) keeps to its own tag. The others follow
           # GHCR: each moves only where GHCR's is this version, so an older
           # version copied by hand leaves them alone. latest goes last.
@@ -90,9 +93,9 @@ jobs:
           for t in "${v%.*}" "${v%%.*}" latest; do
             now_slim="$(digest "$SRC:$t-slim")"
             now_full="$(digest "$SRC:$t")"
-            if [ "$now_slim" = "$slim" ]; then copy "$t-slim"; fi
+            if [ "$now_slim" = "$slim" ]; then copy "$t-slim" "$slim"; fi
             if [ "$now_full" = "$full" ]; then
-              copy "$t"
+              copy "$t" "$full"
               if [ "$t" = latest ]; then echo "current=true" >> "$GITHUB_OUTPUT"; fi
             fi
           done

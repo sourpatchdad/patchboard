@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { parse } from 'yaml';
-import { inventory, KEEP, readParts, removeAll, tagsOf, type Version } from '../../scripts/prune-images.ts';
+import { github, inventory, KEEP, readParts, removeAll, tagsOf, type Version } from '../../scripts/prune-images.ts';
 import { Registry } from '../../scripts/registry.ts';
 import { fakeRegistry } from './fake-registry.ts';
 
@@ -55,6 +57,12 @@ test('a piece shared with a kept image stays, a loose one goes after a day', () 
   const going = names(i.going.map((g) => g.version));
   assert.ok(!going.has(shared) && going.has(old) && !going.has(young));
   assert.deepEqual(names(i.young), new Set([young]));
+  // A release under way holds a platform an older build made first.
+  const q = pack();
+  q.add(['latest'], 1);
+  const reused = q.add([], 40);
+  q.parts.set(q.add([], 0.1), [reused]);
+  assert.deepEqual(q.plan().going, []);
 });
 
 test('anything unread stops it before the first removal', async () => {
@@ -71,6 +79,9 @@ test('anything unread stops it before the first removal', async () => {
     const image = reg.add('1.0.0', 'a'.repeat(40));
     const v = (name: string): Version => ({ id: 1, name, created_at: '', metadata: { container: { tags: ['latest'] } } });
     const r = () => new Registry(reg.name, '', '');
+    for (const t of ['1.0.0', '1.0', '1', 'latest', 'edge']) reg.tags.set(t, image);
+    await assert.rejects(readParts([v(image)], r()), /has 1, 1\.0, 1\.0\.0, edge and the package's list doesn't\. Nothing/, 'an image missing from the list would lose its pieces');
+    reg.tags = new Map([['latest', image]]);
     assert.equal((await readParts([v(image)], r())).get(image)!.length, 3);
     await assert.rejects(readParts([v(`sha256:${'0'.repeat(64)}`)], r()), /Nothing was removed/);
     reg.fail = () => 429;
@@ -84,10 +95,11 @@ test('it removes only what the inventory listed, a tag before what it held, and 
   const p = pack();
   p.add(['latest'], 1);
   for (let i = 0; i < KEEP + 2; i++) p.add([`dev-${hex(i)}`], i + 2);
+  p.add([], 40);
   const { going } = p.plan();
   const all = new Set(going.map((g) => g.version.id));
-  assert.equal(all.size, 10);
-  const run = async (only: Set<number>, o: { most?: number; retagged?: number; refuse?: number } = {}) => {
+  assert.equal(all.size, 11);
+  const run = async (only: Set<number>, o: { most?: number; retagged?: number; refuse?: number } = {}): Promise<{ gone: number[]; end: unknown }> => {
     const gone: number[] = [];
     const api = {
       versions: async () => p.versions,
@@ -97,18 +109,48 @@ test('it removes only what the inventory listed, a tag before what it held, and 
         gone.push(id);
       },
     };
-    const end = await removeAll(going, only, api, o.most, () => {}).catch((e: Error) => e.message);
+    const end = await removeAll(going, p.parts, only, api, o.most, () => {}).catch((e: Error) => e.message);
     return { gone, end };
   };
   const full = await run(all);
   assert.deepEqual(new Set(full.gone), all);
   assert.ok(full.gone.slice(0, 2).every((id) => tagsOf(p.versions[id - 1]).length === 1), 'tags first');
-  const loose = going.find((g) => !tagsOf(g.version).length)!.version.id;
+  const inside = new Set(going.flatMap((g) => p.parts.get(g.version.name) ?? []));
+  const loose = going.find((g) => !tagsOf(g.version).length && !inside.has(g.version.name))!.version.id;
   assert.equal((await run(new Set())).gone.length, 0, 'no inventory, no removal');
   assert.deepEqual((await run(new Set([loose]))).gone, [loose]);
   assert.ok(!(await run(all, { retagged: loose })).gone.includes(loose), 'named by a release in between');
   assert.equal((await run(all, { most: 3 })).gone.length, 3);
+  // Tagged again by hand meanwhile, left out of the inventory, or past the limit: the image stays whole.
+  const [first, second] = going.filter((g) => tagsOf(g.version).length).map((g) => g.version);
+  const whole = (v: Version, gone: number[]) => [v.name, ...p.parts.get(v.name)!].every((n) => !gone.includes(p.versions.findIndex((x) => x.name === n) + 1));
+  assert.ok(whole(first, (await run(all, { retagged: first.id })).gone));
+  assert.ok(whole(second, (await run(new Set([...all].filter((id) => id !== second.id)))).gone));
+  assert.ok(whole(second, (await run(all, { most: 1 })).gone));
   assert.deepEqual([(await run(all, { refuse: 4 })).gone.length, (await run(all, { refuse: 4 })).end], [4, 'HTTP 403']);
+});
+
+test("GitHub's list is read to its last page, and a removal it answers with 404 is not one", async () => {
+  const seen: string[] = [];
+  const api = http.createServer((req, res) => {
+    seen.push(`${req.method} ${req.url}`);
+    if (req.method === 'DELETE') return res.writeHead(req.url!.endsWith('/7') ? 204 : 404).end();
+    const page = Number(new URL(req.url!, 'http://x').searchParams.get('page'));
+    const of = (from: number, n: number) => JSON.stringify(Array.from({ length: n }, (_, i) => ({ id: from + i })));
+    // A short page that isn't the last, as a list that changes meanwhile can have.
+    res.writeHead(200, page < 3 ? { Link: '<x>; rel="next"' } : {}).end(page === 1 ? of(1, 99) : page === 2 ? of(99, 100) : of(199, 5));
+  });
+  await new Promise<void>((r) => api.listen(0, '127.0.0.1', r));
+  try {
+    const gh = github('o', 'p', 'synthetic', `http://127.0.0.1:${(api.address() as AddressInfo).port}`);
+    assert.equal((await gh.versions()).length, 203);
+    await gh.remove(7);
+    await assert.rejects(gh.remove(8), /may not delete/);
+    assert.equal(seen.at(-1), 'DELETE /users/o/packages/container/p/versions/8');
+  } finally {
+    api.closeAllConnections();
+    api.close();
+  }
 });
 
 test('one workflow cleans up, it lists first, and only its last job may remove', () => {

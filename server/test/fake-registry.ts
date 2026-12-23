@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { Registry } from '../../scripts/registry.ts';
 
 const sha = (s: string) => `sha256:${createHash('sha256').update(s).digest('hex')}`;
 const INDEX = 'application/vnd.oci.image.index.v1+json';
@@ -23,6 +24,7 @@ export interface FakeRegistry {
 }
 
 export async function fakeRegistry(): Promise<FakeRegistry> {
+  Registry.pause = 1;
   const blobs = new Map<string, string>();
   const reg: FakeRegistry = {
     name: '',
@@ -59,6 +61,11 @@ export async function fakeRegistry(): Promise<FakeRegistry> {
     // A write takes a token that says push, as a real one does.
     const scope = `repository:owner/name:${req.method === 'PUT' ? 'pull,push' : 'pull'}`;
     if (req.headers.authorization !== `Bearer for ${scope}`) return answer(401, '', { 'WWW-Authenticate': `Bearer realm="http://${req.headers.host}/token",service="fake"` });
+    if (url.pathname === '/v2/owner/name/tags/list') {
+      // A page at a time, two to a page, as a real one may.
+      const rest = [...reg.tags.keys()].sort().filter((t) => t > (url.searchParams.get('last') ?? ''));
+      return answer(200, JSON.stringify({ tags: rest.slice(0, 2) }), rest.length > 2 ? { Link: '</v2/owner/name/tags/list?last=x>; rel="next"' } : {});
+    }
     const [, kind, ref] = /^\/v2\/owner\/name\/(manifests|blobs)\/(.+)$/.exec(url.pathname) ?? [];
     if (kind === 'blobs') return blobs.has(ref) ? answer(200, blobs.get(ref)) : answer(404);
     if (req.method === 'PUT') {

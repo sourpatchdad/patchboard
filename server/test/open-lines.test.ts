@@ -253,6 +253,41 @@ test('read-only mode lets someone signed in remove a household device, and chang
   await run(dir, { AUTH: 'none', READ_ONLY: '1' }, async (s) => assert.equal((await call(s, 'DELETE', `/api/household/${hallId}`)).status, 403));
 });
 
+test('behind a sign-in proxy, a removed or replaced household link never turns into the person the proxy names', async () => {
+  await run(folder(), { AUTH: 'forward' }, async (s) => {
+    const as = (method: string, path: string, cookie = '', body?: unknown) =>
+      fetch(s.base + path, { method, redirect: 'manual', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', 'Remote-User': 'sam', Cookie: cookie }, body: body ? JSON.stringify(body) : undefined });
+    const add = async (name: string) => (await (await as('POST', '/api/household', '', { name })).json()) as { id: string; path: string };
+    const [lost, hall] = [await add('Tablet'), await add('Hall')];
+    const tablet = cookieOf(await as('GET', lost.path), 'pb_household');
+    const old = cookieOf(await as('GET', hall.path), 'pb_household');
+    assert.equal((await as('GET', '/api/snapshot', tablet)).status, 200);
+    assert.equal((await as('DELETE', `/api/household/${lost.id}`)).status, 200);
+    const next = (await (await as('POST', `/api/household/${hall.id}/link`)).json()) as { path: string };
+    for (const cookie of [tablet, old]) {
+      for (const path of ['/api/session', '/api/snapshot', '/api/events', '/api/audit', '/api/household']) {
+        const res = await as('GET', path, cookie);
+        assert.equal(res.status, 401, path);
+        assert.equal(res.headers.get('set-cookie'), null, 'it keeps the cookie that tells it apart');
+      }
+      assert.equal((await as('POST', '/api/household', cookie, { name: 'Another' })).status, 401);
+    }
+    // A new link brings it back as a household device, and sam's own browser never noticed.
+    assert.equal((await as('GET', '/api/snapshot', cookieOf(await as('GET', next.path, old), 'pb_household'))).status, 200);
+    assert.equal((await as('GET', '/api/audit')).status, 200);
+  });
+});
+
+test('a password left in the environment does not keep its sessions, or hide a list, once OIDC signs people in', async () => {
+  const dir = folder();
+  let cookie = '';
+  await run(dir, { PATCHBOARD_PASSWORD: PASSWORD }, async (s) => void (cookie = await signIn(s, PASSWORD)));
+  const oidc = { AUTH: 'oidc', PATCHBOARD_PASSWORD: PASSWORD, OIDC_ISSUER: 'http://127.0.0.1:9', OIDC_CLIENT_ID: 'x', OIDC_CLIENT_SECRET: 'x', OIDC_REDIRECT_URL: 'http://localhost/api/oidc/callback' };
+  assert.match(await run(dir, { ...oidc, OIDC_ALLOWED: 'user:sam' }, async (s) => assert.equal(await works(s, cookie), 401)), /every browser signed in before/);
+  assert.match(await run(dir, { ...oidc, OIDC_ALLOWED: 'user:alex' }, async () => {}), /every browser signed in before/, 'the list is watched');
+  assert.doesNotMatch(await run(dir, { ...oidc, OIDC_ALLOWED: 'user:alex' }, async () => {}), /every browser signed in before/);
+});
+
 test("a camera's live picture ends when its browser signs out", async () => {
   const frigate = http.createServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace;boundary=frame' });

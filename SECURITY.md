@@ -73,7 +73,8 @@ or `?token=`. Turning on a password in Settings generates one.
 
 Moving to another sign-in or provider, or changing who `OIDC_ALLOWED` lets
 in, signs every browser out at the next start. Everyone still allowed signs
-in again; the same list in another order or spelling signs nobody out.
+in again; the same list in another order or spelling signs nobody out. The
+start that updates from 1.35.0 or earlier only takes note of what is set.
 Household devices stay, since their links are their own. A person or group
 you change at the provider itself takes effect at their next sign-in, which
 can be 30 days away: change `OIDC_ALLOWED` as well to bring it forward.
@@ -89,6 +90,8 @@ without a flicker, each screen at its own moment. Once the proxy asks for a
 sign-in instead, the page clears what it showed and says so, and it goes on
 by itself after someone signs in. Someone you take away at the proxy can see
 updates for up to an hour; `FORWARD_RECHECK_MINUTES` makes that shorter.
+A proxy that signs people out after a short time without a click does so to a
+wall too, so give walls a long or remembered session there.
 Behind such a proxy with `AUTH=none`, an open page isn't asked again.
 
 OIDC sessions use the same hashed tokens with a SameSite=Lax cookie, so the
@@ -102,6 +105,12 @@ Marking articles read still works. So does removing a household device when
 sign-in is on, so a lost tablet can be shut out without a restart: Settings,
 Devices, Remove device. Its page, its link and its panel address stop at
 once. Making a device, or changing one, needs `READ_ONLY` off.
+
+With `AUTH=forward`, sign a lost device out at the proxy as well. Patchboard
+refuses a browser that still carries a removed link, but the proxy goes on
+vouching for whoever signed in on it, and clearing its cookies leaves only
+that. The same goes for a browser of your own that was a household device
+once: clear this site's cookies there to use it as yourself again.
 
 For one device instead of everyone, make it a household device: Settings,
 Devices, Make a link, then open the link once on that phone or tablet. It
@@ -127,7 +136,8 @@ sets each device's pages, Monitor color and look; the device follows at
 once, and no other browser hears about it. New link there retires the old
 link, and Remove ends the device at once, on a page it has open too. With sign-in off, a
 removed device goes back to full access like any browser on your network;
-with sign-in on, it sees the sign-in page.
+with a password or OIDC, it sees the sign-in page; behind a sign-in proxy,
+it is told it was removed.
 
 An e-paper panel with no browser gets its own address, `/panel/<token>.png`,
 from Settings, Devices. That token shows the picture and nothing else: it

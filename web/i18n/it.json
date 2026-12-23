@@ -1740,5 +1740,8 @@
  "Wake-on-LAN machines": "macchine Wake-on-LAN",
  "Queue limit": "Limite della coda",
  "last read {ago}": "ultima lettura {ago}",
- "{name} wasn't removed. Try again.": "{name} non è stato rimosso. Riprova."
+ "{name} wasn't removed. Try again.": "{name} non è stato rimosso. Riprova.",
+ "This device was removed": "Questo dispositivo è stato rimosso",
+ "Its link to Patchboard no longer works. A new link from Settings, Devices brings it back.": "Il suo link a Patchboard non funziona più. Un nuovo link da Impostazioni, Dispositivi lo ripristina.",
+ "Sign a lost device out at your proxy too: its sign-in there is separate.": "Disconnetti un dispositivo smarrito anche dal tuo proxy: lì l'accesso è separato."
 }

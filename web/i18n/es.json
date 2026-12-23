@@ -1740,5 +1740,8 @@
  "Wake-on-LAN machines": "equipos con Wake-on-LAN",
  "Queue limit": "Límite de la cola",
  "last read {ago}": "última lectura {ago}",
- "{name} wasn't removed. Try again.": "{name} no se ha quitado. Inténtalo de nuevo."
+ "{name} wasn't removed. Try again.": "{name} no se ha quitado. Inténtalo de nuevo.",
+ "This device was removed": "Este dispositivo se ha quitado",
+ "Its link to Patchboard no longer works. A new link from Settings, Devices brings it back.": "Su enlace a Patchboard ya no funciona. Un enlace nuevo en Ajustes, Dispositivos lo recupera.",
+ "Sign a lost device out at your proxy too: its sign-in there is separate.": "Cierra también la sesión de un dispositivo perdido en tu proxy: su sesión allí es aparte."
 }

@@ -155,8 +155,8 @@ nothing entered again, and these few minutes:
    `PATCHBOARD_PASSWORD`, provider or `OIDC_ALLOWED` signs every browser out.
 
 On TrueNAS or Unraid the steps are the same. The app's own form or template
-is where a new variable goes, as an additional environment variable. The
-TrueNAS catalog offers a release some days after it is out here.
+is where a new variable goes, as an additional environment variable. TrueNAS
+updates the app once its catalog has the release, not the moment it is out.
 
 ## Changing an install you already run
 

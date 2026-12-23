@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { FIRST_WAIT, LONGEST_WAIT, SILENT_FOR, startLive, type LineLike, type LiveDeps } from '../../web/lib/live.ts';
+import { FIRST_WAIT, LONGEST_WAIT, readSession, SILENT_FOR, startLive, type LineLike, type LiveDeps } from '../../web/lib/live.ts';
 
 // The page's live line (web/lib/live.ts) on a pretend clock: what it does
 // when the network drops, the server restarts, a proxy answers with an
@@ -284,6 +284,45 @@ test('a renewal that is refused drops the line; the board goes only once the pro
   h.lines[2].up();
   assert.equal(h.log.at(-1), 'open');
   live.stop();
+});
+
+test('two refusals with a good answer between them never clear the board', async () => {
+  const h = harness();
+  const live = startLive(h.d);
+  h.lines[0].up();
+  for (let i = 0; i < 3; i++) {
+    h.server.answer = 'proxy';
+    h.lines.at(-1)!.fail();
+    await h.pass(FIRST_WAIT);
+    h.server.answer = 'ok';
+    await h.pass(2 * FIRST_WAIT);
+    h.lines.at(-1)!.up();
+    h.lines.at(-1)!.ping();
+  }
+  assert.ok(!h.log.includes('proxy'), h.log.join());
+  live.stop();
+});
+
+test("a proxy's sign-in is told from Patchboard's own answers and from a server that is down", async () => {
+  const json = (status: number, body: unknown) => Response.json(body, { status });
+  const page = (status: number) => new Response('<!doctype html><title>Sign in</title>', { status, headers: { 'Content-Type': 'text/html' } });
+  for (const [res, want] of [
+    [{ type: 'opaqueredirect', status: 0, ok: false, json: async () => null } as Response, 'proxy'],
+    [page(200), 'proxy'],
+    [page(401), 'proxy'],
+    [page(403), 'proxy'],
+    [json(401, { error: 'login required' }), 'proxy'],
+    [json(403, { error: 'denied' }), 'proxy'],
+    [json(200, { auth: 'forward', user: null }), 'proxy'],
+    [json(200, { auth: 'forward', user: 'sam' }), 'ok'],
+    [json(200, { auth: 'none' }), 'ok'],
+    [json(200, { auth: 'password', user: null, household: 'Kitchen' }), 'ok'],
+    [json(200, { auth: 'password', user: null }), 'auth'],
+    [json(401, { error: 'This device was removed', auth: 'forward', removed: true }), 'auth'],
+    [json(403, { error: 'Patchboard refuses requests addressed to x.' }), 'down'],
+    [page(502), 'down'],
+    [json(503, {}), 'down'],
+  ] as const) assert.equal(await readSession(res), want, `${res.status} ${res.type}`);
 });
 
 test('a renewal nobody answers is given up with its old line', async () => {

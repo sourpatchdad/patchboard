@@ -22,8 +22,9 @@ already published, an older one changes nothing, whichever finished first,
 and neither does a commit that changes only documents.
 
 The per-commit tags (`dev-<sha>`, `edge-<sha>`) are for trying or rolling
-back a recent build. A weekly workflow, Prune images, keeps the newest ten
-of each and removes older ones, however long ago the last push was. What it
+back a recent build. A weekly workflow, Prune images, keeps `dev`
+and `edge` and the ten builds before each, and removes older ones, however
+long ago the last push was. What it
 never removes:
 
 - every release, full and slim, from 1.0.0 on, with the tags that follow
@@ -34,8 +35,10 @@ never removes:
   about to name.
 
 It lists everything first, what stays and what goes with the reason, then
-removes that list and nothing else. If any image can't be read, it removes
-nothing. Run it by hand from the Actions tab to see the list alone. A run
+removes that list and nothing else. If any image can't be read, or the
+registry has a tag the list lacks, it removes nothing. GitHub refuses to
+delete a public image pulled more than 5,000 times; a run that stops on the
+same one each week needs a person. Run it by hand from the Actions tab to see the list alone. A run
 that is cut off leaves loose pieces for the next one, never a tag that
 can't be pulled. Docker Hub has releases only, and nothing there is pruned.
 
@@ -161,7 +164,9 @@ every one after it:
 
 Open the run, fix what it names, and choose Re-run all jobs. Version tags
 it already made are kept and used, never rebuilt, so running it again is
-safe at any point.
+safe at any point. That is true from 1.36.0 on. Never re-run a release
+before it: GitHub runs a tag's own workflow, and the old one moves `latest`
+back.
 
 | It stopped at | What people have | What to do |
 |---|---|---|

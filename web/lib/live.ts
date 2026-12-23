@@ -54,6 +54,23 @@ export interface LiveDeps {
   random(): number;
 }
 
+/**
+ * What an answer from /api/session means. Patchboard gives it to anybody, in
+ * JSON, and never redirects it. So a redirect, a page in its place or a
+ * refusal in other words comes from a proxy that wants a sign-in.
+ */
+export async function readSession(res: Pick<Response, 'type' | 'status' | 'ok' | 'json'>): Promise<'ok' | 'auth' | 'proxy' | 'down'> {
+  if (res.type === 'opaqueredirect') return 'proxy';
+  const s = (await res.json().catch(() => null)) as { auth?: string; user?: string | null; household?: string; error?: string } | null;
+  // Its own two: a household device that was removed, and an address it isn't told about.
+  if (res.status === 401) return s?.auth ? 'auth' : 'proxy';
+  if (res.status === 403) return s?.error?.startsWith('Patchboard refuses') ? 'down' : 'proxy';
+  if (!res.ok) return 'down';
+  if (!s) return 'proxy';
+  if (!s.auth || s.auth === 'none' || s.user || s.household) return 'ok';
+  return s.auth === 'forward' ? 'proxy' : 'auth';
+}
+
 export const FIRST_WAIT = 2_000;
 export const LONGEST_WAIT = 60_000;
 /** The server pings every 25 s; two missed and some slack. */

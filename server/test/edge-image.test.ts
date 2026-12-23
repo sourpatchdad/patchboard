@@ -92,7 +92,7 @@ test('an image waits for every check of its commit', () => {
   const { checks, edge, ...rest } = ci.jobs;
   assert.deepEqual([...(checks.needs as string[])].sort(), Object.keys(rest).sort(), 'a job added to ci.yml goes in the needs of checks');
   assert.match(checks.if!, /always\(\)/, 'it answers when one failed or was cancelled too');
-  assert.match(checks.steps![0].run!, /all\(\.\[\]; \.result == "success"\)/);
+  assert.ok(checks.steps![0].run!.includes(`jq -e 'length > 0 and all(.[]; .result == "success")' <<<`), checks.steps![0].run);
   assert.equal(edge.needs, 'checks');
   assert.doesNotMatch(edge.if!, /always|failure|cancelled/, 'nothing lets it run after a no');
   assert.match(edge.if!, /github\.event_name == 'push'/);
@@ -102,7 +102,8 @@ test('an image waits for every check of its commit', () => {
 
   const image = workflow('edge.yml');
   assert.deepEqual(Object.keys(image.on), ['workflow_call'], 'nothing else starts it');
-  assert.equal(image.jobs.image.concurrency!['cancel-in-progress'], false);
+  assert.deepEqual(image.jobs.image.concurrency, { group: 'publish-${{ github.ref_name }}', queue: 'max', 'cancel-in-progress': false }, 'one at a time, and none dropped while it waits');
+  assert.doesNotMatch(image.jobs.image.if ?? '', /always|failure|cancelled/);
   const build = image.jobs.image.steps!.find((s) => s.uses?.startsWith('docker/build-push-action'))!;
   assert.equal(build.with!.tags, '${{ steps.commit.outputs.tag }}', 'the build pushes its own tag and no other');
   assert.match(image.jobs.image.steps!.at(-1)!.run!, /edge-image\.ts move/);

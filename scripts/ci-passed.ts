@@ -57,7 +57,7 @@ export async function ciPassed({ repo, sha, branches, token, api = 'https://api.
       // One lost answer in all this asking is not a verdict; five in a row are.
       if (++misses >= 5 || Date.now() + every > end) throw e;
     }
-    const settled = all.find((v) => v.state === 'failed') ?? all.find((v) => v.state === 'passed');
+    const settled = all.find((v) => v.state === 'passed') ?? all.find((v) => v.state === 'failed');
     if (settled) return settled;
     const why = all.map((v) => v.why).join('; ') || 'no answer from GitHub';
     if (Date.now() + every > end) return { state: 'failed', why: `Waited ${Math.round(wait / 60_000)} minutes: ${why}` };
