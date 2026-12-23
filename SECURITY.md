@@ -71,8 +71,12 @@ every such browser.
 With sign-in on, webhooks send `HOOK_TOKEN` as `Authorization: Bearer <token>`
 or `?token=`. Turning on a password in Settings generates one.
 
-Moving to another sign-in or provider signs every browser out at the next
-start. Household devices stay, since their links are their own.
+Moving to another sign-in or provider, or changing who `OIDC_ALLOWED` lets
+in, signs every browser out at the next start. Everyone still allowed signs
+in again; the same list in another order or spelling signs nobody out.
+Household devices stay, since their links are their own. A person or group
+you change at the provider itself takes effect at their next sign-in, which
+can be 30 days away: change `OIDC_ALLOWED` as well to bring it forward.
 
 Live updates, logs and camera pictures stay open while a page is. Patchboard
 closes them when the browser that opened them signs out, its session runs

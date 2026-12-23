@@ -288,6 +288,37 @@ test('a password or provider changed in the environment signs every browser out,
   assert.doesNotMatch(slash, /every browser signed in before/, 'the same provider written with a slash');
 });
 
+test('changing who OIDC_ALLOWED lets in signs every browser out, and writing the same list another way does not', async () => {
+  const dir = folder();
+  const oidc = (OIDC_ALLOWED: string) => ({ AUTH: 'oidc', OIDC_ISSUER: 'http://127.0.0.1:9', OIDC_CLIENT_ID: 'x', OIDC_CLIENT_SECRET: 'x', OIDC_REDIRECT_URL: 'http://localhost/api/oidc/callback', OIDC_ALLOWED });
+  const cookie = 'pb_session=a-synthetic-session';
+  const change = (fn: (db: DatabaseSync) => void) => {
+    const db = new DatabaseSync(join(dir, 'patchboard.db'));
+    fn(db);
+    db.close();
+  };
+  const session = () => change((db) => db.prepare("insert or replace into kv (k, v) values ('sessions', ?)").run(JSON.stringify({ [createHash('sha256').update('a-synthetic-session').digest('hex')]: { user: 'sam@example.org', expires: Date.now() + 3_600_000 } })));
+  const start = async (allowed: string, status: number, why: string) => assert.equal(await run(dir, oidc(allowed), async (s) => assert.equal(await works(s, cookie), status, why)).then((log) => /every browser signed in before/.test(log)), status === 401, why);
+  await run(dir, oidc('email:sam@example.org,group:family'), async () => {});
+  session();
+  await start('email:sam@example.org,group:family', 200, 'a restart');
+  await start(' group:Family, SAM@example.org ,', 200, 'another order and spelling');
+  // As an edge image left it before the list was part of the note.
+  change((db) => {
+    const { v } = db.prepare("select v from kv where k = 'sign-in-mark'").get() as { v: string };
+    assert.doesNotMatch(v, /sam|family/, 'the note names nobody');
+    db.prepare("update kv set v = ? where k = 'sign-in-mark'").run(JSON.stringify(String(JSON.parse(v)).split(':').slice(0, 2).join(':')));
+  });
+  await start('email:sam@example.org,group:family', 200, 'the first start after that upgrade');
+  await start('email:alex@example.org', 401, 'another list');
+  session();
+  await start('', 401, 'no list');
+  session();
+  await start('email:sam@example.org', 401, 'a list where there was none');
+  session();
+  await start('email:sam@example.org', 200, 'a new session under the new list');
+});
+
 test('a session does not come back with its password after sign-in was off or left to a proxy', async () => {
   const dir = folder();
   let cookie = '';

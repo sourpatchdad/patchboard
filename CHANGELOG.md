@@ -46,7 +46,7 @@
   the proxy turns away clears and says to sign in.
   [SECURITY.md](SECURITY.md#who-can-reach-it)
 - **A sign-in changed in the environment signs every browser out.** Changing
-  `PATCHBOARD_PASSWORD` or moving to another provider now works like a new
+  `PATCHBOARD_PASSWORD`, the provider or `OIDC_ALLOWED` now works like a new
   password in Settings, from the second start after this update. Household
   devices stay.
 - **Blocking a domain never costs AdGuard Home its rules.** When its own

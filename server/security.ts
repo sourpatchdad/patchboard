@@ -25,6 +25,7 @@ import { kvGet, kvSet, recordAudit } from './db.ts';
 import { deviceIdNow, householdOf } from './household.ts';
 import { recheckLines } from './lines.ts';
 import { checkKey, looksLikeKey } from './apikeys.ts';
+import { allowedClaims } from './oidc.ts';
 
 const COOKIE = 'pb_session';
 const SESSION_DAYS = 30;
@@ -277,7 +278,8 @@ export function endAllSessions(): void {
 /** What the sign-in in use is, to tell later whether it changed: never the password itself. */
 function signInMark(): string {
   const { mode, password, passwordHash, oidc } = config.auth;
-  if (mode === 'oidc') return `oidc:${sha(JSON.stringify([oidc.issuer.replace(/\/+$/, ''), oidc.clientId]))}`;
+  // The provider, then who it may let in: a session was only checked against the list it signed in under.
+  if (mode === 'oidc') return `oidc:${sha(JSON.stringify([oidc.issuer.replace(/\/+$/, ''), oidc.clientId]))}:${sha(JSON.stringify(allowedClaims(oidc.allowed)))}`;
   if (mode !== 'password') return mode;
   // The same password in both places is one sign-in: taking it out of the
   // environment once Settings holds it signs nobody out.
@@ -286,16 +288,17 @@ function signInMark(): string {
 }
 
 /**
- * At start: a password or provider changed in the environment signs everyone
- * out, as one changed in Settings does. The first start that finds no mark
- * leaves one and signs nobody out.
+ * At start: a password, a provider or its list of who may sign in, changed
+ * in the environment, signs everyone out, as a password changed in Settings
+ * does. The first start that finds no mark, or one from before the list was
+ * part of it, leaves one and signs nobody out.
  */
 export function endSessionsOfOldSignIn(): boolean {
   const now = signInMark();
   const was = kvGet<string>('sign-in-mark');
   const same = was?.startsWith('env:') && config.auth.password ? hashMatches(config.auth.password, was.slice(4)) : was === now;
   if (same) return false;
-  if (!was) {
+  if (!was || (/^oidc:[0-9a-f]+$/.test(was) && now.startsWith(`${was}:`))) {
     kvSet('sign-in-mark', now);
     return false;
   }
