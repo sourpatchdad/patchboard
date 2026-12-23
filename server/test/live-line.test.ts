@@ -307,7 +307,7 @@ test("a proxy's sign-in is told from Patchboard's own answers and from a server 
   const json = (status: number, body: unknown) => Response.json(body, { status });
   const page = (status: number) => new Response('<!doctype html><title>Sign in</title>', { status, headers: { 'Content-Type': 'text/html' } });
   for (const [res, want] of [
-    [{ type: 'opaqueredirect', status: 0, ok: false, json: async () => null } as Response, 'proxy'],
+    [{ type: 'opaqueredirect', status: 0, ok: false, text: async () => '' } as Response, 'proxy'],
     [page(200), 'proxy'],
     [page(401), 'proxy'],
     [page(403), 'proxy'],
@@ -323,6 +323,8 @@ test("a proxy's sign-in is told from Patchboard's own answers and from a server 
     [page(502), 'down'],
     [json(503, {}), 'down'],
   ] as const) assert.equal(await readSession(res), want, `${res.status} ${res.type}`);
+  const cut = new Response(new ReadableStream({ start: (c) => c.error(new Error('cut off')) }), { status: 200 });
+  await assert.rejects(readSession(cut), /cut off/, 'the page takes that as down');
 });
 
 test('a renewal nobody answers is given up with its old line', async () => {

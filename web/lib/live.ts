@@ -59,9 +59,16 @@ export interface LiveDeps {
  * JSON, and never redirects it. So a redirect, a page in its place or a
  * refusal in other words comes from a proxy that wants a sign-in.
  */
-export async function readSession(res: Pick<Response, 'type' | 'status' | 'ok' | 'json'>): Promise<'ok' | 'auth' | 'proxy' | 'down'> {
+export async function readSession(res: Pick<Response, 'type' | 'status' | 'ok' | 'text'>): Promise<'ok' | 'auth' | 'proxy' | 'down'> {
   if (res.type === 'opaqueredirect') return 'proxy';
-  const s = (await res.json().catch(() => null)) as { auth?: string; user?: string | null; household?: string; error?: string } | null;
+  // An answer cut off halfway throws here, which is a dropped network and no sign-in.
+  const body = await res.text();
+  let s: { auth?: string; user?: string | null; household?: string; error?: string } | null = null;
+  try {
+    s = JSON.parse(body);
+  } catch {
+    // A page, in place of an answer.
+  }
   // Its own two: a household device that was removed, and an address it isn't told about.
   if (res.status === 401) return s?.auth ? 'auth' : 'proxy';
   if (res.status === 403) return s?.error?.startsWith('Patchboard refuses') ? 'down' : 'proxy';

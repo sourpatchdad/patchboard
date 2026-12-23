@@ -125,7 +125,9 @@ export async function removeAll(going: Going[], partsOf: Map<string, string[]>, 
 export function github(owner: string, name: string, token: string, base = 'https://api.github.com'): Api {
   const at = `${base}/users/${owner}/packages/container/${name}/versions`;
   const ask = async (url: string, method = 'GET') => {
-    const res = await patiently(() => fetch(url, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, signal: AbortSignal.timeout(30_000) }));
+    const send = () => fetch(url, { method, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, signal: AbortSignal.timeout(30_000) });
+    // A removal is sent once: a second try of one that worked would read as refused.
+    const res = await (method === 'GET' ? patiently(send) : send());
     if (!res.ok && res.status !== 404) throw new Error(`${method} a package version: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
     return res;
   };
