@@ -1,0 +1,19 @@
+# Throwaway Sonarr instances for `node scripts/check-live.mjs sonarr`. They
+# answer on this machine only and hold no shows. Each makes up its own API
+# key, and the check reads it from the container.
+x-sonarr: &sonarr
+  restart: "no"
+
+services:
+  # The last 3.x release, the first line with the v3 API Patchboard reads.
+  old:
+    <<: *sonarr
+    image: lscr.io/linuxserver/sonarr:version-3.0.10.1567
+    ports: ["127.0.0.1:38361:8989"]
+
+  # Whatever Sonarr released last, pulled fresh.
+  latest:
+    <<: *sonarr
+    image: lscr.io/linuxserver/sonarr:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38362:8989"]

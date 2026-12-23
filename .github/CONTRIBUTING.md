@@ -61,12 +61,23 @@ machine, fills it with known data, runs the adapter and compares.
 ```sh
 node scripts/check-live.mjs paperless          # start, check, remove
 node scripts/check-live.mjs paperless --keep   # leave it running to look at
+node scripts/check-live.mjs --pinned --jobs=3  # every app, older releases only
+node scripts/check-live.mjs --latest --jobs=3  # every app, newest releases only
 ```
 
 It needs Docker and is not part of CI. Run it when you change an adapter it
-covers; `scripts/live/` lists them, each on an older release and the latest.
-With no name it runs them all, which takes about ten minutes once the images
-are pulled.
+covers; `scripts/live/` lists them, most on an older release and the latest.
+
+The two levels mean different things. A pinned release never changes, so a
+failure there is Patchboard's. When only the latest fails, the app changed:
+read its release notes, fix the adapter so both pass, and add a fixture of
+the new answer to its test. A service counts as the latest when its compose
+file gives it `pull_policy: always`.
+
+With no name it runs every app, which takes about ten minutes one at a time
+once the images are pulled. `--jobs` runs up to six side by side; three suit
+a machine with 16 GB of memory.
+
 To cover another app, add two files to `scripts/live/`: `<name>.yml`, a
 compose file whose ports bind to `127.0.0.1`, and `<name>.mjs`, which exports
 the addresses to test, a readiness probe and the check itself.

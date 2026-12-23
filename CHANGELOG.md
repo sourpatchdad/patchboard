@@ -32,6 +32,9 @@
   [BACKUP.md](docs/BACKUP.md) covers what a setup file leaves out,
   copying the data folder, restoring it on a new server, and what's lost
   without `secret.key`.
+- **Live checks tell your bug from the app's news.** `--pinned` runs
+  releases that never change and `--latest` what each app published last.
+  Sonarr and Radarr have live checks too.
 
 ### Fixed
 
