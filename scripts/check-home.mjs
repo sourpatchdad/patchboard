@@ -1,25 +1,12 @@
 // Uses an isolated demo database. Run after building, with Chrome or Chromium.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { startServer } from './start-server.ts';
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-home-check-'));
-const port = 3296;
-const base = `http://localhost:${port}`;
-const server = spawn(process.execPath, ['server/index.ts'], {
-  env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(port) }, stdio: 'ignore',
-});
+const server = await startServer({ vars: { DEMO: '1' } });
+const base = server.base;
 let browser;
 try {
-  let ready = false;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`${base}/api/session`)).ok) { ready = true; break; } } catch {}
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  assert(ready, 'demo server started');
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try { browser = await chromium.launch(options); break; } catch {}
   }
@@ -375,9 +362,5 @@ try {
   console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows and keyboard paths passed.');
 } finally {
   await browser?.close();
-  await new Promise((resolve) => server.exitCode !== null ? resolve() : (server.once('exit', resolve), server.kill()));
-  // Windows can hold the server's files a moment after it stops: retry, and never fail a check that passed over a temp folder.
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {}
+  await server.stop();
 }

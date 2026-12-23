@@ -31,16 +31,16 @@
 // clock instead, without the forecasts, to see the boards as they are now;
 // it reports every failure and fails on new ones only.
 
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { STARTERS } from '../shared/board.ts';
+import { knownFlags, pick } from './pick.ts';
+import { startServer } from './start-server.ts';
 
-const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
-const live = process.argv.includes('--live-clock');
+const args = process.argv.slice(2);
+knownFlags(args, ['--live-clock'], ['--only']);
+const live = args.includes('--live-clock');
 // A Wednesday afternoon in March, in one time zone for the server, the browser and the forecasts made here.
 const CLOCK = '2026-03-18T14:05:00-05:00';
 const ZONE = 'America/Chicago';
@@ -50,6 +50,7 @@ const STARTS = STARTERS.filter((s) => s.id.startsWith('wall-')).map((s) => s.id)
 // The house wall with its Home Assistant card filled: seven tiles, four rows of them.
 const HOUSE7 = 'light.living_room,light.kitchen,light.porch,scene.movie_night,lock.front_door,cover.garage_door,sensor.living_room_temperature';
 const WALLS = [...STARTS, 'wall-house-7'];
+const CHECKED = pick(args, '--only', WALLS, 'wall layout');
 const SIZES = [[960, 600], [1280, 800], [1920, 1080], [768, 1024], [800, 1280], [600, 960]];
 const LOOKS = [{ lang: 'en', density: 'comfortable' }, { lang: 'de', density: 'large' }, { lang: 'nl', density: 'comfortable' }];
 const LANGS = ['en', 'de', 'es', 'fr', 'it', 'nl', 'pt'];
@@ -66,11 +67,9 @@ const RUNS = [
  */
 const KNOWN = new Set([]);
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-wall-check-'));
-const PORT = 3295;
-const base = `http://localhost:${PORT}`;
 const clock = live ? [] : ['--import', pathToFileURL('scripts/fixed-clock.mjs').href];
-const server = spawn(process.execPath, [...clock, 'server/index.ts'], { env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(PORT), TZ: ZONE, ...(live ? {} : { FIXED_CLOCK: CLOCK }) }, stdio: 'ignore' });
+const server = await startServer({ node: clock, vars: { DEMO: '1', TZ: ZONE, ...(live ? {} : { FIXED_CLOCK: CLOCK }) } });
+const base = server.base;
 // The server's time, for the browser to start from: it stands still there.
 const serverNow = () => (live ? Date.now() : Date.parse(CLOCK));
 
@@ -279,12 +278,6 @@ async function check(page, key, title, shown) {
   }
 }
 try {
-  for (let i = 0; i < 60; i++) {
-    try {
-      if ((await fetch(`${base}/api/snapshot`)).ok) break;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 500));
-  }
   const made = {};
   for (const id of WALLS) {
     const st = STARTERS.find((s) => s.id === id.replace('-7', ''));
@@ -304,6 +297,7 @@ try {
       break;
     } catch {}
   }
+  if (!browser) throw new Error('Install Chrome/Chromium or set CHROMIUM_PATH');
   const pages = { opens: `/b/${made[WALLS[0]]}`, pages: WALLS.slice(1).map((id) => `/b/${made[id]}`) };
   let set = '';
   for (const { look, size: [w, h] } of RUNS) {
@@ -335,7 +329,7 @@ try {
           }
           if (!(await at(`/b/${made[id]}`, 5000))) throw new Error(`${id} never came on screen at ${w}x${h}, ${look.lang} ${look.density}: the page is at ${await page.evaluate(() => location.pathname)}`);
         }
-        if (!only || only === id) await check(page, `${id} ${w}x${h} ${look.lang} ${look.density}`, `${id} at ${w}x${h}, ${look.lang} ${look.density}`, shown);
+        if (CHECKED.includes(id)) await check(page, `${id} ${w}x${h} ${look.lang} ${look.density}`, `${id} at ${w}x${h}, ${look.lang} ${look.density}`, shown);
         await page.keyboard.press('ArrowRight');
         shown = Date.now();
         // The swipe itself.
@@ -343,7 +337,7 @@ try {
       }
       await page.close();
       // The weather wall again, on each forecast.
-      if (!live && (!only || only === 'wall-weather')) {
+      if (!live && CHECKED.includes('wall-weather')) {
         for (const [name, f] of Object.entries(FORECASTS)) {
           const page = await context.newPage();
           await page.addInitScript(useForecast, forecast(demoWeather, f));
@@ -358,14 +352,12 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
-  try {
-    rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  await server.stop();
 }
 if (fixed.length) console.error(`These views pass now; take them out of KNOWN:\n  ${fixed.join('\n  ')}`);
 if (failed || fixed.length) {
   if (failed) console.error(`${failed} wall views have words that collide, leave their card or fall below the screen.`);
   process.exit(1);
 }
-console.log(`Wall boards fit: ${WALLS.length} layouts in ${RUNS.length} sizes and looks${live ? ' on the real clock' : `, and the weather wall on ${Object.keys(FORECASTS).length} forecasts`}, ${views} views${known ? `, with ${known} known failures` : ''}. The slowest settled in ${(slowest.ms / 1000).toFixed(1)}s: ${slowest.key}.`);
+if (!views) throw new Error('No wall view was measured.');
+console.log(`Wall boards fit: ${CHECKED.length} layouts in ${RUNS.length} sizes and looks${live ? ' on the real clock' : `, and the weather wall on ${Object.keys(FORECASTS).length} forecasts`}, ${views} views${known ? `, with ${known} known failures` : ''}. The slowest settled in ${(slowest.ms / 1000).toFixed(1)}s: ${slowest.key}.`);

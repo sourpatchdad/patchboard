@@ -25,23 +25,24 @@
 // true. Screenshots of a failing view go to the folder in HOUSEHOLD_SHOTS, if
 // set.
 
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { STARTERS } from '../shared/board.ts';
 import { MAX_PAGES } from '../shared/wall.ts';
+import { knownFlags, pick } from './pick.ts';
+import { startServer } from './start-server.ts';
 
 const CLOCK = '2026-03-18T14:05:00-05:00';
 const ZONE = 'America/Chicago';
 process.env.TZ = ZONE;
 const shots = process.env.HOUSEHOLD_SHOTS;
 // `--only=server` checks one page: home, server, monitor, weather or a wall board's id.
-const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+const args = process.argv.slice(2);
+knownFlags(args, [], ['--only']);
 const WALLS = STARTERS.filter((s) => s.id.startsWith('wall-')).map((s) => s.id);
 const PAGES = ['/', '/server', '/monitor', '/weather'];
+const CHECKED = pick(args, '--only', ['home', 'server', 'monitor', 'weather', ...WALLS], 'page');
 // [width, height, device pixel ratio]: a tablet of the usual size, and the Fire HD 8's own.
 const SIZES = [[960, 600, 1], [961, 601, 1.33125]];
 const INPUTS = ['touch', 'mouse'];
@@ -55,10 +56,8 @@ const HOSTS = {
 /** Views that fail today, as `page size input lang density`, each with its cause. */
 const KNOWN = new Set([]);
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-household-check-'));
-const PORT = 3296;
-const base = `http://localhost:${PORT}`;
-const server = spawn(process.execPath, ['--import', pathToFileURL('scripts/fixed-clock.mjs').href, 'server/index.ts'], { env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(PORT), TZ: ZONE, FIXED_CLOCK: CLOCK }, stdio: 'ignore' });
+const server = await startServer({ node: ['--import', pathToFileURL('scripts/fixed-clock.mjs').href], vars: { DEMO: '1', TZ: ZONE, FIXED_CLOCK: CLOCK } });
+const base = server.base;
 const H = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 // In the page, before it loads: the Docker source's other machines replaced, in the snapshot and the event stream both.
@@ -188,12 +187,6 @@ async function reach(page, path, from) {
   if (!(await at(5000))) throw new Error(`${path} never came on screen: the page is at ${await page.evaluate(() => location.pathname)}`);
 }
 try {
-  for (let i = 0; i < 60; i++) {
-    try {
-      if ((await fetch(`${base}/api/snapshot`)).ok) break;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 500));
-  }
   const made = {};
   for (const id of WALLS) {
     const st = STARTERS.find((s) => s.id === id);
@@ -216,6 +209,7 @@ try {
       break;
     } catch {}
   }
+  if (!browser) throw new Error('Install Chrome/Chromium or set CHROMIUM_PATH');
   for (const look of LOOKS) {
     for (const d of devices) await fetch(`${base}/api/household/${d.id}`, { method: 'PUT', headers: H, body: JSON.stringify({ opens: d.list[0], pages: d.list.slice(1), look }) });
     // Below the large text size, a page that is meant to fit the screen has to.
@@ -232,7 +226,7 @@ try {
           for (const [i, path] of d.list.entries()) {
             await reach(page, path, d.list[i - 1]);
             const name = pageName(path);
-            if (!only || only === name) await check(page, `${name} ${where}`, { fit: small && (path.startsWith('/b/') || path === '/server' || path === '/monitor'), touch });
+            if (CHECKED.includes(name)) await check(page, `${name} ${where}`, { fit: small && (path.startsWith('/b/') || path === '/server' || path === '/monitor'), touch });
             await page.keyboard.press('ArrowRight');
             await page.waitForTimeout(300);
           }
@@ -240,7 +234,7 @@ try {
         }
         // Server again with one machine, and with five long names.
         for (const [what, names] of Object.entries(HOSTS)) {
-          if (!names || (only && only !== 'server')) continue;
+          if (!names || !CHECKED.includes('server')) continue;
           const page = await context.newPage();
           await page.addInitScript(useHosts, names);
           await page.addInitScript((n) => (window.__hosts = n), names.length);
@@ -257,14 +251,12 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
-  try {
-    rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  await server.stop();
 }
 if (fixed.length) console.error(`These views pass now; take them out of KNOWN:\n  ${fixed.join('\n  ')}`);
 if (failed || fixed.length) {
   if (failed) console.error(`${failed} household views run off the screen, sit under the dots or offer what the device can't open.`);
   process.exit(1);
 }
-console.log(`Household pages fit: ${views} views of ${PAGES.length} pages and ${WALLS.length} wall boards at ${SIZES.length} sizes, by touch and mouse, in ${LOOKS.length} looks, and Server with ${Object.keys(HOSTS).length} sets of machines${known ? `, with ${known} known failures` : ''}.`);
+if (!views) throw new Error('No household view was measured.');
+console.log(`Household pages fit: ${views} views of ${CHECKED.length} pages and wall boards at ${SIZES.length} sizes, by touch and mouse, in ${LOOKS.length} looks${CHECKED.includes('server') ? `, and Server with ${Object.keys(HOSTS).length} sets of machines` : ''}${known ? `, with ${known} known failures` : ''}.`);

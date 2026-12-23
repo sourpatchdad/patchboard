@@ -18,18 +18,13 @@
 // instead, with its own look and data. The page may only read there: every
 // request that would change something is blocked.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { knownFlags, pick } from './pick.ts';
+import { startServer } from './start-server.ts';
 
 const args = process.argv.slice(2);
+knownFlags(args, ['--full'], ['--only', '--size', '--look']);
 const full = args.includes('--full');
-const only = args.find((a) => a.startsWith('--only='))?.slice(7);
-const pick = (flag) => args.find((a) => a.startsWith(`--${flag}=`))?.slice(flag.length + 3).split(',');
-const sizeOnly = pick('size');
-const lookOnly = pick('look');
 
 const PAGES = [
   '/', '/server', '/stacks', '/reading', '/upcoming', '/apps', '/logs', '/weather', '/monitor',
@@ -63,13 +58,16 @@ const LOOKS = [
   ...(full && !live ? [{ name: 'compact', look: { density: 'compact' } }] : []),
   ...(full && !live ? [{ name: 'paper', look: { theme: 'paper', scheme: 'light' } }] : []),
 ];
+// A name that isn't there fails here, before a server or a browser starts.
+const inFull = () => (full ? '' : ' Some sizes and looks run only with --full.');
+const pages = pick(args, '--only', PAGES, 'page');
+const sizes = pick(args, '--size', SIZES.map((s) => s.name), 'size', inFull).map((n) => SIZES.find((s) => s.name === n));
+const looks = pick(args, '--look', LOOKS.map((l) => l.name), 'look', inFull).map((n) => LOOKS.find((l) => l.name === n));
 // Openers to leave alone: they leave the page or change saved settings.
 const SKIP_OPEN = '[data-fit-skip], .lib-open-file, [aria-haspopup="dialog"][data-danger]';
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-fit-check-'));
-const PORT = 3297;
-const base = live ?? `http://localhost:${PORT}`;
-const server = live ? null : spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(PORT) }, stdio: 'ignore' });
+const server = live ? null : await startServer({ vars: { DEMO: '1' } });
+const base = live ?? server.base;
 
 // In the page: what doesn't fit right now, within `scope` (the page, or one opened panel).
 function inspect({ scope, touch }) {
@@ -215,6 +213,7 @@ function inspect({ scope, touch }) {
 const rendered = (page) => page.waitForSelector('main, [role=main], .monitor, .wall', { state: 'attached', timeout: 15000 }).then(() => true, () => false);
 
 let browser;
+let measured = 0;
 const found = new Map();
 const note = (where, problems) => {
   for (const p of problems) {
@@ -224,12 +223,7 @@ const note = (where, problems) => {
 };
 
 try {
-  let ready = false;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`${base}/api/session`)).ok) { ready = true; break; } } catch {}
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  assert(ready, live ? `${base} answers` : 'demo server started');
+  if (live) assert(await fetch(`${base}/api/session`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.ok, () => false), `${base} answers`);
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try { browser = await chromium.launch(options); break; } catch {}
   }
@@ -247,9 +241,6 @@ try {
     await ctx.close();
   }
 
-  const looks = LOOKS.filter((l) => !lookOnly || lookOnly.includes(l.name));
-  const sizes = SIZES.filter((s) => !sizeOnly || sizeOnly.includes(s.name));
-  assert(looks.length && sizes.length, `no such size or look: ${[...(sizeOnly ?? []), ...(lookOnly ?? [])].join(', ')}`);
   for (const look of looks) {
     for (const size of sizes) {
       const ctx = await browser.newContext({ viewport: size.viewport, isMobile: !!size.isMobile, hasTouch: !!size.hasTouch, reducedMotion: 'reduce', storageState: session });
@@ -294,8 +285,7 @@ try {
         return bad.filter((p) => again.includes(p));
       };
       const isTouch = !!size.hasTouch;
-      for (const path of PAGES) {
-        if (only && !only.split(',').includes(path)) continue;
+      for (const path of pages) {
         if (process.env.FIT_PROGRESS) console.log(`${look.name} ${size.name} ${path}`);
         const where = `${path} ${size.name} ${look.name}`;
         await page.goto(base + path);
@@ -305,6 +295,7 @@ try {
         }
         await settle(900);
         note(where, await check({ scope: null, touch: isTouch }));
+        measured++;
 
         // Everything a button opens, one at a time, then closed again.
         const openers = await page.evaluate((skip) => {
@@ -391,10 +382,9 @@ try {
 
   const report = [...found].map(([problem, where]) => `${problem}\n    ${[...where].slice(0, 4).join('\n    ')}${where.size > 4 ? `\n    and ${where.size - 4} more` : ''}`);
   assert.deepEqual(report, [], `Fit problems:\n${report.join('\n')}`);
-  console.log(`Fit, taps and hovers pass on ${only ? only.split(',').length : PAGES.length} pages at ${sizeOnly?.length ?? SIZES.length} sizes in ${lookOnly?.length ?? LOOKS.length} looks.`);
+  assert.equal(measured, pages.length * sizes.length * looks.length, 'every page was measured at every size and look');
+  console.log(`Fit, taps and hovers pass on ${pages.length} pages at ${sizes.length} sizes in ${looks.length} looks.`);
 } finally {
   await browser?.close();
-  server?.kill();
-  await new Promise((r) => setTimeout(r, 300));
-  try { rmSync(dir, { recursive: true, force: true }); } catch {}
+  await server?.stop();
 }

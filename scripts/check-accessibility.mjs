@@ -1,25 +1,13 @@
 // Browser accessibility-tree and reflow checks against an isolated demo database.
 // This complements, rather than replaces, a spoken screen-reader walkthrough.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { startServer } from './start-server.ts';
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-a11y-check-'));
-const base = 'http://localhost:3298';
-const server = spawn(process.execPath, ['server/index.ts'], {
-  env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: '3298' }, stdio: 'ignore',
-});
+const server = await startServer({ vars: { DEMO: '1' } });
+const base = server.base;
 let browser;
 try {
-  let ready = false;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`${base}/api/session`)).ok) { ready = true; break; } } catch {}
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  assert(ready, 'demo server started');
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try { browser = await chromium.launch(options); break; } catch {}
   }
@@ -141,9 +129,5 @@ try {
   console.log('Accessible names, meter values, landmarks, 320/960px reflow, high-contrast graphics, narrow help, and phone tap targets and placeholders passed.');
 } finally {
   await browser?.close();
-  await new Promise((resolve) => server.exitCode !== null ? resolve() : (server.once('exit', resolve), server.kill()));
-  // Windows can hold the server's files a moment after it stops: retry, and never fail a check that passed over a temp folder.
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {}
+  await server.stop();
 }

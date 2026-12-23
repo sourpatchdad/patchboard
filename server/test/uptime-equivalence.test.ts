@@ -22,7 +22,7 @@ function testRoot(): string {
 
 const dir = mkdtempSync(join(testRoot(), 'pb-uptime-'));
 process.env.DATA_DIR = dir;
-const { kvSet, recordEvent } = await import('../db.ts');
+const { kvSet, recordEvent, transaction } = await import('../db.ts');
 const { uptimeDays } = await import('../uptime.ts');
 
 // ---- The earlier calculation, unchanged apart from taking its inputs.
@@ -102,17 +102,20 @@ const names = Array.from({ length: 30 }, (_, i) => `app-${i}`);
 const historyDays = 200;
 let t = NOW - historyDays * DAY;
 let count = 0;
-while (t < NOW - MIN && count < 20_000) {
-  // Bursts at one moment make ties; actions and updates sit among them.
-  const subject = names[Math.floor(r() * names.length)];
-  const burst = r() < 0.1 ? 3 : 1;
-  for (let i = 0; i < burst; i++) {
-    const kind = r() < 0.75 ? KINDS[Math.floor(r() * KINDS.length)] : NOISE[Math.floor(r() * NOISE.length)];
-    recordEvent(kind as never, subject, undefined, t);
-    count++;
+// One write for all of them: a commit each took half a minute.
+transaction(() => {
+  while (t < NOW - MIN && count < 20_000) {
+    // Bursts at one moment make ties; actions and updates sit among them.
+    const subject = names[Math.floor(r() * names.length)];
+    const burst = r() < 0.1 ? 3 : 1;
+    for (let i = 0; i < burst; i++) {
+      const kind = r() < 0.75 ? KINDS[Math.floor(r() * KINDS.length)] : NOISE[Math.floor(r() * NOISE.length)];
+      recordEvent(kind as never, subject, undefined, t);
+      count++;
+    }
+    t += Math.floor(r() * 30 * MIN);
   }
-  t += Math.floor(r() * 30 * MIN);
-}
+});
 // Containers that have never changed, and ones that changed only long ago.
 names.push('quiet-one', 'quiet-two');
 recordEvent('container.stopped' as never, 'old-only', undefined, NOW - 150 * DAY);

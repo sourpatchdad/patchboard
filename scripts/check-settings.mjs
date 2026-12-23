@@ -13,16 +13,11 @@
 // shows the reason, and a failed save keeps the list. A proxy's 401 on the
 // first load asks to sign in again.
 
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { startServer } from './start-server.ts';
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-settings-check-'));
-const PORT = 3293;
-const base = `http://localhost:${PORT}`;
-const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(PORT) }, stdio: 'ignore' });
+const server = await startServer({ vars: { DEMO: '1' } });
+const base = server.base;
 
 let failed = 0;
 let passed = 0;
@@ -41,17 +36,13 @@ const CANT = "Can't reach Patchboard.";
 
 let browser;
 try {
-  for (let i = 0; i < 100; i++) {
-    const up = await fetch(`${base}/api/session`).then((r) => r.ok, () => false);
-    if (up) break;
-    await new Promise((r) => setTimeout(r, 200));
-  }
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try {
       browser = await chromium.launch(options);
       break;
     } catch {}
   }
+  if (!browser) throw new Error('Install Chrome/Chromium or set CHROMIUM_PATH');
   const fresh = async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
     const page = await context.newPage();
@@ -170,10 +161,7 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
-  try {
-    rmSync(dir, { recursive: true, force: true });
-  } catch {}
+  await server.stop();
 }
 if (failed) {
   console.error(`${failed} of ${failed + passed} Settings checks failed.`);

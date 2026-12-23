@@ -1,28 +1,15 @@
 // Actual Chromium zoom and minimum-font checks against an isolated demo database.
 // Uses a temporary browser profile; never changes the shared browser settings.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { startServer } from './start-server.ts';
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-zoom-check-'));
-// CHECK_PORT moves it off a port something else already uses.
-const port = process.env.CHECK_PORT ?? '3299';
-const base = `http://localhost:${port}`;
-const server = spawn(process.execPath, ['server/index.ts'], {
-  env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: port }, stdio: 'ignore',
-});
+const server = await startServer({ vars: { DEMO: '1' } });
+const base = server.base;
 let context;
 try {
-  let ready = false;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`${base}/api/session`)).ok) { ready = true; break; } } catch {}
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  assert(ready, 'demo server started');
-  const profile = join(dir, 'browser');
+  const profile = join(server.dir, 'browser');
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, { channel: 'chromium' }]) {
     try {
       context = await chromium.launchPersistentContext(profile, { ...options, headless: true, viewport: null, args: ['--window-size=1440,1000'] });
@@ -102,9 +89,5 @@ try {
   console.log('Actual 100/200/400% browser zoom, editor reachability, 24px minimum text and saved setup passed.');
 } finally {
   await context?.close();
-  await new Promise((resolve) => server.exitCode !== null ? resolve() : (server.once('exit', resolve), server.kill()));
-  // Windows can hold the server's files a moment after it stops: retry, and never fail a check that passed over a temp folder.
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {}
+  await server.stop();
 }

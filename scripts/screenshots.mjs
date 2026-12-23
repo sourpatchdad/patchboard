@@ -1,5 +1,5 @@
 // Regenerates docs/screenshots from demo mode: builds the UI, starts two
-// demo servers on spare ports (one set up, one a fresh install), drives a
+// demo servers (one set up, one a fresh install), drives a
 // browser through every page, theme and editor, and writes the PNGs that
 // README.md and docs/TOUR.md show.
 //
@@ -10,12 +10,12 @@
 // It uses an installed Chrome or Edge. Without either, run
 // `npx playwright install chromium` once.
 
-import { execSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { execSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { STARTERS } from '../shared/board.ts';
+import { startServer } from './start-server.ts';
 
 const OUT = 'docs/screenshots';
 // 1920x1080 is the size the README shows; the phone is an iPhone 17 Pro.
@@ -33,35 +33,7 @@ async function launch() {
   throw new Error('No browser found. Install Chrome, or run: npx playwright install chromium');
 }
 
-async function server(port, extra = {}, node = []) {
-  const dir = mkdtempSync(join(tmpdir(), 'pb-shots-'));
-  const proc = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...node, 'server/index.ts'], {
-    env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(port), ...extra },
-    stdio: 'ignore',
-  });
-  const base = `http://localhost:${port}`;
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(`${base}/api/session`)).ok) {
-        const stop = async () => {
-          // Wait for the server to let go of its database before removing it.
-          await new Promise((r) => (proc.exitCode !== null ? r() : (proc.once('exit', r), proc.kill())));
-          try {
-            rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-          } catch {
-            /* a temp folder left behind is harmless */
-          }
-        };
-        return { base, stop };
-      }
-    } catch {
-      /* not up yet */
-    }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  proc.kill();
-  throw new Error(`Demo server on ${port} didn't start`);
-}
+const demoServer = (vars = {}, node = []) => startServer({ vars: { DEMO: '1', ...vars }, node });
 
 const settle = (page, ms = 1600) => page.waitForTimeout(ms);
 
@@ -150,7 +122,7 @@ async function wallSet(browser) {
   const late = new Date(day);
   late.setHours(23, 40, 0, 0);
   const at = async (time, dim, take) => {
-    const s = await server(3292, { FIXED_CLOCK: time.toISOString() }, ['--import', './scripts/fixed-clock.mjs']);
+    const s = await demoServer({ FIXED_CLOCK: time.toISOString() }, ['--import', './scripts/fixed-clock.mjs']);
     const opened = [];
     const tablet = async (viewport) => {
       const ctx = await context(browser, { viewport, deviceScaleFactor: 2, colorScheme: 'dark' });
@@ -246,7 +218,7 @@ if (process.argv.includes('--walls')) {
   process.exit(0);
 }
 if (process.argv.includes('--update-run')) {
-  const demo = await server(3290);
+  const demo = await demoServer();
   try {
     await updateRun(browser, demo.base);
   } finally {
@@ -255,8 +227,8 @@ if (process.argv.includes('--update-run')) {
   }
   process.exit(0);
 }
-const demo = await server(3290);
-const fresh = await server(3291, { DEMO_EMPTY: '1' });
+const demo = await demoServer();
+const fresh = await demoServer({ DEMO_EMPTY: '1' });
 
 try {
   const dark = await context(browser, { viewport: DESKTOP, colorScheme: 'dark' });

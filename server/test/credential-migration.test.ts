@@ -1,20 +1,11 @@
 import { strict as assert } from 'node:assert';
-import { spawn } from 'node:child_process';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
-
-// The server starts with only what Node needs, never the developer's own
-// integrations, and a Docker address that leads nowhere.
-function baseEnv(): Record<string, string | undefined> {
-  const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'];
-  const out: Record<string, string | undefined> = { DOCKER_HOST: 'tcp://127.0.0.1:9' };
-  for (const k of keep) if (process['env'][k] !== undefined) out[k] = process['env'][k];
-  return out;
-}
+import { cleanVars, ServerStopped, startServer, type RunningServer } from '../../scripts/start-server.ts';
 
 // Each data folder goes once the file's tests are done; the servers they started have exited.
 const folders: string[] = [];
@@ -90,29 +81,19 @@ function openAll(rows: Kv, keyText: string) {
 }
 
 async function start(dir: string, extra: Record<string, string> = {}, then?: (base: string) => Promise<void>): Promise<{ result: number | 'up'; log: string }> {
-  const port = 3310 + Math.floor(Math.random() * 15);
-  const env: Record<string, string | undefined> = { ...baseEnv(), DATA_DIR: dir, PORT: String(port), ...extra };
-  for (const k of ['AUTH', 'PATCHBOARD_PASSWORD', 'PATCHBOARD_SECRET_KEY', 'REPLACE_LOST_SIGN_IN', 'DEMO', 'TRAKT_CLIENT_ID', 'TRAKT_ACCESS_TOKEN']) if (!(k in extra)) delete env[k];
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let log = '';
-  child.stdout.on('data', (d) => (log += d));
-  child.stderr.on('data', (d) => (log += d));
-  const exited = new Promise<number>((r) => child.once('exit', (code) => r(code ?? -1)));
-  for (let i = 0; i < 150; i++) {
-    const done = await Promise.race([exited, new Promise<null>((r) => setTimeout(() => r(null), 100))]);
-    if (done !== null) return { result: done, log };
-    const up = await fetch(`http://127.0.0.1:${port}/api/session`).then((r) => r.status < 500, () => false);
-    if (!up) continue;
-    try {
-      await then?.(`http://127.0.0.1:${port}`);
-    } finally {
-      child.kill();
-      await exited;
-    }
-    return { result: 'up', log };
+  let server: RunningServer;
+  try {
+    server = await startServer({ dir, only: cleanVars(), vars: extra });
+  } catch (e) {
+    if (e instanceof ServerStopped) return { result: e.code, log: e.log };
+    throw e;
   }
-  child.kill();
-  throw new Error(`neither started nor stopped: ${log}`);
+  try {
+    await then?.(server.base);
+  } finally {
+    await server.stop();
+  }
+  return { result: 'up', log: server.log() };
 }
 
 const noSyntheticValues = (log: string) => {

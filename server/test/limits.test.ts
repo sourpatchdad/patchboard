@@ -1,28 +1,11 @@
 import { strict as assert } from 'node:assert';
-import { spawn } from 'node:child_process';
 import { connect } from 'node:net';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { HttpError } from '../http.ts';
+import { cleanVars, startServer } from '../../scripts/start-server.ts';
 import { bodyMax, DEFAULT_BODY_MAX, limitBodies, onUncaught } from '../limits.ts';
-
-// The server starts with only what Node needs, never the developer's own
-// integrations, and a Docker address that leads nowhere.
-function baseEnv(): Record<string, string | undefined> {
-  const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'];
-  const out: Record<string, string | undefined> = { DOCKER_HOST: 'tcp://127.0.0.1:9' };
-  for (const k of keep) if (process['env'][k] !== undefined) out[k] = process['env'][k];
-  return out;
-}
-
-// Each data folder goes once the file's tests are done; the servers they started have exited.
-const folders: string[] = [];
-const made = (dir: string): string => (folders.push(dir), dir);
-after(() => { for (const d of folders) rmSync(d, { recursive: true, force: true }); });
 
 const MB = 1024 * 1024;
 
@@ -46,16 +29,25 @@ function chunked(total: number, piece = 64 * 1024): ReadableStream<Uint8Array> {
  * follow then fail, and HTTP clients on Linux report that failure instead of
  * the answer. Reading the socket shows what the server actually sent, and
  * how much of the body went before it closed. On Linux a close with the body
- * still arriving can reset the connection before its answer is read.
+ * still arriving can reset the connection before its answer is read, so a
+ * reset once connected is an answer of its own: status 0, with `reset` set.
+ * A server that isn't there, or that never answers, is an error instead.
  */
-function streamPost(port: number, path: string, headers: Record<string, string>, total: number, piece = 64 * 1024): Promise<{ status: number; sent: number }> {
-  return new Promise((resolve) => {
+function streamPost(port: number, path: string, headers: Record<string, string>, total: number, piece = 64 * 1024): Promise<{ status: number; sent: number; reset: boolean }> {
+  return new Promise((resolve, reject) => {
     const socket = connect(port, '127.0.0.1');
     let got = '';
     let sent = 0;
+    let connected = false;
+    let reset = false;
+    socket.setTimeout(15_000, () => socket.destroy(new Error(`no answer to POST ${path} in 15 seconds, ${sent} bytes in`)));
+    socket.once('connect', () => (connected = true));
     socket.on('data', (d) => (got += d));
-    socket.on('error', () => {});
-    socket.on('close', () => resolve({ status: Number(/^HTTP\/1\.1 (\d{3})/.exec(got)?.[1] ?? 0), sent }));
+    socket.on('error', (e: NodeJS.ErrnoException) => {
+      if (connected && (e.code === 'ECONNRESET' || e.code === 'EPIPE' || e.code === 'ECONNABORTED')) reset = true;
+      else reject(e);
+    });
+    socket.on('close', () => resolve({ status: Number(/^HTTP\/1\.1 (\d{3})/.exec(got)?.[1] ?? 0), sent, reset }));
     const head = Object.entries({ Host: '127.0.0.1', ...headers, 'Transfer-Encoding': 'chunked', Connection: 'close' }).map(([k, v]) => `${k}: ${v}\r\n`).join('');
     socket.write(`POST ${path} HTTP/1.1\r\n${head}\r\n`);
     const chunk = Buffer.concat([Buffer.from(`${piece.toString(16)}\r\n`), Buffer.alloc(piece, 120), Buffer.from('\r\n')]);
@@ -67,6 +59,21 @@ function streamPost(port: number, path: string, headers: Record<string, string>,
       if (!socket.destroyed) { if (got) socket.end(); else socket.end("0\r\n\r\n"); }
     };
     more();
+  });
+}
+
+/** POST that announces a body of `length` and sends one byte of it; the status that comes back anyway. */
+function heldPost(port: number, path: string, headers: Record<string, string>, length: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1');
+    socket.setTimeout(15_000, () => socket.destroy(new Error(`POST ${path} waited for a body that never comes`)));
+    socket.once('error', reject);
+    socket.once('data', (d) => {
+      resolve(Number(/^HTTP\/1\.1 (\d{3})/.exec(String(d))?.[1] ?? 0));
+      socket.destroy();
+    });
+    const head = Object.entries({ Host: '127.0.0.1', ...headers, 'Content-Length': String(length) }).map(([k, v]) => `${k}: ${v}\r\n`).join('');
+    socket.write(`POST ${path} HTTP/1.1\r\n${head}\r\nx`);
   });
 }
 
@@ -151,27 +158,33 @@ test('an uncaught error answers with a plain message and logs the details withou
 // The real server: a signed-out client can't make it read a large body, and
 // sign-in itself is limited. Synthetic password, a throwaway data folder.
 test('the server refuses oversized bodies on sign-in, and signed out never reads an upload', { timeout: 60_000 }, async () => {
-  const dir = made(mkdtempSync(join(tmpdir(), 'pb-limits-')));
-  const port = 3330 + Math.floor(Math.random() * 15);
-  const env: Record<string, string | undefined> = { ...baseEnv(), DATA_DIR: dir, PORT: String(port), PATCHBOARD_PASSWORD: 'a synthetic limits passphrase' };
-  for (const k of ['AUTH', 'DEMO', 'PATCHBOARD_SECRET_KEY', 'REPLACE_LOST_SIGN_IN']) delete env[k];
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let log = '';
-  child.stdout.on('data', (d) => (log += d));
-  child.stderr.on('data', (d) => (log += d));
-  const exited = new Promise<void>((r) => child.once('exit', () => r()));
-  const base = `http://127.0.0.1:${port}`;
+  const server = await startServer({ only: cleanVars(), vars: { PATCHBOARD_PASSWORD: 'a synthetic limits passphrase' } });
+  const { base, port } = server;
+  // Refused and still running: a server that crashed closes its connections too.
+  const running = async (after: string) => {
+    assert.equal(server.child.exitCode, null, `still running after ${after}: ${server.log()}`);
+    assert.equal((await fetch(`${base}/healthz`)).status, 200, `answers after ${after}`);
+  };
   try {
-    for (let i = 0; i < 150 && !(await fetch(`${base}/api/session`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
     const h = { 'X-Patchboard': 'action' };
-    assert.equal((await streamPost(port, '/api/login', { ...h, 'Content-Type': 'application/json' }, 3 * MB)).status, 413, log);
-    // Refused before the body: a 401, or a connection closed long before 5 MB went.
+    const login = await streamPost(port, '/api/login', { ...h, 'Content-Type': 'application/json' }, 3 * MB);
+    assert.equal(login.status, 413, `${JSON.stringify(login)} ${server.log()}`);
+    await running('an oversized sign-in');
+    // Refused before the body: a 401, or a connection reset long before 5 MB went.
     const upload = await streamPost(port, '/api/icons', { ...h, 'Content-Type': 'image/png' }, 5 * MB);
-    assert.ok(upload.status === 401 || (upload.status === 0 && upload.sent < 5 * MB), `refused at sign-in, before the body: ${JSON.stringify(upload)}`);
-    const join = await fetch(`${base}/join/not-a-token`, { method: 'POST', headers: { Origin: 'not an address' }, redirect: 'manual' });
-    assert.equal(join.status, 403, 'a malformed Origin is refused, not a server error');
+    assert.ok(upload.status === 401 || (upload.reset && upload.status === 0 && upload.sent < 5 * MB), `refused at sign-in, before the body: ${JSON.stringify(upload)}`);
+    await running('a refused upload');
+    // A body announced and never sent: a server that waited for it could not answer at all.
+    assert.equal(await heldPost(port, '/api/icons', { ...h, 'Content-Type': 'image/png' }, 5 * MB), 401);
+    const joined = await fetch(`${base}/join/not-a-token`, { method: 'POST', headers: { Origin: 'not an address' }, redirect: 'manual' });
+    assert.equal(joined.status, 403, 'a malformed Origin is refused, not a server error');
   } finally {
-    child.kill();
-    await exited;
+    await server.stop();
   }
+});
+
+test('a request to a server that is not there is an error, never an early refusal', async () => {
+  const server = await startServer({ only: cleanVars(), vars: { PATCHBOARD_PASSWORD: 'a synthetic limits passphrase' } });
+  await server.stop();
+  await assert.rejects(streamPost(server.port, '/api/icons', {}, MB), /ECONNREFUSED/);
 });
