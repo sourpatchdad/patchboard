@@ -504,7 +504,7 @@ export const INTEGRATIONS: Integration[] = [
     name: 'Glances',
     adds: 'A Hosts widget for any machine that runs Glances, from a mini PC or a Pi to a rack server: CPU, memory, the fullest disk, network and the hottest sensor. List several addresses to watch every machine at once. A disk past your storage thresholds, or a host that stops answering, shows in Needs attention.',
     env: ['GLANCES_URL'],
-    where: 'Run Glances in web server mode (glances -w, or the nicolargo/glances image with GLANCES_OPT=-w). The address is port 61208. Several machines: separate the addresses with commas.',
+    where: 'Run Glances 3, 4 or 5 in web server mode (glances -w, or the nicolargo/glances image with GLANCES_OPT=-w). Glances 5 outside Docker answers only its own machine until you add -B 0.0.0.0. The address is port 61208. Several machines: separate the addresses with commas. A Glances with a password set is not supported.',
     source: true,
   },
   {

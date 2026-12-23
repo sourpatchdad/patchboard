@@ -1,0 +1,32 @@
+{
+"3": {
+ "system": {"os_name": "Linux", "hostname": "beelink", "platform": "64bit", "linux_distro": "Ubuntu 24.04", "os_version": "6.8.0", "hr_name": "Ubuntu 24.04 64bit"},
+ "quicklook": {"cpu": 12.5, "percpu": [], "mem": 58.0, "swap": 0.0},
+ "mem": {"total": 16000000000, "available": 6720000000, "percent": 58.0, "used": 9280000000, "free": 2000000000},
+ "load": {"min1": 1.5, "min5": 1.2, "min15": 0.9, "cpucore": 8},
+ "fs": [{"mnt_point": "/", "device_name": "/dev/sda1", "fs_type": "ext4", "size": 500, "used": 300, "free": 200, "percent": 60.0, "key": "mnt_point"}, {"mnt_point": "/mnt/data", "device_name": "/dev/sdb1", "fs_type": "xfs", "size": 4000, "used": 3600, "free": 400, "percent": 90.0, "key": "mnt_point"}, {"mnt_point": "/boot/efi", "device_name": "/dev/sda2", "fs_type": "vfat", "size": 100, "used": 10, "free": 90, "percent": 10.0, "key": "mnt_point"}],
+ "network": [{"interface_name": "lo", "alias": null, "time_since_update": 3.0, "cumulative_rx": 900, "rx": 900, "cumulative_tx": 900, "tx": 900, "is_up": true, "speed": 0, "key": "interface_name"}, {"interface_name": "enp3s0", "alias": null, "time_since_update": 3.0, "cumulative_rx": 60000, "rx": 6000, "cumulative_tx": 15000, "tx": 1500, "is_up": true, "speed": 1048576000, "key": "interface_name"}],
+ "sensors": [{"label": "Package id 0", "value": 54, "unit": "C", "type": "temperature_core", "key": "label"}, {"label": "fan1", "value": 1200, "unit": "R", "type": "fan_speed", "key": "label"}, {"label": "Battery", "value": 100, "unit": "%", "type": "battery", "status": "Charging", "key": "label"}],
+ "uptime": "18 days, 4:12:09"
+},
+"4": {
+ "system": {"os_name": "Linux", "hostname": "beelink", "platform": "64bit", "linux_distro": "Ubuntu 24.04", "os_version": "6.8.0", "hr_name": "Ubuntu 24.04 64bit"},
+ "quicklook": {"cpu_name": "CPU", "cpu": 12.5, "percpu": [], "mem": 58.0, "swap": 0.0},
+ "mem": {"total": 16000000000, "available": 6720000000, "percent": 58.0, "used": 9280000000, "free": 2000000000, "percent_min": 57.0, "percent_max": 59.0, "percent_mean": 58.0},
+ "load": {"min1": 1.5, "min5": 1.2, "min15": 0.9, "cpucore": 8},
+ "fs": [{"mnt_point": "/", "device_name": "/dev/sda1", "fs_type": "ext4", "size": 500, "used": 300, "free": 200, "percent": 60.0, "key": "mnt_point"}, {"mnt_point": "/mnt/data", "device_name": "/dev/sdb1", "fs_type": "xfs", "size": 4000, "used": 3600, "free": 400, "percent": 90.0, "key": "mnt_point"}, {"mnt_point": "/boot/efi", "device_name": "/dev/sda2", "fs_type": "vfat", "size": 100, "used": 10, "free": 90, "percent": 10.0, "key": "mnt_point"}],
+ "network": [{"interface_name": "lo", "alias": null, "bytes_recv": 900, "bytes_sent": 900, "time_since_update": 3.0, "bytes_recv_rate_per_sec": 300.0, "bytes_sent_rate_per_sec": 300.0, "speed": 0, "key": "interface_name"}, {"interface_name": "enp3s0", "alias": null, "bytes_recv": 6000, "bytes_sent": 1500, "time_since_update": 3.0, "bytes_recv_rate_per_sec": 2000.0, "bytes_sent_rate_per_sec": 500.0, "speed": 1048576000, "key": "interface_name"}],
+ "sensors": [{"label": "Package id 0", "value": 54, "unit": "C", "type": "temperature_core", "key": "label"}, {"label": "fan1", "value": 1200, "unit": "R", "type": "fan_speed", "key": "label"}, {"label": "Battery", "value": 100, "unit": "%", "type": "battery", "status": "Charging", "key": "label"}],
+ "uptime": "18 days, 4:12:09"
+},
+"5": {
+ "system": {"os_name": "Linux", "hostname": "beelink", "platform": "64bit", "linux_distro": "Ubuntu 24.04", "os_version": "6.8.0", "hr_name": "Ubuntu 24.04 64bit", "time_since_update": 2.0, "_levels": {}},
+ "quicklook": {"cpu": 12.5, "percpu": [], "mem": 58.0, "swap": 0.0, "time_since_update": 2.0, "_levels": {}},
+ "mem": {"total": 16000000000, "available": 6720000000, "percent": 58.0, "used": 9280000000, "free": 2000000000, "_show_available": false, "time_since_update": 2.0, "_levels": {}},
+ "load": {"min1": 1.5, "min5": 1.2, "min15": 0.9, "cpucore": 8, "time_since_update": 2.0, "_levels": {}},
+ "fs": {"data": [{"mnt_point": "/", "device_name": "/dev/sda1", "fs_type": "ext4", "size": 500, "used": 300, "free": 200, "percent": 60.0}, {"mnt_point": "/mnt/data", "device_name": "/dev/sdb1", "fs_type": "xfs", "size": 4000, "used": 3600, "free": 400, "percent": 90.0}, {"mnt_point": "/boot/efi", "device_name": "/dev/sda2", "fs_type": "vfat", "size": 100, "used": 10, "free": 90, "percent": 10.0}], "free_space": false, "_key": "mnt_point", "time_since_update": 2.0, "_levels": {}},
+ "network": {"data": [{"interface_name": "lo", "bytes_recv": 300.0, "bytes_sent": 300.0, "bytes_recv_cumul": 900, "bytes_sent_cumul": 900, "is_up": true, "hidden": false}, {"interface_name": "enp3s0", "bytes_recv": 2000.0, "bytes_sent": 500.0, "bytes_recv_cumul": 60000, "bytes_sent_cumul": 15000, "bytes_speed_rate_per_sec": 125000000.0, "is_up": true, "hidden": false}], "_key": "interface_name", "time_since_update": 2.0, "_levels": {}},
+ "sensors": {"data": [{"label": "Package id 0", "value": 54, "unit": "C", "type": "temperature_core", "warning": null, "critical": null}, {"label": "fan1", "value": 1200, "unit": "R", "type": "fan_speed", "warning": null, "critical": null}, {"label": "Battery", "value": 100, "unit": "%", "type": "battery", "status": "Charging", "warning": null, "critical": null}], "_key": "label", "time_since_update": 2.0, "_levels": {}},
+ "uptime": {"seconds": 1570329, "time_since_update": 2.0, "_levels": {}}
+}
+}

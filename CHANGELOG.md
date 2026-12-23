@@ -32,6 +32,9 @@
 
 ### Fixed
 
+- **Glances 5 works.** It changed its API, so hosts that upgraded showed
+  HTTP 404. Glances 3 and 4 still work, and an upgrade is picked up on
+  its own. A host that wants a password now says so.
 - **Trakt's sign-in is encrypted like every other saved key.** The first
   start encrypts it, and anything an older version left unencrypted;
   nothing needs connecting again. Back up any new `secret.key`. After
