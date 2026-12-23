@@ -1622,6 +1622,9 @@ function WidgetBody({ w, board, now, saved, editing, downloadsOnBoard }: { w: Wi
       return <RoomsWidget entities={w.config?.entities} />;
     case 'miners':
       return <MinersWidget />;
+    default:
+      // A widget type with no case above does not compile, rather than drawing an empty card.
+      return w.type satisfies never;
   }
 }
 

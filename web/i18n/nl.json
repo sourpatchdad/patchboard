@@ -1730,5 +1730,13 @@
  "The proxy in front of Patchboard is asking you to sign in again. Reload to do that.": "De proxy vóór Patchboard vraagt je opnieuw aan te melden. Laad de pagina opnieuw om dat te doen.",
  "Can't reach the Patchboard server": "De Patchboard-server is niet bereikbaar",
  "The page loaded, but the server didn't answer. Check that the container is running. This page keeps asking and fills in when it answers.": "De pagina is geladen, maar de server antwoordde niet. Controleer of de container draait. Deze pagina blijft het vragen en vult zich zodra hij antwoordt.",
- "Reload now": "Nu opnieuw laden"
+ "Reload now": "Nu opnieuw laden",
+ "Recently added": "Onlangs toegevoegd",
+ "Home Assistant": "Home Assistant",
+ "List": "Lijst",
+ "RSS feeds": "RSS-feeds",
+ "API numbers": "API-getallen",
+ "Home Assistant with the Bambu Lab integration": "Home Assistant met de Bambu Lab-integratie",
+ "Wake-on-LAN machines": "Wake-on-LAN-machines",
+ "Queue limit": "Limiet voor de wachtrij"
 }

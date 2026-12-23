@@ -8,7 +8,7 @@ import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { tidyTitles } from '../../shared/bookmarks.ts';
 import { WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
 import { isConnected } from '../lib/connect.ts';
-import { NEEDS } from '../board/ready.ts';
+import { needsTerms } from '../board/ready.ts';
 import { appLike } from './ServiceSheet.tsx';
 import { HELP } from '../lib/docs.ts';
 import { useModal } from '../lib/modal.ts';
@@ -157,7 +157,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       }
       for (const w of Object.keys(WIDGET_INFO) as WidgetType[]) {
         if (w === 'attention') continue;
-        out.push({ id: `w-${w}`, label: `Add widget: ${WIDGET_INFO[w].name}`, hint: 'Widget', terms: `${WIDGET_INFO[w].about} ${NEEDS[w]?.label ?? ''}`, run: go(`/?arrange=1&add=${w}`) });
+        out.push({ id: `w-${w}`, label: `Add widget: ${WIDGET_INFO[w].name}`, hint: 'Widget', terms: `${WIDGET_INFO[w].about} ${needsTerms(w)}`, run: go(`/?arrange=1&add=${w}`) });
       }
     }
     const ctrs = containerMap(snap);

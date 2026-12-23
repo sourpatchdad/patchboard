@@ -4,7 +4,7 @@
 // and routes look a control up when a request comes in, so a rebuild reaches
 // them all.
 
-import type { DownloadClientId } from '../shared/types.ts';
+import type { DownloadClientId, SourceId } from '../shared/types.ts';
 import { type DownloadControl, type ItemAction, type DownloadManager, transmissionClient, delugeClient, sabnzbdClient, nzbgetClient } from './adapters/downloads.ts';
 import type { Adapter } from './adapters/adapter.ts';
 import { type ArrControl, sonarrAdapter, arrControl, radarrAdapter } from './adapters/arr.ts';
@@ -77,12 +77,16 @@ export const dnsControls = new Map<'pihole' | 'adguard', DnsControl>();
 export const dnsDomains = new Map<'pihole' | 'adguard', DnsDomains>();
 let seerrApi: Omit<SeerrClient, 'adapter'> | null = null;
 
+/** Every source but the four realAdapters always builds: one without a factory does not compile. */
+export type FactoryId = Exclude<SourceId, 'docker' | 'stats' | 'system' | 'checks'>;
+export type Factory = () => Made | null;
+
 /**
  * One factory per integration you can turn on. Each reads config when called,
  * so the same factory builds the live adapter and, inside withConfig, a
  * connection test against values that aren't saved yet.
  */
-export const FACTORIES: Record<string, () => Made | null> = {
+export const FACTORIES: Record<FactoryId, Factory> = {
   truenas: () => (config.truenas ? { adapter: truenasAdapter() } : null),
   backups: () => (config.logsPath ? { adapter: backupsAdapter() } : null),
   weather: () => (config.weather ? { adapter: weatherAdapter() } : null),

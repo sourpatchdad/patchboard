@@ -110,17 +110,18 @@ exists. A new one touches these files:
 3. **`server/config.ts`:** read the variables. Settings saved from the UI
    arrive through the same lookup, so there is nothing else to wire.
 4. **`server/adapter-registry.ts`:** one line in `FACTORIES`. The same
-   factory builds the live adapter and the Test connection check. Nothing
-   fails if you leave it out: the integration just never polls.
+   factory builds the live adapter and the Test connection check.
+   `npm run typecheck` fails until it is there.
 5. **`shared/integrations.ts`:** name, what it adds, its variables and where
    to find a key, and the id in one of the `CATEGORIES`. `npm run docs`
    turns this into docs/INTEGRATIONS.md. The sentence on what it adds goes
    into the six catalogs, like any other text.
-6. **`shared/setup.ts`:** add the id to `UI_SETUP` so Settings can set it up.
-   Patchboard encrypts secrets at rest and never sends them back to a
+6. **`shared/setup.ts`:** only when a variable needs its own words: a label,
+   an example, or a menu of choices. Settings offers the integration by
+   itself, encrypts its secrets at rest and never sends them back to a
    browser.
-7. **`server/demo.ts`:** invented data in the same shape. Demo mode has to
-   keep working.
+7. **`server/demo.ts`:** invented data in the same shape. Every widget and
+   page needs it from at least one of the apps it reads.
 8. **`server/test/<name>.test.ts`:** the mapping, against a fixture shaped
    like the app's real response. If the app runs in a container, a live
    check in `scripts/live/` (above) is welcome too.
@@ -145,14 +146,13 @@ file per area. A new route also goes in the route table in
    whether a board can hold more than one.
 2. **`web/board/`:** the component. It reads its data with
    `useSource(id)`, renders inside `Section` and handles an empty state.
-3. **`web/board/Board.tsx`:** one case in the render switch. A missing case
-   draws an empty card and nothing fails.
+3. **`web/board/Board.tsx`:** one case in the render switch. `npm run
+   typecheck` fails until it is there.
 4. **`shared/feeds.ts`:** if the widget depends on an integration, its
-   sources in `WIDGET_SOURCES`. The board then shows "Shows here once … is
-   connected" until one is, and the gallery's sample preview works. Add the
-   label and setup id in `NEEDS` in `web/board/ready.ts` too.
-5. **`web/board/Gallery.tsx`:** the type in one of the `KINDS`, or it lands
-   under Other.
+   sources in `WIDGET_SOURCES`. The board then names the apps that would
+   fill it until one is connected, and the gallery's sample preview works.
+5. **`web/board/ready.ts`:** the type in one of the `KINDS`, the gallery's
+   sections.
 6. **`web/styles.css`:** its rules, with theme tokens only.
 
 ## The site

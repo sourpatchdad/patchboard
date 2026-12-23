@@ -16,7 +16,7 @@ import { msg, t } from '../lib/i18n.ts';
 import { useModal } from '../lib/modal.ts';
 import { containerMap } from '../lib/services.ts';
 import { useNow, useStore, WithSources } from '../lib/store.tsx';
-import { NEEDS, widgetReady } from './ready.ts';
+import { KINDS, NEEDS_OWN, needsTerms, widgetReady } from './ready.ts';
 import { WidgetOptions } from './WidgetOptions.tsx';
 
 /** Draws one widget: Board's own renderer, handed in so this file doesn't import Board. */
@@ -28,19 +28,12 @@ const SAMPLE_BOARD = 'sample';
 /** A preview with nothing saved yet: widgets that need a saved board say so. */
 const PEEK_BOARD = 'peek';
 
-/** Gallery sections, so 60 widgets read as five short rows. */
-export const KINDS: [string, WidgetType[]][] = [
-  [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'linkding', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets', 'frame']],
-  [msg('Media'), ['now', 'upcoming', 'recent', 'nextup', 'watched', 'leaving', 'listening', 'requests', 'downloads', 'managers', 'books', 'photos']],
-  [msg('Server'), ['vitals', 'storage', 'drives', 'container', 'changes', 'uptime', 'monitoring', 'proxmox', 'dockerhosts', 'hosts', 'power', 'sync', 'releases', 'json']],
-  [msg('Files and work'), ['documents', 'nextcloud', 'git']],
-  [msg('House and network'), ['homeassistant', 'halist', 'climate', 'shades', 'people', 'rooms', 'cameras', 'car', 'printer', 'wake', 'network', 'dns', 'speed', 'miners']],
-];
 const kindOf = (w: WidgetType) => KINDS.find(([, list]) => list.includes(w))?.[0] ?? msg('Other');
 
 /** Words people search with that a widget's own description doesn't use. */
 export const ALSO: Partial<Record<WidgetType, string>> = {
   drives: 'disks hard drives smart health',
+  downloads: 'download client torrents usenet',
   linkding: 'linkding links saved read later tags',
   leaving: 'maintainerr deletes deleting removed expiring cleanup collections',
   storage: 'disks pool space',
@@ -203,6 +196,8 @@ function PreviewBody({ w, columns, colWidth, onScreen, render, thumb, borrowed }
   const card = w.type !== 'apps' && w.type !== 'json';
   // Nothing drawn: say what it would show instead of an empty frame.
   const empty = tall < 8;
+  const own = NEEDS_OWN[w.type];
+  const needs = own ? t(own) : appsFor(WIDGET_SOURCES[w.type] ?? [], snap);
   return (
     <div className={`ws-stage ${thumb ? 'is-thumb' : ''}`} ref={stage}>
       <div className="ws-scale" style={{ width: width * scale, height: empty ? undefined : tall * scale }}>
@@ -210,7 +205,7 @@ function PreviewBody({ w, columns, colWidth, onScreen, render, thumb, borrowed }
           {render(shown, borrowed || sample ? SAMPLE_BOARD : PEEK_BOARD, now)}
         </div>
       </div>
-      {empty && <p className="ws-empty">{NEEDS[w.type] ? t('Shows here once {name} is connected.', { name: NEEDS[w.type]!.label }) : t('No preview for this one.')}</p>}
+      {empty && <p className="ws-empty">{needs ? t('Shows here once {name} is connected.', { name: needs }) : t('No preview for this one.')}</p>}
       {borrowed && !empty && <span className="ws-sample">{t('Sample')}</span>}
     </div>
   );
@@ -347,7 +342,7 @@ export function WidgetGallery({ board, boardName, columns, colWidth, onScreen, i
   const taken = (w: WidgetType) => !WIDGET_INFO[w].multiple && present.has(w);
   const matches = (w: WidgetType) => {
     const f = find.trim().toLowerCase();
-    return !f || `${WIDGET_INFO[w].name} ${WIDGET_INFO[w].about} ${NEEDS[w]?.label ?? ''} ${ALSO[w] ?? ''}`.toLowerCase().includes(f);
+    return !f || `${WIDGET_INFO[w].name} ${WIDGET_INFO[w].about} ${needsTerms(w)} ${ALSO[w] ?? ''}`.toLowerCase().includes(f);
   };
   // Ready first, then the ones waiting on an app; what's already on the board last.
   const rank = (w: WidgetType) => (taken(w) ? 2 : ready[w] === false ? 1 : 0);

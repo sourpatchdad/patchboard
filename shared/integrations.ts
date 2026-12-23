@@ -17,6 +17,12 @@ export interface Integration {
   where?: string;
   /** Polls and reports as a source (true), or a feature with no status of its own. */
   source: boolean;
+  /**
+   * False keeps it out of Settings. Docker and the ones that read a folder
+   * need a mount in compose anyway, and Diun's token guards a door into
+   * Patchboard, so those come from the environment only.
+   */
+  ui?: false;
 }
 
 export const INTEGRATIONS: Integration[] = [
@@ -28,6 +34,7 @@ export const INTEGRATIONS: Integration[] = [
     optional: ['DOCKER_SOCKET', 'DOCKER_HOST'],
     where: 'Mount /var/run/docker.sock (read-only is fine), or point DOCKER_HOST at a socket proxy.',
     source: true,
+    ui: false,
   },
   {
     id: 'dockerhosts',
@@ -45,6 +52,7 @@ export const INTEGRATIONS: Integration[] = [
     optional: ['POOL_PATH'],
     where: 'Mount a disk or pool at /pool to show its usage when TrueNAS isn’t connected.',
     source: true,
+    ui: false,
   },
   {
     id: 'checks',
@@ -54,6 +62,7 @@ export const INTEGRATIONS: Integration[] = [
     optional: ['CHECK_DOMAINS'],
     where: 'Runs for links on private and Tailscale addresses. CHECK_DOMAINS adds your own domains.',
     source: true,
+    ui: false,
   },
   {
     id: 'truenas',
@@ -704,6 +713,7 @@ export const INTEGRATIONS: Integration[] = [
     optional: ['LOGS_PATH'],
     where: 'Mount the folder your backup scripts log to at /logs, read-only (docs/CONFIGURATION.md has the format).',
     source: true,
+    ui: false,
   },
   {
     id: 'diun',
@@ -713,6 +723,7 @@ export const INTEGRATIONS: Integration[] = [
     optional: ['HOOK_TOKEN', 'UPDATE_CHECK_HOURS', 'REGISTRY_LOGINS'],
     where: 'Point Diun’s webhook notifier at http://<patchboard>/api/hooks/diun. With a password on, Settings, Connections, Sign-in and keys shows the address with its token, and Home warns you when Diun calls without it. Patchboard’s own registry check needs nothing for public images; for a private one, add its registry’s sign-in as host=user:token.',
     source: false,
+    ui: false,
   },
   {
     id: 'updates',
@@ -722,6 +733,7 @@ export const INTEGRATIONS: Integration[] = [
     optional: ['COMPOSE_ROOT', 'COMPOSE_BINARY'],
     where: 'Mount your compose folders read-only at the same path as on the host. To run the host’s own Compose, mount its docker compose binary read-only and set COMPOSE_BINARY to that path.',
     source: false,
+    ui: false,
   },
   {
     id: 'runbook',
@@ -731,6 +743,7 @@ export const INTEGRATIONS: Integration[] = [
     optional: ['DOCS_PATH'],
     where: 'Mount the folder holding RUNBOOK.md at /docs, read-only.',
     source: false,
+    ui: false,
   },
   {
     id: 'dozzle',

@@ -9,7 +9,8 @@ import { config, withConfig } from '../config.ts';
 import { recordAudit, kvGet, kvSet } from '../db.ts';
 import { who } from './util.ts';
 import { fieldLabel } from '../../shared/setup.ts';
-import { realAdapters, FACTORIES } from '../adapter-registry.ts';
+import { sourceOf } from '../../shared/feeds.ts';
+import { type FactoryId, realAdapters, FACTORIES } from '../adapter-registry.ts';
 import { channels, send, anyNotifier } from '../notify.ts';
 import { digestSettings, composeDigest, gatherDigest, saveDigest } from '../digest.ts';
 import { demoDigestInput } from '../demo.ts';
@@ -279,7 +280,7 @@ export function registerConnections(app: Hono, { hub }: RouteDeps): void {
       return 'Dozzle answered.';
     }
     // Hardcover and Goodreads share one source.
-    const made = FACTORIES[id === 'hardcover' || id === 'goodreads' ? 'books' : id]?.();
+    const made = FACTORIES[sourceOf(id) as FactoryId]?.();
     if (!made) throw new Error("Patchboard couldn't use these settings. Check the address starts with http:// or https:// and the other values for typos.");
     const data = await Promise.race([
       made.adapter.fetch(),

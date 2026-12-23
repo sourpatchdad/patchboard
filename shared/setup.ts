@@ -2,96 +2,13 @@
 // The environment still wins: a variable set there shows as locked.
 
 import { CAR_ART, CAR_AUTO, CAR_OUTLINE } from './car-art.ts';
-import type { Integration } from './integrations.ts';
+import { type Integration, INTEGRATIONS } from './integrations.ts';
 
-/**
- * Set up from the UI. Left out on purpose: Docker and the folder-based ones
- * (a path needs a matching volume mount in compose anyway), and Diun's
- * webhook token, which guards a door into Patchboard.
- */
 /** Apps whose API key Patchboard can read from their own settings, through Docker (server/keyfind.ts). */
 export const KEY_FIND_APPS = ['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr'] as const;
 
-export const UI_SETUP = new Set([
-  'truenas',
-  'weather',
-  'sonarr',
-  'radarr',
-  'trakt',
-  'tautulli',
-  'plex',
-  'jellyfin',
-  'emby',
-  'qbit',
-  'transmission',
-  'deluge',
-  'sabnzbd',
-  'nzbget',
-  'miniflux',
-  'fastmail',
-  'homeassistant',
-  'tessie',
-  'wake',
-  'frigate',
-  'uptimekuma',
-  'tracearr',
-  'linkding',
-  'maintainerr',
-  'autobrr',
-  'readmeabook',
-  'syncthing',
-  'gatus',
-  'healthchecks',
-  'mailcow',
-  'traefik',
-  'npm',
-  'pbs',
-  'authentik',
-  'backrest',
-  'sitewatcher',
-  'beszel',
-  'pihole',
-  'adguard',
-  'speedtest',
-  'immich',
-  'proxmox',
-  'scrutiny',
-  'glances',
-  'nut',
-  'unraid',
-  'synology',
-  'qnap',
-  'portainer',
-  'dockerhosts',
-  'netdata',
-  'prometheus',
-  'grafana',
-  'bitaxe',
-  'unifi',
-  'tailscale',
-  'lidarr',
-  'readarr',
-  'prowlarr',
-  'bazarr',
-  'paperless',
-  'nextcloud',
-  'audiobookshelf',
-  'kavita',
-  'komga',
-  'navidrome',
-  'gitea',
-  'calendar',
-  'hardcover',
-  'goodreads',
-  'overseerr',
-  'ntfy',
-  'gotify',
-  'pushover',
-  'email',
-  'discord',
-  'webhook',
-  'dozzle',
-]);
+/** Set up from the UI: every integration but the ones marked `ui: false`. */
+export const UI_SETUP = new Set(INTEGRATIONS.filter((i) => i.ui !== false).map((i) => i.id));
 
 /** url is one address; urls is several, comma-separated, each checked on its own. */
 export type FieldKind = 'url' | 'urls' | 'secret' | 'text' | 'flag' | 'choice';
@@ -162,6 +79,7 @@ const LABELS: [RegExp, string][] = [
   [/_SLUG$/, 'Status page'],
   [/_TAILNET$/, 'Tailnet'],
   [/_LEVEL$/, 'Send'],
+  [/_QUEUE_MAX$/, 'Queue limit'],
   [/_BROADCAST$/, 'Broadcast address'],
   [/VERIFY_TLS$/, 'Check the certificate'],
 ];

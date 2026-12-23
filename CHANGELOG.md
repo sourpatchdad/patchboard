@@ -4,6 +4,9 @@
 
 ### Better
 
+- **More of the app speaks your language.** Widget names such as List and
+  RSS feeds, what a widget is waiting for, and Mailcow's queue limit are
+  translated in all six languages.
 - **A new or mistyped secret key moves nothing.** Patchboard keeps
   using `secret.key`, and Settings says so. To move saved keys to a new
   `PATCHBOARD_SECRET_KEY`, set `CHANGE_SECRET_KEY` for one start.
@@ -101,6 +104,9 @@
 
 ### Behind the scenes
 
+- **Forgetting a step in a new integration fails a check.** The
+  typecheck and a test now catch a missing factory, widget case, gallery
+  section, demo data, label or variable, and name the file to open.
 - **A test fetches every built-in car drawing,** so moving the route that
   serves them can't leave the Car widget without its picture again.
 - **Settings has a browser check.** `npm run test:settings` walks its
