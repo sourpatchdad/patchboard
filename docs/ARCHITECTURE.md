@@ -25,7 +25,7 @@ flowchart LR
 
 | Folder | What is in it |
 |---|---|
-| `server/` | The server. TypeScript that Node 24 runs directly, so only erasable syntax works and imports end in `.ts`. |
+| `server/` | The server. TypeScript that Node runs directly (24 or newer; the image has 26), so only erasable syntax works and imports end in `.ts`. |
 | `server/routes/` | The HTTP routes, one file per area of the app. |
 | `server/adapters/` | One file per integration: fetch, map to a shared type, export the mapping for tests. |
 | `shared/` | Types and data both sides use: the snapshot, integrations, widgets, settings, readings. |
@@ -256,9 +256,22 @@ New words a person reads go through `t()` and into all six catalogs in
 | Types | `npm run typecheck` | |
 | Unit and route tests | `npm test` | |
 | Translations, docs, changelog, site | `npm run i18n:check`, `npm run docs:check`, `npm run changelog:check`, `npm run site:check` | |
+| Files the build and the image serve | `npm run test:assets` | |
 | Home, keyboard and layout in a browser | `npm run test:ui` | Chrome or Chromium |
+| Settings, links into it and failed loads | `npm run test:settings` | Chrome or Chromium |
 | Accessibility, contrast, zoom | `node scripts/check-accessibility.mjs`, `check-contrast.mjs`, `check-zoom.mjs`, `check-text-zoom.mjs` | a build and a browser |
 | Fit on every page and screen size | `node scripts/check-fit.mjs --full` | about 35 minutes; CI splits it |
+
+Tests need no build, no Docker and no app of yours: a test that starts the
+server gives it an empty folder and none of your variables
+(`cleanVars` in `scripts/start-server.ts`), so it answers the same on every
+machine. That file starts the server for the tests and the browser checks
+alike: on a port the system picks, ready when the server says so, and with
+the server's own words in the error when it doesn't start.
+
+Five tests skip on Windows, which has no SIGTERM to send and can't run a
+shell script as a program: a clean stop, a demo that resets itself (two), and
+updates through a stand-in Docker (two). CI runs them on Linux.
 
 What a change needs:
 
@@ -267,5 +280,9 @@ What a change needs:
 - **A route:** its line in the route table in `route-guards.test.ts`, and an
   entry in the exceptions there if it answers signed out, on a household
   device or in read-only mode.
+- **A file the server reads or serves from its own folder:** nothing, when
+  the page, a manifest, `sw.js` or `shared/car-art.ts` names it:
+  `check-assets.mjs` follows those, and CI runs it against both images.
+  Otherwise add it there.
 - **Anything on screen:** run the browser checks above, and look at phone
   sizes 402 and 360 with touch, in the default look and in e-ink.

@@ -36,7 +36,8 @@ Chrome, Chromium (`CHROMIUM_PATH` can select it), or a browser installed with
 `npx playwright-core install chromium`. It checks Fit, saved boards, poster
 rows, responsive layout and keyboard paths.
 
-CI runs these checks, builds the image, scans history for committed keys,
+CI runs these checks on Node 24 and 26, starts both images and asks each for
+every file it serves, scans history for committed keys,
 and fails when code changes without a CHANGELOG.md entry. It also checks
 that every page fits at each screen size (`scripts/check-fit.mjs`, about 35
 minutes on one machine, split across jobs in CI), so you don't need to run

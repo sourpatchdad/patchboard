@@ -8,14 +8,27 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request stops the older run. Every commit on main and dev is checked to the end.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  check:
+  # The typecheck, the tests and the text checks, on a checkout with no build
+  # in it. Node 26 is what the image runs; 24 is the oldest package.json allows.
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
+    name: test (Node ${{ matrix.node }})
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - run: npm run typecheck
@@ -24,9 +37,24 @@ jobs:
       - run: npm run i18n:check
       - run: npm run changelog:check
       - run: npm run site:check
+
+  # The built app in a browser. A job of its own, so a failing test doesn't
+  # hide what these would have said.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
       - run: npm run build
+      - run: node scripts/check-assets.mjs
       - run: npx playwright-core install --with-deps chromium firefox
       - run: node scripts/check-home.mjs
+      - run: node scripts/check-settings.mjs
       - run: node scripts/check-accessibility.mjs
       - run: node scripts/check-contrast.mjs
       - run: node scripts/check-zoom.mjs
@@ -36,6 +64,7 @@ jobs:
   # so the eight run side by side instead of one after another.
   fit:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -59,6 +88,7 @@ jobs:
   # pages that scroll, slide sideways or run under the page dots.
   wall:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -74,6 +104,7 @@ jobs:
   # Pages that keep relaying out on their own, with scrollbars showing.
   steady:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -88,6 +119,7 @@ jobs:
   # Code that changes without a CHANGELOG entry fails: the docs move with it.
   changelog:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -107,6 +139,7 @@ jobs:
 
   secrets:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -118,14 +151,37 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3             git /repo --redact --verbose --exit-code 1
 
+  # Both images, built and started: a file the Dockerfile leaves out or a
+  # package listed as a dev dependency shows only once the image runs.
   image:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [full, slim]
+    name: image (${{ matrix.target }})
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
           context: .
+          target: ${{ matrix.target }}
           push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          load: true
+          tags: patchboard:ci
+          cache-from: type=gha,scope=ci-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=ci-${{ matrix.target }}
+      - name: Start it and check its files
+        run: |
+          docker run -d --name patchboard -e DEMO=1 -p 3200:3200 --health-interval=2s patchboard:ci
+          if ! timeout 90 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" patchboard)" = healthy ]; do sleep 1; done'; then
+            echo "The image did not become healthy. It printed:"
+            docker logs patchboard
+            exit 1
+          fi
+          node scripts/check-assets.mjs http://localhost:3200 || { docker logs patchboard; exit 1; }

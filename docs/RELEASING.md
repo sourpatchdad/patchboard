@@ -86,7 +86,8 @@ this, and CI runs it:
    in `package-lock.json` too.
 4. Run `npm run typecheck`, `npm test`, `npm run docs:check`,
    `npm run build`, and `npm run screenshots` when the change shows on screen.
-   Run `npm run test:ui` for Home, Fit or board keyboard changes, and
+   Run `npm run test:ui` for Home, Fit or board keyboard changes,
+   `npm run test:settings` for Settings, and
    `npm run test:a11y` for accessible names, reflow and high-contrast graphics.
    Run `npm run test:zoom` for browser zoom and enlarged-text checks, and
    `npm run test:fit` for anything that changes layout, taps or hovers.
@@ -115,6 +116,32 @@ The release workflow runs this preflight before it publishes any image. A
 version or notes mismatch stops the publication jobs. When the check passes,
 the workflow builds the image, moves `latest`, `1` and `1.2`, and publishes
 the GitHub Release. It fails when CHANGELOG.md has no section for the tag.
+
+## If a release is bad
+
+A version tag never moves, and neither does its image. What moves is the
+tags people follow.
+
+1. Point `latest`, `1` and the minor tag back at the previous release, and
+   the `-slim` tags with them, on both registries:
+
+   ```sh
+   docker buildx imagetools create -t ghcr.io/sourpatchdad/patchboard:latest ghcr.io/sourpatchdad/patchboard:1.1.4
+   ```
+
+2. Say so at the top of the bad version's GitHub Release, with what to do
+   for people who already have it. [BACKUP.md](BACKUP.md#versions) covers
+   going back a version: some releases save data an older one can't read.
+3. Fix it on `dev` and ship a patch release the usual way.
+
+## Upgrades to test
+
+An upgrade is tested from the latest release: start its image on an empty
+volume, set it up, then start the new image on the same volume. Once a
+release ships it becomes the version to upgrade from. Keep an older one in
+the test as well when it was the last to save something in an old form:
+1.35.0 is the last release that kept Trakt's sign-in unencrypted, so an
+upgrade straight from it stays worth testing.
 
 ## Docker Hub
 

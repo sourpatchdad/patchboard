@@ -14,7 +14,8 @@ test('service checks: private, tailnet and container names accept any certificat
 });
 
 // Real HTTPS servers with self-signed certificates, made by openssl for this run.
-const hasOpenssl = spawnSync('openssl', ['version']).status === 0;
+// Without openssl these skip on a person's machine and fail on CI, where a skip would go unseen.
+const hasOpenssl = !!process.env.CI || spawnSync('openssl', ['version']).status === 0;
 
 function selfSigned(dir: string, name: string) {
   const made = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, `${name}.key`), '-out', join(dir, `${name}.pem`), '-days', '1', '-subj', '/CN=frigate'], { stdio: 'ignore' });

@@ -1,4 +1,4 @@
-# Node 24 runs the TypeScript server directly (type stripping), so the image
+# Node runs the TypeScript server directly (type stripping), so the image
 # only builds the web client. node:sqlite is built in: no native modules.
 
 FROM node:26-alpine AS build
