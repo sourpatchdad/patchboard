@@ -176,12 +176,31 @@ jobs:
           tags: patchboard:ci
           cache-from: type=gha,scope=ci-${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=ci-${{ matrix.target }}
-      - name: Start it and check its files
+      - name: Start it and check what it holds
+        run: node scripts/check-image.ts patchboard:ci ${{ matrix.target }}
+
+  # All of the above as one answer, for what publishes: this passes only when
+  # every one of them passed. Failed, cancelled and skipped all count as no.
+  # A new job goes in this list; a test says so when it doesn't.
+  checks:
+    if: ${{ always() }}
+    needs: [test, browser, fit, wall, steady, changelog, secrets, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          docker run -d --name patchboard -e DEMO=1 -p 3200:3200 --health-interval=2s patchboard:ci
-          if ! timeout 90 sh -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" patchboard)" = healthy ]; do sleep 1; done'; then
-            echo "The image did not become healthy. It printed:"
-            docker logs patchboard
-            exit 1
-          fi
-          node scripts/check-assets.mjs http://localhost:3200 || { docker logs patchboard; exit 1; }
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null
+
+  # A push to dev or main that passed becomes that branch's image. The one
+  # job here that may write packages, and a pull request never runs it.
+  edge:
+    needs: checks
+    if: ${{ github.event_name == 'push' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/edge.yml

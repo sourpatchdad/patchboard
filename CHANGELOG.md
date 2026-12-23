@@ -133,6 +133,9 @@
 
 ### Behind the scenes
 
+- **Edge and dev images wait for their checks.** Each is built once every
+  check has passed on its commit, and an older commit finishing late can't
+  replace a newer one.
 - **Adding an integration has a small example to copy.** CONTRIBUTING
   points at one app with a plain widget, says what no check covers, and
   takes new text in English only.

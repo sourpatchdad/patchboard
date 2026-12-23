@@ -13,6 +13,14 @@
 Demo mode ships in every image (`DEMO=1`), so the demo needs no branch or
 image of its own.
 
+An image follows its checks. A push to `dev` or `main` runs CI, and only
+when every check has passed on that commit does the same run build its image
+for amd64 and arm64, push it as `dev-<sha>` or `edge-<sha>`, and then move
+`dev` or `edge` to it. A failed, cancelled or unfinished run publishes
+nothing. Running it again publishes once it passes. When a newer commit is
+already published, an older one changes nothing, whichever finished first,
+and neither does a commit that changes only documents.
+
 The per-commit tags (`dev-<sha>`, `edge-<sha>`) are for trying or rolling
 back a recent build. A weekly workflow, Prune images, keeps the newest ten
 of each and deletes older ones. It never prunes releases, `edge`, `dev` or
