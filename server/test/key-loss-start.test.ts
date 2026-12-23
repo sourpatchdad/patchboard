@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -136,8 +137,16 @@ test('REPLACE_LOST_SIGN_IN needs PATCHBOARD_PASSWORD, and says so', async () => 
 
 test('REPLACE_LOST_SIGN_IN with PATCHBOARD_PASSWORD hands sign-in back to Settings without a moment open', async () => {
   const dir = restoredWithoutKey();
+  const db = new DatabaseSync(join(dir, 'patchboard.db'));
+  db.prepare('insert into kv (k, v) values (?, ?)').run('sessions', JSON.stringify({ [createHash('sha256').update('before').digest('hex')]: { user: 'admin', expires: Date.now() + 86_400_000 } }));
+  db.close();
+  const asks = async (base: string, cookie: string) => (await fetch(`${base}/api/setup`, { headers: { cookie } })).status;
+  let since = '';
   const r = await start(dir, { PATCHBOARD_PASSWORD: PASSWORD, REPLACE_LOST_SIGN_IN: '1' }, async (base) => {
     assert.equal((await fetch(`${base}/api/setup`)).status, 401);
+    assert.equal(await asks(base, 'pb_session=before'), 401, 'a browser signed in before the replacement signs in again');
+    const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify({ password: PASSWORD }) });
+    since = (login.headers.get('set-cookie') ?? '').split(';')[0];
   });
   assert.equal(r.result, 'up');
   assert.match(r.log, /now uses PATCHBOARD_PASSWORD/);
@@ -145,6 +154,7 @@ test('REPLACE_LOST_SIGN_IN with PATCHBOARD_PASSWORD hands sign-in back to Settin
   // Both variables out: Settings' password sign-in, the same password.
   const after = await start(dir, {}, async (base) => {
     assert.equal((await fetch(`${base}/api/setup`)).status, 401, 'still asks for sign-in');
+    assert.equal(await asks(base, since), 200, 'the same password now in Settings signs nobody out');
     const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify({ password: PASSWORD }) });
     assert.equal(login.status, 200, 'the same password signs in');
     const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0];

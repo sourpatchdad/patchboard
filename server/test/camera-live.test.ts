@@ -53,5 +53,14 @@ test('a live view passes frames through, is capped, and ends with its viewer', a
   viewers[2].abort();
   await (again as Response).body!.cancel();
   await until(() => open.size === 0);
+
+  // One that left, or lost access, while Frigate was still answering holds no place.
+  let over = 0;
+  await cam.frigateLive('porch', AbortSignal.abort(), () => over++).catch(() => {});
+  await until(() => open.size === 0);
+  assert.equal(over, 1, 'told once that it is over');
+  const all = await Promise.all([1, 2, 3].map(() => cam.frigateLive('porch', new AbortController().signal)));
+  assert(all.every((r) => r instanceof Response), 'every place is free again');
+  for (const r of all) await (r as Response).body!.cancel();
   await assert.rejects(cam.frigateLive('../etc', new AbortController().signal), /Bad camera/);
 });

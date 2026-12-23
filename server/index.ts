@@ -32,7 +32,7 @@ import { sealOrder } from './sealwidgets.ts';
 import { sealingHeld } from './vault.ts';
 import { kvGet, kvSet, recordAudit } from './db.ts';
 import { householdGuard } from './household.ts';
-import { noteVisitor, hashPassword, readOnlyGuard, requireAuth, securityHeaders } from './security.ts';
+import { endAllSessions, endSessionsOfOldSignIn, noteVisitor, hashPassword, readOnlyGuard, requireAuth, securityHeaders } from './security.ts';
 import { whenTraktConnects } from './trakt-auth.ts';
 import { type AppOrder, validateOrder } from '../shared/order.ts';
 import { realAdapters } from './adapter-registry.ts';
@@ -80,6 +80,7 @@ function lostSignInTrouble(): string | null {
   const password = envValue('PATCHBOARD_PASSWORD');
   if (!password) return "REPLACE_LOST_SIGN_IN replaces the lost sign-in with PATCHBOARD_PASSWORD, and that isn't set. Set it, or take REPLACE_LOST_SIGN_IN out.";
   replaceLostSignIn(hashPassword(password), randomBytes(24).toString('base64url'));
+  endAllSessions();
   recordAudit('patchboard', 'auth.replaced', 'sign-in', 'Lost sign-in replaced with PATCHBOARD_PASSWORD');
   console.warn('settings: the sign-in saved with a lost secret key now uses PATCHBOARD_PASSWORD, sealed with this key. Take PATCHBOARD_PASSWORD and REPLACE_LOST_SIGN_IN out and restart: Settings keeps password sign-in on.');
   return null;
@@ -95,6 +96,10 @@ if (config.auth.mode === 'oidc' && !config.auth.oidc.allowed.length && !config.a
 }
 // Only now, with sign-in sound, is anything sealed again.
 resealAtStart();
+if (endSessionsOfOldSignIn()) {
+  recordAudit('patchboard', 'auth.changed', 'sign-in', 'Changed in the environment: every browser signs in again');
+  console.log('Sign-in changed since the last start, so every browser signs in again. Household devices stay.');
+}
 
 if (config.demo) {
   seedDemoHistory();

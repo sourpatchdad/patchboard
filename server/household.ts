@@ -13,6 +13,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { recheckLines } from './lines.ts';
 import { kvGet, kvSet, recordAudit } from './db.ts';
 import type { DeviceLook, DeviceView } from '../shared/types.ts';
 import { DIM_HOURS, MAX_PAGES, ROTATE_SECONDS } from '../shared/wall.ts';
@@ -91,6 +92,7 @@ export function newJoinToken(id: string): string | null {
   const token = randomBytes(32).toString('base64url');
   all[id].hash = sha(token);
   kvSet('household', all);
+  recheckLines();
   return token;
 }
 
@@ -131,7 +133,16 @@ export function removeHouseholdDevice(id: string): boolean {
   if (!all[id]) return false;
   delete all[id];
   kvSet('household', all);
+  recheckLines();
   return true;
+}
+
+/** The id of the household device this request's cookie belongs to right now, or null. */
+export function deviceIdNow(c: Context): string | null {
+  const token = getCookie(c, COOKIE);
+  if (!token) return null;
+  const hash = sha(token);
+  return Object.entries(devices()).find(([, d]) => d.hash === hash)?.[0] ?? null;
 }
 
 const found = new WeakMap<Request, ({ id: string; name: string } & DeviceView) | null>();

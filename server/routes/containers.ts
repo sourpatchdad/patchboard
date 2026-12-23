@@ -4,7 +4,7 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { NAME, untilClosed, who } from './util.ts';
+import { NAME, openLine, untilClosed, who } from './util.ts';
 import { since, repoOf, releaseNotes } from '../release-notes.ts';
 import { streamSSE } from 'hono/streaming';
 import { config } from '../config.ts';
@@ -26,19 +26,22 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
     const tail = Math.min(Number(c.req.query('tail') ?? 300) || 300, 2000);
     const since = Math.floor(Number(c.req.query('since'))) || undefined;
+    const line = openLine(c);
     return streamSSE(c, async (stream) => {
       const ac = new AbortController();
-      stream.onAbort(() => ac.abort());
+      void untilClosed(stream, line.signal).then(() => ac.abort());
       const follow = config.demo ? demoLogs : followLogs;
       try {
         // Keys an app writes into its own logs are masked before they leave the server.
         // A stopped container's logs arrive all at once and the stream ends: wait for every
         // line to go out before closing, or the last ones are lost.
         const writes: Promise<void>[] = [];
-        await follow(name, tail, (line) => void writes.push(stream.writeSSE({ data: JSON.stringify({ ...line, text: redact(line.text) }) })), ac.signal, since);
+        await follow(name, tail, (l) => void writes.push(stream.writeSSE({ data: JSON.stringify({ ...l, text: redact(l.text) }) })), ac.signal, since);
         await Promise.all(writes);
       } catch (err) {
-        await stream.writeSSE({ event: 'failure', data: JSON.stringify({ message: (err as Error).message }) });
+        if (!line.signal.aborted) await stream.writeSSE({ event: 'failure', data: JSON.stringify({ message: (err as Error).message }) });
+      } finally {
+        line.close();
       }
     });
   });
@@ -49,23 +52,25 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     () => hub.containers().filter((c) => c.state === 'running').map((c) => c.name),
     config.demo ? demoLogs : followLogs,
   );
-  app.get('/api/monitor/feed', (c) =>
-    streamSSE(c, async (stream) => {
+  app.get('/api/monitor/feed', (c) => {
+    const line = openLine(c);
+    return streamSSE(c, async (stream) => {
       // Listening for the end first: a screen that leaves while the backlog
       // goes out still lets its followers go.
-      const closed = untilClosed(stream);
+      const closed = untilClosed(stream, line.signal);
       const { backlog, unsubscribe } = problems.subscribe((l) => void stream.writeSSE({ data: JSON.stringify(l) }));
       try {
         for (const l of backlog) {
-          if (stream.aborted) break;
+          if (stream.aborted || line.signal.aborted) break;
           await stream.writeSSE({ data: JSON.stringify(l) });
         }
         await closed;
       } finally {
+        line.close();
         unsubscribe();
       }
-    }),
-  );
+    });
+  });
 
   // One container's detail: inspect (without env), plus who depends on it.
   // What an update to this container brings: the releases of the project its

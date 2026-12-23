@@ -3,7 +3,7 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { NAME, who } from './util.ts';
+import { NAME, openLine, untilClosed, who } from './util.ts';
 import { recordAudit } from '../db.ts';
 import type { Container, UpdateJob } from '../../shared/types.ts';
 import { config } from '../config.ts';
@@ -131,19 +131,23 @@ export function registerUpdates(app: Hono, { hub }: RouteDeps): void {
   app.get('/api/jobs/:id', (c) => {
     const id = c.req.param('id');
     if (!getJob(id)) return c.json({ error: 'No such job' }, 404);
+    const line = openLine(c);
     return streamSSE(c, async (stream) => {
+      const closed = untilClosed(stream, line.signal);
       let finished = false;
       const stop = watchJob(id, (j) => {
         void stream.writeSSE({ data: JSON.stringify(j) });
         if (j.status === 'done' || j.status === 'failed' || j.status === 'cancelled') finished = true;
       });
       await new Promise<void>((resolve) => {
-        const t = setInterval(() => finished && resolve(), 500);
-        stream.onAbort(() => {
+        const t = setInterval(() => finished && done(), 500);
+        const done = () => {
           clearInterval(t);
           resolve();
-        });
+        };
+        void closed.then(done);
       });
+      line.close();
       stop();
     });
   });

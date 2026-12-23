@@ -1,6 +1,8 @@
 // Helpers the route modules share.
 
-import { currentUser } from '../security.ts';
+import type { Context } from 'hono';
+import { holdLine } from '../lines.ts';
+import { accessNow, currentUser } from '../security.ts';
 
 export const who = (c: Parameters<typeof currentUser>[0]) => currentUser(c) ?? '?';
 
@@ -11,11 +13,23 @@ export const NAME = /^[\w.-]{1,128}(@[a-z0-9][a-z0-9-]{0,29})?$/;
  * Settles when a streamed answer's client goes away. A stream announces
  * that once, to whoever is listening then, so a listener added after an
  * await can miss it and wait forever; this also settles at once if the
- * client is gone already. Call it before the first await.
+ * client is gone already, or when `ended` fires. Call it before the first
+ * await.
  */
-export function untilClosed(stream: { aborted: boolean; onAbort(fn: () => void): void }): Promise<void> {
+export function untilClosed(stream: { aborted: boolean; onAbort(fn: () => void): void }, ended?: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    if (stream.aborted) return resolve();
+    if (stream.aborted || ended?.aborted) return resolve();
     stream.onAbort(resolve);
+    ended?.addEventListener('abort', () => resolve(), { once: true });
   });
+}
+
+/**
+ * Every streamed answer takes one of these before it starts and ends when
+ * `signal` fires: whoever opened it signed out, or is no longer who they
+ * were. Close it when the stream is over.
+ */
+export function openLine(c: Context): { signal: AbortSignal; close: () => void } {
+  const who = accessNow(c);
+  return holdLine(() => accessNow(c) === who);
 }

@@ -54,7 +54,7 @@ the environment before the first start. Where `AUTH` or
 | `none` (default) | Only you can reach the address: Tailscale, or a LAN you control. On a shared network, publish the port on a private address only, such as `"100.64.0.5:3200:3200"`. |
 | `forward` | A reverse proxy (Authelia, Authentik, Cloudflare Access, oauth2-proxy) signs people in and passes the user in `TRUSTED_USER_HEADER`. Bind Patchboard to `127.0.0.1` or a network only the proxy shares, or anyone can send that header. |
 | `oidc` | You have an identity provider: Authentik, Authelia, Keycloak, Pocket ID, Zitadel, Google. Patchboard uses the authorization-code flow with PKCE and checks the ID token's signature, issuer, audience, expiry and nonce. Set `OIDC_ALLOWED` to who may sign in: `email:you@example.com` (or a bare address) matches an email your provider has verified; `group:admins` (or a bare name) a group or the provider's own user id; `user:name` a username, only where people can't pick their own. Without it, anyone your provider signs in gets in, and Needs attention says so until you list people or set `OIDC_ALLOW_ANYONE=1`. |
-| `password` | You have no proxy or provider. Turn it on in Settings, Connections, Sign-in and keys, which stores a salted scrypt hash, or set `PATCHBOARD_PASSWORD` (which turns password sign-in on by itself). A new password signs out every other device; changing or removing it needs the current one. Sessions use random 256-bit tokens in an HttpOnly, SameSite=Strict cookie, stored hashed, for 30 days. After five wrong tries, Patchboard locks that address out for a doubling wait, up to 15 minutes. Recent failures from anywhere slow every new try. The current password asked for in Settings counts the same way. Proxies and remembered browsers are below the table. |
+| `password` | You have no proxy or provider. Turn it on in Settings, Connections, Sign-in and keys, which stores a salted scrypt hash, or set `PATCHBOARD_PASSWORD` (which turns password sign-in on by itself). A new password signs out every other device, whether it is changed in Settings or, at the next start, in the environment; changing or removing it in Settings needs the current one. Sessions use random 256-bit tokens in an HttpOnly, SameSite=Strict cookie, stored hashed, for 30 days. After five wrong tries, Patchboard locks that address out for a doubling wait, up to 15 minutes. Recent failures from anywhere slow every new try. The current password asked for in Settings counts the same way. Proxies and remembered browsers are below the table. |
 
 **Password sign-in behind a proxy.** Patchboard counts failed tries by the
 address that connected. Behind a tunnel or reverse proxy, list the proxy in
@@ -70,6 +70,15 @@ every such browser.
 
 With sign-in on, webhooks send `HOOK_TOKEN` as `Authorization: Bearer <token>`
 or `?token=`. Turning on a password in Settings generates one.
+
+Moving to another sign-in or provider signs every browser out at the next
+start. Household devices stay, since their links are their own.
+
+Live updates, logs and camera pictures stay open while a page is. Patchboard
+closes them when the browser that opened them signs out, its session runs
+out, or its household link is replaced or removed. Behind a proxy that signs
+people in, Patchboard can't see that session end: an open page keeps
+updating until it reconnects.
 
 OIDC sessions use the same hashed tokens with a SameSite=Lax cookie, so the
 cookie arrives on the redirect back from the provider. Changes still need the
@@ -102,7 +111,7 @@ Patchboard stores the hash of a device's link (SHA-256) and keeps the link's
 token in an HttpOnly, SameSite=Lax cookie for 400 days. Settings, Devices
 sets each device's pages, Monitor color and look; the device follows at
 once, and no other browser hears about it. New link there retires the old
-link, and Remove ends the device on its next request. With sign-in off, a
+link, and Remove ends the device at once, on a page it has open too. With sign-in off, a
 removed device goes back to full access like any browser on your network;
 with sign-in on, it sees the sign-in page.
 

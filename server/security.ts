@@ -22,7 +22,8 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { config } from './config.ts';
 import { kvGet, kvSet, recordAudit } from './db.ts';
-import { householdOf } from './household.ts';
+import { deviceIdNow, householdOf } from './household.ts';
+import { recheckLines } from './lines.ts';
 import { checkKey, looksLikeKey } from './apikeys.ts';
 
 const COOKIE = 'pb_session';
@@ -254,7 +255,11 @@ export function hashPassword(password: string): string {
 export function passwordMatches(given: string): boolean {
   const plain = config.auth.password;
   if (plain) return timingSafeEqual(Buffer.from(sha(given)), Buffer.from(sha(plain)));
-  const [kind, salt, hash] = (config.auth.passwordHash ?? '').split('$');
+  return hashMatches(given, config.auth.passwordHash ?? '');
+}
+
+function hashMatches(given: string, saved: string): boolean {
+  const [kind, salt, hash] = saved.split('$');
   if (kind !== 'scrypt' || !salt || !hash) return false;
   const want = Buffer.from(hash, 'base64url');
   const got = scryptSync(given, Buffer.from(salt, 'base64url'), want.length);
@@ -265,6 +270,39 @@ export function passwordMatches(given: string): boolean {
 export function endAllSessions(): void {
   kvSet('sessions', {});
   kvSet('known-devices', {});
+  const now = signInMark();
+  if (now) kvSet('sign-in-mark', now);
+  recheckLines();
+}
+
+/** What the sign-in in use is, to tell later whether it changed: never the password itself. */
+function signInMark(): string | null {
+  const { mode, password, passwordHash, oidc } = config.auth;
+  if (mode === 'oidc') return `oidc:${sha(JSON.stringify([oidc.issuer, oidc.clientId]))}`;
+  if (mode !== 'password') return null;
+  // The same password in both places is one sign-in: taking it out of the
+  // environment once Settings holds it signs nobody out.
+  if (password && !hashMatches(password, passwordHash ?? '')) return `env:${hashPassword(password)}`;
+  return `saved:${sha(passwordHash ?? '')}`;
+}
+
+/**
+ * At start: a password or provider changed in the environment signs everyone
+ * out, as one changed in Settings does. The first start that finds no mark
+ * leaves one and signs nobody out.
+ */
+export function endSessionsOfOldSignIn(): boolean {
+  const now = signInMark();
+  if (!now) return false;
+  const was = kvGet<string>('sign-in-mark');
+  const same = was?.startsWith('env:') && config.auth.password ? hashMatches(config.auth.password, was.slice(4)) : was === now;
+  if (same) return false;
+  if (!was) {
+    kvSet('sign-in-mark', now);
+    return false;
+  }
+  endAllSessions();
+  return true;
 }
 
 // Attempts per address: 5 free, then a doubling wait up to 15 minutes. And
@@ -451,6 +489,7 @@ export function logout(c: Context): void {
     kvSet('sessions', all);
   }
   deleteCookie(c, COOKIE, { path: '/' });
+  recheckLines();
 }
 
 /**
@@ -466,6 +505,21 @@ export function hasSession(c: Context): boolean {
 export function currentUser(c: Context): string | null {
   const device = householdOf(c);
   if (device) return `household: ${device.name}`;
+  return signedIn(c);
+}
+
+/**
+ * Who a request already under way counts as now: a household device by its
+ * id, "signed in", or null. Looked up fresh each time, unlike householdOf,
+ * which keeps one answer for the whole request.
+ */
+export function accessNow(c: Context): string | null {
+  const id = deviceIdNow(c);
+  if (id) return `household ${id}`;
+  return signedIn(c) === null ? null : 'signed in';
+}
+
+function signedIn(c: Context): string | null {
   if (config.auth.mode === 'none') return 'local';
   if (config.auth.mode === 'forward') {
     const v = c.req.header(config.auth.userHeader);

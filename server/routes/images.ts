@@ -5,6 +5,7 @@
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import { config } from '../config.ts';
+import { openLine } from './util.ts';
 import { mediaImage } from '../adapters/mediaserver.ts';
 import { demoFrigateImage, DEMO_PRINT_SVG } from '../demo.ts';
 import { frigateImage, frigateLive, LIVE_MAX } from '../adapters/frigate.ts';
@@ -60,8 +61,9 @@ export function registerImages(app: Hono, { hub }: RouteDeps): void {
   app.get('/api/live/frigate', async (c) => {
     if (config.demo) return c.json({ error: 'The demo has no cameras to stream.' }, 404);
     if (!config.frigate) return c.body(null, 404);
+    const line = openLine(c);
     try {
-      const res = await frigateLive(c.req.query('camera') ?? '', c.req.raw.signal);
+      const res = await frigateLive(c.req.query('camera') ?? '', AbortSignal.any([c.req.raw.signal, line.signal]), line.close);
       if (res === 'busy') return c.json({ error: `${LIVE_MAX} live views are open already. Close one to watch this camera.` }, 429);
       return res;
     } catch (err) {

@@ -6,7 +6,7 @@ import type { RouteDeps } from './deps.ts';
 import { householdOf } from '../household.ts';
 import { config } from '../config.ts';
 import { streamSSE } from 'hono/streaming';
-import { untilClosed } from './util.ts';
+import { openLine, untilClosed } from './util.ts';
 
 export function registerLive(app: Hono, { hub }: RouteDeps): void {
   // A household device gets the same picture with every control turned off,
@@ -26,6 +26,7 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
   app.get('/api/events', (c) => {
     // nginx holds a response back until its buffer fills unless told not to.
     c.header('X-Accel-Buffering', 'no');
+    const line = openLine(c);
     return streamSSE(c, async (stream) => {
       // A household device's own view changes reach that device and no one else.
       const device = householdOf(c);
@@ -42,8 +43,9 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
       void stream.writeSSE({ event: 'ping', data: '1' });
       const ping = setInterval(() => void stream.writeSSE({ event: 'ping', data: '1' }), 25_000);
       try {
-        await untilClosed(stream);
+        await untilClosed(stream, line.signal);
       } finally {
+        line.close();
         clearInterval(ping);
         unsubscribe();
       }

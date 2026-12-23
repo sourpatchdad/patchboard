@@ -21,7 +21,7 @@ export function registerHousehold(app: Hono, { hub }: RouteDeps): void {
     return c.json({ id: made.id, path: `/join/${made.token}`, panel: `/panel/${newPanelToken(made.id)}.png` });
   });
 
-  // A fresh link for a device; the old one stops working on the next request.
+  // A fresh link for a device; the old one stops working at once.
   app.post('/api/household/:id/link', (c) => {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
     const token = newJoinToken(c.req.param('id'));
