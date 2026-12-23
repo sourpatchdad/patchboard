@@ -79,7 +79,8 @@ file gives it `pull_policy: always`.
 
 With no name it runs every app, which takes about ten minutes one at a time
 once the images are pulled. `--jobs` runs up to six side by side; three suit
-a machine with 16 GB of memory.
+a machine with 16 GB of memory. It exits with 0 when every app passed, 1 when
+one failed or was cut short, and 3 when there was nothing to check.
 
 To cover another app, add two files to `scripts/live/`: `<name>.yml`, a
 compose file whose ports bind to `127.0.0.1`, and `<name>.mjs`, which exports

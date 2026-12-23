@@ -15,6 +15,9 @@
 // A target is the latest when its service in the compose file has
 // `pull_policy: always`, or `build` for an app built from its main branch.
 //
+// It ends with 0 when every app asked for passed, 1 when any failed or was cut
+// short, and 3 when there was nothing at that level to check.
+//
 // Needs Docker. Each app is two files in scripts/live/: <name>.yml, a compose
 // file whose ports bind to 127.0.0.1, and <name>.mjs, which exports `targets`
 // ({ name, url }), `ready(target)` and `check(target, tools)`. `check` fills
@@ -25,13 +28,14 @@
 // runs a command in one of the app's containers and returns what it printed.
 // Not part of CI: the images are large and the answer depends on what the
 // app's authors published today. Run it when you touch an adapter it covers.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { withConfig } from '../server/config.ts';
 import { knownFlags } from './pick.ts';
+import { allPassed, runWorker, sideBySide, tally, written } from './workers.ts';
 
 const here = join(dirname(fileURLToPath(import.meta.url)), 'live');
 const args = process.argv.slice(2);
@@ -43,7 +47,7 @@ const jobs = Number(args.find((a) => a.startsWith('--jobs='))?.slice(7) ?? 1);
 if (!Number.isInteger(jobs) || jobs < 1 || jobs > 6) throw new Error('--jobs takes a number from 1 to 6.');
 const known = readdirSync(here).filter((f) => f.endsWith('.yml')).map((f) => f.slice(0, -4)).sort();
 const names = args.filter((a) => !a.startsWith('--'));
-const wanted = names.length ? names : known;
+const wanted = names.length ? [...new Set(names)] : known;
 
 const unknown = wanted.filter((n) => !known.includes(n) || !existsSync(join(here, `${n}.mjs`)));
 if (unknown.length || !wanted.length) {
@@ -90,7 +94,7 @@ function services(name) {
 const lines = [];
 const say = (result, name, target, text) => {
   lines.push({ result, name, target });
-  console.log(`${result.padEnd(5)} ${target}: ${text}`);
+  console.log(written(result, target, text));
 };
 
 async function run(name) {
@@ -127,38 +131,20 @@ async function run(name) {
 }
 
 /** The same in a process of its own, printed in one piece: settings are one per process, so apps can't share one side by side. */
-function apart(name) {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(import.meta.url), name, ...args.filter((a) => a.startsWith('--') && !a.startsWith('--jobs='))], { stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '';
-    child.stdout.on('data', (d) => (out += d));
-    child.stderr.on('data', (d) => (out += d));
-    child.once('close', (code) => {
-      // Docker's own progress is worth reading only when something went wrong.
-      const results = out.split('\n').filter((l) => /^(ok|FAIL|none) /.test(l));
-      console.log(code && !results.some((l) => l.startsWith('none')) ? out : `\n== ${name}\n${results.join('\n')}`);
-      for (const l of results) lines.push({ result: l.slice(0, 5).trim(), name, target: l.slice(6).split(': ')[0] });
-      // Nothing at this level is not a failure; stopping without a word is.
-      if (code && !results.some((l) => /^(FAIL|none)/.test(l))) lines.push({ result: 'FAIL', name, target: `${name} (stopped with exit code ${code})` });
-      resolve();
-    });
-  });
+async function apart(name) {
+  const { lines: results, out } = await runWorker(name, process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(import.meta.url), name, ...args.filter((a) => a.startsWith('--') && !a.startsWith('--jobs='))]);
+  // Docker's own progress is worth reading only when something went wrong.
+  console.log(results.some((l) => l.result === 'FAIL') ? out : `\n== ${name}\n${out.split('\n').filter((l) => /^(ok|none) /.test(l)).join('\n')}`);
+  return results;
 }
 
 if (jobs === 1 || wanted.length === 1) for (const name of wanted) await run(name);
-else {
-  const queue = [...wanted];
-  await Promise.all(Array.from({ length: jobs }, async () => {
-    while (queue.length) await apart(queue.shift());
-  }));
-}
-const passed = lines.filter((l) => l.result === 'ok');
-const failures = lines.filter((l) => l.result === 'FAIL');
-const none = lines.filter((l) => l.result === 'none').map((l) => l.name);
+else lines.push(...(await sideBySide(wanted, jobs, apart)));
+const { passed, failures, none, exit } = tally(wanted, lines);
 if (none.length) console.log(`\nNothing ${level} to check for: ${none.join(', ')}.`);
 if (failures.length) console.log(`\n${failures.length} of ${failures.length + passed.length} live checks failed:\n${failures.map((l) => `  ${l.name}: ${l.target}`).join('\n')}`);
 if (failures.length && failures.every((l) => l.target.endsWith('[latest]')))
   console.log(level === 'latest' ? '\nRun these with --pinned too: if that passes, the app changed and Patchboard has to follow.' : "\nOnly the newest releases failed, so look at what those apps changed. .github/CONTRIBUTING.md says how to follow them.");
 if (!failures.length && !passed.length) console.log('\nNo live check ran.');
-else if (!failures.length) console.log(`\nAll ${passed.length} live checks passed.`);
-process.exit(failures.length || !passed.length ? 1 : 0);
+else if (!failures.length) console.log(`\n${allPassed(passed.length)}`);
+process.exit(exit);

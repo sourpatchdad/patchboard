@@ -51,6 +51,9 @@
 - **An app that changes its answer no longer looks healthy.** Scrutiny,
   Proxmox Backup Server, Mailcow, Netdata, Grafana and TrueNAS now say they
   can't be read, and what they last warned about stays in Needs attention.
+- **A live check that gets killed counts as a failure.** `--jobs` passed when
+  an app's process was stopped halfway. Every app asked for now ends in a
+  result, and a run that checked nothing exits with 3.
 - **Glances 5 works.** It changed its API, so hosts that upgraded showed
   HTTP 404. Glances 3 and 4 still work, and an upgrade is picked up on
   its own. A host that wants a password now says so.
