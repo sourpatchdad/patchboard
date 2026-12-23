@@ -47,14 +47,12 @@ const lastSample = db.prepare('select at, v from samples where key = ? order by 
 const pruneSamplesStmt = db.prepare('delete from samples where key like ? and at < ?');
 
 export function recordSamples(at: number, values: [string, number][]): void {
-  db.exec('begin');
-  try {
-    for (const [k, v] of values) if (Number.isFinite(v)) insertSample.run(k, at, v);
-    db.exec('commit');
-  } catch (err) {
-    db.exec('rollback');
-    throw err;
-  }
+  transaction(() => addSamples(at, values));
+}
+
+/** The same inside a transaction already open, for many moments written at once. */
+export function addSamples(at: number, values: [string, number][]): void {
+  for (const [k, v] of values) if (Number.isFinite(v)) insertSample.run(k, at, v);
 }
 
 /** A series averaged into at most `maxPoints` buckets, oldest first. */

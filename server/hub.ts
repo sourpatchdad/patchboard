@@ -17,7 +17,7 @@ import { anyNotifier, notifyAlerts, send } from './notify.ts';
 import { composeDigest, digestDue, digestSettings, gatherDigest } from './digest.ts';
 import { getCatalog, setCatalogContainers } from './catalog.ts';
 import { config } from './config.ts';
-import { clearSamples, firstEventAt, kvGet, kvSet, lastEventAt, latestSample, pruneAudit, listChanges, prune, pruneSamples, recordEvent, recordSamples } from './db.ts';
+import { addSamples, clearSamples, firstEventAt, kvGet, kvSet, lastEventAt, latestSample, pruneAudit, listChanges, prune, pruneSamples, recordEvent, recordSamples, transaction } from './db.ts';
 import { poolSample } from '../shared/pools.ts';
 
 /** kv: which pool the storage history follows (shared/pools.ts). */
@@ -504,8 +504,11 @@ export function seedDemoHistory(): void {
 /** Demo charts start with a day of history instead of a single point. */
 export function seedDemoSamples(): void {
   if (kvGet('demo-samples-seeded')) return;
-  demoSampleHistory(demoContainers(), recordSamples);
-  kvSet('demo-samples-seeded', true);
+  // One write for all of it: a commit for each of some 1,500 minutes took a demo ten seconds and more to start.
+  transaction(() => {
+    demoSampleHistory(demoContainers(), addSamples);
+    kvSet('demo-samples-seeded', true);
+  });
 }
 
 /**

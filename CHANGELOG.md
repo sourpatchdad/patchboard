@@ -104,6 +104,12 @@
 
 ### Behind the scenes
 
+- **A demo starts in under a second.** It wrote its day of sample history
+  one minute at a time, which took ten seconds or more on some disks. Now it
+  is one write.
+- **CI starts the images it builds.** It asks each for its icons, fonts,
+  manifests and car drawings. A check asked for a page that isn't there now
+  fails instead of passing.
 - **Forgetting a step in a new integration fails a check.** The
   typecheck and a test now catch a missing factory, widget case, gallery
   section, demo data, label or variable, and name the file to open.
