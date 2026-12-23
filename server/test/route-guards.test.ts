@@ -1,11 +1,11 @@
 import { strict as assert } from 'node:assert';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
+import { cleanVars, startServer, type RunningServer } from '../../scripts/start-server.ts';
 
 // What the guards in front of every route answer: sign-in, the household
 // device limits, read-only mode, the action header and the Host and Origin
@@ -216,6 +216,7 @@ const ROUTE_TABLE = [
 
 /** Signed out: everything says "Sign in required" (401) but these. */
 const SIGNED_OUT: Record<string, number> = {
+  'POST /api/logout': 200,
   'GET /api/session': 200,
   'GET /api/oidc/login': 400,
   'GET /api/oidc/callback': 400,
@@ -279,6 +280,7 @@ const HOUSEHOLD: Record<string, number> = {
 
 /** Signed in under READ_ONLY=1: every change is refused (403) but these. */
 const READ_ONLY: Record<string, number> = {
+  'POST /api/logout': 200,
   'DELETE /api/v1/mcp': 405,
   'POST /api/v1/mcp': 202,
   'POST /api/login': 401,
@@ -291,9 +293,11 @@ const READ_ONLY: Record<string, number> = {
  * Signed in, a change without the action header is refused (403), except
  * by these: sign-in and the household link can't send one, webhooks carry a
  * token instead, and the MCP endpoint only reads (202 is its answer to a
- * notification; it takes no DELETE).
+ * notification; it takes no DELETE). Signing out works without it too: another
+ * site's request carries no session cookie, so it has nobody to sign out.
  */
 const NO_HEADER: Record<string, number> = {
+  'POST /api/logout': 200,
   'POST /api/login': 401,
   'POST /join/:token': 403,
   'POST /api/hooks/diun': 401,
@@ -309,7 +313,7 @@ const ASKED_AS: Record<string, string> = {
   'POST /api/requests/:id/:action': '/api/requests/1/approve',
 };
 
-/** Signed in, on an install with nothing connected: what each read answers. */
+/** Signed in, on an install with nothing connected and no Docker to reach: what each read answers. */
 const ADMIN_READS: Record<string, number> = {
   'GET /api/v1': 200,
   'GET /api/v1/status': 200,
@@ -384,12 +388,43 @@ const ADMIN_READS: Record<string, number> = {
   'GET /healthz': 200,
   'GET /join/:token': 200,
   'GET /*': 200,
+  // Asks GitHub, and answers with an empty list when it can't.
+  'GET /api/self/releases': 200,
+  'GET /api/places': 200,
+  'GET /api/v1/containers/:name': 404,
+  'GET /api/v1/server': 200,
+  'GET /api/oidc/login': 400,
+  'GET /api/oidc/callback': 400,
+  'GET /api/releases/:board/:id': 200,
+  'GET /api/markets/:board/:id': 200,
+  'GET /api/frames/:board/:id': 404,
+  'GET /api/feeds': 404,
+  'GET /api/feed-img/:entry/:n': 404,
+  'GET /api/logs/:name': 200,
+  'GET /api/monitor/feed': 200,
+  'GET /api/containers/:name': 502,
+  'GET /api/trakt': 200,
+  'GET /api/appstats': 200,
+  'GET /api/art/:src/:id': 404,
+  'GET /api/car-art/:car/:file': 404,
+  'GET /api/icons/:file': 404,
+  'GET /api/icon-names': 200,
+  'GET /api/icon/:kind/:file': 404,
+  'GET /api/icon-url': 404,
+  'GET /api/uptime': 200,
+  'GET /api/history': 200,
+  'GET /api/live/frigate': 404,
+  'GET /api/img/ha-printer': 404,
+  'GET /panel/:file': 404,
 };
 
+const SIGN_OUT = 'POST /api/logout';
 const PASSWORD = 'route guard synthetic passphrase';
-const port = 3350 + Math.floor(Math.random() * 20);
-const base = `http://127.0.0.1:${port}`;
+// Set by start(): the server under test, on a port the system picked.
+let base = '';
+let port = 0;
 const data = mkdtempSync(join(tmpdir(), 'pb-guards-'));
+after(() => rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 const tableFile = join(data, 'routes.txt');
 // The page the fallback serves, so the test doesn't depend on a client build (CI's check job has none).
 const staticDir = join(data, 'web');
@@ -397,26 +432,25 @@ mkdirSync(staticDir);
 writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Patchboard</title>');
 const hook = pathToFileURL(join(import.meta.dirname, 'route-table', 'index.mjs')).href;
 
-async function start(extra: Record<string, string>) {
-  const env: Record<string, string | undefined> = { ...process.env, DATA_DIR: data, PORT: String(port), PATCHBOARD_PASSWORD: PASSWORD, ROUTE_TABLE_OUT: tableFile, STATIC_DIR: staticDir, ...extra };
-  for (const k of ['AUTH', 'DEMO', ...(extra.READ_ONLY ? [] : ['READ_ONLY'])]) delete env[k];
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', hook, 'server/index.ts'], { env, stdio: 'ignore' });
-  for (let i = 0; i < 150; i++) {
-    if (await fetch(`${base}/api/session`).then((r) => r.status < 500, () => false)) return child;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  child.kill();
-  throw new Error('server did not start');
+/** Nothing from this machine but Node itself, so the answers are the same on a developer's computer, in CI and in a fresh clone. */
+async function start(extra: Record<string, string>): Promise<RunningServer> {
+  const server = await startServer({ dir: data, only: cleanVars(), node: ['--import', hook], vars: { PATCHBOARD_PASSWORD: PASSWORD, ROUTE_TABLE_OUT: tableFile, STATIC_DIR: staticDir, ...extra } });
+  ({ base, port } = server);
+  return server;
 }
-const stop = (child: ChildProcess) => new Promise((r) => { child.once('exit', r); child.kill(); });
 const fill = (p: string) => p.replace(/:([A-Za-z_]+)(\{[^}]*\})?/g, (_, n) => (n === 'file' ? 'x.png' : 'x'));
-const routes = (filter: (r: string) => boolean) => ROUTE_TABLE.filter((r) => !r.startsWith('ALL ') && r !== 'POST /api/logout' && filter(r));
+/** The routes to ask, sign-out last: it ends the session the others are asked with. */
+const routes = (filter: (r: string) => boolean) => {
+  const list = ROUTE_TABLE.filter((r) => !r.startsWith('ALL ') && filter(r));
+  return [...list.filter((r) => r !== SIGN_OUT), ...list.filter((r) => r === SIGN_OUT)];
+};
 
 /** Status, and the error text when the answer is JSON; a stream is closed at once. */
 async function hit(route: string, cookie: string, headers: Record<string, string> = { 'X-Patchboard': 'action' }, asked?: string) {
   const [method, path] = route.split(' ');
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 5000);
+  // Past the 8 seconds GET /api/self/releases gives GitHub, for a machine with no way out.
+  const timer = setTimeout(() => ac.abort(), 12_000);
   try {
     const r = await fetch(base + (asked ?? fill(path)), { method, redirect: 'manual', signal: ac.signal, headers: { 'Content-Type': 'application/json', ...headers, ...(cookie ? { cookie } : {}) }, body: method === 'GET' ? undefined : '{}' });
     const type = r.headers.get('content-type') ?? '';
@@ -445,25 +479,30 @@ async function check(list: string[], fallback: number, says: RegExp, exceptions:
 }
 
 test('the server registers these routes and middleware, in this order', { timeout: 60_000 }, async () => {
-  const child = await start({});
+  const server = await start({});
   try {
-    await new Promise((r) => setTimeout(r, 100));
+    // Written by a 25 ms timer in the server (route-table/hono.mjs), so it can come a moment after the port opens.
+    for (let i = 0; i < 100 && !existsSync(tableFile); i++) await new Promise((r) => setTimeout(r, 50));
     assert.deepEqual(readFileSync(tableFile, 'utf8').split('\n'), ROUTE_TABLE);
   } finally {
-    await stop(child);
+    await server.stop();
   }
 });
 
 test('sign-in, the household device limits, the action header and the host checks guard every route as before', { timeout: 180_000 }, async () => {
-  const child = await start({});
+  const server = await start({});
   try {
     await check(routes(() => true), 401, /^Sign in required$/, SIGNED_OUT, (r) => hit(r, ''));
-    const admin = await signIn();
+    let admin = await signIn();
 
     // Every change needs the action header, which a page on another site can't send.
     await check(routes((r) => !r.startsWith('GET ')), 403, /^Missing action header$/, NO_HEADER, (r) => hit(r, admin, {}, ASKED_AS[r]));
+    assert.equal((await hit('GET /api/setup', admin)).status, 401, 'signing out ended the session');
+    admin = await signIn();
 
     // Reads answer a signed-in admin as before.
+    const unlisted = routes((r) => r.startsWith('GET ') && !(r in ADMIN_READS));
+    assert.deepEqual(unlisted, [], 'each read has its answer in ADMIN_READS');
     const wrong: string[] = [];
     for (const [route, want] of Object.entries(ADMIN_READS)) {
       const got = await hit(route, admin);
@@ -491,16 +530,17 @@ test('sign-in, the household device limits, the action header and the host check
     assert.match(device, /^pb_household=/);
     await check(routes(() => true), 403, /^This is a household device/, HOUSEHOLD, (r) => hit(r, device));
   } finally {
-    await stop(child);
+    await server.stop();
   }
 });
 
 test('read-only mode refuses every change as before', { timeout: 120_000 }, async () => {
-  const child = await start({ READ_ONLY: '1' });
+  const server = await start({ READ_ONLY: '1' });
   try {
     const cookie = await signIn();
     await check(routes((r) => !r.startsWith('GET ')), 403, /^Patchboard is in read-only mode/, READ_ONLY, (r) => hit(r, cookie));
+    assert.equal((await hit('GET /api/setup', cookie)).status, 401, 'and signing out works there too');
   } finally {
-    await stop(child);
+    await server.stop();
   }
 });
