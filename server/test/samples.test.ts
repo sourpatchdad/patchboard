@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { MAX_SAMPLES, samples } from '../samples.ts';
+import { WIDGET_SOURCES } from '../../shared/feeds.ts';
+import { demoAdapters } from '../demo.ts';
+import { samples } from '../samples.ts';
 
 test('the widget gallery gets made-up data for the apps it asks about, and nothing for names it makes up', async () => {
   const got = await samples(['weather', 'tautulli', 'homeassistant', 'not-a-source', 'weather']);
@@ -11,7 +13,10 @@ test('the widget gallery gets made-up data for the apps it asks about, and nothi
   }
 });
 
-test('one request asks for at most every widget the gallery holds', async () => {
-  const many = Array.from({ length: MAX_SAMPLES + 20 }, (_, i) => `made-up-${i}`).concat('weather');
-  assert.deepEqual(await samples(many), {}, 'names past the limit are not read, even real ones');
+test('one request can ask for every widget at once, and never makes more than demo mode has', async () => {
+  const known = new Set<string>(demoAdapters().map((a) => a.id));
+  const gallery = Object.values(WIDGET_SOURCES).flat().filter((id) => known.has(id));
+  const madeUp = Array.from({ length: 500 }, (_, i) => `made-up-${i}`);
+  const got = await samples([...madeUp, ...gallery, ...gallery, ...known]);
+  assert.deepEqual(Object.keys(got).sort(), [...known].sort(), 'each once, however long the list, and none left out');
 });
