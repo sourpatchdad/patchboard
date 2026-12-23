@@ -563,10 +563,17 @@ export function requireAuth(): MiddlewareHandler {
 /** Changes that read-only mode still allows: marking articles read, signing in and out, inbound webhooks, MCP's read-only questions. */
 const READ_ONLY_ALLOWED = new Set(['/api/feeds/read', '/api/login', '/api/logout', '/api/v1/mcp']);
 
+/**
+ * Taking a household device's access away is the one change to the setup that
+ * read-only mode allows, so a lost tablet doesn't wait for a restart. It takes
+ * a sign-in: without one, anybody who can open the page could do it.
+ */
+const removesDevice = (c: Context) => config.auth.mode !== 'none' && c.req.method === 'DELETE' && /^\/api\/household\/[\w-]+$/.test(c.req.path);
+
 export function readOnlyGuard(): MiddlewareHandler {
   return async (c, next) => {
     if (!config.readOnly || c.req.method === 'GET' || c.req.method === 'HEAD') return next();
-    if (READ_ONLY_ALLOWED.has(c.req.path) || c.req.path.startsWith('/api/hooks/')) return next();
+    if (READ_ONLY_ALLOWED.has(c.req.path) || c.req.path.startsWith('/api/hooks/') || removesDevice(c)) return next();
     return c.json({ error: 'Patchboard is in read-only mode (READ_ONLY=1)' }, 403);
   };
 }

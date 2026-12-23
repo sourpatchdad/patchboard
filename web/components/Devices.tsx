@@ -203,13 +203,20 @@ export function Devices() {
             key={picked.id}
             d={picked}
             readOnly={readOnly}
+            canRemove={!readOnly || auth !== 'none'}
             places={places}
             placeName={placeName}
             link={link?.id === picked.id ? link : null}
             onLink={setLink}
             onSave={(patch) => void save(picked.id, patch)}
             onRemove={async () => {
-              await fetch(`/api/household/${picked.id}`, { method: 'DELETE', headers: ACTION });
+              setErr('');
+              const res = await fetch(`/api/household/${picked.id}`, { method: 'DELETE', headers: ACTION }).catch(() => null);
+              // Gone already, from another screen, is as good as removed.
+              if (!res || (!res.ok && res.status !== 404)) {
+                const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+                return setErr(body?.error ?? tr("{name} wasn't removed. Try again.", { name: picked.name }));
+              }
               setLink(null);
               await load();
             }}
@@ -256,6 +263,7 @@ function PageColors({ board, name }: { board: string; name: string }) {
 function DeviceEditor({
   d,
   readOnly,
+  canRemove,
   places,
   placeName,
   link,
@@ -266,6 +274,8 @@ function DeviceEditor({
 }: {
   d: Listed;
   readOnly: boolean;
+  /** Read-only mode still lets someone signed in take a device's access away. */
+  canRemove: boolean;
   places: Place[];
   placeName: (p: string) => string;
   link: { id: string; url: string; panel?: string } | null;
@@ -487,19 +497,25 @@ function DeviceEditor({
         </div>
       </section>
 
-      {!readOnly && (
+      {canRemove && (
         <section className="device-part" aria-labelledby={`link-${d.id}`}>
           <h3 id={`link-${d.id}`}>{tr('Link')}</h3>
-          <p className="settings-note">
-            {tr('A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.')}
-          </p>
+          {!readOnly && (
+            <p className="settings-note">
+              {tr('A panel with no browser (TRMNL, Inky, ESP32) shows a picture from its own address.')}
+            </p>
+          )}
           <div className="device-actions">
-            <HoldButton className="button button-quiet" hint={tr('Hold to make a new link. The old one stops working.')} onConfirm={() => void newLink()}>
-              {tr('New link')}
-            </HoldButton>
-            <button type="button" className="button button-quiet" onClick={() => void newPanel()}>
-              {tr('New panel address')}
-            </button>
+            {!readOnly && (
+              <>
+                <HoldButton className="button button-quiet" hint={tr('Hold to make a new link. The old one stops working.')} onConfirm={() => void newLink()}>
+                  {tr('New link')}
+                </HoldButton>
+                <button type="button" className="button button-quiet" onClick={() => void newPanel()}>
+                  {tr('New panel address')}
+                </button>
+              </>
+            )}
             <HoldButton className="text-button" danger hint={tr('Hold to remove. The device stops working as a household device.')} onConfirm={() => void onRemove()}>
               {tr('Remove device')}
             </HoldButton>

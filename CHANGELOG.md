@@ -41,6 +41,9 @@
 - **Signing out ends what's still open.** Live updates, logs and camera
   pictures stop when a browser signs out, its session runs out, or a
   household device is removed or gets a new link.
+- **A household device can be removed in read-only mode.** With sign-in
+  on, Settings, Devices keeps Remove device under `READ_ONLY=1`, and says
+  so when a removal fails. Making or changing a device still needs it off.
 - **Signing out at your proxy reaches open pages.** With `AUTH=forward`,
   every page passes the proxy again within the hour, without a flicker. One
   the proxy turns away clears and says to sign in.

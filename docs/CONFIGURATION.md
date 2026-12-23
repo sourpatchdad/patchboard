@@ -82,7 +82,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `OIDC_NAME` | `your identity provider` | The name on the sign-in button. |
 | `OIDC_SCOPES` | `openid email profile` | Add `groups` if your provider needs it to send groups. |
 | `HOOK_TOKEN` | generated | What webhooks send when sign-in is on. Settings, Connections, Sign-in and keys shows Diun's address with it. |
-| `READ_ONLY` | `0` | `1` refuses every change and hides its controls. For one family tablet, use a household device instead ([SECURITY.md](../SECURITY.md)). |
+| `READ_ONLY` | `0` | `1` refuses every change and hides its controls, except removing a household device when sign-in is on. For one family tablet, use a household device instead ([SECURITY.md](../SECURITY.md)). |
 | `DOCKER_HOST` | empty | `tcp://host:port` of a Docker socket proxy, used instead of the socket. |
 | `DOCKER_HOSTS` | empty | Other Docker machines, each a socket proxy: `pi=tcp://192.168.1.20:2375, nuc=tcp://...`. Their containers read `pihole@pi`. Also under All connections, Other Docker hosts. |
 

@@ -22,7 +22,7 @@ README starts with.
 things you can't afford to lose to a bug in a dashboard, or anyone who
 wants a dashboard that only looks. It needs a reverse proxy with sign-in
 (Authelia, Authentik, Cloudflare Access, oauth2-proxy) in front of it.
-Because `READ_ONLY=1` refuses every change, boards, apps and connections
+Because `READ_ONLY=1` refuses changes, boards, apps and connections
 can't be set up from the UI there. Set them up first without that line,
 then add it, or take it out for a while when you want to change something.
 

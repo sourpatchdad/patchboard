@@ -98,7 +98,10 @@ cookie arrives on the redirect back from the provider. Changes still need the
 ### Whether it can change anything
 
 `READ_ONLY=1` refuses every change for everyone and hides the controls.
-Marking articles read still works.
+Marking articles read still works. So does removing a household device when
+sign-in is on, so a lost tablet can be shut out without a restart: Settings,
+Devices, Remove device. Its page, its link and its panel address stop at
+once. Making a device, or changing one, needs `READ_ONLY` off.
 
 For one device instead of everyone, make it a household device: Settings,
 Devices, Make a link, then open the link once on that phone or tablet. It

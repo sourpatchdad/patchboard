@@ -1739,5 +1739,6 @@
  "Home Assistant with the Bambu Lab integration": "Home Assistant com a integração Bambu Lab",
  "Wake-on-LAN machines": "máquinas com Wake-on-LAN",
  "Queue limit": "Limite da fila",
- "last read {ago}": "última leitura {ago}"
+ "last read {ago}": "última leitura {ago}",
+ "{name} wasn't removed. Try again.": "{name} não foi removido. Tente novamente."
 }

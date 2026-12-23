@@ -214,6 +214,45 @@ test("signing out, running out and a household device's removal end their own st
   });
 });
 
+test('read-only mode lets someone signed in remove a household device, and changes nothing else about one', async () => {
+  const dir = folder();
+  let [admin, tablet, hall] = ['', '', ''];
+  let [tabletId, hallId, panel, link] = ['', '', '', ''];
+  await run(dir, { PATCHBOARD_PASSWORD: PASSWORD }, async (s) => {
+    admin = await signIn(s, PASSWORD);
+    const add = async (name: string) => (await (await call(s, 'POST', '/api/household', admin, { name })).json()) as { id: string; path: string; panel: string };
+    const [a, b] = [await add('Tablet'), await add('Hall')];
+    [tabletId, hallId, panel, link] = [a.id, b.id, a.panel, a.path];
+    tablet = cookieOf(await call(s, 'GET', a.path), 'pb_household');
+    hall = cookieOf(await call(s, 'GET', b.path), 'pb_household');
+  });
+  await run(dir, { PATCHBOARD_PASSWORD: PASSWORD, READ_ONLY: '1' }, async (s) => {
+    const status = async (method: string, path: string, cookie: string, body?: unknown) => (await call(s, method, path, cookie, body)).status;
+    const lines = [await listen(s, '/api/events', tablet)];
+    const kept = await listen(s, '/api/events', hall);
+    assert.equal(await status('GET', panel, ''), 200);
+    // Not without the header, not signed out, not by a device, itself included.
+    assert.equal((await fetch(`${s.base}/api/household/${tabletId}`, { method: 'DELETE', headers: { Cookie: admin } })).status, 403);
+    assert.equal(await status('DELETE', `/api/household/${tabletId}`, ''), 401);
+    for (const cookie of [tablet, hall]) assert.equal(await status('DELETE', `/api/household/${tabletId}`, cookie), 403);
+    for (const [method, path] of [['POST', '/api/household'], ['PUT', `/api/household/${tabletId}`], ['POST', `/api/household/${tabletId}/link`], ['POST', `/api/household/${tabletId}/panel`], ['DELETE', '/api/household'], ['DELETE', `/api/household/${tabletId}/`], ['DELETE', `/api/household/${tabletId}/link`], ['POST', `/api/household/${tabletId}`], ['DELETE', '/api/boards/home']] as const) {
+      assert.equal(await status(method, path, admin, { name: 'Changed' }), 403, `${method} ${path}`);
+    }
+    assert.equal(await status('DELETE', `/api/household/${tabletId}`, admin), 200);
+    await allEnd(lines, 'removed');
+    for (const path of ['/api/snapshot', '/api/events', '/api/boards/home']) assert.equal(await status('GET', path, tablet), 401, path);
+    assert.equal(await status('GET', link, ''), 404, 'its link');
+    assert.equal(await status('GET', panel, ''), 404, 'its panel address');
+    assert.equal(kept.closed, false);
+    kept.leave();
+    const left = (await (await call(s, 'GET', '/api/household', admin)).json()) as { id: string; name: string }[];
+    assert.deepEqual(left.map((d) => [d.id, d.name]), [[hallId, 'Hall']]);
+    assert.match(await (await call(s, 'GET', '/api/audit', admin)).text(), /household\.remove/);
+  });
+  // With sign-in off nobody is known to be the administrator.
+  await run(dir, { AUTH: 'none', READ_ONLY: '1' }, async (s) => assert.equal((await call(s, 'DELETE', `/api/household/${hallId}`)).status, 403));
+});
+
 test("a camera's live picture ends when its browser signs out", async () => {
   const frigate = http.createServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace;boundary=frame' });

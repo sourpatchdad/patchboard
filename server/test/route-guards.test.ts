@@ -280,6 +280,8 @@ const HOUSEHOLD: Record<string, number> = {
 
 /** Signed in under READ_ONLY=1: every change is refused (403) but these. */
 const READ_ONLY: Record<string, number> = {
+  // No such device; one that exists is removed (open-lines.test.ts).
+  'DELETE /api/household/:id': 404,
   'POST /api/logout': 200,
   'DELETE /api/v1/mcp': 405,
   'POST /api/v1/mcp': 202,
