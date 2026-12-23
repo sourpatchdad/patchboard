@@ -203,8 +203,11 @@ tags people follow.
    move those tags forward to it. The same goes for its Docker Hub copy.
 
 2. Say so at the top of the bad version's GitHub Release, with what to do
-   for people who already have it. [BACKUP.md](BACKUP.md#versions) covers
+   for people who already have it. [BACKUP.md](BACKUP.md#going-back-a-version) covers
    going back a version: some releases save data an older one can't read.
+   Tell them to pin the bad version until the fix is out. To Patchboard any
+   other image behind `latest` is a newer one, so its Update button, or an
+   automatic updater, would put the old version on the new version's data.
 3. Fix it on `dev` and ship a patch release the usual way.
 
 ## Before a release candidate goes out

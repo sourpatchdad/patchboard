@@ -75,6 +75,18 @@ docker compose start patchboard
 which matters when you restore. It takes a few seconds; Patchboard is
 back as soon as it starts.
 
+**A named volume,** as in the hardened install, is copied by a throwaway
+container. Compose puts the folder's name in front of the volume's, so
+check it with `docker volume ls` first; in a folder called `patchboard` it
+is `patchboard_patchboard-data`:
+
+```sh
+docker compose stop patchboard
+docker run --rm -v patchboard_patchboard-data:/data:ro -v "$PWD":/backup alpine \
+  tar -C /data -czf /backup/patchboard-$(date +%Y-%m-%d-%H%M).tgz .
+docker compose start patchboard
+```
+
 **While it runs.** Copying `patchboard.db` while Patchboard writes to it
 can catch it halfway. SQLite can write a consistent copy itself, and the
 image's Node can ask it to:
@@ -101,7 +113,20 @@ sudo mkdir data && sudo tar -C ./data -xzpf patchboard-2026-12-21-2114.tgz
 docker compose start patchboard
 ```
 
-Keep `data.old` until you've checked the restore.
+Keep `data.old` until you've checked the restore. To go back a version at
+the same time, follow [Going back a version](#going-back-a-version) instead:
+`start` runs the image you have now.
+
+**Into a named volume,** the old files have to go first, or what is left of
+the old database damages the new one. So take a copy of the volume as it is,
+as above, and then:
+
+```sh
+docker compose stop patchboard
+docker run --rm -v patchboard_patchboard-data:/data -v "$PWD":/backup alpine \
+  sh -c "tar -tzf /backup/patchboard-2026-12-21-2114.tgz >/dev/null && find /data -mindepth 1 -delete && tar -C /data -xzpf /backup/patchboard-2026-12-21-2114.tgz && chown -R 1000:1000 /data"
+docker compose start patchboard
+```
 
 **On a new server:** install Docker, put the Compose file (and env file)
 in a new folder, unpack the backup into `./data` there as above, then
@@ -120,17 +145,28 @@ runs as `node`, user 1000, and needs the files to be its own:
 sudo chown -R 1000:1000 ./data
 ```
 
-For a named volume, unpack into it with a throwaway container, then hand
-it over:
-
-```sh
-docker run --rm -v patchboard-data:/data -v "$PWD":/backup alpine \
-  sh -c "tar -C /data -xzpf /backup/patchboard-2026-12-21-2114.tgz && chown -R 1000:1000 /data"
-```
+The commands for a named volume above do that already.
 
 Without that, Patchboard as `node` can't open its own files: the container
 stops as soon as it starts, and its log ends with `EACCES` and
 `/data/secret.key`.
+
+## TrueNAS and Unraid
+
+The files are the same; where they are and how you stop the app differ.
+Neither has been tried on a real one for this page, so check the restore.
+
+- **Unraid:** the data folder is `/mnt/user/appdata/patchboard` unless you
+  changed it. Stop the container on the Docker tab and copy the folder. To go
+  back a version, stop it, put the copy in place, edit the container and end
+  Repository in the old version, such as `:1.35.0`.
+- **TrueNAS, from the catalog:** the data is in the storage the app's form
+  names. With a host path, stop the app and take a snapshot of that dataset.
+  The app runs as user 568 unless you chose another, so a restored folder
+  has to belong to that user, not to 1000. To go back a version, stop the
+  app, bring back the snapshot, and pick the older version of the app.
+- **TrueNAS, from YAML:** the data is in the folder left of `:/data`. Stop
+  the app, snapshot or copy it, and put the version in the `image:` line.
 
 ## After a restore
 
@@ -240,8 +276,27 @@ older versions aren't tested against what a newer one saved. So update
 after a backup, not before, and to go back a version, restore the backup
 taken before the update along with that version's image.
 
-A setup file works the same way: one from a newer Patchboard is refused
-with a note to update first.
+### Going back a version
+
+`docker compose start` would run the new version on the restored copy and
+convert it again, so the image changes first:
+
+1. `docker compose stop patchboard`
+2. Put the backup from before the update in place, as in
+   [Restoring](#restoring), without the last command.
+3. In the Compose file, name the old version: `1.35.0`, or `1.35.0-slim` for
+   the slim image, in place of `latest`.
+4. `docker compose up -d`
+
+If the new version has already started on the restored copy, restore it once
+more. Patchboard then offers the newer version as an update; leave it until
+you want it.
+
+### Setup files
+
+A setup file goes to the same version or a newer one. From the release after
+1.35.0 on, Patchboard refuses one whose format is newer than it knows, with a
+note to update first. 1.35.0 and earlier don't check.
 
 Since the release after 1.35.0, Patchboard encrypts Trakt's sign-in on its
 first start, along with any saved secret or connection an older version
@@ -263,4 +318,8 @@ Treat it like the server itself: keep it where only you can read it, and
 encrypt it if it leaves your network. To keep the key apart, set
 `PATCHBOARD_SECRET_KEY` in your env file, keep that somewhere else, such as
 a password manager, and leave `secret.key` out of the archive; without the
-key, the archive alone reveals no connection or secret.
+key, the archive alone reveals no connection or secret. On a server that
+already has saved keys, [move them to the variable](#changing-the-key) first,
+and leave `secret.key` out only once Settings, Connections, Sign-in and keys
+says they are encrypted with `PATCHBOARD_SECRET_KEY`. Until then only the file
+opens them.

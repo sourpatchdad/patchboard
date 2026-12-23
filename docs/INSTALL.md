@@ -144,18 +144,32 @@ nothing entered again, and these few minutes:
 1. **Back up first**, with Patchboard stopped, as [BACKUP.md](BACKUP.md)
    describes. That copy is the way back: 1.35.0 can't read a Trakt sign-in
    the new version has encrypted.
-2. **Update**, change nothing else in that restart, and check Settings,
-   Connections, Sign-in and keys, under Security.
+   [Going back a version](BACKUP.md#going-back-a-version) has the steps.
+2. **Update**, and change nothing else in that restart. With a pinned
+   version, change the number first.
+
+   ```sh
+   docker compose pull
+   docker compose up -d
+   ```
+
+   Then check Settings, Connections, Sign-in and keys, under Security. If
+   Patchboard doesn't start, `docker logs patchboard` says why: a sign-in set
+   in Settings whose key is missing now stops it instead of leaving it open.
 3. **Back up `secret.key`.** The first start makes one if there was none.
 4. **Behind a reverse proxy with a password**, set `TRUSTED_PROXIES`.
    Until then everyone behind the proxy shares one count of failed tries.
-5. **Reload each wall once.** From then on a wall reconnects by itself.
-6. **Change a password or provider set in the environment later**, not in
+5. **With `AUTH=forward`, give each wall a long session at the proxy,** such
+   as Remember me. Every open page now passes the proxy within the hour, and
+   one whose sign-in there has run out clears until someone signs in.
+6. **Reload each wall once.** From then on a wall reconnects by itself.
+7. **Change a password or provider set in the environment later**, not in
    the restart that updates. From the second start on, a changed
    `PATCHBOARD_PASSWORD`, provider or `OIDC_ALLOWED` signs every browser out.
 
-On TrueNAS or Unraid the steps are the same. The app's own form or template
-is where a new variable goes, as an additional environment variable. TrueNAS
+On TrueNAS and Unraid, update from the app's own page. A new variable goes in
+its form or template, as an additional environment variable, and
+[BACKUP.md](BACKUP.md#truenas-and-unraid) says where the data is. TrueNAS
 updates the app once its catalog has the release, not the moment it is out.
 
 ## Changing an install you already run
@@ -182,6 +196,9 @@ else you change.
    bound as above. Set it last, after the proxy reaches Patchboard. Have
    the proxy ask for sign-in on every path, `/api/` included: open pages
    pass it again within the hour, and a path it lets through carries no name.
+   Three kinds of address carry a token of their own and can't sign in there,
+   so let them through if you use them from outside: `/api/hooks/` for Diun,
+   `/api/v1` for API keys, `/panel/` for e-paper panels.
 
 If a change goes wrong, put the old Compose file back and run
 `docker compose up -d`. If the data folder was changed too, restore the

@@ -72,7 +72,8 @@ docker compose up -d
 
 **Hardened**, for a server other people can reach. It only looks: Docker
 through a proxy that allows reads, no changes from the UI, and sign-in by
-your reverse proxy. Set `ALLOWED_HOSTS` in the file to your domain first.
+your reverse proxy. Set `ALLOWED_HOSTS` in the file to your domain first,
+and leave `READ_ONLY=1` out until you've set up your boards and apps.
 
 ```sh
 mkdir patchboard && cd patchboard
