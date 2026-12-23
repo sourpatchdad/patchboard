@@ -1,9 +1,13 @@
 name: Prune images
 
-# Every push publishes dev-<sha> or edge-<sha>. Weekly, keep the newest ten
-# of each and delete the rest, with the platform images inside them.
-# Releases, edge, dev and latest are never touched. Run it by hand from the
-# Actions tab; it only lists what it would delete unless you untick dry run.
+# Every commit that passes on dev or main publishes dev-<sha> or edge-<sha>.
+# Weekly, keep the newest ten of each and remove the rest, with the platform
+# images inside them. Releases, edge, dev and latest are never touched.
+#
+# The first job only reads: its page lists every image that stays and every
+# one that goes, with the reason. The second removes that list and nothing
+# else. By hand, from the Actions tab, the second runs only when you untick
+# dry run. A failure here stops nothing that publishes.
 
 on:
   schedule:
@@ -11,23 +15,56 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: List what would be deleted, delete nothing
+        description: List what would be removed, remove nothing
         type: boolean
         default: true
 
-permissions:
-  packages: write
+permissions: {}
+
+concurrency:
+  group: prune-images
+  cancel-in-progress: false
 
 jobs:
-  prune:
+  inventory:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      ids: ${{ steps.list.outputs.ids }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - name: Prune per-commit images
+          package-manager-cache: false
+      - id: list
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
-        run: node scripts/prune-images.mjs
+        run: node scripts/prune-images.ts
+
+  remove:
+    needs: inventory
+    if: ${{ needs.inventory.outputs.ids != '' && (github.event_name == 'schedule' || !inputs.dry_run) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Remove what the inventory listed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ONLY: ${{ needs.inventory.outputs.ids }}
+        run: node scripts/prune-images.ts remove

@@ -23,8 +23,21 @@ and neither does a commit that changes only documents.
 
 The per-commit tags (`dev-<sha>`, `edge-<sha>`) are for trying or rolling
 back a recent build. A weekly workflow, Prune images, keeps the newest ten
-of each and deletes older ones. It never prunes releases, `edge`, `dev` or
-`latest`.
+of each and removes older ones, however long ago the last push was. What it
+never removes:
+
+- every release, full and slim, from 1.0.0 on, with the tags that follow
+  them. A version tag is what a rollback pins, so none expires.
+- pre-releases, `edge`, `dev`, and any tag it doesn't know.
+- the platform images and attestations inside anything it keeps.
+- an untagged image less than a day old, which a release may still be
+  about to name.
+
+It lists everything first, what stays and what goes with the reason, then
+removes that list and nothing else. If any image can't be read, it removes
+nothing. Run it by hand from the Actions tab to see the list alone. A run
+that is cut off leaves loose pieces for the next one, never a tag that
+can't be pulled. Docker Hub has releases only, and nothing there is pruned.
 
 ## Which tag to pull
 
