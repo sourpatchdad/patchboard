@@ -4,14 +4,14 @@
 // back as what it is. A missing icon doesn't answer 404: any unknown address
 // gets the page itself, status 200, so the content type is what tells.
 //
-// The lists come from the product (the page, its stylesheets, the manifests,
-// sw.js, shared/car-art.ts), so a renamed file needs no change here.
+// The lists come from the product (the page, its scripts and stylesheets,
+// web/public, the manifests, sw.js, shared/car-art.ts), so a renamed file needs no change here.
 //
 //   node scripts/check-assets.mjs                         a demo from this build (npm run build first)
 //   node scripts/check-assets.mjs http://localhost:3200   a demo already running, such as a container
 //
 // It adds a household device, so it runs against a demo and nothing else.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { CAR_ART } from '../shared/car-art.ts';
 import { startServer } from './start-server.ts';
 
@@ -62,9 +62,22 @@ try {
   const linked = some('links in the page', [...page.matchAll(/(?:src|href)="(\/[^"/][^"]*)"/g)].map((m) => m[1]));
   for (const path of linked) await file(path);
   const bundled = (text) => [...text.matchAll(/assets\/[\w.-]+\.(?:js|css|woff2?|png|webp|svg)\b/g)].map((m) => `/${m[0]}`);
-  for (const path of some('chunks in the scripts', linked.filter((p) => p.endsWith('.js')).flatMap((p) => bundled(seen.get(p).body.toString())))) await file(path);
-  const styles = [...seen].filter(([p]) => p.endsWith('.css'));
-  for (const path of some('fonts in the stylesheets', styles.flatMap(([, f]) => bundled(f.body.toString())))) await file(path);
+  // A script loads others, and those load more: read each until none is new.
+  const loads = [];
+  for (const read = new Set(); ; ) {
+    const next = [...seen.keys()].find((p) => /\.(js|css)$/.test(p) && !read.has(p));
+    if (!next) break;
+    read.add(next);
+    for (const path of bundled(seen.get(next).body.toString())) {
+      loads.push(path);
+      await file(path);
+    }
+  }
+  some('chunks in the scripts', loads.filter((p) => p.endsWith('.js')));
+  some('fonts in the stylesheets', loads.filter((p) => p.includes('.woff')));
+
+  // The icons a theme swaps in are named only in code: every file in web/public.
+  for (const name of some('files in web/public', readdirSync(new URL('../web/public', import.meta.url), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`.replaceAll('\\', '/').split('/web/public/')[1]))) await file(`/${name}`);
 
   // The offline list, and the four install manifests with their icons.
   const worker = (await file('/sw.js')).body.toString();

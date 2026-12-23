@@ -27,6 +27,9 @@ const ELSEWHERE: Record<string, string> = {
   backups: 'Home, Monitor and the Server page',
 };
 
+/** Widgets that work with no app connected. Wake asks for machines, which are no source. */
+const NEED_NO_APP = ['attention', 'apps', 'weather', 'vitals', 'changes', 'notes', 'bookmarks', 'search', 'clocks', 'markets', 'sky', 'chores', 'countdown', 'frame', 'rss', 'releases', 'wake', 'container', 'json'];
+
 const real: Lists = {
   integrations: INTEGRATIONS,
   factories: Object.keys(FACTORIES),
@@ -37,6 +40,7 @@ const real: Lists = {
   alsoRead: ALSO_READ as Record<string, string[]>,
   pageSources: PAGE_SOURCES,
   elsewhere: ELSEWHERE,
+  needNoApp: NEED_NO_APP,
   kinds: KINDS,
   demo: demoAdapters().map((a) => a.id),
   labeled: (v) => fieldLabel(v) !== v.replace(/_/g, ' ').toLowerCase(),
@@ -58,6 +62,7 @@ const complete: Lists = {
   alsoRead: {},
   pageSources: {},
   elsewhere: {},
+  needNoApp: [],
   kinds: [['Server', ['samples']]],
   demo: ['sample'],
   labeled: (v) => v === 'SAMPLE_URL',
@@ -68,7 +73,9 @@ test('each step left out is caught, and says which file to open', () => {
   const without: [string, Partial<Lists>, RegExp][] = [
     ['the factory', { factories: [] }, /^sample never polls: .*adapter-registry\.ts$/],
     ['the catalog entry', { integrations: [], widgetSources: {}, widgets: [], kinds: [] }, /^sample has a factory .*shared\/integrations\.ts/],
-    ['the widget sources', { widgetSources: {} }, /^sample shows nowhere: .*shared\/feeds\.ts/],
+    ['the widget sources', { widgetSources: {}, widgets: [], kinds: [] }, /^sample shows nowhere: .*shared\/feeds\.ts/],
+    // Another widget reads the same app, so the app itself shows somewhere.
+    ['one widget of two in its sources', { widgets: ['samples', 'more'], kinds: [['Server', ['samples', 'more']]] }, /^nobody is told what the more widget waits for: .*shared\/feeds\.ts/],
     ['the variables', { integrations: [{ ...SAMPLE, env: [] }] }, /^sample has nothing to fill in: .*shared\/integrations\.ts/],
     ['a field label', { labeled: () => false }, /^SAMPLE_URL has no label in Settings: .*shared\/setup\.ts$/],
     ['the gallery section', { kinds: [] }, /^samples is in 0 gallery sections: .*ready\.ts$/],

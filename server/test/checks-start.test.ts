@@ -45,6 +45,18 @@ test('one that never gets ready is a different error, after the time it was give
   });
 });
 
+test('a process the server leaves behind, still holding its output, does not hold up stopping it', async () => {
+  const child = "setTimeout(() => {}, 15000)";
+  const entry = script('leaves.mjs', `import { spawn } from 'node:child_process';
+spawn(process.execPath, ['-e', ${JSON.stringify(child)}], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref();
+console.log('patchboard: listening on :1');
+setInterval(() => {}, 1000);`);
+  const s = await startServer({ entry, only: cleanVars() });
+  const from = Date.now();
+  await s.stop('SIGKILL');
+  assert.ok(Date.now() - from < 10_000, 'stopped without waiting for the other one');
+});
+
 test('a flag picks what it names, and a name that is not there stops the check', () => {
   const all = ['/', '/media', '/server'];
   assert.deepEqual(pick([], '--only', all, 'page'), all);
@@ -68,7 +80,7 @@ test('the browser checks refuse a page, size or look they do not have, before an
     ['check-household', '--only=nowhere'],
     ['check-steady', '--only=/nowhere'],
   ]) {
-    const r = spawnSync(process.execPath, [`scripts/${file}.mjs`, ...args], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [`scripts/${file}.mjs`, ...args], { encoding: 'utf8', timeout: 30_000 });
     assert.equal(r.status, 1, `${file} ${args} fails: ${r.stdout}`);
     assert.match(r.stderr, /no (page|size|look|wall layout) "|No such flag/, `${file} ${args}`);
   }

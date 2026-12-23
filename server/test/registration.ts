@@ -17,6 +17,8 @@ export interface Lists {
   widgetSources: Record<string, string[]>;
   alsoRead: Record<string, string[]>;
   pageSources: Record<string, string[]>;
+  /** Widgets that need no app: clocks, notes, what every server has. */
+  needNoApp: string[];
   /** Sources that show somewhere a table can't say, and where. */
   elsewhere: Record<string, string>;
   kinds: [string, string[]][];
@@ -50,6 +52,9 @@ export function gaps(l: Lists): string[] {
   }
 
   for (const w of l.widgets) {
+    const reads = w in l.widgetSources || w in l.alsoRead;
+    if (!reads && !l.needNoApp.includes(w)) out.push(`nobody is told what the ${w} widget waits for: add it to WIDGET_SOURCES in shared/feeds.ts, or to NEED_NO_APP in server/test/registration.test.ts`);
+    if (reads && l.needNoApp.includes(w)) out.push(`the ${w} widget is in shared/feeds.ts now: take it out of NEED_NO_APP in server/test/registration.test.ts`);
     const n = l.kinds.filter(([, list]) => list.includes(w)).length;
     if (n !== 1) out.push(`${w} is in ${n} gallery sections: put it in one of the KINDS in web/board/ready.ts`);
   }

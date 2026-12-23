@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -131,6 +132,28 @@ test("signing out, running out and a household device's removal end their own st
     assert.deepEqual(kept.filter((k) => k.closed).map((k) => k.path), [], 'everyone else keeps theirs');
     for (const k of kept) k.leave();
   });
+});
+
+test("a camera's live picture ends when its browser signs out", async () => {
+  const frigate = http.createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace;boundary=frame' });
+    const t = setInterval(() => res.write('--frame\r\n\r\nJPEG\r\n'), 20);
+    res.once('close', () => clearInterval(t));
+  });
+  await new Promise<void>((r) => frigate.listen(0, '127.0.0.1', r));
+  try {
+    await run(folder(), { PATCHBOARD_PASSWORD: PASSWORD, FRIGATE_URL: `http://127.0.0.1:${(frigate.address() as AddressInfo).port}` }, async (s) => {
+      const [one, two] = [await signIn(s, PASSWORD), await signIn(s, PASSWORD)];
+      const [mine, theirs] = [await listen(s, '/api/live/frigate?camera=porch', one), await listen(s, '/api/live/frigate?camera=porch', two)];
+      await call(s, 'POST', '/api/logout', one);
+      await allEnd([mine], 'signed out');
+      assert.equal(theirs.closed, false, 'the other viewer keeps it');
+      theirs.leave();
+    });
+  } finally {
+    frigate.closeAllConnections();
+    frigate.close();
+  }
 });
 
 test('turning sign-in on or changing the password in Settings ends open streams, and whoever did it stays signed in', async () => {

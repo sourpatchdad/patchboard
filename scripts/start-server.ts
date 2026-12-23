@@ -88,6 +88,14 @@ export async function startServer({ dir: given, vars = {}, only = process.env, n
       r({ code, signal });
     });
   });
+  // A process it started can outlive it and hold its output open: two seconds, then stop listening.
+  child.once('exit', () => {
+    const hangUp = setTimeout(() => {
+      child.stdout!.destroy();
+      child.stderr!.destroy();
+    }, 2000);
+    void closed.then(() => clearTimeout(hangUp));
+  });
   // A check that ends early, on an error of its own, doesn't leave its server behind.
   const kill = () => void child.kill('SIGKILL');
   process.once('exit', kill);

@@ -136,9 +136,10 @@ function apart(name) {
     child.once('close', (code) => {
       // Docker's own progress is worth reading only when something went wrong.
       const results = out.split('\n').filter((l) => /^(ok|FAIL|none) /.test(l));
-      console.log(code ? out : `\n== ${name}\n${results.join('\n')}`);
+      console.log(code && !results.some((l) => l.startsWith('none')) ? out : `\n== ${name}\n${results.join('\n')}`);
       for (const l of results) lines.push({ result: l.slice(0, 5).trim(), name, target: l.slice(6).split(': ')[0] });
-      if (code && !results.some((l) => l.startsWith('FAIL'))) lines.push({ result: 'FAIL', name, target: `${name} (stopped with exit code ${code})` });
+      // Nothing at this level is not a failure; stopping without a word is.
+      if (code && !results.some((l) => /^(FAIL|none)/.test(l))) lines.push({ result: 'FAIL', name, target: `${name} (stopped with exit code ${code})` });
       resolve();
     });
   });

@@ -129,6 +129,9 @@ tags people follow.
    docker buildx imagetools create -t ghcr.io/sourpatchdad/patchboard:latest ghcr.io/sourpatchdad/patchboard:1.1.4
    ```
 
+   When the bad release is the first of its minor (1.2.0), leave its minor
+   tag alone: `1.2` never means 1.1.4.
+
 2. Say so at the top of the bad version's GitHub Release, with what to do
    for people who already have it. [BACKUP.md](BACKUP.md#versions) covers
    going back a version: some releases save data an older one can't read.

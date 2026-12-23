@@ -4,7 +4,7 @@
 // has never been checked.
 import assert from 'node:assert/strict';
 
-export const targets = [{ name: 'SiteWatcher main', url: 'http://127.0.0.1:38260/live' }];
+export const targets = [{ name: 'SiteWatcher main', url: 'http://127.0.0.1:38381/live' }];
 
 const data = async (target) => {
   const res = await fetch(`${target.url}/data?days=1`, { signal: AbortSignal.timeout(4000) });
@@ -48,7 +48,7 @@ export async function check(target, { until, withSettings }) {
   assert.equal((await read(`${target.url}/data`)).monitors.length, 3);
 
   // A page that doesn't exist fails without the address in the message.
-  const err = await read('http://127.0.0.1:38260/no-such-page').then(() => null, (e) => e);
+  const err = await read('http://127.0.0.1:38381/no-such-page').then(() => null, (e) => e);
   assert(err, 'a missing page read as SiteWatcher');
   assert(!err.message.includes('127.0.0.1'), `the error names the address: ${err.message}`);
 
