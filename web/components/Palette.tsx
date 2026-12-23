@@ -17,7 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import type { FastmailData, LinkdingBookmark, MinifluxData } from '../../shared/types.ts';
 import { setAppearance, THEMES } from '../lib/appearance.ts';
 import { useStore } from '../lib/store.tsx';
-import { alertTitle, needsYou } from '../lib/attention.ts';
+import { alertAge, alertTitle, needsYou } from '../lib/attention.ts';
 import { containerMap, isExternal } from '../lib/services.ts';
 import { Icon, Led } from './ui.tsx';
 
@@ -261,7 +261,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
           return {
             id: `al-${a.id}`,
             label: alertTitle(a),
-            hint: a.level === 'critical' ? 'Down' : 'Warning',
+            hint: a.stale ? alertAge(a, Date.now()) : a.level === 'critical' ? 'Down' : 'Warning',
             group: 'Needs attention',
             led: a.level === 'critical' ? 'crit' : 'warn',
             run: () => (isExternal(to) ? window.open(to, '_blank', 'noopener') : navigate(to)),

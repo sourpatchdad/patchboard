@@ -6,6 +6,7 @@
 
 import type { KumaMonitor, KumaState, UptimeKumaData } from '../../shared/types.ts';
 import { config } from '../config.ts';
+import { kvGet, kvSet } from '../db.ts';
 import { expectKeyed, expectList, fetchText, getJson, HttpError, request } from '../http.ts';
 import { type Adapter, SECOND } from './adapter.ts';
 
@@ -98,7 +99,7 @@ export function gatusAdapter(): Adapter<UptimeKumaData> {
     intervalMs: 60 * SECOND,
     async fetch() {
       const rows = await getJson<GatusEndpoint[]>(`${url}/api/v1/endpoints/statuses?pageSize=30`);
-      return { link: url, monitors: fromGatus(Array.isArray(rows) ? rows : []) };
+      return { link: url, monitors: fromGatus(expectList(rows, "Gatus didn't list its endpoints")) };
     },
   };
 }
@@ -111,7 +112,7 @@ export function healthchecksAdapter(): Adapter<UptimeKumaData> {
     intervalMs: 60 * SECOND,
     async fetch() {
       const body = await getJson<{ checks?: Healthcheck[] }>(`${url}/api/v3/checks/`, { headers: { 'X-Api-Key': key } });
-      return { link: url, monitors: fromHealthchecks(body.checks ?? []) };
+      return { link: url, monitors: fromHealthchecks(expectList(body.checks, "Healthchecks.io didn't list its checks")) };
     },
   };
 }
@@ -228,9 +229,7 @@ export function traefikAdapter(): Adapter<UptimeKumaData> {
     const out: T[] = [];
     for (let page = 1; page <= 20; ) {
       const res = await request(`${url}${path}?per_page=100&page=${page}`, { headers });
-      const rows = (await res.json()) as T[];
-      if (!Array.isArray(rows)) break;
-      out.push(...rows);
+      out.push(...expectList((await res.json()) as T[], "Traefik didn't list its routers and services"));
       const next = Number(res.headers.get('x-next-page'));
       if (!(next > page)) break;
       page = next;
@@ -324,7 +323,7 @@ export function npmAdapter(): Adapter<UptimeKumaData> {
     token = ((await res.json()) as { token?: string }).token;
     if (!token) throw new Error('Nginx Proxy Manager gave no token');
   };
-  const read = <T>(path: string) => getJson<T[]>(`${url}/api/nginx/${path}`, { headers: { Authorization: `Bearer ${token}` } }).then((x) => (Array.isArray(x) ? x : []));
+  const read = <T>(path: string) => getJson<T[]>(`${url}/api/nginx/${path}`, { headers: { Authorization: `Bearer ${token}` } }).then((x) => expectList(x, "Nginx Proxy Manager didn't list its hosts"));
   const all = () => Promise.all([read<NpmHost>('proxy-hosts'), read<NpmHost>('redirection-hosts'), read<NpmHost>('dead-hosts'), read<NpmHost>('streams'), read<NpmCertificate>('certificates')]);
   return {
     id: 'npm',
@@ -364,8 +363,24 @@ export interface PbsTask {
   status?: string;
 }
 
+/** kv: the jobs whose last run failed. */
+const PBS_FAILED = 'pbs-failed';
+/** Jobs that come round again. A restore or a console that failed never will. */
+const PBS_REPEATS = new Set(['backup', 'syncjob', 'verificationjob', 'prunejob', 'garbage_collection', 'tape-backup-job']);
+
 /** How full a datastore gets before it counts as a problem. */
 const PBS_FULL = 0.9;
+
+/** The jobs whose last finished run failed, newest first: a failure that a later run put right is over. */
+function failedJobs(tasks: PbsTask[]): [string, PbsTask][] {
+  const last = new Map<string, PbsTask>();
+  for (const t of tasks) {
+    if (!t.worker_type || !t.endtime || !t.status) continue;
+    const key = `${t.worker_type} ${t.worker_id ?? ''}`.trim();
+    if ((last.get(key)?.endtime ?? 0) <= t.endtime) last.set(key, t);
+  }
+  return [...last.entries()].filter(([, t]) => t.status !== 'OK' && !t.status!.startsWith('WARNINGS')).sort((a, b) => b[1].endtime! - a[1].endtime!);
+}
 
 export function fromPbs(stores: PbsDatastore[], tasks: PbsTask[]): KumaMonitor[] {
   const out: KumaMonitor[] = stores
@@ -376,14 +391,7 @@ export function fromPbs(stores: PbsDatastore[], tasks: PbsTask[]): KumaMonitor[]
       return { id: `pbs-store-${d.store}`, name: `Datastore ${d.store}`, group: 'Proxmox Backup Server', status: msg ? 'down' : 'up', msg, beats: [] } satisfies KumaMonitor;
     })
     .sort((a, b) => a.name.localeCompare(b.name));
-  // The last finished run of each job decides: a failure that a later run put right is over.
-  const last = new Map<string, PbsTask>();
-  for (const t of tasks) {
-    if (!t.worker_type || !t.endtime || !t.status) continue;
-    const key = `${t.worker_type} ${t.worker_id ?? ''}`.trim();
-    if ((last.get(key)?.endtime ?? 0) <= t.endtime) last.set(key, t);
-  }
-  const failed = [...last.entries()].filter(([, t]) => t.status !== 'OK' && !t.status!.startsWith('WARNINGS')).sort((a, b) => b[1].endtime! - a[1].endtime!);
+  const failed = failedJobs(tasks);
   const say = ([key, t]: [string, PbsTask]) => `${key.replace(/_/g, ' ')}: ${t.status!.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '(address)').slice(0, 160)}`;
   out.push({
     id: 'pbs-tasks',
@@ -408,7 +416,24 @@ export function pbsAdapter(): Adapter<UptimeKumaData> {
       // Two days of jobs: enough to hold last night's run and the one before it.
       const since = Math.floor(Date.now() / 1000) - 2 * 86_400;
       const [stores, tasks] = await Promise.all([get<PbsDatastore[]>('/status/datastore-usage'), get<PbsTask[]>(`/nodes/localhost/tasks?since=${since}&limit=500`)]);
-      return { link: url, monitors: fromPbs(expectList(stores, "Proxmox Backup Server didn't list its datastores"), expectList(tasks, "Proxmox Backup Server didn't list its jobs")) };
+      const jobs = expectList(tasks, "Proxmox Backup Server didn't list its jobs");
+      const list = expectList(stores, "Proxmox Backup Server didn't list its datastores");
+      // A weekly job that failed leaves the two days long before it runs again,
+      // so a failure is remembered until that job's next run, or for eight days.
+      const saved = kvGet<{ url: string; tasks: PbsTask[] }>(PBS_FAILED);
+      const known = saved?.tasks ?? [];
+      const recent = known.filter((t) => saved!.url === url && t.endtime! > Date.now() / 1000 - (PBS_REPEATS.has(t.worker_type!) ? 8 : 2) * 86_400);
+      const failed = failedJobs([...recent, ...jobs]).map(([, { worker_type, worker_id, endtime, status }]) => ({ worker_type, worker_id, endtime, status }));
+      if (saved?.url !== url || JSON.stringify(failed) !== JSON.stringify(known)) kvSet(PBS_FAILED, { url, tasks: failed });
+      const unread = list.filter((d) => !d.error && !(d.total && d.used !== undefined)).map((d) => `pbs-store-${d.store}`);
+      if (!jobs.some((t) => t.worker_type && t.endtime && t.status)) unread.push('pbs-tasks');
+      return {
+        link: url,
+        monitors: fromPbs(list, [...recent, ...jobs]),
+        ...(unread.length ? { unreadAlerts: unread } : {}),
+        // Too old to go on about, or another server's, and never seen to work.
+        ...(!failed.length && recent.length < known.length ? { closedAlerts: ['pbs-tasks'] } : {}),
+      };
     },
   };
 }

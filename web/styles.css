@@ -17343,9 +17343,10 @@ html.wall-swipe body {
   text-align: left;
 }
 
-/* Across the room the title is enough; the details wait on Home. */
+/* Across the room the title is enough; the details wait on Home. Only one that
+   can't be read now says so, or it would pass for current. */
 .wall-status .head-alert-detail,
-.wall-status .head-alert-since {
+.wall-status .head-alert-since:not(.is-stale) {
   display: none;
 }
 

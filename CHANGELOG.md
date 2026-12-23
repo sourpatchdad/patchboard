@@ -48,9 +48,12 @@
 - **Blocking a domain never costs AdGuard Home its rules.** When its own
   list can't be read, Patchboard changes nothing and says so, instead of
   saving a list with one rule in it.
+- **"Fixed" is only sent when something was seen working.** An app out of
+  reach, a missing reading or a restart now leaves its warning up, marked
+  with when it was last read. Disconnecting an app clears them silently.
 - **An app that changes its answer no longer looks healthy.** Scrutiny,
-  Proxmox Backup Server, Mailcow, Netdata, Grafana and TrueNAS now say they
-  can't be read, and what they last warned about stays in Needs attention.
+  Proxmox Backup Server, Mailcow, Netdata, Grafana, Gatus, Healthchecks.io,
+  Traefik, Nginx Proxy Manager and TrueNAS now say they can't be read.
 - **A live check that gets killed counts as a failure.** `--jobs` passed when
   an app's process was stopped halfway. Every app asked for now ends in a
   result, and a run that checked nothing exits with 3.

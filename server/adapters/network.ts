@@ -13,8 +13,11 @@ import { type Adapter, MINUTE } from './adapter.ts';
 
 type Page<T> = { data?: T[]; totalCount?: number };
 
-export function toUnifiDevices(rows: { id?: string; name?: string; model?: string; state?: string; macAddress?: string }[], site: string): UnifiDevice[] {
-  return rows.map((d) => ({ id: d.id ?? d.macAddress ?? d.name ?? '?', name: d.name || d.model || 'device', model: d.model, online: (d.state ?? 'ONLINE').toUpperCase() === 'ONLINE', site }));
+type RawUnifiDevice = { id?: string; name?: string; model?: string; state?: string; macAddress?: string };
+const unifiId = (d: RawUnifiDevice) => d.id ?? d.macAddress ?? d.name ?? '?';
+
+export function toUnifiDevices(rows: RawUnifiDevice[], site: string): UnifiDevice[] {
+  return rows.map((d) => ({ id: unifiId(d), name: d.name || d.model || 'device', model: d.model, online: (d.state ?? 'ONLINE').toUpperCase() === 'ONLINE', site }));
 }
 
 export type UnifiHealthRow = { subsystem?: string; status?: string; wan_ip?: string; isp_name?: string; latency?: number; uptime?: number; 'rx_bytes-r'?: number; 'tx_bytes-r'?: number; num_user?: number; xput_down?: number; xput_up?: number; speedtest_lastrun?: number };
@@ -56,9 +59,11 @@ export function unifiAdapter(): Adapter<UnifiData> {
       const sites = (await api<Page<{ id: string; name?: string; internalReference?: string }>>('/sites')).data ?? [];
       let clients = 0;
       const devices: UnifiDevice[] = [];
+      const unread: string[] = [];
       for (const s of sites.slice(0, 20)) {
-        const [d, c] = await Promise.all([api<Page<Parameters<typeof toUnifiDevices>[0][number]>>(`/sites/${s.id}/devices?limit=200`), api<Page<unknown>>(`/sites/${s.id}/clients?limit=1`)]);
+        const [d, c] = await Promise.all([api<Page<RawUnifiDevice>>(`/sites/${s.id}/devices?limit=200`), api<Page<unknown>>(`/sites/${s.id}/clients?limit=1`)]);
         devices.push(...toUnifiDevices(d.data ?? [], s.name ?? 'Default'));
+        unread.push(...(d.data ?? []).filter((x) => !x.state).map((x) => `unifi-${unifiId(x)}`));
         clients += c.totalCount ?? 0;
       }
       // Health is an extra: a console that won't give it still shows its devices.
@@ -66,7 +71,7 @@ export function unifiAdapter(): Adapter<UnifiData> {
       const health = await get<{ data?: UnifiHealthRow[] }>(`/api/s/${site}/stat/health`)
         .then((b) => toUnifiHealth(Array.isArray(b.data) ? b.data : []))
         .catch(() => undefined);
-      return { clients, devices, sites: sites.length, webUrl: url, ...(health && { health }) };
+      return { clients, devices, sites: sites.length, webUrl: url, ...(health && { health }), ...(unread.length ? { unreadAlerts: unread } : {}) };
     },
   };
 }
@@ -91,6 +96,9 @@ export function toTailnet(rows: RawTsDevice[], now = Date.now()): TailnetDevice[
     .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
 }
 
+/** Alerts on keys that expire at a time it didn't give. */
+export const noExpiry = (rows: RawTsDevice[]): string[] => rows.filter((d) => !d.expires && !d.keyExpiryDisabled).flatMap((d) => [`ts-exp-${d.id ?? d.name ?? '?'}`, `ts-soon-${d.id ?? d.name ?? '?'}`]);
+
 export function tailscaleAdapter(): Adapter<TailnetData> {
   const { key, tailnet } = config.tailscale!;
   return {
@@ -99,7 +107,8 @@ export function tailscaleAdapter(): Adapter<TailnetData> {
     intervalMs: 2 * MINUTE,
     async fetch() {
       const r = await getJson<{ devices?: RawTsDevice[] }>(`https://api.tailscale.com/api/v2/tailnet/${encodeURIComponent(tailnet)}/devices?fields=all`, { headers: { Authorization: `Bearer ${key}` } });
-      return { devices: toTailnet(r.devices ?? []) };
+      const unread = noExpiry(r.devices ?? []);
+      return { devices: toTailnet(r.devices ?? []), ...(unread.length ? { unreadAlerts: unread } : {}) };
     },
   };
 }

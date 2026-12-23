@@ -3,10 +3,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { WebSocketServer } from 'ws';
-import type { Catalog, SourceId, SourceState } from '../../shared/types.ts';
 import type { Adapter } from '../adapters/adapter.ts';
-import { computeAlerts } from '../alerts.ts';
-import { plan } from '../notify.ts';
 import { adguardClient } from '../adapters/dns.ts';
 import { grafanaAdapter, netdataAdapter, prometheusAdapter } from '../adapters/monitoring.ts';
 import { mailcowAdapter, pbsAdapter } from '../adapters/monitors.ts';
@@ -136,18 +133,4 @@ test('TrueNAS: pools, disks and alerts that stop answering keep their last readi
     for (const c of wss.clients) c.terminate();
     wss.close();
   }
-});
-
-test('trouble already reported stays while its source cannot be read, and no "Fixed" goes out', () => {
-  const source = (id: SourceId, data: unknown, ok: boolean): SourceState => ({ id, label: id, ok, updatedAt: Date.now(), data, ...(ok ? {} : { error: "didn't answer with a list", failingSince: Date.now() - 60 * 60_000 }) });
-  const nas = { hostname: 'nas', version: '25.10', pools: [{ name: 'tank', status: 'DEGRADED', healthy: false, usedPct: 10, freeBytes: 1, disks: [], scan: null }], disks: [], datasets: [], snapshots: null, alerts: [], cloudSync: [], net: null };
-  const drives = { drives: [{ id: 'w1', name: 'sda', model: 'Synthetic', capacity: 1, status: 'failed' }], webUrl: '' };
-  const alerts = (ok: boolean) => computeAlerts({ truenas: source('truenas', nas, ok), scrutiny: source('scrutiny', drives, ok) }, { groups: [] } as unknown as Catalog);
-  const trouble = alerts(true).filter((a) => a.level === 'critical');
-  assert.equal(trouble.length, 2, 'the pool and the drive');
-  const failing = alerts(false);
-  for (const t of trouble) assert.ok(failing.some((a) => a.id === t.id), `${t.title} is still listed`);
-  assert.equal(failing.filter((a) => a.id.startsWith('src-')).length, 2, "beside the line that says it can't be reached");
-  const sent = Object.fromEntries(trouble.map((a) => [a.id, a.title]));
-  assert.deepEqual(plan(failing, Date.now(), { seen: new Map(), sent }, 'critical'), [], 'nothing is called fixed');
 });

@@ -18,7 +18,7 @@ const iso = (t?: number | null) => (t ? new Date(t).toISOString() : undefined);
 const LEVEL = { critical: 'critical', warn: 'warning', info: 'note' } as const;
 
 function alertOut(a: Alert) {
-  return { level: LEVEL[a.level], title: a.title, detail: a.detail, since: iso(a.since), source: a.source, link: a.href };
+  return { level: LEVEL[a.level], title: a.title, detail: a.detail, since: iso(a.since), lastRead: iso(a.stale), source: a.source, link: a.href };
 }
 
 function containersOf(snap: Snapshot): Container[] {

@@ -72,6 +72,11 @@ export function toUnraid(r: UnraidResult, url: string): NasSystem {
   if (cap && kb(cap.total)) volumes.push({ name: 'Array', used: kb(cap.used), total: kb(cap.total) });
   for (const c of a.caches ?? []) if (present(c) && kb(c.fsSize)) volumes.push({ name: c.name ?? 'cache', used: kb(c.fsUsed), total: kb(c.fsSize) });
   const started = !a.state || a.state === 'STARTED';
+  // Nothing said is not a clean bill of health.
+  const drives = [...(a.parities ?? []), ...(a.disks ?? []), ...(a.caches ?? [])].filter((d) => !d.status).map((d) => `nas-disk-unraid-${d.name ?? '?'}`);
+  // A stopped array has no size, and neither do its caches.
+  const sizes = [...(kb(cap?.total) ? [] : ['Array']), ...(a.caches ?? []).filter((c) => present(c) && !kb(c.fsSize)).map((c) => c.name ?? 'cache')].map((n) => `nas-full-unraid-${n}`);
+  const unread = [...(a.state ? [] : ['nas-state-unraid']), ...drives, ...sizes];
   return {
     platform: 'Unraid',
     name: r.info?.os?.hostname ?? new URL(url).hostname,
@@ -79,6 +84,7 @@ export function toUnraid(r: UnraidResult, url: string): NasSystem {
     state: started ? undefined : `The array is ${String(a.state).toLowerCase().replace(/_/g, ' ')}`,
     volumes,
     disks: [...(a.parities ?? []).filter(present).map(disk('parity')), ...(a.disks ?? []).filter(present).map(disk('data')), ...(a.caches ?? []).filter(present).map(disk('cache'))],
+    ...(unread.length ? { unreadAlerts: unread } : {}),
   };
 }
 

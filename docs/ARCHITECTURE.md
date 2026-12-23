@@ -151,8 +151,14 @@ After each poll the hub stores the result. A failed poll keeps the last good
 data and records the error, so a page degrades instead of going blank. The
 hub pushes a `source` event when the result changed, or once a minute
 anyway. Then it recomputes alerts (`server/alerts.ts`), pushes them if they
-changed, and hands them to `server/notify.ts`. In demo mode `server/demo.ts`
-supplies adapters with the same shapes and invented data.
+changed, and hands them to `server/notify.ts`. The hub keeps the warnings
+that are up, across restarts too, and each rule says what it saw of them:
+`fine` clears one and sends "Fixed", `unread` keeps it with the time it was
+last confirmed, and `retire` drops it with no message. A failed poll counts as
+unread. An adapter that goes on without a reading names the alerts it decides
+in `unreadAlerts`, and what a person closed in the app in `closedAlerts`
+(`Partly` in `shared/types.ts`). In demo mode `server/demo.ts` supplies
+adapters with the same shapes and invented data.
 
 ## Persistence and configuration
 

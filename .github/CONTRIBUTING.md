@@ -147,7 +147,10 @@ files:
 9. **`site/icons/<id>.svg`** (or `.png`): its icon for patchboard.run. The
    site check stops without one.
 10. **A place on screen:** a widget (below), a line in Needs attention
-    (`server/alerts.ts`), or both.
+    (`server/alerts.ts`), or both. An alert rule also says when its subject
+    is `fine`, or the warning never sends "Fixed", and an adapter that goes on
+    without a reading names the alerts it decides in `unreadAlerts`. Add yours to
+    the table in `server/test/alert-recovery.test.ts`.
 
 If its data is personal (mail, documents), add its id to `HOUSEHOLD_HIDDEN`
 in `server/routes/live.ts`, so household devices never get it.

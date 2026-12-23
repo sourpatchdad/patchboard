@@ -46,6 +46,12 @@ Patchboard"), and the tab icon gets a dot.
 - Home always keeps it. Another board, say for media, can drop it; its
   status line then links to Home's list.
 
+A warning stays until its app reports that it's fixed. While the app or that
+one reading can't be reached, the warning says when it was last read, and
+nothing is sent. Disconnect the app, or stop the container from Patchboard,
+and the warning goes without a "Fixed" message. So does one about a drive or
+a monitor that is no longer there.
+
 **Ignore** sits beside a container you stopped on purpose, and on its page.
 The container stays out of Needs attention until it runs again, so a later
 crash shows. An offline UniFi device has Ignore too: it stays quiet until it

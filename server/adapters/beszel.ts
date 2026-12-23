@@ -47,6 +47,7 @@ export function toBeszelHosts(rows: BeszelSystem[], base: string): GlancesHost[]
         memUsed: 0,
         memTotal: 0,
         disks: disk != null ? [{ mount: '/', used: 0, size: 0, pct: disk }] : [],
+        ...(disk == null && { disksUnread: true as const }),
         // Beszel reports one bandwidth figure, in MB/s.
         rx: (num(i.b) ?? 0) * 1e6,
         tx: 0,

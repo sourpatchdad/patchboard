@@ -57,11 +57,20 @@ export function tracearrAdapter(): Adapter<TracearrData> {
     label: 'Tracearr',
     intervalMs: 60 * SECOND,
     async fetch() {
-      const [servers, violations] = await Promise.all([
-        getJson<{ data?: TrServer[] }>(`${url}/api/v2/public/servers`, { headers }),
-        getJson<{ data?: TrViolation[] }>(`${url}/api/v2/public/violations?acknowledged=false&pageSize=50`, { headers }),
-      ]);
-      return toTracearr(servers.data ?? [], violations.data ?? [], url);
+      const servers = await getJson<{ data?: TrServer[] }>(`${url}/api/v2/public/servers`, { headers });
+      // The low ones are left out later, so read on past a full page: each names
+      // where the next starts. Past five there may be some it didn't see.
+      const found = new Map<string, TrViolation>();
+      let more = true;
+      let cursor = '';
+      for (let page = 0; page < 5; page++) {
+        const r = await getJson<{ data?: TrViolation[]; meta?: { nextCursor?: string | null } }>(`${url}/api/v2/public/violations?acknowledged=false&pageSize=50${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, { headers });
+        for (const v of r.data ?? []) found.set(v.id, v);
+        cursor = r.meta?.nextCursor ?? '';
+        more = !r.data || !!cursor || (r.data.length >= 50 && r.meta?.nextCursor !== null);
+        if (!more || !cursor) break;
+      }
+      return { ...toTracearr(servers.data ?? [], [...found.values()], url), ...(more && { more }) };
     },
   };
 }

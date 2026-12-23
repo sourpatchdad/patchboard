@@ -48,7 +48,7 @@ import { containerMap, ctrState, isExternal, serviceFor } from '../lib/services.
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
-import { alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
+import { alertAge, alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { locale } from '../lib/region.ts';
 import { t, tc, tn, tx } from '../lib/i18n.ts';
@@ -465,7 +465,7 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
         <span className="head-alert-title">
           <WithSubject title={alertTitle(a)} subject={a.subject} />
         </span>
-        {a.since && <span className="head-alert-since">{agoLong(a.since, now)}</span>}
+        {(a.stale || a.since) && <span className={`head-alert-since ${a.stale ? 'is-stale' : ''}`}>{alertAge(a, now)}</span>}
         {/* On touch screens, where the hover title can't be read, a tap shows it. */}
         {a.detail && told === a.id && <span className="head-alert-detail">{a.detail}</span>}
       </>
@@ -605,7 +605,7 @@ export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
                 <WithSubject title={alertTitle(a)} subject={a.subject} />
               </span>
               {a.detail && <span className="alert-detail">{a.detail}</span>}
-              {a.since && <span className="alert-since">{agoLong(a.since, now)}</span>}
+              {(a.stale || a.since) && <span className="alert-since">{alertAge(a, now)}</span>}
             </>
           );
           return (
@@ -1028,7 +1028,7 @@ const sourceName = { sonarr: 'Sonarr', radarr: 'Radarr', trakt: 'Trakt' };
 
 /** An alert as one spoken sentence: its parts sit side by side on screen, so a reader needs the pauses. */
 function spoken(a: Alert, now: number): string {
-  return [alertTitle(a), a.since ? agoLong(a.since, now) : '', a.detail ?? ''].filter(Boolean).join('. ');
+  return [alertTitle(a), alertAge(a, now), a.detail ?? ''].filter(Boolean).join('. ');
 }
 
 /** An alert wears the status light: red down, amber trouble, a dark socket for a note. */

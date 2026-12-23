@@ -15,6 +15,7 @@ import type {
   PortainerData,
   NasSystem,
   NutData,
+  Partly,
   CarData,
   MinerData,
   ProxmoxData,
@@ -51,15 +52,40 @@ import { hookTurnedAway, openToInternetAt } from './security.ts';
 
 type Sources = Partial<Record<SourceId, SourceState>>;
 
-/**
- * Sources that report trouble someone else found: a failed drive, a firing
- * alert, a failed backup. When one can't be read, its last word stands beside
- * "Can't reach", or the alert would clear and a "Fixed" go out for a drive
- * that is still failing.
- */
-const LAST_WORD_STANDS = new Set<SourceId>(['truenas', 'scrutiny', 'pbs', 'mailcow', 'netdata', 'prometheus', 'grafana']);
+const data = <T>(s: Sources, id: SourceId) => (s[id]?.ok ? ((s[id]?.data ?? null) as T | null) : null);
 
-const data = <T>(s: Sources, id: SourceId) => (s[id]?.ok || LAST_WORD_STANDS.has(id) ? ((s[id]?.data ?? null) as T | null) : null);
+/**
+ * A warning that is up, and when its source last confirmed it. The hub keeps
+ * these across polls and restarts, so nothing clears for want of an answer.
+ */
+export interface Held {
+  alert: Alert;
+  at: number;
+  /** The first answer that worked and didn't have its subject. */
+  gone?: number;
+}
+
+export interface Judged {
+  alerts: Alert[];
+  /** What to hand back next time. */
+  held: Held[];
+  /** Taken down without a recovery: removed, switched off or covered by another alert. No "Fixed" goes out. */
+  retired: string[];
+  /** Read as healthy now, whether or not it was up. */
+  fine: string[];
+}
+
+/** How long a drive, container or monitor may be missing from its list: compose takes one away for a moment to remake it. */
+export const GONE_MS = 2 * 60_000;
+
+/** Sources that list only what is wrong, so leaving the list is the recovery. */
+const TROUBLE_ONLY = new Set<Alert['source']>(['sonarr', 'radarr', 'lidarr', 'readarr', 'prowlarr', 'bazarr', 'qbit', 'netdata', 'prometheus', 'grafana', 'readmeabook', 'patchboard']);
+const listedTrouble = (a: Alert) =>
+  TROUBLE_ONLY.has(a.source) || (a.source === 'truenas' && a.id.startsWith('nas-')) || (a.source === 'tracearr' && !a.id.startsWith('tracearr-server-'));
+
+/** Whether an answer names this alert as one it couldn't read, or one that was closed (Partly in shared/types.ts). */
+const namedIn = (state: SourceState | undefined, what: 'unreadAlerts' | 'closedAlerts', id: string) =>
+  !!(state?.data as Partly | null)?.[what]?.some((u) => (u.endsWith('*') ? id.startsWith(u.slice(0, -1)) : u === id));
 
 /** How long an integration fails before Patchboard mentions it. */
 export const SOURCE_GRACE_MS = 2 * 60_000;
@@ -106,8 +132,54 @@ export const IGNORED_ALERTS = 'ignored-alerts';
 /** The alert ids that take an Ignore. */
 export const IGNORABLE_ALERT = /^unifi-[\w.:-]{1,120}$/;
 
-export function computeAlerts(sources: Sources, catalog: Catalog, updates: Record<string, ImageUpdate> = {}, now = Date.now()): Alert[] {
+/** What the sources say now, with nothing remembered. */
+export const computeAlerts = (sources: Sources, catalog: Catalog, updates: Record<string, ImageUpdate> = {}, now = Date.now()): Alert[] => judge(sources, catalog, updates, now).alerts;
+
+/**
+ * The alerts to show, given the ones that were up. A warning goes only on
+ * evidence: a healthy reading clears it. A source that can't be reached, or a
+ * reading that is missing, leaves it up, marked with when it was last read,
+ * and never raises a new one. So each rule below says one of three things
+ * about what it looked at and didn't list: `fine`, `unread` or `retire`.
+ */
+export function judge(sources: Sources, catalog: Catalog, updates: Record<string, ImageUpdate> = {}, now = Date.now(), was: Held[] = []): Judged {
   const alerts: Alert[] = [];
+  const verdicts = new Map<string, 'fine' | 'unread' | 'retire'>();
+  const tell = (what: 'fine' | 'unread' | 'retire') => (...ids: string[]) => ids.forEach((id) => verdicts.set(id, what));
+  /** Read, and healthy. */
+  const fine = tell('fine');
+  /** Not read this time, or too soon to say. */
+  const unread = tell('unread');
+  /** Not trouble any more, and not a recovery: switched off, or another alert says it. */
+  const retire = tell('retire');
+  const heldNext = new Map<string, Held>();
+  const looked = new Set<Alert['source']>();
+  /** Puts back what this source had up and can't clear. Called once its own rules have run. */
+  const keep = (source: Alert['source']) => {
+    if (looked.has(source)) return;
+    looked.add(source);
+    const state = source === 'patchboard' ? undefined : sources[source];
+    if (source !== 'patchboard' && !state) return; // Disconnected.
+    const up = new Set(alerts.map((a) => a.id));
+    for (const h of was) {
+      if (h.alert.source !== source || up.has(h.alert.id)) continue;
+      if (state?.ok && namedIn(state, 'closedAlerts', h.alert.id)) retire(h.alert.id);
+      const said = verdicts.get(h.alert.id);
+      if (said === 'retire') continue;
+      let gone: number | undefined;
+      if (!state || state.ok) {
+        if (said !== 'unread' && !namedIn(state, 'unreadAlerts', h.alert.id)) {
+          if (said === 'fine' || listedTrouble(h.alert)) continue;
+          // It takes a later answer without it, not only time: this runs on every source's poll.
+          const at = state?.updatedAt ?? now;
+          gone = h.gone ?? at;
+          if (at - gone >= GONE_MS) continue;
+        }
+      }
+      heldNext.set(h.alert.id, { alert: h.alert, at: h.at, ...(gone === undefined ? {} : { gone }) });
+      alerts.push({ ...h.alert, stale: h.at });
+    }
+  };
   const expectStopped = new Set(
     catalog.groups.flatMap((g) => g.services.filter((s) => s.expectStopped && s.container).map((s) => s.container!)),
   );
@@ -123,10 +195,16 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     const kept = ignored.filter((n) => containers.find((x) => x.name === n)?.state !== 'running');
     if (kept.length !== ignored.length) kvSet('ignored', kept);
     for (const n of kept) expectStopped.add(n);
+  } else {
+    // Docker can't be asked, but someone here can still say a stop was meant.
+    for (const n of ignored) expectStopped.add(n);
+    for (const { alert: a } of was) if (a.source === 'docker' && a.subject && (expectStopped.has(a.subject) || parked.has(a.subject))) retire(a.id);
   }
   // Another Docker host that stopped answering: its containers are unknown, not down.
   for (const h of docker?.hosts ?? []) {
     if (!h.ok) alerts.push({ id: `dockerhost-${h.name}`, level: 'critical', subject: h.name, ...say('Docker host {name} is down', { name: h.name }), detail: h.error, href: '/settings?tab=connections&setup=dockerhosts', source: 'docker' });
+    else fine(`dockerhost-${h.name}`);
+    if (!h.ok) for (const { alert: a } of was) if (a.source === 'docker' && a.subject?.endsWith(`@${h.name}`)) (expectStopped.has(a.subject) || parked.has(a.subject) ? retire : unread)(a.id);
   }
   // Stopped on purpose (scheduled, or from Patchboard) is not down: it never
   // absorbs a dependent's alert, so a real crash beside it still shows.
@@ -157,10 +235,28 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   const track = kvGet<Track>('container-track');
   for (const c of containers) {
     const logs = `/c/${c.name}`;
-    if (foldedAway.has(c.name)) continue;
+    const down = `ctr-down-${c.name}`;
+    const sick = `ctr-unhealthy-${c.name}`;
+    // Made but not started yet, on its way back from an update.
+    if (c.state === 'created') {
+      unread(down, sick);
+      continue;
+    }
+    if (foldedAway.has(c.name)) {
+      // What it depends on may be on its way back, with no alert of its own to speak for this one yet.
+      const root = containers.find((x) => x.name === rootOf(c.name))!;
+      (track && root.state !== 'restarting' && settling(track, root.name, now) ? unread : retire)(down, sick);
+      continue;
+    }
     const deliberate = c.state !== 'running' && c.state !== 'created' && !expectStopped.has(c.name) && parked.has(c.name);
     // A stop from Patchboard is known at once; only an unexplained stop waits out the grace.
-    if (!deliberate && c.state !== 'restarting' && track && settling(track, c.name, now)) continue;
+    if (!deliberate && c.state !== 'restarting' && track && settling(track, c.name, now)) {
+      unread(down, sick);
+      continue;
+    }
+    if (c.state === 'running') fine(down);
+    else retire(down, sick);
+    if (c.state === 'running') (c.health === 'unhealthy' || c.health === 'starting' ? unread : fine)(sick);
     if (deliberate) {
       alerts.push({
         id: `ctr-parked-${c.name}`,
@@ -201,8 +297,16 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     }
   }
 
+  keep('docker');
+
   const nas = data<TruenasData>(sources, 'truenas');
   for (const p of nas?.pools ?? []) {
+    if (p.healthy) fine(`pool-health-${p.name}`, `pool-errors-${p.name}`);
+    else retire(`pool-errors-${p.name}`);
+    // Only a scrub that got to the end clears what the last one found.
+    (/scrub/i.test(p.scan?.kind ?? '') && /^FINISHED$/i.test(p.scan!.state) ? fine : unread)(`pool-scrub-${p.name}`);
+    // A pool that is offline can have no size to go by.
+    (p.sizeBytes ? fine : unread)(`pool-full-${p.name}`);
     if (!p.healthy) {
       alerts.push({ id: `pool-health-${p.name}`, subject: p.name, level: 'critical', title: `${p.name} is ${p.status.toLowerCase()}`, detail: p.disks.filter((d) => d.status !== 'ONLINE' || d.errors).map((d) => `${d.name} ${d.status}${d.errors ? `, ${d.errors} errors` : ''}`).join('; ') || 'Open the Server page for the pool layout.', href: `/server#storage-${encodeURIComponent(p.name)}`, source: 'truenas' });
     } else if (p.disks.some((d) => d.errors > 0)) {
@@ -217,6 +321,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   }
   for (const d of nas?.disks ?? []) {
     const lim = driveLimits(config, d.solid);
+    (d.tempC == null ? unread : fine)(`disk-temp-${d.name}`);
     if (d.tempC != null && d.tempC >= lim.warnC) {
       alerts.push({ id: `disk-temp-${d.name}`, subject: d.name, level: d.tempC >= lim.critC ? 'critical' : 'warn', ...say('{name} is running at {c}°C ({f}°F)', { name: d.name, c: Math.round(d.tempC), f: Math.round(d.tempC * 1.8 + 32) }), detail: d.model, href: '/server#disks', source: 'truenas' });
     }
@@ -229,10 +334,13 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     alerts.push({ id: `nas-${a.id}`, level, title: first.length > 110 ? `${first.slice(0, 107)}...` : first, detail: rest.join(' ') || undefined, since: a.at ?? undefined, href: '/server#nas-alerts', source: 'truenas' });
   }
 
+  keep('truenas');
+
   // Ad blocking switched off with no timer: someone paused it "for a minute"
   // from the app itself and it never came back. A timed pause stays quiet.
   for (const [id, name] of [['pihole', 'Pi-hole'], ['adguard', 'AdGuard Home']] as const) {
     const d = data<DnsData>(sources, id);
+    if (d) (d.protecting ? fine : retire)(`dns-off-${id}`);
     if (d && !d.protecting && !d.resumesAt) {
       alerts.push({ id: `dns-off-${id}`, level: 'warn', ...say("{name} isn't blocking ads", { name }), detail: 'Blocking is off with no timer. Turn it back on from the Ad blocking widget.', href: boardWith('dns') ?? (id === 'pihole' ? appUrl(config.pihole, '/admin') : appUrl(config.adguard)), source: id });
     }
@@ -240,12 +348,26 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // Internet speed: Speedtest Tracker's own thresholds decide what is slow.
   const speed = data<SpeedData>(sources, 'speedtest');
+  if (speed?.latest) {
+    if (!speed.lastFailed || speed.latest.at >= speed.lastFailed) fine('speed-failed');
+    // A test with no verdict means the thresholds are off.
+    (speed.latest.healthy == null ? retire : fine)('speed-slow');
+  }
   if (speed?.lastFailed && (!speed.latest || speed.lastFailed > speed.latest.at)) {
     alerts.push({ id: 'speed-failed', level: 'warn', ...say('The last speed test failed'), detail: 'Speedtest Tracker could not reach a test server. The connection may be down.', since: speed.lastFailed, href: appUrl(config.speedtest), source: 'speedtest' });
+    unread('speed-slow');
   } else if (speed?.latest && speed.latest.healthy === false) {
     const l = speed.latest;
     alerts.push({ id: 'speed-slow', level: 'warn', ...say('The internet is slower than your thresholds'), detail: `${l.down} Mbps down, ${l.up} up${l.ping != null ? `, ${l.ping} ms ping` : ''} in the last test.`, since: l.at, href: appUrl(config.speedtest), source: 'speedtest' });
   }
+
+  /** Meant to be stopped, as far as anyone knows while Docker can't be asked: not seen running since, give or take the minute a stop can take. */
+  const meant = (name: string) => {
+    if (docker || !(parked.has(name) || expectStopped.has(name))) return false;
+    const last = sources.docker as SourceState<DockerData> | undefined;
+    const running = last?.data?.containers.find((c) => c.name === name)?.state === 'running';
+    return !running || (parked.has(name) && (last!.updatedAt ?? 0) < (lastEventAt(name, 'container.action') ?? 0) + 60_000);
+  };
 
   // Monitors (Uptime Kuma, Gatus, Healthchecks.io): one that is down right
   // now. Pending (a retry window, a job running late) waits for the monitor
@@ -253,12 +375,20 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   for (const [src, label] of MONITORS) {
     const mon = data<UptimeKumaData>(sources, src);
     for (const m of mon?.monitors ?? []) {
-      if (m.status !== 'down') continue;
+      const id = src === 'uptimekuma' ? `kuma-${m.id}` : String(m.id);
+      if (m.status !== 'down') {
+        (m.status === 'up' ? fine : m.status === 'maintenance' ? retire : unread)(id);
+        continue;
+      }
       // A stopped container with the same name already says why; one alert is enough.
-      if (alerts.some((a) => a.subject?.toLowerCase() === m.name.toLowerCase())) continue;
+      // So does stopping it from Patchboard, also while Docker can't be asked.
+      if (alerts.some((a) => a.subject?.toLowerCase() === m.name.toLowerCase()) || [...parked].some((n) => n.toLowerCase() === m.name.toLowerCase() && meant(n))) {
+        retire(id);
+        continue;
+      }
       const job = src === 'healthchecks';
       alerts.push({
-        id: src === 'uptimekuma' ? `kuma-${m.id}` : String(m.id),
+        id,
         subject: m.name,
         level: 'critical',
         ...(job && m.reported
@@ -272,17 +402,21 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
         source: src,
       });
     }
+    keep(src);
   }
 
   // An app that doesn't answer while its container looks fine. Two misses in a
   // row first, so one slow minute doesn't raise anything.
   const checks = data<ChecksData>(sources, 'checks');
-  const byName = new Map((docker?.containers ?? []).map((c) => [c.name, c]));
+  const byName = new Map(containers.map((c) => [c.name, c]));
   for (const s of catalog.groups.flatMap((g) => g.services)) {
     const ck = checks?.services[s.name];
-    if (!ck || ck.ok) continue;
+    if (!ck) continue;
+    (ck.ok ? fine : unread)(`cert-${s.name}`, `check-${s.name}`);
+    if (ck.ok) continue;
     // A different certificate where a trusted one was is news at once, and only you can say it's expected.
     if (ck.certChanged) {
+      retire(`check-${s.name}`);
       alerts.push({
         id: `cert-${s.name}`,
         subject: s.name,
@@ -296,8 +430,11 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     }
     if (ck.fails < 2) continue;
     const ctr = s.container ? byName.get(s.container) : undefined;
-    if (ctr && ctr.state !== 'running') continue; // the container alert covers it
-    if (alerts.some((a) => MONITORS.some(([m]) => m === a.source) && a.subject?.toLowerCase() === s.name.toLowerCase())) continue;
+    // The container's alert, or a monitor's, covers it.
+    if ((s.container && meant(s.container)) || (ctr && ctr.state !== 'running') || alerts.some((a) => (s.container && a.id === `ctr-down-${s.container}`) || (MONITORS.some(([m]) => m === a.source) && a.subject?.toLowerCase() === s.name.toLowerCase()))) {
+      retire(`check-${s.name}`);
+      continue;
+    }
     alerts.push({
       id: `check-${s.name}`,
       subject: s.name,
@@ -316,6 +453,10 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
       const last = runs[runs.length - 1];
       if (!last) return;
       const failed = last.items.filter((i) => !i.ok).map((i) => i.label);
+      // A run under way has proved nothing yet.
+      (last.finishedAt ? fine : unread)(`bk-${id}-stuck`);
+      (last.finishedAt && last.items.length ? fine : unread)(`bk-${id}-fail`);
+      fine(`bk-${id}-stale`);
       if (failed.length) {
         alerts.push({ id: `bk-${id}-fail`, level: 'warn', ...(what === 'database' ? say("Last night's database backup failed for {names}", { names: failed.join(', ') }) : say("Last night's file backup failed for {names}", { names: failed.join(', ') })), detail: `${last.items.length - failed.length} of ${last.items.length} completed.`, since: last.startedAt, href: '/server#backups', source: 'backups' });
       }
@@ -331,7 +472,10 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   }
 
   const sys = data<SystemData>(sources, 'system');
-  if (!nas && sys?.pool && sys.pool.usedPct >= config.poolWarnPct) {
+  // TrueNAS knows its pools better, even from its last answer.
+  const nasHasIt = !!sources.truenas?.data || alerts.some((a) => a.id.startsWith('pool-full-'));
+  if (sys?.pool) (nasHasIt ? retire : fine)('pool-full');
+  if (!nasHasIt && sys?.pool && sys.pool.usedPct >= config.poolWarnPct) {
     alerts.push({
       id: 'pool-full',
       level: sys.pool.usedPct >= config.poolCritPct ? 'critical' : 'warn',
@@ -362,6 +506,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   const frigate = data<FrigateData>(sources, 'frigate');
   for (const cam of frigate?.cameras ?? []) {
+    fine(`cam-${cam.name}`);
     if (!cam.online) {
       alerts.push({ id: `cam-${cam.name}`, level: 'critical', subject: cam.name, ...say('{name} camera is offline', { name: cam.name }), detail: 'Frigate is receiving no frames', href: appUrl(config.frigate) ?? '/c/frigate', source: 'frigate' });
     }
@@ -380,12 +525,16 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     const kept = quiet.filter((id) => unifi.devices.some((d) => `unifi-${d.id}` === id && !d.online));
     if (kept.length !== quiet.length) kvSet(IGNORED_ALERTS, kept);
   }
+  retire(...quiet);
   for (const d of unifi?.devices ?? []) {
+    if (d.online) fine(`unifi-${d.id}`);
     if (!d.online && !quiet.includes(`unifi-${d.id}`)) alerts.push({ id: `unifi-${d.id}`, level: 'warn', subject: d.name, ...say('{name} is offline', { name: d.name }), detail: [d.model, unifi!.sites > 1 ? d.site : undefined].filter(Boolean).join(', ') || undefined, href: unifi!.webUrl, source: 'unifi' });
   }
   for (const d of data<TailnetData>(sources, 'tailscale')?.devices ?? []) {
+    fine(`ts-exp-${d.id}`, `ts-soon-${d.id}`);
     if (d.keyExpires == null) continue;
     const days = (d.keyExpires - now) / 86_400_000;
+    if (days < 0) retire(`ts-soon-${d.id}`);
     if (days < 0) alerts.push({ id: `ts-exp-${d.id}`, level: 'critical', subject: d.name, ...say("{name}'s Tailscale key has expired", { name: d.name }), detail: 'It is off the tailnet until someone signs it in again.', href: 'https://login.tailscale.com/admin/machines', source: 'tailscale' });
     else if (days < 7) alerts.push({ id: `ts-soon-${d.id}`, level: 'warn', subject: d.name, ...(Math.max(1, Math.round(days)) === 1 ? say("{name}'s Tailscale key expires in {n} day", { name: d.name, n: 1 }) : say("{name}'s Tailscale key expires in {n} days", { name: d.name, n: Math.round(days) })), detail: 'Renew it, or turn off key expiry for this machine.', href: 'https://login.tailscale.com/admin/machines', source: 'tailscale' });
   }
@@ -410,6 +559,9 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   // Portainer: an environment that goes down, or unhealthy containers on one.
   const portainer = data<PortainerData>(sources, 'portainer');
   for (const e of portainer?.envs ?? []) {
+    fine(`pt-down-${e.id}`);
+    // Its counts come from a snapshot: none, or a host that is down, says nothing about them.
+    (e.up && (e.unhealthy || e.snapshotAt) ? fine : unread)(`pt-sick-${e.id}`);
     if (!e.up) alerts.push({ id: `pt-down-${e.id}`, level: 'critical', subject: e.name, ...say('Docker host {name} is down', { name: e.name }), detail: "Portainer can't reach it.", href: portainer!.webUrl, source: 'portainer' });
     else if (e.unhealthy) alerts.push({ id: `pt-sick-${e.id}`, level: 'warn', subject: e.name, ...(e.unhealthy === 1 ? say('{n} unhealthy container on {name}', { n: 1, name: e.name }) : say('{n} unhealthy containers on {name}', { n: e.unhealthy, name: e.name })), href: portainer!.webUrl, source: 'portainer' });
   }
@@ -418,9 +570,13 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   for (const id of NAS_SOURCES) {
     const n = data<NasSystem>(sources, id);
     if (!n) continue;
+    fine(`nas-state-${id}`);
     if (n.state) alerts.push({ id: `nas-state-${id}`, level: 'critical', subject: n.name, title: `${n.state} on ${n.name}`, href: n.webUrl, source: id });
     for (const v of n.volumes) {
       const pct = v.total ? (v.used / v.total) * 100 : 0;
+      const bad = !!v.status && v.status !== 'ok';
+      fine(`nas-vol-${id}-${v.name}`);
+      (!v.total ? unread : bad && pct >= config.poolWarnPct ? retire : fine)(`nas-full-${id}-${v.name}`);
       if (v.status && v.status !== 'ok') {
         alerts.push({ id: `nas-vol-${id}-${v.name}`, level: v.status === 'failed' ? 'critical' : 'warn', subject: v.name, title: `${v.name} on ${n.name} is ${v.detail ?? (v.status === 'failed' ? 'failing' : 'degraded')}`, href: n.webUrl, source: id });
       } else if (pct >= config.poolWarnPct) {
@@ -428,6 +584,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
       }
     }
     for (const d of n.disks) {
+      fine(`nas-disk-${id}-${d.name}`);
+      (d.tempC == null ? unread : d.status !== 'ok' && d.tempC >= driveLimits(config, d.solid).warnC ? retire : fine)(`nas-temp-${id}-${d.name}`);
       if (d.status !== 'ok') {
         alerts.push({ id: `nas-disk-${id}-${d.name}`, level: d.status === 'failed' ? 'critical' : 'warn', subject: d.name, title: `Disk ${d.name} on ${n.name} is ${d.detail ?? (d.status === 'failed' ? 'failing' : 'reporting trouble')}`, detail: d.model, href: n.webUrl, source: id });
       } else if (d.tempC != null && d.tempC >= driveLimits(config, d.solid).warnC) {
@@ -438,6 +596,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // NUT: the power is out, the battery is low, or it wants replacing.
   for (const u of data<NutData>(sources, 'nut')?.ups ?? []) {
+    fine(`ups-power-${u.name}`, `ups-rb-${u.name}`);
     const left = u.runtimeSec != null ? `${Math.round(u.runtimeSec / 60)} minutes of battery left` : undefined;
     if (u.onBattery || u.lowBattery) {
       alerts.push({
@@ -459,11 +618,15 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   // storage thresholds.
   for (const src of ['glances', 'beszel'] as const)
   for (const h of data<GlancesData>(sources, src)?.hosts ?? []) {
+    fine(`host-down-${h.url}`);
+    // A host can be known by its address while it is down, so its alerts are found by either.
+    if (!h.ok || h.disksUnread) for (const { alert: a } of was) if (a.source === src && a.id.startsWith('host-disk-') && (a.subject === h.name || a.href === h.url)) unread(a.id);
     if (!h.ok) {
       alerts.push({ id: `host-down-${h.url}`, level: 'warn', subject: h.name, ...say("{name} isn't answering", { name: h.name }), detail: h.error, href: src === 'glances' ? h.url : appUrl(config.beszel), source: src });
       continue;
     }
     for (const d of h.disks) {
+      fine(`host-disk-${h.name}-${d.mount}`);
       if (d.pct < config.poolWarnPct) continue;
       alerts.push({
         id: `host-disk-${h.name}-${d.mount}`,
@@ -480,7 +643,9 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   // Tracearr: a media server it sees as down, and violations waiting on
   // someone. High severity is a warning; the rest a quiet note.
   const tr = data<TracearrData>(sources, 'tracearr');
+  if (tr?.more) for (const { alert: a } of was) if (a.source === 'tracearr' && !a.id.startsWith('tracearr-server-')) unread(a.id);
   for (const sv of tr?.servers ?? []) {
+    (sv.status === 'up' ? fine : sv.status === 'down' ? retire : unread)(`tracearr-server-${sv.id}`);
     if (sv.status !== 'down') continue;
     if (alerts.some((x) => x.subject?.toLowerCase() === sv.name.toLowerCase())) continue;
     alerts.push({ id: `tracearr-server-${sv.id}`, level: 'warn', subject: sv.name, ...say('{name} is down', { name: sv.name }), detail: `${sv.reason ? `${sv.reason.replace(/\.$/, '')}. ` : ''}Seen by Tracearr.`, href: tr!.webUrl, source: 'tracearr' });
@@ -512,8 +677,17 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
       source: 'readmeabook',
     });
   }
+  // It lists the latest few: one further back is not known to be over until it is a week old.
+  if (rb && rb.failed > rb.failedList.length)
+    for (const { alert: a } of was) if (a.source === 'readmeabook' && a.id !== 'readmeabook-health') (now - (a.since ?? 0) > 7 * 86_400_000 ? retire : unread)(a.id);
+  // Being tried again is not here yet; arrived is.
+  retire(...[...(rb?.waitingList ?? []), ...(rb?.activeList ?? [])].map((r) => `readmeabook-${r.id}`));
+  fine(...(rb?.arrived ?? []).map((r) => `readmeabook-${r.id}`));
   for (const r of rb?.failedList ?? []) {
-    if (now - r.at > 7 * 86_400_000) continue;
+    if (now - r.at > 7 * 86_400_000) {
+      retire(`readmeabook-${r.id}`);
+      continue;
+    }
     alerts.push({
       id: `readmeabook-${r.id}`,
       level: 'warn',
@@ -536,6 +710,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
   const told = (errors: string[]) => (errors.length ? `${errors.map((e) => e.replace(/\.$/, '')).join('. ')}. ` : '');
   for (const n of ab?.networks ?? []) {
+    // Unhealthy for less than its grace is not back: Patchboard's own restart starts that clock over.
+    (n.healthy ? fine : unread)(`autobrr-irc-${n.id}`);
     if (!n.down) continue;
     const out = n.channels.filter((c) => !c.monitoring);
     alerts.push({
@@ -553,6 +729,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
       source: 'autobrr',
     });
   }
+  // One switched off or removed is in neither list, and goes with no word.
+  fine(...(ab?.goodFeeds ?? []).map((id) => `autobrr-feed-${id}`));
   for (const f of ab?.staleFeeds ?? []) {
     alerts.push({
       id: `autobrr-feed-${f.id}`,
@@ -610,6 +788,9 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   // (a day unless you change it). Syncing and paused stay quiet.
   const st = data<SyncthingData>(sources, 'syncthing');
   for (const f of st?.folders ?? []) {
+    // Its errors are counted anew while it syncs or scans; idle says it got through.
+    (f.state === 'idle' || f.clean ? fine : f.state === 'paused' ? retire : unread)(`sync-folder-${f.id}`);
+    if (f.noStatus) continue;
     if (f.state !== 'error' && f.state !== 'failing') continue;
     alerts.push({
       id: `sync-folder-${f.id}`,
@@ -622,6 +803,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     });
   }
   for (const d of st?.devices ?? []) {
+    (d.paused ? retire : d.connected || d.lastSeen ? fine : unread)(`sync-device-${d.id}`);
     if (!d.lastSeen || !isQuiet(d, now, config)) continue;
     alerts.push({
       id: `sync-device-${d.id}`,
@@ -637,6 +819,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // BitAxe: a miner running hot, or not answering.
   for (const m of data<MinerData>(sources, 'bitaxe')?.miners ?? []) {
+    // A miner that doesn't answer goes by its address, and by its own name once it does.
+    for (const { alert: a } of was) if (a.source === 'bitaxe' && a.href === m.url) (m.ok && (a.id.startsWith('miner-down-') || m.tempC != null) ? fine : unread)(a.id);
     if (!m.ok) {
       alerts.push({ id: `miner-down-${m.name}`, level: 'warn', subject: m.name, ...say("Miner {name} isn't answering", { name: m.name }), detail: `${m.error ?? 'No answer'} from ${m.url}.`, href: m.url, source: 'bitaxe' });
     } else if (m.tempC != null && m.tempC >= MINER_WARM_C) {
@@ -655,6 +839,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   // Tessie: a tire going soft, named, so it's caught before the car's own warning.
   for (const car of data<CarData>(sources, 'tessie')?.cars ?? []) {
     const soft = softTires(car.tires, { tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi });
+    (car.tires ? fine : unread)(`car-tire-${car.vin}`);
     if (!soft.length || !car.tires) continue;
     const names: Record<string, string> = { fl: 'front left', fr: 'front right', rl: 'rear left', rr: 'rear right' };
     alerts.push({
@@ -670,6 +855,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
   // Scrutiny: a drive failing its own SMART check is an emergency; failing
   // Scrutiny's stricter thresholds is a warning to plan a replacement.
   for (const d of data<ScrutinyData>(sources, 'scrutiny')?.drives ?? []) {
+    fine(`drive-${d.id}`);
     if (d.status === 'ok') continue;
     const where = [d.model, d.host].filter(Boolean).join(', ');
     alerts.push({
@@ -685,6 +871,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // Proxmox: a node that drops out of the cluster.
   for (const n of data<ProxmoxData>(sources, 'proxmox')?.nodes ?? []) {
+    fine(`pve-${n.name}`);
     if (!n.online) alerts.push({ id: `pve-${n.name}`, level: 'critical', subject: n.name, ...say('Proxmox node {name} is offline', { name: n.name }), detail: "The cluster can't reach it.", href: appUrl(config.proxmox), source: 'proxmox' });
   }
 
@@ -703,6 +890,8 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // Sign-in off, and someone reached Patchboard from the internet.
   const open = openToInternetAt();
+  // The note ends after a day; that is not the door being shut.
+  if (config.auth.mode === 'none') retire('open-to-internet');
   // A demo is open to the internet on purpose, with nothing real behind it.
   if (config.auth.mode === 'none' && !config.demo && open && now - open < 24 * 3_600_000) {
     alerts.push({
@@ -717,6 +906,7 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
 
   // Diun posting without the token: its update marks never arrive, and nothing else would say so.
   const turned = hookTurnedAway();
+  if (turned) retire('hook-turned-away');
   if (turned && config.auth.mode !== 'none' && now - turned.at < 7 * 24 * 3_600_000) {
     alerts.push({
       id: 'hook-turned-away',
@@ -751,8 +941,21 @@ export function computeAlerts(sources: Sources, catalog: Catalog, updates: Recor
     }
   }
 
+  keep('patchboard');
+  for (const id of Object.keys(sources) as SourceId[]) keep(id);
+  for (const a of alerts) {
+    if (a.stale !== undefined || a.level === 'info') continue;
+    heldNext.set(a.id, { alert: a, at: (a.source === 'patchboard' ? null : sources[a.source]?.updatedAt) ?? now });
+  }
+  const up = new Set(alerts.map((a) => a.id));
+  const cleared = (h: Held) => (h.alert.source === 'patchboard' || !!sources[h.alert.source]) && verdicts.get(h.alert.id) !== 'retire' && (verdicts.get(h.alert.id) === 'fine' || listedTrouble(h.alert));
   const rank = { critical: 0, warn: 1, info: 2 };
-  return alerts.sort((a, b) => rank[a.level] - rank[b.level]);
+  return {
+    alerts: alerts.sort((a, b) => rank[a.level] - rank[b.level]),
+    held: [...heldNext.values()],
+    fine: [...verdicts].filter(([id, v]) => v === 'fine' && !Object.values(sources).some((s) => namedIn(s, 'unreadAlerts', id))).map(([id]) => id),
+    retired: was.filter((h) => !up.has(h.alert.id) && !cleared(h)).map((h) => h.alert.id),
+  };
 }
 
 /**

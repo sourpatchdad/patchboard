@@ -152,8 +152,29 @@ function loadSent(): Partial<Record<Channel, Record<string, string>>> {
   return raw as Partial<Record<Channel, Record<string, string>>>;
 }
 
+/** Alerts taken down with no recovery to report, until they come up again. */
+const dropped = new Set<string>();
+
+/** Forget these were sent, so no channel says "Fixed" about something that was removed, switched off or covered. */
+export function dropSent(ids: Iterable<string>): void {
+  let changed = false;
+  for (const id of ids) {
+    dropped.add(id);
+    for (const sent of Object.values(sentBy)) {
+      if (!(id in sent)) continue;
+      delete sent[id];
+      changed = true;
+    }
+  }
+  if (changed) kvSet('notify-sent', sentBy);
+}
+
+/** Every alert some channel has sent and not yet called fixed. */
+export const sentIds = (): string[] => [...new Set(Object.values(sentBy).flatMap((s) => Object.keys(s)))];
+
 /** Tests only: forget what was seen and sent. */
 export function resetNotifyForTests(): void {
+  dropped.clear();
   seen = new Map();
   sentBy = {};
   kvSet('notify-sent', {});
@@ -166,19 +187,21 @@ export interface Planned extends Message {
 
 /**
  * Which messages a set of alerts calls for now. Pure apart from noting when
- * each alert was first seen, so the tests can drive the clock.
+ * each alert was first seen, so the tests can drive the clock. An alert whose
+ * source has gone quiet counts only the time it was confirmed: it is never
+ * news by itself. `resolve` off holds back "Fixed" while sources start up.
  */
-export function plan(alerts: Alert[], now: number, s: State, min: 'critical' | 'warn'): Planned[] {
+export function plan(alerts: Alert[], now: number, s: State, min: 'critical' | 'warn', resolve = true): Planned[] {
   const out: Planned[] = [];
   const ids = new Set(alerts.map((a) => a.id));
   for (const id of [...s.seen.keys()]) if (!ids.has(id)) s.seen.delete(id);
   for (const a of alerts) {
     if (ORDER[a.level] < ORDER[min]) continue;
     if (!s.seen.has(a.id)) s.seen.set(a.id, now);
-    if (s.sent[a.id] || now - s.seen.get(a.id)! < SETTLE_MS) continue;
+    if (s.sent[a.id] || (a.stale ?? now) - s.seen.get(a.id)! < SETTLE_MS) continue;
     out.push({ id: a.id, title: a.title, body: a.detail ?? 'Open Patchboard for details.', level: a.level === 'critical' ? 'critical' : 'warn', href: a.href });
   }
-  for (const [id, title] of Object.entries(s.sent)) {
+  if (resolve) for (const [id, title] of Object.entries(s.sent)) {
     if (!ids.has(id)) out.push({ id, title: `Fixed: ${title}`, body: 'It cleared on its own or someone fixed it.', level: 'resolved' });
   }
   return out;
@@ -197,13 +220,15 @@ let sending = false;
  * out on time. Each channel goes through the plan on its own: one that fails
  * keeps its messages for the next tick, and the rest carry on.
  */
-export async function notifyAlerts(alerts: Alert[], now = Date.now()): Promise<void> {
+export async function notifyAlerts(alerts: Alert[], now = Date.now(), resolve = true): Promise<void> {
+  for (const a of alerts) dropped.delete(a.id);
   if (config.demo || !anyNotifier() || sending) return;
   sending = true;
   try {
     for (const ch of channels()) {
       const s: State = { seen, sent: (sentBy[ch] ??= {}) };
-      for (const m of plan(alerts, now, s, config.notify.level)) {
+      for (const m of plan(alerts, now, s, config.notify.level, resolve)) {
+        if (dropped.has(m.id)) continue;
         try {
           await send(m, ch);
           delete lastError[ch];
@@ -213,6 +238,8 @@ export async function notifyAlerts(alerts: Alert[], now = Date.now()): Promise<v
           lastError[ch] = msg;
           break;
         }
+        // Taken down while this was on its way out: nothing to call fixed later.
+        if (dropped.has(m.id)) continue;
         delivered(m, s);
         kvSet('notify-sent', sentBy);
       }

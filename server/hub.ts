@@ -10,10 +10,10 @@ import { emptyTrack, settle, type Track } from './transitions.ts';
 import type { Adapter } from './adapters/adapter.ts';
 import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, FeedMute, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
 import { carKey, type MinerData, minerKey, TIRES } from '../shared/types.ts';
-import { computeAlerts, IGNORED_ALERTS } from './alerts.ts';
+import { type Held, IGNORED_ALERTS, judge } from './alerts.ts';
 import { dockerCli } from './cli.ts';
 import { checkSelfImage, composeMounted, selfCheckStatus, whoAmI } from './updater.ts';
-import { anyNotifier, notifyAlerts, send } from './notify.ts';
+import { anyNotifier, dropSent, notifyAlerts, send, sentIds } from './notify.ts';
 import { composeDigest, digestDue, digestSettings, gatherDigest } from './digest.ts';
 import { getCatalog, setCatalogContainers } from './catalog.ts';
 import { config } from './config.ts';
@@ -31,6 +31,13 @@ import { RegistryClient } from './registry.ts';
 
 /** Where the Monitor feed's mutes are kept (shared/feed.ts). */
 export const FEED_MUTES = 'feed-mutes';
+
+/** kv: the warnings that are up, so a restart doesn't take a source's silence for a recovery. */
+const HELD_ALERTS = 'held-alerts';
+/** How stale the saved confirmation times may get. */
+const HELD_SAVE_MS = 5 * 60_000;
+/** How long the first start after an older version takes to see what is still wrong: a check needs two misses, Autobrr three minutes. */
+const SORT_MS = 5 * 60_000;
 
 /** When this server started; a demo's pages reload when it changes. */
 const STARTED = Date.now();
@@ -72,6 +79,14 @@ const QUIET_MS = 60_000;
 export class Hub {
   private sources: Partial<Record<SourceId, SourceState>> = {};
   private alerts: Alert[] = [];
+  /** What is up now, and when each was last confirmed. */
+  private held: Held[] = kvGet<Held[]>(HELD_ALERTS) ?? [];
+  private heldSaved = { ids: '', at: 0 };
+  /** Coming from a version that kept no such list: what it sent has no source to ask until every one has answered. */
+  private sorting = kvGet(HELD_ALERTS) == null;
+  private readonly sortUntil = Date.now() + SORT_MS;
+  /** Read as healthy at the last look. */
+  private fine = new Set<string>();
   private changes: ChangeEvent[] = [];
   private listeners = new Set<Listener>();
   private lastCatalog = '';
@@ -105,6 +120,8 @@ export class Hub {
     // Settings changed: every push line reopens with the new address and key.
     for (const [id, stop] of this.lines) if (!keep.has(id)) (stop(), this.lines.delete(id));
     for (const a of next) this.startLive(a);
+    // One that was disconnected takes its alerts along.
+    this.refreshAlerts();
   }
 
   /** Open push lines, by source. */
@@ -189,7 +206,7 @@ export class Hub {
     setTimeout(() => void imageCheck(), 3 * 60_000).unref();
     setInterval(() => this.sample(), 60_000).unref();
     // A problem waits two minutes before it notifies; this tick sends it on time.
-    setInterval(() => void notifyAlerts(this.alerts), 30_000).unref();
+    setInterval(() => this.tell(), 30_000).unref();
     // The weekly summary, when it's on and its hour has come.
     setInterval(() => void this.sendDigestIfDue(), 60_000).unref();
   }
@@ -320,6 +337,9 @@ export class Hub {
       // Keep the last good data so the page degrades instead of going blank.
       next = { ...prev, ok: false, error, failingSince: prev.ok || !prev.failingSince ? Date.now() : prev.failingSince };
     }
+    // Disconnected, or set up anew, while this was on its way.
+    // The core sources keep their first loop through every save.
+    if (!CORE.has(a.id) && !this.adapters.includes(a)) return;
     this.sources[a.id] = next;
     // Every open screen redraws on each update, so a poll that found nothing
     // new stays quiet. Once a minute it goes out anyway, so "updated" times
@@ -396,10 +416,32 @@ export class Hub {
 
   /** `force` sends the alerts even when unchanged, so an Ignore shows at once in every open tab. */
   refreshAlerts(force = false): void {
-    const next = computeAlerts(this.sources, getCatalog(), pendingUpdates());
+    const now = Date.now();
+    const { alerts: next, held, retired, fine } = judge(this.sources, getCatalog(), pendingUpdates(), now, this.held);
+    this.held = held;
+    this.fine = new Set(fine);
+    if (retired.length) dropSent(retired);
     if (force || JSON.stringify(next) !== JSON.stringify(this.alerts)) {
       this.alerts = next;
       this.emit({ type: 'alerts', alerts: next, ignored: kvGet<string[]>('ignored') ?? [], ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [] });
+    }
+    this.tell();
+    // Not until the older version's are sorted out, or a restart halfway would lose track of them.
+    if (this.sorting) return;
+    const ids = JSON.stringify(held.map((h) => [h.alert.id, h.alert.level, h.alert.title]));
+    if (ids === this.heldSaved.ids && (!held.length || now - this.heldSaved.at < HELD_SAVE_MS)) return;
+    this.heldSaved = { ids, at: now };
+    kvSet(HELD_ALERTS, held);
+  }
+
+  /** Hands the alerts to the notifier, which sends what is due. */
+  private tell(): void {
+    if (this.sorting) {
+      const all = Object.values(this.sources);
+      if (Date.now() < this.sortUntil || all.some((s) => !s.ok && !s.error)) return void notifyAlerts(this.alerts, Date.now(), false);
+      this.sorting = false;
+      // Those read as healthy are fixed. For the rest there is no telling, and silence beats a wrong "Fixed".
+      dropSent(sentIds().filter((id) => !this.fine.has(id) && !this.alerts.some((a) => a.id === id)));
     }
     void notifyAlerts(this.alerts);
   }

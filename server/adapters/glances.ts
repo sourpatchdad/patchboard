@@ -113,13 +113,14 @@ async function readPlugins(url: string, v: Version): Promise<GlancesHost> {
     get<Json>('quicklook'),
     get<Json>('mem'),
     get<Json>('load').catch(() => ({})),
-    get<Json[]>('fs').catch(() => []),
+    get<Json[]>('fs').catch(() => null),
     get<Json[]>('network').catch(() => []),
     get<Json[]>('sensors').catch(() => []),
     get<unknown>('uptime').catch(() => undefined),
   ]);
-  const plugins = { system, quicklook, mem, load, fs, network, sensors, uptime };
-  return v === 5 ? toHost(url, 4, fromV5(plugins)) : toHost(url, v, plugins);
+  const plugins = { system, quicklook, mem, load, fs: fs ?? [], network, sensors, uptime };
+  const host = v === 5 ? toHost(url, 4, fromV5(plugins)) : toHost(url, v, plugins);
+  return fs ? host : { ...host, disksUnread: true };
 }
 
 /**

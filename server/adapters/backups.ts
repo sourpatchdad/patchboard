@@ -75,12 +75,16 @@ export function backupsAdapter(): Adapter<BackupsData> {
     label: 'Backups',
     intervalMs: 5 * MINUTE,
     async fetch() {
-      const [db, files] = await Promise.all([
-        readRuns('db-backup.log').catch(() => []),
-        readRuns('file-backup.log').catch(() => []),
-      ]);
+      const unread: string[] = [];
+      // One script may be all there is. A log that is there and can't be read is another matter.
+      const runs = (file: string, decides: string) =>
+        readRuns(file).catch((err: NodeJS.ErrnoException) => {
+          if (err.code !== 'ENOENT') unread.push(decides);
+          return [];
+        });
+      const [db, files] = await Promise.all([runs('db-backup.log', 'bk-db-*'), runs('file-backup.log', 'bk-files-*')]);
       if (!db.length && !files.length) throw new Error('No backup logs found under LOGS_PATH/ops');
-      return { db, files };
+      return { db, files, ...(unread.length ? { unreadAlerts: unread } : {}) };
     },
   };
 }

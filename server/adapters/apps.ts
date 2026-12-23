@@ -5,6 +5,7 @@ import type { ArrData, ArrProblem, GiteaData, NextcloudData, PaperlessData } fro
 import { config } from '../config.ts';
 import { getJson, request } from '../http.ts';
 import { type Adapter, MINUTE } from './adapter.ts';
+import { cutShort, readQueue } from './arr.ts';
 
 type Health = { type?: string; message?: string };
 type Queue = { totalRecords?: number; records?: { title?: string; trackedDownloadStatus?: string; errorMessage?: string; statusMessages?: { messages?: string[] }[] }[] };
@@ -31,10 +32,10 @@ export function starrAdapter(id: 'lidarr' | 'readarr' | 'prowlarr', label: strin
     intervalMs: 2 * MINUTE,
     async fetch() {
       const [queue, health] = await Promise.all([
-        id === 'prowlarr' ? Promise.resolve(null) : getJson<Queue>(`${url}/api/v1/queue?pageSize=100`, { headers }),
+        id === 'prowlarr' ? Promise.resolve(null) : readQueue<Queue>(`${url}/api/v1/queue`, headers),
         getJson<Health[]>(`${url}/api/v1/health`, { headers }),
       ]);
-      return toArr(queue, health);
+      return { ...toArr(queue, health), ...cutShort(id, queue) };
     },
   };
 }
@@ -50,9 +51,9 @@ export function bazarrAdapter(): Adapter<ArrData> {
     async fetch() {
       const [badges, health] = await Promise.all([
         getJson<{ episodes?: number; movies?: number }>(`${url}/api/badges`, { headers }),
-        getJson<{ data?: { object?: string; issue?: string }[] }>(`${url}/api/system/health`, { headers }).catch(() => ({ data: [] })),
+        getJson<{ data?: { object?: string; issue?: string }[] }>(`${url}/api/system/health`, { headers }).catch(() => ({ data: undefined })),
       ]);
-      return { upcoming: [], queueTotal: (badges.episodes ?? 0) + (badges.movies ?? 0), problems: [], health: (health.data ?? []).map((h) => ({ level: 'error' as const, message: [h.object, h.issue].filter(Boolean).join(': ') })) };
+      return { upcoming: [], queueTotal: (badges.episodes ?? 0) + (badges.movies ?? 0), problems: [], health: (health.data ?? []).map((h) => ({ level: 'error' as const, message: [h.object, h.issue].filter(Boolean).join(': ') })), ...(health.data ? {} : { unreadAlerts: ['bazarr-h-*'] }) };
     },
   };
 }

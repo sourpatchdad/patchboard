@@ -1738,5 +1738,6 @@
  "API numbers": "Nombres d'API",
  "Home Assistant with the Bambu Lab integration": "Home Assistant avec l'intégration Bambu Lab",
  "Wake-on-LAN machines": "machines Wake-on-LAN",
- "Queue limit": "Limite de la file"
+ "Queue limit": "Limite de la file",
+ "last read {ago}": "dernière lecture {ago}"
 }

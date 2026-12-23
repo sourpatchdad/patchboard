@@ -5,7 +5,8 @@
 // Each query is independent, so a method that moved or was renamed between
 // TrueNAS releases costs only its own panel, not the whole source. Pools,
 // disks and alerts are the exception once they have answered: a failure after
-// that keeps the last good reading instead of clearing its warnings.
+// that keeps the last good reading instead of clearing its warnings. Whatever
+// a poll goes on without is named in `unread`, so its warnings stay up too.
 
 import WebSocket from 'ws';
 import type { CloudSyncTask, Dataset, Disk, NasAlert, Pool, TruenasData } from '../../shared/types.ts';
@@ -204,24 +205,30 @@ function toNet(rt: Json): TruenasData['net'] {
 export function truenasAdapter(): Adapter<TruenasData> {
   const { url, apiKey, verifyTls } = config.truenas!;
   const rpc = new Rpc(url, apiKey, verifyTls);
-  const optional = <T>(p: Promise<T>, fallback: T): Promise<T> =>
+  /** Alerts this poll can't judge, for want of a reading. */
+  let unread: string[] = [];
+  const optional = <T>(p: Promise<T>, fallback: T, decides?: string): Promise<T> =>
     p.then(
       (v) => {
         said = true;
         return v;
       },
-      () => fallback,
+      () => {
+        if (decides) unread.push(decides);
+        return fallback;
+      },
     );
   /** Whether anything past system.info has answered in this poll. */
   let said = false;
   const answered = new Set<string>();
-  const list = async (method: string, params: Json[] = []): Promise<Json[]> => {
+  const list = async (method: string, decides: string, params: Json[] = []): Promise<Json[]> => {
     let rows: Json;
     try {
       rows = await rpc.call(method, params);
     } catch (err) {
       // An API key can be too narrow for a method from the start: that panel stays empty.
       if (answered.has(method)) throw err;
+      unread.push(decides);
       return [];
     }
     expectList<Json>(rows, `TrueNAS ${method} didn't answer with a list`);
@@ -238,21 +245,24 @@ export function truenasAdapter(): Adapter<TruenasData> {
       // system.info doubles as the connectivity check: if it fails, so does the source.
       const info = await rpc.call('system.info');
       said = false;
+      unread = [];
       const [pools, disks, temps, datasets, snaps, alerts, cloud] = await Promise.all([
-        list('pool.query'),
-        list('disk.query', [[], { extra: { pools: true } }]),
-        optional(rpc.call('disk.temperatures', [[]]), {} as Json),
+        list('pool.query', 'pool-*'),
+        list('disk.query', 'disk-temp-*', [[], { extra: { pools: true } }]),
+        optional(rpc.call('disk.temperatures', [[]]), {} as Json, 'disk-temp-*'),
         optional(rpc.call('pool.dataset.query', [[], { extra: { properties: ['used'], retrieve_children: true } }]), [] as Json[]),
         optional(
           rpc.call('pool.snapshot.query', [[], { count: true }]).catch(() => rpc.call('zfs.snapshot.query', [[], { count: true }])),
           null,
         ),
-        list('alert.list'),
+        list('alert.list', 'nas-*'),
         optional(rpc.call('cloudsync.query'), [] as Json[]),
       ]);
 
       if (!said) throw new Error('TrueNAS answered, but with none of what Patchboard asks for. Check what the API key may read');
       const poolList = (pools as Json[]).map(toPool);
+      // Dismissed there is not fixed.
+      const closed = (alerts as Json[]).filter((a) => a.dismissed).map((a) => `nas-${a.uuid ?? a.id}`);
       return {
         hostname: String(info.hostname ?? 'TrueNAS'),
         version: String(info.version ?? ''),
@@ -293,6 +303,8 @@ export function truenasAdapter(): Adapter<TruenasData> {
           }),
         ),
         net: toNet(rpc.realtime),
+        ...(unread.length ? { unreadAlerts: unread } : {}),
+        ...(closed.length ? { closedAlerts: closed } : {}),
       };
     },
   };

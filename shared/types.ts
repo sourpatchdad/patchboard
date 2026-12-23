@@ -75,6 +75,17 @@ export type SourceId =
   | 'checks'
   | 'backups';
 
+/**
+ * An answer with a hole in it. An adapter that goes on without one of its
+ * readings names the alerts that reading decides, by id, or by the start of
+ * one and a `*`. They stay as they were instead of clearing.
+ */
+export interface Partly {
+  unreadAlerts?: string[];
+  /** Ended there by a person, or too old to matter: these go without a "Fixed". */
+  closedAlerts?: string[];
+}
+
 export interface SourceState<T = unknown> {
   id: SourceId;
   label: string;
@@ -201,7 +212,7 @@ export interface CloudSyncTask {
   error: string | null;
 }
 
-export interface TruenasData {
+export interface TruenasData extends Partly {
   hostname: string;
   version: string;
   pools: Pool[];
@@ -404,7 +415,7 @@ export interface BackupRun {
   size?: string;
 }
 
-export interface BackupsData {
+export interface BackupsData extends Partly {
   db: BackupRun[];
   files: BackupRun[];
 }
@@ -512,7 +523,7 @@ export interface ArrProblem {
   message: string;
 }
 
-export interface ArrData {
+export interface ArrData extends Partly {
   upcoming: ReleaseItem[];
   queueTotal: number;
   /** The queue, stuck items first, up to 20. */
@@ -1131,7 +1142,7 @@ export interface KumaMonitor {
   beats: Exclude<KumaState, 'unknown'>[];
 }
 
-export interface UptimeKumaData {
+export interface UptimeKumaData extends Partly {
   /** The status page, to open from the widget. */
   link: string;
   monitors: KumaMonitor[];
@@ -1139,6 +1150,8 @@ export interface UptimeKumaData {
 
 /** Tracearr: media servers it watches, and violations nobody has handled. */
 export interface TracearrData {
+  /** There can be more violations than it listed. */
+  more?: true;
   webUrl: string;
   servers: { id: string; name: string; type: string; status: 'up' | 'down' | 'unknown'; reason?: string; streams: number }[];
   violations: { id: string; severity: 'high' | 'warning'; rule: string; user: string; server: string; at: number }[];
@@ -1163,7 +1176,7 @@ export interface BookRequest {
 }
 
 /** ReadMeABook: audiobook requests waiting, on the way, failed and arrived. */
-export interface ReadMeABookData {
+export interface ReadMeABookData extends Partly {
   webUrl: string;
   waiting: number;
   active: number;
@@ -1217,6 +1230,8 @@ export interface AutobrrData {
   filters: number;
   /** Enabled feeds that Autobrr runs. */
   feeds: number;
+  /** Feeds read on time, by id. */
+  goodFeeds?: number[];
   /** Feeds that haven't been read for several of their intervals: Autobrr only notes a good read. */
   staleFeeds: { id: number; name: string; intervalMin: number; lastRun?: number }[];
   /** Releases sent to a client in the last 24 hours. */
@@ -1302,6 +1317,10 @@ export interface SyncFolder {
   pct: number;
   failing: number;
   error?: string;
+  /** Syncthing is done with it and has no errors, though a device may still hold files it needs. */
+  clean?: true;
+  /** Syncthing gave no status for it this time. */
+  noStatus?: true;
 }
 
 export interface SyncDevice {
@@ -1398,6 +1417,8 @@ export interface GlancesHost {
   /** The hottest temperature sensor. */
   tempC?: number;
   uptime?: string;
+  /** Its disks couldn't be read this time. */
+  disksUnread?: true;
 }
 
 export interface GlancesData {
@@ -1422,7 +1443,7 @@ export interface Ups {
   inputVolts?: number;
 }
 
-export interface NutData {
+export interface NutData extends Partly {
   ups: Ups[];
 }
 
@@ -1452,7 +1473,7 @@ export interface NasDisk {
   solid?: boolean;
 }
 
-export interface NasSystem {
+export interface NasSystem extends Partly {
   platform: 'Unraid' | 'Synology' | 'QNAP';
   name: string;
   webUrl: string;
@@ -1506,7 +1527,7 @@ export interface PortainerEnv {
   snapshotAt?: number;
 }
 
-export interface PortainerData {
+export interface PortainerData extends Partly {
   envs: PortainerEnv[];
   webUrl: string;
 }
@@ -1534,7 +1555,7 @@ export interface UnifiDevice {
   site: string;
 }
 
-export interface UnifiData {
+export interface UnifiData extends Partly {
   clients: number;
   devices: UnifiDevice[];
   sites: number;
@@ -1571,7 +1592,7 @@ export interface TailnetDevice {
   update: boolean;
 }
 
-export interface TailnetData {
+export interface TailnetData extends Partly {
   devices: TailnetDevice[];
 }
 
@@ -1657,7 +1678,7 @@ export interface NextcloudData {
   webUrl: string;
 }
 
-export interface CarData {
+export interface CarData extends Partly {
   cars: Car[];
 }
 
@@ -1855,6 +1876,8 @@ export interface Alert {
   subject?: string;
   detail?: string;
   since?: number;
+  /** When it was last confirmed, set while its source or its reading can't be had. */
+  stale?: number;
   href?: string;
   source: SourceId | 'patchboard';
 }

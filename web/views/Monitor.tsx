@@ -11,7 +11,7 @@ import { type BackupRun, type BackupsData, type ChangeEvent, type Container, dri
 import { HourHeatmap } from '../components/Squares.tsx';
 import { useHistory } from '../lib/api.ts';
 import { setPageName, useAppearance } from '../lib/appearance.ts';
-import { alertTitle, needsYou } from '../lib/attention.ts';
+import { alertAge, alertTitle, needsYou } from '../lib/attention.ts';
 import { useFollowOpens, useNightDim } from '../lib/household.ts';
 import { WallPages } from '../components/WallPages.tsx';
 import { EINK_MS, einkOn, useEink } from '../lib/eink.ts';
@@ -258,6 +258,7 @@ export function Monitor() {
               {trouble.map((a) => (
                 <li key={a.id} className={a.level === 'critical' ? 'is-crit' : 'is-warn'}>
                   {alertTitle(a)}
+                  {a.stale ? <div className="mon-dim">{alertAge(a, now)}</div> : null}
                 </li>
               ))}
             </ul>

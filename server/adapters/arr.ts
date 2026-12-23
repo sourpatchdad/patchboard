@@ -80,10 +80,21 @@ function windowDates(days: number) {
   return { start, end };
 }
 
-async function queueAndHealth(base: string, key: string) {
+/** A page of the queue, and the rest of it when there is more: a problem past the first page is still one. */
+export async function readQueue<T extends { totalRecords?: number; records?: unknown[] }>(url: string, headers: Record<string, string>): Promise<T> {
+  const first = await getJson<T>(`${url}?pageSize=100`, { headers });
+  const total = first.totalRecords ?? 0;
+  return total > (first.records?.length ?? 0) && total > 100 ? getJson<T>(`${url}?pageSize=${Math.min(total + 20, 1000)}`, { headers }) : first;
+}
+
+/** Names the problems a queue can't clear, being cut short. */
+export const cutShort = (id: string, q: { totalRecords?: number; records?: unknown[] } | null): { unreadAlerts?: string[] } =>
+  q && (!q.records || (q.totalRecords ?? 0) > Math.max(q.records.length, 100)) ? { unreadAlerts: [`${id}-q-*`] } : {};
+
+async function queueAndHealth(id: 'sonarr' | 'radarr', base: string, key: string) {
   const headers = { 'X-Api-Key': key };
   const [queue, health] = await Promise.all([
-    getJson<{ totalRecords: number; records: QueueRecord[] }>(`${base}/api/v3/queue?pageSize=100`, { headers }),
+    readQueue<{ totalRecords: number; records: QueueRecord[] }>(`${base}/api/v3/queue`, headers),
     getJson<HealthRecord[]>(`${base}/api/v3/health`, { headers }),
   ]);
   const problems: ArrProblem[] = queue.records
@@ -99,6 +110,7 @@ async function queueAndHealth(base: string, key: string) {
   return {
     queueTotal: queue.totalRecords,
     queue: toQueue(queue.records),
+    ...cutShort(id, queue),
     problems,
     health: health
       .filter((h) => h.type !== 'ok')
@@ -145,7 +157,7 @@ export function sonarrAdapter(): Adapter<ArrData> {
           `${url}/api/v3/calendar?start=${start.toISOString()}&end=${end.toISOString()}&includeSeries=true`,
           { headers: { 'X-Api-Key': key } },
         ),
-        queueAndHealth(url, key),
+        queueAndHealth('sonarr', url, key),
       ]);
       const upcoming: ReleaseItem[] = cal
         .filter((e) => e.airDateUtc)
@@ -192,7 +204,7 @@ export function radarrAdapter(): Adapter<ArrData> {
         getJson<RadarrMovie[]>(`${url}/api/v3/calendar?start=${start.toISOString()}&end=${end.toISOString()}`, {
           headers: { 'X-Api-Key': key },
         }),
-        queueAndHealth(url, key),
+        queueAndHealth('radarr', url, key),
       ]);
       const upcoming: ReleaseItem[] = [];
       for (const m of cal) {
