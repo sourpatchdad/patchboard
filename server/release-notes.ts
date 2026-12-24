@@ -10,6 +10,7 @@
 // an hour), a failure is retried after 15 minutes, and each note is capped.
 
 import type { ReleaseNote } from '../shared/types.ts';
+import { listedFor } from '../shared/version.ts';
 
 /** owner/name, the way GitHub spells them; nothing that could leave the path. */
 export const GITHUB_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
@@ -64,9 +65,16 @@ function remember(repo: string, at: number, notes: ReleaseNote[] | null): void {
   cache.set(repo, { at, notes });
 }
 
-/** The releases newer than the one running: all of them when the running version isn't among them. */
-export function since(notes: ReleaseNote[], running: string | undefined): ReleaseNote[] {
+/**
+ * The releases newer than the one running: all of them when the running
+ * version isn't among them. Patchboard's own leave out the pre-releases an
+ * update wouldn't bring.
+ */
+export function since(notes: ReleaseNote[], running: string | undefined, repo?: string): ReleaseNote[] {
+  if (repo?.toLowerCase() === 'sourpatchdad/patchboard') notes = notes.filter((n) => listedFor(n.version, (running ?? '').replace(/-slim$/, '')));
   const norm = (v: string) => v.replace(/^v/i, '').toLowerCase();
-  const at = running ? notes.findIndex((n) => norm(n.version) === norm(running) || norm(running).startsWith(`${norm(n.version)}-`)) : -1;
+  // 1.2.0-rc.1 matches both 1.2.0 and 1.2.0-rc.1, so the longest match is the one running.
+  const own = notes.map((n) => norm(n.version)).filter((v) => running && `${norm(running)}-`.startsWith(`${v}-`)).sort((a, b) => b.length - a.length)[0];
+  const at = notes.findIndex((n) => norm(n.version) === own);
   return at === -1 ? notes : notes.slice(0, at);
 }

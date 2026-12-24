@@ -97,7 +97,7 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     const repo = repoOf(detail.source);
     if (!repo) return c.json({ repo: null, running: detail.version ?? null, releases: [] });
     const notes = await releaseNotes(repo);
-    return c.json({ repo, running: detail.version ?? null, releases: notes ? since(notes, detail.version) : null });
+    return c.json({ repo, running: detail.version ?? null, releases: notes ? since(notes, detail.version, repo) : null });
   });
 
   app.get('/api/containers/:name', async (c) => {

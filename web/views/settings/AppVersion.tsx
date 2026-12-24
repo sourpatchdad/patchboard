@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import type { SelfCheck } from '../../../shared/types.ts';
+import type { SelfCheck, SelfRelease } from '../../../shared/types.ts';
+import { compareVersions, isVersionTag } from '../../../shared/version.ts';
+import { useJson } from '../../lib/api.ts';
 import { HELP } from '../../lib/docs.ts';
+import { containerMap } from '../../lib/services.ts';
 import { useNow, useStore } from '../../lib/store.tsx';
 import { agoLong } from '../../lib/format.ts';
 import { t as tr } from '../../lib/i18n.ts';
@@ -14,15 +17,19 @@ export function AppVersion() {
   const now = useNow(60_000);
   const [check, setCheck] = useState<SelfCheck | undefined>();
   const [busy, setBusy] = useState(false);
+  const { data } = useJson<{ releases: SelfRelease[] }>('/api/self/releases');
   const me = snap?.self;
   if (!me) return null;
   const c = check ?? me.check;
   const newer = !!(me.container && snap.updates[me.container]);
   const ro = !!snap.readOnly;
+  // A version tag never moves, so its image is always the newest on it. That isn't up to date once a newer release is out.
+  const tag = me.container ? containerMap(snap).get(me.container)?.image?.split(':').pop() : undefined;
+  const behind = !!tag && isVersionTag(tag) && !!data?.releases?.some((r) => compareVersions(r.version, me.version) > 0);
   const status = newer
     ? tr('A newer image is out.')
     : c?.state === 'current'
-      ? tr('Up to date, checked {when}.', { when: agoLong(c.at, now) })
+      ? behind ? '' : tr('Up to date, checked {when}.', { when: agoLong(c.at, now) })
       : c?.state === 'unknown'
         ? `${tr("Can't check for updates.")} ${c.reason ?? ''}`
         : tr('Not checked yet.');

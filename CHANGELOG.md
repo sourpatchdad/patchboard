@@ -127,6 +127,9 @@
 - **An update cut off by a restart is listed once.** Its failed line stays as
   it is through later restarts, and the container keeps the rest of its
   update history.
+- **A pre-release says when the finished version is out.** Patchboard took
+  1.36.0-rc.1 and 1.36.0 for the same version. Installs on a release still
+  hear about releases only.
 - **Two people ticking one note no longer undo each other.** A ticked
   box lands on the newer copy, so both changes stay. A note that fails
   to load keeps its last copy on screen.

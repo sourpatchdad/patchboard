@@ -154,7 +154,7 @@ export function registerUpdates(app: Hono, { hub }: RouteDeps): void {
   });
 
   // Patchboard's releases with their notes, so Home can say what an update brings.
-  app.get('/api/self/releases', async (c) => c.json({ version: APP_VERSION, releases: config.demo ? demoSelfReleases(APP_VERSION) : await selfReleases() }));
+  app.get('/api/self/releases', async (c) => c.json({ version: APP_VERSION, releases: config.demo ? demoSelfReleases(APP_VERSION) : await selfReleases(APP_VERSION) }));
 
   // Check for a newer Patchboard now, instead of waiting for the hourly look.
   // The answer also settles the update mark, both ways.

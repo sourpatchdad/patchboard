@@ -48,6 +48,15 @@ test("only the releases newer than the one running, or all when it isn't listed"
   const list = [n('v4.0.12'), n('v4.0.11'), n('v4.0.10'), n('v4.0.9')];
   assert.deepEqual(since(list, '4.0.10').map((x) => x.version), ['v4.0.12', 'v4.0.11']);
   assert.deepEqual(since(list, '4.0.10-ls255').map((x) => x.version), ['v4.0.12', 'v4.0.11'], 'a build suffix still matches');
+  const pre = [n('v1.37.0-rc.1'), n('v1.36.0'), n('v1.36.0-rc.1'), n('v1.35.0')];
+  assert.deepEqual(since(pre, '1.36.0-rc.1').map((x) => x.version), ['v1.37.0-rc.1', 'v1.36.0'], 'a pre-release is behind its release');
+  assert.deepEqual(since(pre, '1.36.0-rc.1-slim').map((x) => x.version), ['v1.37.0-rc.1', 'v1.36.0']);
+  assert.deepEqual(since(pre, '1.36.0-slim').map((x) => x.version), ['v1.37.0-rc.1']);
+  const own = (running: string | undefined) => since(pre, running, 'sourpatchdad/patchboard').map((x) => x.version);
+  for (const v of ['1.35.0', '1.35.0-slim']) assert.deepEqual(own(v), ['v1.36.0'], `Patchboard ${v} reads of the release alone`);
+  assert.deepEqual(own('1.36.0'), []);
+  assert.deepEqual(own('1.36.0-rc.1-slim'), ['v1.36.0']);
+  assert.deepEqual(own('dev'), ['v1.36.0', 'v1.35.0']);
   assert.equal(since(list, '3.9.0').length, 4);
   assert.equal(since(list, undefined).length, 4);
 });

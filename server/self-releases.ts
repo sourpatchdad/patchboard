@@ -4,16 +4,20 @@
 // the last answer stands.
 
 import type { SelfRelease } from '../shared/types.ts';
-import { compareVersions } from '../shared/version.ts';
+import { compareVersions, isPrerelease, listedFor } from '../shared/version.ts';
 
 const REPO = 'sourpatchdad/patchboard';
 const HOUR = 60 * 60_000;
 
 let cache: { at: number; list: SelfRelease[] } | null = null;
 
-/** Published releases, newest first, without drafts or pre-releases. */
-export async function selfReleases(now = Date.now(), fetcher: typeof fetch = fetch): Promise<SelfRelease[]> {
-  if (cache && now - cache.at < HOUR) return cache.list;
+/**
+ * Published releases, newest first, without drafts. Someone running a
+ * pre-release sees its line of pre-releases too (listedFor).
+ */
+export async function selfReleases(running: string, now = Date.now(), fetcher: typeof fetch = fetch): Promise<SelfRelease[]> {
+  const mine = (list: SelfRelease[]) => list.filter((r) => listedFor(r.version, running));
+  if (cache && now - cache.at < HOUR) return mine(cache.list);
   try {
     const res = await fetcher(`https://api.github.com/repos/${REPO}/releases?per_page=20`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Patchboard (release notes)' },
@@ -22,15 +26,15 @@ export async function selfReleases(now = Date.now(), fetcher: typeof fetch = fet
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = (await res.json()) as { tag_name?: string; body?: string; published_at?: string; html_url?: string; draft?: boolean; prerelease?: boolean }[];
     const list = raw
-      .filter((r) => r.tag_name && !r.draft && !r.prerelease && /^v?\d+\.\d+\.\d+$/.test(r.tag_name))
+      .filter((r) => r.tag_name && !r.draft && /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(r.tag_name) && (!r.prerelease || isPrerelease(r.tag_name)))
       .map((r) => ({ version: r.tag_name!.replace(/^v/, ''), at: Date.parse(r.published_at ?? '') || 0, notes: (r.body ?? '').slice(0, 20_000), url: r.html_url ?? `https://github.com/${REPO}/releases` }))
       .sort((a, b) => compareVersions(b.version, a.version));
     cache = { at: now, list };
-    return list;
+    return mine(list);
   } catch {
     // Try again in ten minutes rather than an hour.
     cache = { at: now - HOUR + 10 * 60_000, list: cache?.list ?? [] };
-    return cache.list;
+    return mine(cache.list);
   }
 }
 
