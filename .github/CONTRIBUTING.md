@@ -71,8 +71,9 @@ node scripts/check-live.mjs --latest --jobs=3  # every app, newest releases only
 It needs Docker and is not part of CI. Run it when you change an adapter it
 covers; `scripts/live/` lists them, most on an older release and the latest.
 
-The two levels mean different things. A pinned release never changes, so a
-failure there is Patchboard's. When only the latest fails, the app changed:
+The two levels mean different things. A pinned release stays put, or takes
+fixes only (Traefik's `v2.11`), so a failure there is nearly always
+Patchboard's. When only the latest fails, the app changed:
 read its release notes, fix the adapter so both pass, and add a fixture of
 the new answer to its test. A service counts as the latest when its compose
 file gives it `pull_policy: always`.
@@ -186,8 +187,8 @@ for those yourself.
 
 ## The site
 
-[patchboard.run](https://patchboard.run) is three static pages, the home
-page, `/docker` and `/integrations/truenas`, built from this repository by
+[patchboard.run](https://patchboard.run) is four static pages, the home
+page, `/docker`, `/integrations/truenas` and `/wall-display`, built from this repository by
 `site/build.mjs`, with their styles in `site/site.css`. They share one head,
 header, footer and install block in that file, and every asset is addressed
 from the site root so a page in a folder finds it. The integration list comes from `shared/integrations.ts`,

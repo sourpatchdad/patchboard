@@ -7,7 +7,7 @@
 | `dev` | Where work lands. Features and fixes go here first. | `dev`, and `dev-<sha>` per commit |
 | `main` | The beta: what the next release will be, running on the maintainer's own server before it ships. | `edge`, and `edge-<sha>` per commit |
 | `v1.2.0` | A tag on `main`: one released version, never moved or deleted. | `1.2.0`, `1.2`, `1`, `latest`, and the same with `-slim` (`latest-slim`) |
-| `v1.2.0-rc.1` | A pre-release tag, for a change that needs testing on real installs first. | `1.2.0-rc.1` only |
+| `v1.2.0-rc.1` | A pre-release tag, for a change that needs testing on real installs first. | `1.2.0-rc.1` and `1.2.0-rc.1-slim` only |
 | GitHub Release | The page for a tag, with that version's CHANGELOG section. The release workflow writes it. | |
 
 Demo mode ships in every image (`DEMO=1`), so the demo needs no branch or

@@ -39,7 +39,8 @@ runs at [demo.patchboard.run](https://demo.patchboard.run).
   socket-proxy profile, and [SECURITY.md](SECURITY.md) lists what it
   can touch.
 - **Seven languages.** English, German, Spanish, French, Italian, Dutch
-  and Brazilian Portuguese. Tested with a keyboard and a screen reader.
+  and Brazilian Portuguese. CI checks keyboard use,
+  accessible names and contrast.
 
 ## Try the demo
 
@@ -100,7 +101,7 @@ connect with one press, most others with one pasted key.
 
 - **TrueNAS:** it's in the [app catalog](https://apps.truenas.com/catalog/patchboard_community/). Apps, Discover Apps, search for
   Patchboard, Install. Paste a TrueNAS API key into the form (a user with the
-  Readonly Admin role) and it connects TrueNAS for you. It opens on the port
+  Read-Only Administrator role) and it connects TrueNAS for you. It opens on the port
   the form shows, 30675 unless you change it, and TrueNAS updates it from
   Apps. For a tag the catalog doesn't offer, such as `edge`: Install via
   YAML, then paste [examples/truenas.yml](examples/truenas.yml) with your

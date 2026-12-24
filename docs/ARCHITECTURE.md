@@ -182,8 +182,8 @@ A setting read through `config` takes the first of these that has it:
 3. What was saved in Settings.
 4. The default in `server/config.ts`.
 
-`PORT`, `DEMO`, `READ_ONLY`, `PATCHBOARD_SECRET_KEY` and
-`REPLACE_LOST_SIGN_IN` come from the environment only. A restore from a
+Some come from the environment only, such as `PORT`, `DEMO`, `READ_ONLY`,
+`TRUSTED_PROXIES` and `PATCHBOARD_SECRET_KEY`. A restore from a
 setup file (`server/restore.ts`) replaces boards, app layout, pages and the
 brand, and notes when the file has them; it merges alert thresholds. It
 never touches connections or keys. [BACKUP.md](BACKUP.md) has the
