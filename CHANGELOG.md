@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.36.0-rc.1 (2026-12-24)
+
+A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To
+try it, set the image to `ghcr.io/sourpatchdad/patchboard:1.36.0-rc.1`.
+
+**First, stop Patchboard and back it up.** 1.35.0 can't read a Trakt sign-in
+this version has encrypted.
+[The steps, in order](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#updating-from-1350-or-earlier),
+include what to check behind a reverse proxy.
 
 ### Better
 

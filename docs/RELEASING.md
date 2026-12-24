@@ -48,6 +48,8 @@ a tag that can't be pulled. Docker Hub has releases only, and nothing there is p
 - `1`: every 1.x release, never a breaking 2.0.
 - `1.2`: fixes to 1.2 only.
 - `1.2.0`: exactly that build, for rollbacks and reproducible setups.
+- `1.2.0-rc.1`: a pre-release, for trying 1.2.0 before it is out. No other
+  tag ever points at one.
 - `edge`: the beta. Every change on `main`, run for about a week on a real
   server before it's tagged. It updates often, and a change can land here
   before it's polished.
@@ -160,6 +162,24 @@ every one after it:
 5. **Docker Hub and the notes**, side by side: the copy, in the same order,
    and the GitHub Release.
 
+### A pre-release
+
+The same steps, with these differences:
+
+- The version is `1.2.0-rc.1`, and `## Unreleased` becomes
+  `## 1.2.0-rc.1 (date)`. Its opening says it is a pre-release and which image
+  to name, since no tag people follow points at one.
+- It is tagged on `dev`, once CI there has passed on that commit. Nothing
+  merges into `main` for it, and the checks by hand run on its `dev` image.
+- Only its two version tags are published. `1.2`, `1` and `latest` stay.
+- What lands after it goes under a new `## Unreleased`. For the next
+  pre-release or the release itself, fold that into the section, rename the
+  section and write its opening again, so each change is in the changelog
+  once. `release:check` refuses a release that still opens as a pre-release.
+- If its code is at fault, the next one is `1.2.0-rc.2`.
+- Someone running it is told of the next pre-release of the same version and of
+  the release. Everyone else is told of releases only.
+
 ## If a release stops halfway
 
 Open the run, fix what it names, and choose Re-run all jobs. Version tags
@@ -214,7 +234,8 @@ tags people follow.
 ## Before a release candidate goes out
 
 The checks can't stand in for these. Do them on the `edge` image of the
-commit you mean to tag, and write down what you saw:
+commit you mean to tag, or its `dev` image for a pre-release, and write down
+what you saw:
 
 - a real TrueNAS: pull it, open it, turn on a password, restart it
 - the installed iPhone app: open it, sign out, sign in
@@ -222,7 +243,7 @@ commit you mean to tag, and write down what you saw:
 - a wall left open through the update, then reconnecting by itself
 - an install of the last release: back it up, update it, restore the backup
   with the last release's image
-- a run of CI on `main` that published `edge`, and one failed run that
+- for a release, a run of CI on `main` that published `edge`, and one failed run that
   published nothing
 - `node scripts/check-live.mjs --pinned` and `--latest`
 

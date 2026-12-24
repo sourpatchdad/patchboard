@@ -12,6 +12,13 @@ test('release preflight extracts just the exact version notes, including prerele
   assert.equal(checkRelease({ ...input, changelog: input.changelog.replaceAll('\n', '\r\n') }).notes, '- Release notes.\n');
 });
 
+test('a release never goes out with the opening of its pre-release', () => {
+  const log = (v: string) => `## ${v} (2026-11-07)\n\nA pre-release of 1.40.0. Stay on 1.39.1.\n\n### Fixed\n\n- One.`;
+  assert.match(checkRelease(fixture('1.40.0-rc.1', log('1.40.0-rc.1'))).notes, /^A pre-release/);
+  assert.throws(() => checkRelease(fixture('1.40.0', log('1.40.0'))), /still opens 1\.40\.0 as a pre-release/);
+  assert.ok(checkRelease(fixture('1.40.0', log('1.40.0').replace(/A pre-release of.*/, 'Out now.').replace('One.', 'A pre-release says more.'))));
+});
+
 test('the notes link to the docs of their own version', () => {
   const at = (ref: string) => `- See [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/${ref}/docs/BACKUP.md#versions) and [theirs](https://github.com/other/app/blob/main/README.md).`;
   for (const v of ['1.40.0', '1.40.0-rc.1']) assert.equal(checkRelease(fixture(v, `## ${v} (2026-11-07)\n\n${at('main')}`)).notes, `${at(`v${v}`)}\n`);
