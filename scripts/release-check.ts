@@ -28,7 +28,8 @@ export function checkRelease({ tag, version, lockVersion, rootVersion, changelog
   const end = lines.findIndex((line, i) => i >= start && line.startsWith('## '));
   const notes = lines.slice(start, end < 0 ? undefined : end).join('\n').trim();
   if (!notes) throw new Error(`CHANGELOG.md section ${expected} has no release notes.`);
-  return { version: expected, notes: `${notes}\n` };
+  // The docs as this version has them: main may not have it yet, and moves on after it.
+  return { version: expected, notes: `${notes.replaceAll('/sourpatchdad/patchboard/blob/main/', `/sourpatchdad/patchboard/blob/${tag}/`)}\n` };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

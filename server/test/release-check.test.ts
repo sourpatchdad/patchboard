@@ -12,6 +12,11 @@ test('release preflight extracts just the exact version notes, including prerele
   assert.equal(checkRelease({ ...input, changelog: input.changelog.replaceAll('\n', '\r\n') }).notes, '- Release notes.\n');
 });
 
+test('the notes link to the docs of their own version', () => {
+  const at = (ref: string) => `- See [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/${ref}/docs/BACKUP.md#versions) and [theirs](https://github.com/other/app/blob/main/README.md).`;
+  for (const v of ['1.40.0', '1.40.0-rc.1']) assert.equal(checkRelease(fixture(v, `## ${v} (2026-11-07)\n\n${at('main')}`)).notes, `${at(`v${v}`)}\n`);
+});
+
 test('release preflight rejects mismatched package and both lockfile versions', () => {
   for (const key of ['version', 'lockVersion', 'rootVersion'] as const) {
     assert.throws(() => checkRelease({ ...fixture(), [key]: '1.39.1' }), /requires 1.40.0/);
