@@ -10,7 +10,7 @@
 - **A new or mistyped secret key moves nothing.** Patchboard keeps
   using `secret.key`, and Settings says so. To move saved keys to a new
   `PATCHBOARD_SECRET_KEY`, set `CHANGE_SECRET_KEY` for one start.
-  [BACKUP.md](docs/BACKUP.md#changing-the-key)
+  [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md#changing-the-key)
 - **Uptime grids load faster on busy servers.** They read only the
   days shown and each container's last change before them, so a restart
   loop or a busy month of history no longer slows the page.
@@ -26,10 +26,10 @@
   and uploaded icons this server lacks, from the same check Replace uses.
 - **Setup file names carry the time,** so two from one day don't collide.
 - **The README offers the hardened install beside the standard one.**
-  [INSTALL.md](docs/INSTALL.md) compares them, and covers the time zone,
+  [INSTALL.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md) compares them, and covers the time zone,
   pinning a version and switching an existing install.
 - **Backing up and recovering is written down.**
-  [BACKUP.md](docs/BACKUP.md) covers what a setup file leaves out,
+  [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md) covers what a setup file leaves out,
   copying the data folder, restoring it on a new server, and what's lost
   without `secret.key`.
 - **Live checks tell your bug from the app's news.** `--pinned` runs
@@ -47,13 +47,13 @@
 - **A removed household device stays out behind a sign-in proxy.** With
   `AUTH=forward` it used to come back as whoever signed it in. Now it is
   refused while its cookies last. Sign a lost one out at the proxy too.
-  [SECURITY.md](SECURITY.md#whether-it-can-change-anything)
+  [SECURITY.md](https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md#whether-it-can-change-anything)
 - **The sign-in page keeps its margin on a phone.** Its text and password
   field ran to the edge of the screen.
 - **Signing out at your proxy reaches open pages.** With `AUTH=forward`,
   every page passes the proxy again within the hour, without a flicker. One
   the proxy turns away clears and says to sign in.
-  [SECURITY.md](SECURITY.md#who-can-reach-it)
+  [SECURITY.md](https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md#who-can-reach-it)
 - **A sign-in changed in the environment signs every browser out.** Changing
   `PATCHBOARD_PASSWORD`, the provider or `OIDC_ALLOWED` now works like a new
   password in Settings, from the second start after this update. Household
@@ -81,7 +81,7 @@
   start encrypts it, and anything an older version left unencrypted;
   nothing needs connecting again. Back up any new `secret.key`. After
   going back a version, connect Trakt again.
-  [BACKUP.md](docs/BACKUP.md#versions)
+  [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md#versions)
 - **Settings no longer holds you on Alerts or Apps.** A link that opens
   a notification setup or the Homepage import does so once: another tab
   stays chosen, and Back leaves Settings.
@@ -107,13 +107,13 @@
 - **Sign-in limits trust only the proxies you name.** Behind a proxy, set
   `TRUSTED_PROXIES` to it so failed sign-ins and Activity go by visitor;
   Settings says when it's missing. A browser you've signed in on keeps
-  its own count. [CONFIGURATION.md](docs/CONFIGURATION.md#sign-in-and-safety)
+  its own count. [CONFIGURATION.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md#sign-in-and-safety)
 - **The first-run sheet grows with large text.** On a phone it stopped
   at one screen's height, and the rest ran past its edge.
 - **A restore without secret.key no longer leaves Patchboard open.** It
   used to start with no sign-in. Now it refuses to start, keeps your
   settings and saved sign-in for the key's return, and says how to recover.
-  [BACKUP.md](docs/BACKUP.md#without-the-key)
+  [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md#without-the-key)
 - **Restoring a setup on the first-run sheet keeps your password.** It
   used to drop the password you typed, leaving sign-in off. The sheet
   now checks sign-in is on before it closes, and a failed step stays
