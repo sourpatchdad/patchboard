@@ -71,6 +71,8 @@ export async function checkHouseholdLink() {
       const session = (await context.cookies()).find((c) => c.name === 'pb_session');
       assert(session, 'signed in');
       const question = tablet.getByRole('heading', { name: 'Make this browser a household device?' });
+      // The worker has to be in charge of the page before the link opens, or it never sees it.
+      if (base === server.base) await tablet.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
       await tablet.goto(base + made.path);
       await question.waitFor();
       // An installed app keeps a page for when the server is away: Patchboard, never this question or its link.
