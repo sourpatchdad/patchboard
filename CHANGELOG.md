@@ -1,23 +1,9 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- **Typing a place into Clocks no longer breaks the page.** The preview
-  waits for a whole time zone. An entry that isn't one is named once you
-  leave its line, and has to be corrected before the widget is saved.
-- **A signed-in browser can become a household device.** Make it a
-  household device, on the page its link opens, was refused every time.
-  Opening the link in a browser that isn't signed in always worked.
-- **A household link's page is no longer kept for offline.** A signed-in
-  browser that opened one could show its question in place of Patchboard
-  while the server was away.
-
-## 1.36.0-rc.1 (2026-12-24)
+## 1.36.0-rc.2 (2026-12-24)
 
 A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To
-try it, set the image to `ghcr.io/sourpatchdad/patchboard:1.36.0-rc.1`.
+try it, set the image to `ghcr.io/sourpatchdad/patchboard:1.36.0-rc.2`.
 
 **First, stop Patchboard and back it up.** 1.35.0 can't read a Trakt sign-in
 this version has encrypted.
@@ -31,7 +17,7 @@ include what to check behind a reverse proxy.
   translated in all six languages.
 - **A new or mistyped secret key moves nothing.** Patchboard keeps
   using `secret.key`, and Settings says so. To move saved keys to a new
-  `PATCHBOARD_SECRET_KEY`, set `CHANGE_SECRET_KEY` for one start.
+  `PATCHBOARD_SECRET_KEY`, set `CHANGE_SECRET_KEY=1` for one start.
   [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md#changing-the-key)
 - **Uptime grids load faster on busy servers.** They read only the
   days shown and each container's last change before them, so a restart
@@ -60,6 +46,15 @@ include what to check behind a reverse proxy.
 
 ### Fixed
 
+- **Typing a place into Clocks no longer breaks the page.** The preview
+  waits for a whole time zone. An entry that isn't one is named once you
+  leave its line, and has to be corrected before the widget is saved.
+- **A signed-in browser can become a household device.** Make it a
+  household device, on the page its link opens, was refused every time.
+  Opening the link in a browser that isn't signed in always worked.
+- **A household link's page is no longer kept for offline.** A signed-in
+  browser that opened one could show its question in place of Patchboard
+  while the server was away.
 - **Signing out ends what's still open.** Live updates, logs and camera
   pictures stop when a browser signs out, its session runs out, or a
   household device is removed or gets a new link.
