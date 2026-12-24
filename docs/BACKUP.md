@@ -42,7 +42,7 @@ Inside the data folder:
 
 | File | What it is | If it's missing |
 |---|---|---|
-| `patchboard.db`, with `patchboard.db-wal` and `patchboard.db-shm` while it runs | Everything listed above | Patchboard starts new, with the first-run sheet |
+| `patchboard.db`, with `patchboard.db-wal` and `patchboard.db-shm` when they are there, running or stopped | Everything listed above, as [one database](#one-database-up-to-three-files) | Patchboard starts new, with the first-run sheet, and without the sign-in set in Settings |
 | `secret.key` | The key that encrypts connections, secrets, sign-in and Trakt's sign-in | See [Without the key](#without-the-key) |
 | `icons/` | App icons you uploaded | Those apps show a letter |
 | `app-icon/` | The server's own icon | The Patchboard icon shows |
@@ -60,10 +60,29 @@ Outside it, keep with your backup:
 The folders Patchboard only reads, such as your pool, logs and docs
 mounts, are your own data; back them up the way you already do.
 
+### One database, up to three files
+
+SQLite saves each change to `patchboard.db-wal` first and moves it into
+`patchboard.db` later. Patchboard can stop cleanly before that move, so
+`patchboard.db-wal` can still be there afterward. It then holds the newest
+saved changes. On a new or quiet install that can be everything: boards,
+connections and sign-in, with `patchboard.db` close to empty.
+
+So treat the files as one:
+
+- **Back up the whole data folder,** with Patchboard stopped. If there is no
+  `patchboard.db-wal` in it, everything is already in `patchboard.db`.
+- **Never restore `patchboard.db` without the `patchboard.db-wal` saved
+  with it.** Patchboard would start with older data, or as a new install with
+  sign-in off.
+- **Restore into an empty folder.** A `patchboard.db-wal` left from another
+  copy damages the database it is put beside.
+
 ## Taking a backup
 
 **Stopped, the safe way.** With Patchboard stopped, nothing is half
-written, so a plain copy is a whole one:
+written, so a copy of the whole data folder is complete. Copy every file in
+it, `patchboard.db-wal` included when there is one:
 
 ```sh
 docker compose stop patchboard
@@ -87,9 +106,9 @@ docker run --rm -v patchboard_patchboard-data:/data:ro -v "$PWD":/backup alpine 
 docker compose start patchboard
 ```
 
-**While it runs.** Copying `patchboard.db` while Patchboard writes to it
-can catch it halfway. SQLite can write a consistent copy itself, and the
-image's Node can ask it to:
+**While it runs,** a separate method. Copying `patchboard.db` while
+Patchboard writes to it can catch it halfway. SQLite can write a consistent
+copy itself, and the image's Node can ask it to:
 
 ```sh
 docker exec patchboard node -e "new (require('node:sqlite').DatabaseSync)('/data/patchboard.db').exec(\"VACUUM INTO '/data/patchboard-backup.db'\")"
@@ -97,7 +116,8 @@ docker exec patchboard node -e "new (require('node:sqlite').DatabaseSync)('/data
 
 Then copy `patchboard-backup.db` (as `patchboard.db`), `secret.key`,
 `icons/` and `app-icon/` out of the data folder, and delete
-`patchboard-backup.db`. The copy holds everything as of that moment.
+`patchboard-backup.db`. The copy holds everything as of that moment in one
+file, so there is no `patchboard.db-wal` to keep with it.
 
 Either way, keep more than one, somewhere other than the server's own
 disk.
@@ -157,9 +177,10 @@ The files are the same; where they are and how you stop the app differ.
 Neither has been tried on a real one for this page, so check the restore.
 
 - **Unraid:** the data folder is `/mnt/user/appdata/patchboard` unless you
-  changed it. Stop the container on the Docker tab and copy the folder. To go
-  back a version, stop it, put the copy in place, edit the container and end
-  Repository in the old version, such as `:1.35.0`.
+  changed it. Stop the container on the Docker tab and copy the whole
+  folder. To go back a version, stop it, rename the folder, put the copy in
+  an empty one with the old name, edit the container and end Repository in
+  the old version, such as `:1.35.0`.
 - **TrueNAS, from the catalog:** the data is in the storage the app's form
   names. With a host path, stop the app and take a snapshot of that dataset.
   The app runs as user 568 unless you chose another, so a restored folder
