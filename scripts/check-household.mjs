@@ -31,6 +31,7 @@ import { chromium } from 'playwright-core';
 import { STARTERS } from '../shared/board.ts';
 import { MAX_PAGES } from '../shared/wall.ts';
 import { knownFlags, pick } from './pick.ts';
+import { checkHouseholdLink } from './household-link.mjs';
 import { startServer } from './start-server.ts';
 
 const CLOCK = '2026-03-18T14:05:00-05:00';
@@ -55,6 +56,9 @@ const HOSTS = {
 };
 /** Views that fail today, as `page size input lang density`, each with its cause. */
 const KNOWN = new Set([]);
+
+// How a browser becomes one of these devices, and stops being one.
+if (!args.length) await checkHouseholdLink();
 
 const server = await startServer({ node: ['--import', pathToFileURL('scripts/fixed-clock.mjs').href], vars: { DEMO: '1', TZ: ZONE, FIXED_CLOCK: CLOCK } });
 const base = server.base;

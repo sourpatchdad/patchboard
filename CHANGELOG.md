@@ -7,6 +7,9 @@
 - **Typing a place into Clocks no longer breaks the page.** The preview
   waits for a whole time zone. An entry that isn't one is named once you
   leave its line, and has to be corrected before the widget is saved.
+- **A signed-in browser can become a household device.** Make it a
+  household device, on the page its link opens, was refused every time.
+  Opening the link in a browser that isn't signed in always worked.
 
 ## 1.36.0-rc.1 (2026-12-24)
 

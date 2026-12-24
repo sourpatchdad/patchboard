@@ -44,6 +44,10 @@ export function registerPublic(app: Hono, { hub }: RouteDeps): void {
   app.get('/join/:token', (c) => {
     c.header('Cache-Control', 'no-store');
     if (hasSession(c)) {
+      // Under no-referrer a browser sends this page's own form with "Origin:
+      // null", which the check below refuses as it should. Another site still
+      // learns nothing from same-origin.
+      c.header('Referrer-Policy', 'same-origin');
       const token = c.req.param('token').replace(/[^\w-]/g, '');
       return c.html(
         joinPage(

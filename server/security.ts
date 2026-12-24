@@ -212,7 +212,8 @@ export function securityHeaders(indexHtml: string | null, frames: () => string[]
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('X-Frame-Options', 'DENY');
     // Links out to your apps shouldn't carry Patchboard's address with them.
-    c.header('Referrer-Policy', 'no-referrer');
+    // The household question keeps its own: it has a form to answer, and no link out.
+    if (!c.res.headers.has('Referrer-Policy')) c.header('Referrer-Policy', 'no-referrer');
     // A dashboard is private to its owner, so search engines are asked to leave
     // every page out, the hosted demo included.
     c.header('X-Robots-Tag', 'noindex');
