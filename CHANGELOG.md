@@ -10,6 +10,9 @@
 - **A signed-in browser can become a household device.** Make it a
   household device, on the page its link opens, was refused every time.
   Opening the link in a browser that isn't signed in always worked.
+- **A household link's page is no longer kept for offline.** A signed-in
+  browser that opened one could show its question in place of Patchboard
+  while the server was away.
 
 ## 1.36.0-rc.1 (2026-12-24)
 

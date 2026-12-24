@@ -22,6 +22,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  // A household link's question isn't the app, and its address is the key to the device: never kept.
+  if (url.pathname.startsWith('/join/')) return;
 
   // Pages: network first so deploys show up, cached shell when offline.
   if (event.request.mode === 'navigate') {

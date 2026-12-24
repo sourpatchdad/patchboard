@@ -73,6 +73,15 @@ export async function checkHouseholdLink() {
       const question = tablet.getByRole('heading', { name: 'Make this browser a household device?' });
       await tablet.goto(base + made.path);
       await question.waitFor();
+      // An installed app keeps a page for when the server is away: Patchboard, never this question or its link.
+      if (base === server.base) {
+        const kept = await tablet.evaluate(async () => {
+          await navigator.serviceWorker.ready;
+          await new Promise((r) => setTimeout(r, 500));
+          return (await caches.match('/'))?.text();
+        });
+        assert(kept?.includes('id="root"') && !kept.includes('household device'), 'the page kept for offline is Patchboard');
+      }
       await tablet.getByRole('link', { name: 'Keep this browser as it is' }).click();
       await tablet.waitForURL(`${base}/`);
       assert.equal(await get(tablet, '/api/household'), 200, 'keeping the browser as it is keeps it signed in');
