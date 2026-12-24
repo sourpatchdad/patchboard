@@ -29,7 +29,7 @@ import { isAbsolute, normalize, resolve, sep } from 'node:path';
 import type { Container, UpdateBatch, UpdateBatchItem, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
 import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
-import { kvGet, kvSet, recordEvent } from './db.ts';
+import { kvGet, kvSet, recordEvent, transaction } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
 import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
@@ -264,7 +264,15 @@ const SAVED = 'update-jobs';
 const KEEP_PER_CONTAINER = 2;
 const KEEP_MS = 30 * 86_400_000;
 
-/** Drop finished jobs past what's kept, then save the rest. Patchboard's own update isn't saved: a helper finishes it after this process ends. */
+/** Save the jobs as they are. Patchboard's own update isn't saved: a helper finishes it after this process ends. */
+function saveJobs(): void {
+  kvSet(
+    SAVED,
+    [...jobs.values()].filter((j) => !j.self).map(({ listeners: _, ...rest }) => rest),
+  );
+}
+
+/** Drop finished jobs past what's kept, then save the rest. */
 function persist(): void {
   const live = (j: Job) => j.status === 'running' || j.status === 'queued';
   const inBatch = new Set(batch?.entries.map((e) => e.jobId) ?? []);
@@ -275,33 +283,41 @@ function persist(): void {
     seen.set(j.container, n);
     if (n > KEEP_PER_CONTAINER || Date.now() - (j.finishedAt ?? j.startedAt) > KEEP_MS) jobs.delete(j.id);
   }
-  kvSet(
-    SAVED,
-    [...jobs.values()].filter((j) => !j.self).map(({ listeners: _, ...rest }) => rest),
-  );
+  saveJobs();
 }
 
 /**
  * At startup: the saved jobs back in place. One that was running when
  * Patchboard stopped is marked failed, so the page says so and still offers
- * the rollback; one that was waiting its turn never started.
+ * the rollback; one that was waiting its turn never started. What changed is
+ * saved in the same write as the history, so the next start finds it settled
+ * and doesn't record it again. Nothing is dropped here: that is for persist.
  */
 function loadSaved(): void {
+  const cutOff: Job[] = [];
+  let changed = false;
   for (const saved of kvGet<Omit<Job, 'listeners'>[]>(SAVED) ?? []) {
     const j: Job = { ...saved, listeners: new Set() };
     if (j.status === 'queued') {
       j.status = 'cancelled';
       j.waitingFor = undefined;
       j.finishedAt = Date.now();
+      changed = true;
     } else if (j.status === 'running') {
       j.status = 'failed';
       j.error = 'Patchboard restarted before this finished. Check the container, then update or roll back again.';
       for (const st of j.steps) if (st.status === 'running') st.status = 'failed';
       j.finishedAt = Date.now();
-      remember(j);
+      cutOff.push(j);
+      changed = true;
     }
     jobs.set(j.id, j);
   }
+  if (!changed) return;
+  transaction(() => {
+    for (const j of cutOff) remember(j);
+    saveJobs();
+  });
 }
 let running: string | null = null;
 /** Containers whose update is being set up (eligibility, inspect), so a double click makes one job. */

@@ -6,13 +6,16 @@
 // clicks at once.
 
 import { strict as assert } from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, beforeEach, test } from 'node:test';
+import { cleanVars } from '../../scripts/start-server.ts';
 import type { Container, UpdateJob } from '../../shared/types.ts';
-import { withConfig } from '../config.ts';
+import { config, withConfig } from '../config.ts';
 import { clearUpdate, pendingUpdates, recordDiunNotice } from '../updates.ts';
 import { changesLink } from '../selfcheck.ts';
 import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, restartUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchBatchEnd, watchJob } from '../updater.ts';
@@ -260,6 +263,118 @@ for (const [stage, key] of [['recreating the container', 'recreate'], ['waiting 
     const rb = await docker(async () => settled(await startRollback(j.id, () => {})));
     assert.equal(rb.status, 'done', rb.error ?? '');
     assert.equal(containers.sonarr.Image, OLD, 'the previous image runs again');
+  });
+}
+
+/** A job as Patchboard saves it. */
+const savedJob = (id: string, o: Partial<UpdateJob> & { oldImageId?: string; compose?: string[] } = {}) => ({
+  id, container: 'sonarr', kind: 'update', status: 'done', log: ['pulled'], startedAt: Date.now() - 60_000, finishedAt: Date.now() - 50_000, from: 'a'.repeat(12), to: 'b'.repeat(12),
+  steps: [{ key: 'pull', label: 'Pull the image', status: 'done' }, { key: 'recreate', label: 'Recreate the container', status: 'done' }, { key: 'healthy', label: 'Wait', status: 'done' }],
+  oldImageId: OLD, compose: ['compose', '-p', 'media', '-f', composeFile], ...o,
+});
+const cutOff = (id: string, o: Parameters<typeof savedJob>[1] = {}) =>
+  savedJob(id, { status: 'running', finishedAt: undefined, startedAt: Date.now() - 1000, steps: [{ key: 'pull', label: 'Pull the image', status: 'done' }, { key: 'recreate', label: 'Recreate the container', status: 'running' }, { key: 'healthy', label: 'Wait', status: 'waiting' }], ...o });
+
+test('an update cut off by a restart is recorded once, however many restarts follow', async () => {
+  const { kvGet, kvSet } = await import('../db.ts');
+  // A full history of real ones, for two containers.
+  const real = Array.from({ length: 20 }, (_, i) => ({ at: 1_000_000 - i, kind: 'update', status: 'done', from: `old${i}`, to: `new${i}`, tookMs: 5 }));
+  kvSet('update-history', { sonarr: real, radarr: real });
+  kvSet('update-jobs', [cutOff('cut')]);
+  type Kept = { sonarr: { status: string; at: number; error?: string }[]; radarr: object[] };
+  let first = '';
+  for (let i = 1; i <= 25; i++) {
+    restartUpdaterForTests();
+    const history = kvGet<Kept>('update-history')!;
+    assert.equal(history.sonarr.filter((h) => h.status === 'failed').length, 1, `one record after restart ${i}`);
+    const now = JSON.stringify([kvGet('update-jobs'), history]);
+    first ||= now;
+    assert.equal(now, first, `restart ${i} changed what was saved`);
+    await new Promise((ok) => setTimeout(ok, 2));
+  }
+  const history = kvGet<Kept>('update-history')!;
+  assert.match(history.sonarr[0].error!, /restarted before this finished/);
+  assert.deepEqual(history.sonarr.slice(1), real.slice(0, 19), 'the real ones are all there but the oldest, which made room for it');
+  assert.deepEqual(history.radarr, real, 'and the other container has all of its own');
+  const [saved] = kvGet<ReturnType<typeof savedJob>[]>('update-jobs')!;
+  assert.equal(saved.status, 'failed');
+  assert.deepEqual([saved.oldImageId, saved.compose, saved.from, saved.to], [OLD, ['compose', '-p', 'media', '-f', composeFile], 'a'.repeat(12), 'b'.repeat(12)], 'what a rollback needs is kept');
+  assert.deepEqual(saved.steps.map((s) => s.status), ['done', 'failed', 'waiting']);
+  // Still undone after all those restarts.
+  containers.sonarr.Image = NEW;
+  const rb = await docker(async () => settled(await startRollback('cut', () => {})));
+  assert.equal(rb.status, 'done', rb.error ?? '');
+  assert.equal(containers.sonarr.Image, OLD);
+});
+
+test('a restart leaves finished updates as they are, and lets go of waiting ones for good', async () => {
+  const { kvGet, kvSet } = await import('../db.ts');
+  kvSet('update-history', null);
+  const done = savedJob('done');
+  const failed = savedJob('failed', { container: 'radarr', status: 'failed', error: 'exited 1' });
+  kvSet('update-jobs', [done, failed]);
+  const before = JSON.stringify(kvGet('update-jobs'));
+  restartUpdaterForTests();
+  restartUpdaterForTests();
+  assert.equal(JSON.stringify(kvGet('update-jobs')), before, 'nothing was cut off, so nothing was written');
+  assert.equal(kvGet('update-history'), null);
+
+  // Sonarr's update is behind three that never ran: the newest two per
+  // container is a rule for later, and a restart doesn't take the rollback.
+  const waiting = [1, 2, 3].map((n) => cutOff(`waiting${n}`, { status: 'queued', waitingFor: 'plex', startedAt: Date.now() - n }));
+  kvSet('update-jobs', [done, failed, ...waiting]);
+  restartUpdaterForTests();
+  const saved = JSON.stringify(kvGet('update-jobs'));
+  await new Promise((ok) => setTimeout(ok, 5));
+  restartUpdaterForTests();
+  assert.equal(JSON.stringify(kvGet('update-jobs')), saved);
+  const jobs = kvGet<UpdateJob[]>('update-jobs')!;
+  assert.deepEqual(jobs.map((j) => [j.id, j.status]), [['done', 'done'], ['failed', 'failed'], ['waiting1', 'cancelled'], ['waiting2', 'cancelled'], ['waiting3', 'cancelled']]);
+  assert.ok(jobs.slice(2).every((j) => j.finishedAt && !j.waitingFor));
+  assert.equal(kvGet('update-history'), null, 'one that never started is no history');
+  assert.equal(latestJobFor('sonarr')?.id, 'done');
+  containers.sonarr.Image = NEW;
+  const rb = await docker(async () => settled(await startRollback('done', () => {})));
+  assert.equal(rb.status, 'done', rb.error ?? '');
+});
+
+test('the record and the mark that it was made land together', async () => {
+  const { kvGet, kvSet } = await import('../db.ts');
+  kvSet('update-history', null);
+  kvSet('update-jobs', [cutOff('cut')]);
+  const db = new DatabaseSync(join(config.dataDir, 'patchboard.db'));
+  db.exec("create trigger no_jobs before insert on kv when new.k = 'update-jobs' begin select raise(abort, 'disk full'); end");
+  try {
+    assert.throws(restartUpdaterForTests, /disk full/);
+    assert.equal(kvGet('update-history'), null, 'a start that fails between the two leaves neither');
+  } finally {
+    db.exec('drop trigger no_jobs');
+    db.close();
+  }
+  restartUpdaterForTests();
+  assert.equal(kvGet<{ sonarr: object[] }>('update-history')!.sonarr.length, 1);
+});
+
+for (const demo of [false, true]) {
+  test(`three real starts ${demo ? 'in demo mode touch none of it' : 'after a cut-off update record it once'}`, () => {
+    const data = mkdtempSync(join(tmpdir(), 'pb-restart-'));
+    const url = (p: string) => new URL(p, import.meta.url).href;
+    const start = (code: string) => {
+      const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', `const db = await import('${url('../db.ts')}'); ${code}; process.exit(0)`], {
+        env: { ...cleanVars(), DATA_DIR: data, ...(demo ? { DEMO: '1' } : {}) }, encoding: 'utf8',
+      });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout.trim();
+    };
+    const show = "console.log(JSON.stringify([db.kvGet('update-jobs'), db.kvGet('update-history') ?? null]))";
+    const seeded = start(`db.kvSet('update-jobs', ${JSON.stringify([cutOff('cut')])}); ${show}`);
+    const seen = [1, 2, 3].map(() => start(`await import('${url('../updater.ts')}'); ${show}`));
+    if (demo) assert.deepEqual(seen, [seeded, seeded, seeded]);
+    else {
+      assert.deepEqual(seen, [seen[0], seen[0], seen[0]]);
+      const [jobs, history] = JSON.parse(seen[0]) as [UpdateJob[], { sonarr: object[] }];
+      assert.deepEqual([jobs[0].status, history.sonarr.length], ['failed', 1]);
+    }
   });
 }
 

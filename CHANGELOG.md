@@ -124,6 +124,9 @@
 - **Rollback survives a restart.** Patchboard saves which image to go back
   to, and an update cut off by a restart says so. Each container keeps its
   newest two finished updates from the last 30 days.
+- **An update cut off by a restart is listed once.** Its failed line stays as
+  it is through later restarts, and the container keeps the rest of its
+  update history.
 - **Two people ticking one note no longer undo each other.** A ticked
   box lands on the newer copy, so both changes stay. A note that fails
   to load keeps its last copy on screen.
