@@ -253,6 +253,9 @@ export function WidgetSheet({
   const needsPick = w.type === 'container' && !w.config?.container;
   const sources = widgetReads(w.type);
   const waiting = waitsForApp(w.type, snap);
+  // Saving would drop an entry that can't be used, so the sheet stays open on it instead.
+  const wrong = info.options.fields?.some((f) => f.unusable?.(w.config?.[f.key] ?? '').length);
+  const primary = () => (wrong ? modal.current?.querySelector<HTMLElement>('textarea[aria-invalid]')?.focus() : onPrimary());
   return (
     <div className="palette-backdrop" onClick={onCancel}>
       <div className="palette drawer widget-sheet" ref={modal} role="dialog" aria-label={mode === 'add' ? t('Add {name}', { name: info.name }) : t('Edit {name}', { name: w.config?.title || info.name })} onClick={(e) => e.stopPropagation()}>
@@ -286,7 +289,7 @@ export function WidgetSheet({
         </div>
         <footer className="ws-foot">
           {waiting && <ConnectOne sources={sources} className="button board-save" label={t('Connect')} />}
-          <button type="button" className={waiting ? 'button button-quiet' : 'button board-save'} disabled={(mode === 'add' && !ready) || needsPick} onClick={onPrimary}>
+          <button type="button" className={waiting ? 'button button-quiet' : 'button board-save'} disabled={(mode === 'add' && !ready) || needsPick} onClick={primary}>
             {mode === 'add' ? t('Add to {board}', { board: boardName }) : mode === 'quick' ? t('Save') : t('Done')}
           </button>
         </footer>

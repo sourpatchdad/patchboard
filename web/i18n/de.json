@@ -1743,5 +1743,7 @@
  "{name} wasn't removed. Try again.": "{name} wurde nicht entfernt. Versuch es noch einmal.",
  "This device was removed": "Dieses Gerät wurde entfernt",
  "Its link to Patchboard no longer works. A new link from Settings, Devices brings it back.": "Sein Link zu Patchboard funktioniert nicht mehr. Ein neuer Link unter Einstellungen, Geräte bringt es zurück.",
- "Sign a lost device out at your proxy too: its sign-in there is separate.": "Melde ein verlorenes Gerät auch an deinem Proxy ab: Die Anmeldung dort ist getrennt."
+ "Sign a lost device out at your proxy too: its sign-in there is separate.": "Melde ein verlorenes Gerät auch an deinem Proxy ab: Die Anmeldung dort ist getrennt.",
+ "Can't use {entries}.": "Nicht verwendbar: {entries}.",
+ "Unknown time zone": "Unbekannte Zeitzone"
 }

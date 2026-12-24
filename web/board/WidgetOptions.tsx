@@ -2,8 +2,10 @@
 // form, used where a widget is added (the gallery) and where it's edited
 // (Arrange board), each beside a live preview of the widget it changes.
 
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NUMBERS, spanOf, viewsOf, WIDGET_INFO, type Widget } from '../../shared/board.ts';
+import type { WidgetField } from '../../shared/fields.ts';
 import { HA_WIDGETS } from '../../shared/ha.ts';
 import type { FrigateData } from '../../shared/types.ts';
 import { useAppearance } from '../lib/appearance.ts';
@@ -37,6 +39,45 @@ export function PickField({ label, hint, names, value, onChange }: { label: stri
       )}
       {hint && <small className="ws-hint">{hint}</small>}
     </fieldset>
+  );
+}
+
+/** The line of a text box the cursor is on. */
+const lineAt = (el: HTMLTextAreaElement) => el.value.slice(0, el.selectionStart).split('\n').length - 1;
+
+/**
+ * One entry per line, where an entry can be wrong. The line being typed is
+ * left alone until the cursor leaves it; every other one that can't be used
+ * is named.
+ */
+function EntriesField({ field: f, value, onChange }: { field: WidgetField; value: string; onChange: (v: string) => void }) {
+  const [typing, setTyping] = useState<number | null>(null);
+  const settled = value.split('\n').filter((_, i) => i !== typing).join('\n');
+  const wrong = f.unusable!(settled);
+  return (
+    <label>
+      <span>{f.label}</span>
+      <textarea
+        className="field"
+        rows={4}
+        value={value}
+        placeholder={f.placeholder}
+        aria-invalid={wrong.length > 0 || undefined}
+        onChange={(e) => (setTyping(lineAt(e.target)), onChange(e.target.value))}
+        onSelect={(e) => {
+          const line = lineAt(e.currentTarget);
+          setTyping((was) => (was === line ? was : null));
+        }}
+        onBlur={() => setTyping(null)}
+      />
+      {wrong.length > 0 ? (
+        <small className="ws-hint warn-text" role="alert">
+          {t("Can't use {entries}.", { entries: wrong.map((x) => `"${x}"`).join(', ') })} {f.hint}
+        </small>
+      ) : (
+        f.hint && <small className="ws-hint">{f.hint}</small>
+      )}
+    </label>
   );
 }
 
@@ -145,6 +186,8 @@ export function WidgetOptions({
               ))}
             </select>
           </label>
+        ) : f.unusable ? (
+          <EntriesField key={f.key} field={f} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : (
           <label key={f.key}>
             <span>{f.label}</span>

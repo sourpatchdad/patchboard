@@ -1743,5 +1743,7 @@
  "{name} wasn't removed. Try again.": "{name} não foi removido. Tente novamente.",
  "This device was removed": "Este dispositivo foi removido",
  "Its link to Patchboard no longer works. A new link from Settings, Devices brings it back.": "O link dele para o Patchboard não funciona mais. Um novo link em Configurações, Dispositivos o traz de volta.",
- "Sign a lost device out at your proxy too: its sign-in there is separate.": "Desconecte um dispositivo perdido também no seu proxy: o login lá é separado."
+ "Sign a lost device out at your proxy too: its sign-in there is separate.": "Desconecte um dispositivo perdido também no seu proxy: o login lá é separado.",
+ "Can't use {entries}.": "Não é possível usar {entries}.",
+ "Unknown time zone": "Fuso horário desconhecido"
 }

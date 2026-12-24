@@ -21,6 +21,8 @@ export interface WidgetField {
   pick?: 'groups' | 'cameras';
   /** The cleaned value, or null when it isn't usable. Empty input clears the setting. */
   check: (raw: string) => string | null;
+  /** The entries `check` would drop, as typed. The form names them, and a widget isn't saved while it has one. */
+  unusable?: (raw: string) => string[];
 }
 
 const lines = (raw: string, max: number) =>
@@ -82,6 +84,31 @@ export const feedsField: WidgetField = {
   },
 };
 
+/** Whether this browser or server can tell the time there. Asking for the time in any other zone throws. */
+function knownZone(zone: string): boolean {
+  if (zone.length > 64 || !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(zone)) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Places as typed or saved: "Mum=Europe/London", or "Asia/Tokyo", which goes
+ * by its city. `zone` is null when it isn't one: half typed, misspelled, or
+ * newer than the browser reading it.
+ */
+export function clockPlaces(raw: string): { line: string; label: string; zone: string | null }[] {
+  return lines(raw, 8).map((line) => {
+    const at = line.indexOf('=');
+    const zone = line.slice(at + 1).trim();
+    const label = at > 0 ? line.slice(0, at).trim() : '';
+    return { line, label: label || zone.split('/').pop()!.replace(/_/g, ' '), zone: line.length <= 80 && knownZone(zone) ? zone : null };
+  });
+}
+
 /** "Tokyo=Asia/Tokyo" or "Asia/Tokyo", eight at most; zones the browser and server both know. */
 export const zonesField: WidgetField = {
   key: 'zones',
@@ -90,17 +117,10 @@ export const zonesField: WidgetField = {
   placeholder: 'Mum=Europe/London',
   multiline: true,
   check: (raw) => {
-    const ok = lines(raw, 8).filter((l) => {
-      const zone = (l.includes('=') ? l.slice(l.indexOf('=') + 1) : l).trim();
-      try {
-        new Intl.DateTimeFormat('en', { timeZone: zone });
-        return /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(zone) && zone.length <= 64 && l.length <= 80;
-      } catch {
-        return false;
-      }
-    });
-    return ok.length ? ok.join('\n') : null;
+    const ok = clockPlaces(raw).filter((p) => p.zone);
+    return ok.length ? ok.map((p) => p.line).join('\n') : null;
   },
+  unusable: (raw) => clockPlaces(raw).filter((p) => !p.zone).map((p) => p.line),
 };
 
 /** GitHub repositories as owner/name, or their web address; twenty at most. */

@@ -14365,6 +14365,10 @@ a.lv:hover .lv-title,
   color: var(--ink-3);
 }
 
+.clock-unknown {
+  grid-column: 2 / -1;
+}
+
 .rss-failed,
 .ws-hint {
   font-size: 12.5px;

@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { FeedItem, ReleaseInfo } from '../../shared/types.ts';
-import { searchUrl } from '../../shared/fields.ts';
+import { clockPlaces, searchUrl } from '../../shared/fields.ts';
 import { appBangs, type Bang, BUILT_IN, parseBangs, routeSearch } from '../../shared/bangs.ts';
 import { Empty, Icon, Section } from '../components/ui.tsx';
 import { agoLong } from '../lib/format.ts';
@@ -119,26 +119,21 @@ export function SearchWidget({ config }: { config?: Record<string, string> }) {
   );
 }
 
-/** "Mum=Europe/London" or "Asia/Tokyo" as a label and a zone. */
-const place = (line: string) => {
-  const [label, zone] = line.includes('=') ? line.split('=', 2) : [line.split('/').pop()!.replace(/_/g, ' '), line];
-  return { label: label.trim(), zone: zone.trim() };
-};
-
 export function ClocksWidget({ config, now }: { config?: Record<string, string>; now: number }) {
-  const { style } = useWidget();
-  const zones = config?.zones ?? '';
+  const { style, preview } = useWidget();
+  // The preview draws what is typed as it is typed, so a zone that isn't one yet stays out until it is.
+  const places = clockPlaces(config?.zones ?? '').filter((p) => p.zone || !preview);
   if (style === 'big') {
     return (
       <Section title="Clocks" className="clocks clocks-big">
-        <BigClock now={now}>{zones && <ClockPlaces zones={zones} now={now} />}</BigClock>
+        <BigClock now={now}>{places.length > 0 && <ClockPlaces places={places} now={now} />}</BigClock>
       </Section>
     );
   }
   return (
     <Section title="Clocks" className="clocks">
-      {zones ? (
-        <ClockPlaces zones={zones} now={now} />
+      {places.length > 0 ? (
+        <ClockPlaces places={places} now={now} />
       ) : (
         <Empty>
           {t('No places yet.')} <SetupLink>{t('Add places')}</SetupLink>
@@ -148,17 +143,23 @@ export function ClocksWidget({ config, now }: { config?: Record<string, string>;
   );
 }
 
-/** The time in each place, with the day when it isn't today here. */
-function ClockPlaces({ zones, now }: { zones: string; now: number }) {
+/** The time in each place, with the day when it isn't today here. A saved zone this browser doesn't know says so. */
+function ClockPlaces({ places, now }: { places: ReturnType<typeof clockPlaces>; now: number }) {
   const { clock24 } = useAppearance();
-  const places = zones.split('\n').filter(Boolean).map(place);
   const here = new Date(now).toLocaleDateString('en-CA');
   return (
     <ul className="clock-list">
-      {places.map((p) => {
+      {places.map((p, i) => {
+        if (!p.zone)
+          return (
+            <li key={i}>
+              <span className="clock-place">{p.label}</span>
+              <span className="clock-day clock-unknown">{t('Unknown time zone')}</span>
+            </li>
+          );
         const day = new Date(now).toLocaleDateString('en-CA', { timeZone: p.zone });
         return (
-          <li key={p.label + p.zone}>
+          <li key={i}>
             <span className="clock-place">{p.label}</span>
             <span className="clock-time">{new Date(now).toLocaleTimeString(locale(), { timeZone: p.zone, hour: 'numeric', minute: '2-digit', hour12: !clock24 })}</span>
             <span className="clock-day">{day === here ? '' : new Date(now).toLocaleDateString(locale(), { timeZone: p.zone, weekday: 'short' })}</span>

@@ -358,8 +358,83 @@ try {
     assert.equal(await cold.locator('h1').textContent(), 'Settings', `Settings, ${tab}, opens cold`);
   }
   await cold.close();
+  // Clocks, typed with real key presses: the preview redraws after each one,
+  // and a time zone that isn't finished yet must never reach the clock.
+  const keys = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const typist = await keys.newPage();
+  typist.on('pageerror', (err) => errors.push(err.message));
+  const sheet = typist.locator('.widget-sheet');
+  const places = sheet.locator('textarea');
+  const shown = () => sheet.locator('.ws-stage .clock-place').allInnerTexts();
+  const problem = sheet.locator('.ws-form [role="alert"]');
+  const alive = async (at) => {
+    assert.deepEqual(errors, [], `Clocks, after ${at}`);
+    assert.equal(await sheet.count(), 1, `the Clocks sheet is still open after ${at}`);
+  };
+  const type = async (text) => {
+    for (const ch of text) {
+      await typist.keyboard.press(ch === '\n' ? 'Enter' : ch === ' ' ? 'Space' : ch);
+      await alive(`typing ${JSON.stringify(ch)} of ${JSON.stringify(text)}`);
+      assert.equal(await problem.count(), 0, `no error while typing ${JSON.stringify(text)}, at ${JSON.stringify(ch)}`);
+    }
+  };
+  const clear = async () => { await typist.keyboard.press('Control+A'); await typist.keyboard.press('Delete'); await alive('clearing'); };
+  const paste = async (text) => { await typist.evaluate((x) => navigator.clipboard.writeText(x), text); await typist.keyboard.press('Control+V'); await alive(`pasting ${JSON.stringify(text)}`); };
+  await typist.goto(base + '/');
+  await typist.locator('.board .cell').first().waitFor();
+  for (const look of ['List', 'Big clock']) {
+    await typist.getByRole('button', { name: 'Add widget' }).first().click();
+    await typist.locator('.gallery-card button').filter({ has: typist.locator('strong', { hasText: /^\s*Clocks/ }) }).first().click();
+    await sheet.getByRole('button', { name: look, exact: true }).click();
+    await places.click();
+    await type('Uncle=Europe/London');
+    assert.deepEqual(await shown(), ['Uncle'], `${look}: the finished place shows`);
+    await type('\nAunt May=Asia/Tokyo');
+    assert.deepEqual(await shown(), ['Uncle', 'Aunt May'], `${look}: a second line, with a space in its name`);
+    for (let i = 0; i < 'Asia/Tokyo'.length; i++) { await typist.keyboard.press('Backspace'); await alive('deleting'); assert.equal(await problem.count(), 0, 'no error while deleting'); }
+    assert.deepEqual(await shown(), ['Uncle'], `${look}: the other place stays while this one is edited`);
+    await type('Mars/Base');
+    // Leaving the line, then the field, names the entry. Going back to it keeps the error until it is edited.
+    await typist.keyboard.press('ArrowUp');
+    await problem.waitFor();
+    assert.match(await problem.innerText(), /^Can't use "Aunt May=Mars\/Base"\./, 'the wrong entry is named once its line is left');
+    await sheet.locator('.ws-foot .board-save').click();
+    await alive('Add with a wrong entry');
+    assert.equal(await problem.count(), 1, 'a wrong entry keeps the sheet open and says why');
+    assert(await places.evaluate((el) => el === document.activeElement && el.getAttribute('aria-invalid') === 'true'), 'and goes back to the field');
+    assert.equal(await places.inputValue(), 'Uncle=Europe/London\nAunt May=Mars/Base', 'with everything typed still there');
+    await clear();
+    assert.equal(await problem.count(), 0, 'an empty field is not an error');
+    await type('  \n ');
+    await clear();
+    await paste('Home=America/Chicago\nNowhere/Land\n\n  Tokyo = Asia/Tokyo ');
+    assert.deepEqual(await shown(), ['Home', 'Tokyo'], `${look}: what can be used of a paste shows`);
+    assert.match(await problem.innerText(), /"Nowhere\/Land"/, 'a wrong line in a paste is named');
+    await clear();
+    await paste('Home=America/Chicago\nAmerica/New_York\n  Aunt May = Asia/Tokyo ');
+    await typist.keyboard.press('Tab');
+    assert.equal(await problem.count(), 0, 'valid entries have no error once the field is left');
+    assert.deepEqual(await shown(), ['Home', 'New York', 'Aunt May']);
+    await sheet.locator('.ws-foot .board-save').click();
+    await sheet.waitFor({ state: 'detached' });
+    const saved = async () => (await (await typist.request.get(`${base}/api/boards/home`)).json()).board.widgets.filter((w) => w.type === 'clocks').at(-1);
+    for (let i = 0; i < 40 && (await saved())?.config?.style !== (look === 'List' ? undefined : 'big'); i++) await typist.waitForTimeout(100);
+    for (let i = 0; i < 40 && !(await saved()); i++) await typist.waitForTimeout(100);
+    assert.equal((await saved()).config.zones, 'Home=America/Chicago\nAmerica/New_York\nAunt May = Asia/Tokyo', `${look}: names and order are saved`);
+  }
+  // A board that already holds a zone this browser doesn't know: that place says so and the rest keep time.
+  await typist.route('**/api/boards/home', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const w of body.board?.widgets ?? []) if (w.type === 'clocks') w.config.zones = 'Uncle=U\nHome=America/Chicago';
+    await route.fulfill({ response, json: body });
+  });
+  await typist.reload();
+  await typist.locator('.board .clocks .clock-unknown').nth(1).waitFor();
+  assert.equal(await typist.locator('.board .clocks .clock-time').count(), 2, 'List and Big clock both keep the place that works');
+  await keys.close();
   assert.deepEqual(errors, []);
-  console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows and keyboard paths passed.');
+  console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows, keyboard paths and typing into Clocks passed.');
 } finally {
   await browser?.close();
   await server.stop();

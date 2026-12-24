@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Typing a place into Clocks no longer breaks the page.** The preview
+  waits for a whole time zone. An entry that isn't one is named once you
+  leave its line, and has to be corrected before the widget is saved.
+
 ## 1.36.0-rc.1 (2026-12-24)
 
 A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To

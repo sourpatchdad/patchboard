@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { validateBoard } from '../../shared/board.ts';
-import { engineField, feedsField, reposField, searchUrl, searchUrlField, zonesField } from '../../shared/fields.ts';
+import { clockPlaces, engineField, feedsField, reposField, searchUrl, searchUrlField, zonesField } from '../../shared/fields.ts';
 import { latestReleases, parseFeed, readFeeds } from '../outside.ts';
 
 const RSS = `<?xml version="1.0"?><rss><channel><title>Small Servers</title>
@@ -55,6 +55,25 @@ test('text settings keep only what is usable', () => {
   assert.equal(searchUrlField.check('https://s.example/?q=%s'), 'https://s.example/?q=%s');
   assert.equal(searchUrl({ engine: 'custom', url: 'https://s.example/?q=%s' }, 'nas fans'), 'https://s.example/?q=nas%20fans');
   assert.equal(searchUrl(undefined, 'x'), 'https://duckduckgo.com/?q=x');
+});
+
+test('places: every step of typing one is safe, and names what is not a time zone', () => {
+  const whole = 'Uncle=Europe/London';
+  for (let i = 0; i <= whole.length; i++) {
+    for (const p of clockPlaces(whole.slice(0, i))) if (p.zone) new Date(0).toLocaleTimeString('en', { timeZone: p.zone });
+  }
+  assert.deepEqual(clockPlaces('U'), [{ line: 'U', label: 'U', zone: null }]);
+  assert.deepEqual(clockPlaces('Uncle='), [{ line: 'Uncle=', label: 'Uncle', zone: null }]);
+  assert.deepEqual(clockPlaces(''), []);
+  assert.deepEqual(clockPlaces(' \n\t\n , '), []);
+  assert.deepEqual(clockPlaces(' Aunt May = Europe/London \r\n\nAmerica/New_York').map((p) => [p.label, p.zone]), [['Aunt May', 'Europe/London'], ['New York', 'America/New_York']]);
+  // One wrong entry leaves the others as they were, in order.
+  const mixed = 'Home=America/Chicago\nMars/Olympus\nTokyo=Asia/Tokyo';
+  assert.deepEqual(clockPlaces(mixed).map((p) => p.zone), ['America/Chicago', null, 'Asia/Tokyo']);
+  assert.deepEqual(zonesField.unusable!(mixed), ['Mars/Olympus']);
+  assert.equal(zonesField.check(mixed), 'Home=America/Chicago\nTokyo=Asia/Tokyo');
+  assert.deepEqual(zonesField.unusable!('Home=America/Chicago, London=Europe/London'), []);
+  assert.deepEqual(zonesField.unusable!('A=B=Europe/London\n=Europe/London'), ['A=B=Europe/London']);
 });
 
 test('a saved board keeps a widget’s cleaned text settings and drops junk', () => {
