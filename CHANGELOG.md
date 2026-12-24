@@ -33,8 +33,8 @@
   copying the data folder, restoring it on a new server, and what's lost
   without `secret.key`.
 - **Live checks tell your bug from the app's news.** `--pinned` runs
-  releases that never change and `--latest` what each app published last.
-  Sonarr and Radarr have live checks too.
+  older, fixed releases and `--latest` what each app published last. `--jobs`
+  runs several at once. Sonarr and Radarr have live checks too.
 
 ### Fixed
 
@@ -45,8 +45,8 @@
   on, Settings, Devices keeps Remove device under `READ_ONLY=1`, and says
   so when a removal fails. Making or changing a device still needs it off.
 - **A removed household device stays out behind a sign-in proxy.** With
-  `AUTH=forward` it used to come back as whoever had signed it in there. Now
-  it is refused. Sign a lost one out at the proxy too.
+  `AUTH=forward` it used to come back as whoever signed it in. Now it is
+  refused while its cookies last. Sign a lost one out at the proxy too.
   [SECURITY.md](SECURITY.md#whether-it-can-change-anything)
 - **The sign-in page keeps its margin on a phone.** Its text and password
   field ran to the edge of the screen.
@@ -61,18 +61,22 @@
 - **Blocking a domain never costs AdGuard Home its rules.** When its own
   list can't be read, Patchboard changes nothing and says so, instead of
   saving a list with one rule in it.
-- **"Fixed" is only sent when something was seen working.** An app out of
-  reach, a missing reading or a restart now leaves its warning up, marked
-  with when it was last read. Disconnecting an app clears them silently.
-- **An app that changes its answer no longer looks healthy.** Scrutiny,
-  Proxmox Backup Server, Mailcow, Netdata, Grafana, Gatus, Healthchecks.io,
-  Traefik, Nginx Proxy Manager and TrueNAS now say they can't be read.
-- **A live check that gets killed counts as a failure.** `--jobs` passed when
-  an app's process was stopped halfway. Every app asked for now ends in a
-  result, and a run that checked nothing exits with 3.
+- **"Fixed" is only sent after a reading shows it.** An app out of reach, a
+  missing reading or a restart now leaves its warning up, saying when it was
+  read. Disconnecting an app or removing a container clears it silently.
+- **Ten apps no longer look healthy when their answer can't be read.**
+  Scrutiny, Proxmox Backup Server, Mailcow, Netdata, Grafana, Prometheus,
+  Gatus, Healthchecks.io, Traefik and Nginx Proxy Manager now say so. TrueNAS
+  does for pools, disks and alerts it had read.
+- **Problems deep in a long queue are found.** Sonarr, Radarr, Lidarr and
+  Readarr queues are read up to 1,000 items. Patchboard used to look at the
+  first 100.
+- **A failed Proxmox backup job stays listed until it runs again.** It used to
+  drop off after two days, before a weekly job's next run. One that never
+  runs again goes after eight days.
 - **Glances 5 works.** It changed its API, so hosts that upgraded showed
   HTTP 404. Glances 3 and 4 still work, and an upgrade is picked up on
-  its own. A host that wants a password now says so.
+  its own.
 - **Trakt's sign-in is encrypted like every other saved key.** The first
   start encrypts it, and anything an older version left unencrypted;
   nothing needs connecting again. Back up any new `secret.key`. After
@@ -107,9 +111,8 @@
 - **The first-run sheet grows with large text.** On a phone it stopped
   at one screen's height, and the rest ran past its edge.
 - **A restore without secret.key no longer leaves Patchboard open.** It
-  used to start with no sign-in. Now it refuses to start before writing
-  anything, keeps the saved sign-in for the key's return, and says how
-  to recover.
+  used to start with no sign-in. Now it refuses to start, keeps your
+  settings and saved sign-in for the key's return, and says how to recover.
   [BACKUP.md](docs/BACKUP.md#without-the-key)
 - **Restoring a setup on the first-run sheet keeps your password.** It
   used to drop the password you typed, leaving sign-in off. The sheet
@@ -118,8 +121,8 @@
 - **A failed restore leaves your setup as it was.** The whole file is
   written in one go, and other devices hear about it once it lands. A
   file from a newer Patchboard is refused first.
-- **Rollback survives a restart.** The previous image is kept on disk,
-  and an update cut off by a restart says so. Each container keeps its
+- **Rollback survives a restart.** Patchboard saves which image to go back
+  to, and an update cut off by a restart says so. Each container keeps its
   newest two finished updates from the last 30 days.
 - **Two people ticking one note no longer undo each other.** A ticked
   box lands on the newer copy, so both changes stay. A note that fails
@@ -161,7 +164,7 @@
   typecheck and a test now catch a missing factory, widget case, gallery
   section, demo data, label or variable, and name the file to open.
 - **A test fetches every built-in car drawing,** so moving the route that
-  serves them can't leave the Car widget without its picture again.
+  serves them can't leave the Car widget without its picture.
 - **Settings has a browser check.** `npm run test:settings` walks its
   links and Back, and fails each section's request three ways to see it
   say so.
@@ -170,13 +173,12 @@
   in read-only mode and without the action header, and checks the guards
   against other sites.
 - **Settings is split into a file per section.** The page keeps its tabs
-  and links, and each section moved unchanged into web/views/settings.
+  and links. The files are in web/views/settings.
 - **The server is split into route modules.** index.ts starts Patchboard and
-  lists the routes in order; each group of routes moved unchanged into
-  server/routes.
+  lists the routes in order; the routes are in server/routes.
 - **A guide to how Patchboard is built.** docs/ARCHITECTURE.md covers
-  startup, routes, state and adding things; CONTRIBUTING lists every check CI
-  runs and the current steps for a new widget.
+  startup, routes, state, tests and adding things; CONTRIBUTING has the
+  current steps for a new widget.
 
 ## 1.35.0 (2026-12-21)
 
