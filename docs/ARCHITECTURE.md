@@ -165,8 +165,12 @@ adapters with the same shapes and invented data.
 
 ## Persistence and configuration
 
-Everything lives in `DATA_DIR`: `patchboard.db` (SQLite through `node:sqlite`)
-and `secret.key`.
+Everything lives in `DATA_DIR`: `patchboard.db` (SQLite through `node:sqlite`),
+`secret.key`, and the icon folders. The database runs in WAL mode, so
+`patchboard.db-wal` and `patchboard.db-shm` belong to it. Both can remain
+after a clean stop, with committed data still only in the WAL: copy or move
+the files together ([BACKUP.md](BACKUP.md#one-database-up-to-three-files)).
+Only the values in the last row below are encrypted.
 
 | Kind | Where |
 |---|---|

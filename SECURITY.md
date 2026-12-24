@@ -233,12 +233,24 @@ container it read, without the key. Each try counts toward the same one-per-two-
 - **Saved keys are encrypted at rest** with AES-256-GCM, Trakt's sign-in
   included. The key that seals
   them sits apart from the database, in `DATA_DIR/secret.key` (owner-only),
-  or in `PATCHBOARD_SECRET_KEY` if you set one. A copy of `patchboard.db` on
-  its own reveals nothing. Anyone who can read both files, or the running
-  process, can read the keys, the same as an env file; protect `DATA_DIR`
-  the same way. A database brought back without its key can't read the
-  password turned on in Settings either, so Patchboard refuses to start
-  rather than start with no sign-in. Setting `PATCHBOARD_PASSWORD` or
+  or in `PATCHBOARD_SECRET_KEY` if you set one. This covers connections, with
+  their addresses and keys, saved secrets, where alerts go, alert thresholds
+  and the sign-in set in Settings. Anyone who can read both the database and
+  the key, or the running process, can read them all, the same as an env file.
+- **The rest of the database is not encrypted.** Without any key, a copy of
+  `patchboard.db` or its `patchboard.db-wal` shows your boards and what is
+  typed into their widgets, the text of your notes, app and container names,
+  history, household device names, and the activity log with names and
+  visitors' addresses. A feed address with a token in it, typed into a widget,
+  can be read there too.
+- **Protect the data folder and every backup of it** like the server itself.
+  Keep them where only you can read them (`chmod 600` on an archive), encrypt
+  a backup that leaves your network, and keep the key apart from it if you can
+  ([how](docs/BACKUP.md#keeping-backups-safe)). Never attach the database to a
+  bug report, with or without the key.
+- **A missing key doesn't open Patchboard.** Without the key, a database
+  brought back can't read the password turned on in Settings, so Patchboard
+  refuses to start rather than start with no sign-in. Setting `PATCHBOARD_PASSWORD` or
   `AUTH` lets it start while the key is missing, and changes nothing saved:
   take the variable out without the key and it refuses again, put the key
   back and the saved sign-in returns. Only `REPLACE_LOST_SIGN_IN=1` beside
