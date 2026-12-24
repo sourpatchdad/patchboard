@@ -6,7 +6,7 @@ can move from one to the other later without losing anything.
 | | [Standard](../examples/docker-compose.yml) | [Hardened](../examples/hardened.yml) |
 |---|---|---|
 | Sees containers, stats, logs and stacks | Yes | Yes |
-| Start, stop and restart buttons | Yes | No, until you allow them in the proxy |
+| Start, stop and restart buttons | Yes | No, until you allow them in the proxy and take out `READ_ONLY=1` |
 | Updates containers from the UI | Yes | No (slim image, no Docker CLI) |
 | Changes from the UI (boards, settings, actions) | Yes | No (`READ_ONLY=1`) |
 | Sign-in | Off until you set a password | Your reverse proxy (`AUTH=forward`) |
@@ -189,9 +189,9 @@ else you change.
    them. Give them to it first: `sudo chown -R 1000:1000 ./data`. A new
    named volume needs nothing; the image makes `/data` belong to `node`.
 4. **Moving from `./data` to a named volume** means copying the folder into
-   it, `secret.key` included. Without `secret.key`, Patchboard starts but
-   can't read the keys you saved, and asks for each again. To skip the
-   copy, keep `./data:/data` in the hardened file.
+   it, `secret.key` included. Without `secret.key`, Patchboard can't
+   read the keys you saved, and doesn't start if you turned on a password in
+   Settings. To skip the copy, keep `./data:/data` in the hardened file.
 5. **`AUTH=forward`** only works with your proxy in front and the port
    bound as above. Set it last, after the proxy reaches Patchboard. Have
    the proxy ask for sign-in on every path, `/api/` included: open pages

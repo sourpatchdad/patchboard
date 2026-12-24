@@ -36,10 +36,13 @@ takes both over, so the UI is the one place you change things.
 2. **Settings, Connections, App catalog: Copy into Patchboard.** Every app,
    with its group, order, icon and flags; links join the Links row. Patchboard
    never edits the file.
-3. **Turn on a password** (Settings, Connections, Sign-in and keys) if you
-   had `AUTH=password`.
-4. **Remove what was copied:** the `.env` (all but `TZ`), `services.yaml`,
-   the `./config` mount, and the folder variables for /pool, /docs and /logs.
+3. **Remove what was copied:** the `.env` lines Settings lists as saved here
+   too, `services.yaml`, the `./config` mount, and the folder variables for
+   /pool, /docs and /logs.
+4. **Keep every other line,** such as `TZ`, `AUTH`, `PATCHBOARD_PASSWORD`,
+   `PATCHBOARD_SECRET_KEY`, `ALLOWED_HOSTS` and `READ_ONLY`. Patchboard doesn't
+   copy those: without its line, sign-in or read-only mode is off after the
+   next step, and saved keys can't be read without their secret key.
 5. **Recreate Patchboard** (`docker compose up -d`). Everything is still
    there.
 
@@ -53,7 +56,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `ALLOWED_HOSTS` | empty | Other names you open it by, such as `dash.example.com` (or set them in Sign-in and keys). IPs, `localhost` and home names (`nas`, `.local`, `.lan`, `.home.arpa`, `.internal`) always work; any other name is refused, which blocks DNS rebinding. |
 | `PORT` | `3200` | Port inside the container. |
 | `LISTEN_HOST` | every address | The address to answer on. Set it with `network_mode: host` (Wake-on-LAN), where `ports:` doesn't apply. |
-| `DATA_DIR` | `/data` | All of Patchboard's state, a few megabytes: `patchboard.db` (boards, apps, history, settings, keys), `secret.key` (encrypts the keys), `icon-cache/` and `app-icon/`. Mount it, back it up, keep it owner-only. |
+| `DATA_DIR` | `/data` | All of Patchboard's state, a few megabytes: `patchboard.db` (boards, apps, history, settings, keys), `secret.key` (encrypts the keys), `icons/` (the ones you uploaded), `icon-cache/` and `app-icon/`. Mount it, back it up, keep it owner-only. |
 | `PATCHBOARD_SECRET_KEY` | a random `secret.key` | Any long string, used instead of the generated file, so the database and its key can live on different disks. On a server with saved keys already, setting it does nothing on its own: Patchboard keeps using `secret.key` and Settings says so. Add `CHANGE_SECRET_KEY` for one start to move them ([BACKUP.md](BACKUP.md#changing-the-key)). |
 | `CATALOG_PATH` | `/config/services.yaml` | The optional catalog file. |
 | `AUTO_ROLLBACK` | `1` | Not healthy within two minutes of an update: the previous image goes back, and Changes says so. `0` leaves it for you. |
@@ -82,7 +85,7 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `OIDC_NAME` | `your identity provider` | The name on the sign-in button. |
 | `OIDC_SCOPES` | `openid email profile` | Add `groups` if your provider needs it to send groups. |
 | `HOOK_TOKEN` | generated | What webhooks send when sign-in is on. Settings, Connections, Sign-in and keys shows Diun's address with it. |
-| `READ_ONLY` | `0` | `1` refuses every change and hides its controls, except removing a household device when sign-in is on. For one family tablet, use a household device instead ([SECURITY.md](../SECURITY.md)). |
+| `READ_ONLY` | `0` | `1` refuses every change and hides its controls, except marking articles read and, when sign-in is on, removing a household device. For one family tablet, use a household device instead ([SECURITY.md](../SECURITY.md)). |
 | `DOCKER_HOST` | empty | `tcp://host:port` of a Docker socket proxy, used instead of the socket. |
 | `DOCKER_HOSTS` | empty | Other Docker machines, each a socket proxy: `pi=tcp://192.168.1.20:2375, nuc=tcp://...`. Their containers read `pihole@pi`. Also under All connections, Other Docker hosts. |
 
