@@ -1,13 +1,13 @@
 name: Prune images
 
 # Every commit that passes on dev or main publishes dev-<sha> or edge-<sha>.
-# Weekly, keep the newest ten of each and remove the rest, with the platform
+# This keeps the newest ten of each and lists the rest, with the platform
 # images inside them. Releases, edge, dev and latest are never touched.
 #
 # The first job only reads: its page lists every image that stays and every
 # one that goes, with the reason. The second removes that list and nothing
-# else. By hand, from the Actions tab, the second runs only when you untick
-# dry run. A failure here stops nothing that publishes.
+# else, and only by hand: from the Actions tab, with dry run unticked. The
+# weekly run never removes. A failure here stops nothing that publishes.
 
 on:
   schedule:
@@ -50,7 +50,7 @@ jobs:
 
   remove:
     needs: inventory
-    if: ${{ needs.inventory.outputs.ids != '' && (github.event_name == 'schedule' || !inputs.dry_run) }}
+    if: ${{ needs.inventory.outputs.ids != '' && github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

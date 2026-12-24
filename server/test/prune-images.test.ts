@@ -1,14 +1,18 @@
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 import { github, inventory, KEEP, readParts, removeAll, tagsOf, type Version } from '../../scripts/prune-images.ts';
 import { Registry } from '../../scripts/registry.ts';
 import { fakeRegistry } from './fake-registry.ts';
 
-// What the weekly cleanup keeps, and that doubt keeps everything.
+// What the cleanup keeps, that doubt keeps everything, and that only a
+// person who asks for a removal gets one.
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -153,14 +157,59 @@ test("GitHub's list is read to its last page, and a removal it answers with 404 
   }
 });
 
+type Workflow = { permissions: object; on: { workflow_dispatch: { inputs: { dry_run: { type: string; default: boolean } } } }; jobs: Record<string, { needs?: string; if?: string; permissions: Record<string, string>; steps: { run?: string }[] }> };
+const at = new URL('../../.github/workflows/prune-images.yml', import.meta.url);
+const w = parse(readFileSync(at, 'utf8')) as Workflow;
+
 test('one workflow cleans up, it lists first, and only its last job may remove', () => {
-  const at = new URL('../../.github/workflows/prune-images.yml', import.meta.url);
-  const w = parse(readFileSync(at, 'utf8')) as { permissions: object; on: { workflow_dispatch: { inputs: { dry_run: { default: boolean } } } }; jobs: Record<string, { needs?: string; if?: string; permissions: Record<string, string> }> };
   assert.deepEqual(w.permissions, {});
   assert.deepEqual(Object.keys(w.jobs), ['inventory', 'remove']);
   assert.equal(w.jobs.inventory.permissions.packages, 'read');
   assert.equal(w.jobs.remove.needs, 'inventory');
   assert.equal(w.on.workflow_dispatch.inputs.dry_run.default, true);
-  assert.match(w.jobs.remove.if!, /!inputs\.dry_run/);
+  assert.deepEqual(w.jobs.inventory.steps.map((s) => s.run).filter(Boolean), ['node scripts/prune-images.ts'], 'the first job never says remove');
   assert.throws(() => readFileSync(new URL('cleanup-images.yml', at)), /ENOENT/);
+});
+
+/**
+ * Whether the remove job starts, by its own condition and GitHub's rules: a
+ * job whose need didn't succeed is skipped unless its condition calls a
+ * status function, an input is empty outside a run by hand, and an output a
+ * job never wrote is empty.
+ */
+function removes(run: { event: string; dryRun?: boolean; ids?: string; inventory?: 'success' | 'failure' | 'cancelled' | 'skipped' }): boolean {
+  const condition = /^\$\{\{(.+)\}\}$/.exec(w.jobs.remove.if!)![1];
+  assert.doesNotMatch(condition, /\b(always|failure|cancelled|success)\s*\(/, 'a status function would let it start after a failed inventory');
+  if ((run.inventory ?? 'success') !== 'success') return false;
+  const ask = new Function('needs', 'github', 'inputs', `return !!(${condition});`) as (...a: object[]) => boolean;
+  return ask({ inventory: { outputs: { ids: run.ids ?? '' } } }, { event_name: run.event }, { dry_run: run.dryRun ?? null });
+}
+
+test('only a run by hand with dry run unticked, and a list, may remove', () => {
+  const ids = '11,12';
+  assert.equal(removes({ event: 'workflow_dispatch', dryRun: false, ids }), true);
+  assert.equal(removes({ event: 'schedule', ids }), false, 'the weekly run lists');
+  assert.equal(removes({ event: 'schedule', ids, dryRun: false }), false, 'whatever its input says');
+  assert.equal(removes({ event: 'workflow_dispatch', ids, dryRun: true }), false, 'a dry run by hand lists');
+  for (const event of ['push', 'workflow_run', 'repository_dispatch', 'workflow_call']) assert.equal(removes({ event, ids }), false, event);
+  assert.equal(removes({ event: 'workflow_dispatch', dryRun: false, ids: '' }), false, 'nothing to remove');
+  assert.equal(removes({ event: 'workflow_dispatch', dryRun: false }), false, 'no list was written');
+  for (const inventory of ['failure', 'cancelled', 'skipped'] as const) assert.equal(removes({ event: 'workflow_dispatch', dryRun: false, ids, inventory }), false, inventory);
+  // Dry run is what a run by hand does unless told otherwise.
+  assert.deepEqual([w.on.workflow_dispatch.inputs.dry_run.type, w.on.workflow_dispatch.inputs.dry_run.default], ['boolean', true]);
+});
+
+test('an inventory that fails writes no list', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pb-prune-'));
+  const out = join(dir, 'output');
+  writeFileSync(out, '');
+  try {
+    const script = new URL('../../scripts/prune-images.ts', import.meta.url);
+    const run = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', script.pathname.replace(/^\/([A-Za-z]:)/, '$1')], { env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, GITHUB_OUTPUT: out }, encoding: 'utf8' });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, /Set GITHUB_TOKEN/);
+    assert.equal(readFileSync(out, 'utf8'), '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

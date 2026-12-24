@@ -144,7 +144,8 @@
 
 - **One cleanup looks after old builds.** Two weekly workflows with
   different rules removed old `edge-` and `dev-` images. The one that stays
-  keeps the newest ten of each, and lists everything before it removes any.
+  keeps the newest ten of each and only lists the rest. Removing them takes a
+  person.
 - **A release moves `latest` only when it is whole.** The full and slim
   images are built, then started on amd64 and arm64, before any tag people
   follow moves. A release that stops halfway can be run again.

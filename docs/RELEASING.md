@@ -22,10 +22,10 @@ already published, an older one changes nothing, whichever finished first,
 and neither does a commit that changes only documents.
 
 The per-commit tags (`dev-<sha>`, `edge-<sha>`) are for trying or rolling
-back a recent build. A weekly workflow, Prune images, keeps `dev`
-and `edge` and the ten builds before each, and removes older ones, however
-long ago the last push was. What it
-never removes:
+back a recent build. A workflow, Prune images, keeps `dev` and `edge` and
+the ten builds before each, however long ago the last push was. Each week
+it lists the older ones, and it removes them only when someone runs it by
+hand with dry run unticked. What it never removes:
 
 - every release, full and slim, from 1.0.0 on, with the tags that follow
   them. A version tag is what a rollback pins, so none expires.
@@ -34,13 +34,13 @@ never removes:
 - an untagged image less than a day old, which a release may still be
   about to name.
 
-It lists everything first, what stays and what goes with the reason, then
-removes that list and nothing else. If any image can't be read, or the
-registry has a tag the list lacks, it removes nothing. GitHub refuses to
-delete a public image pulled more than 5,000 times; a run that stops on the
-same one each week needs a person. Run it by hand from the Actions tab to see the list alone. A run
-that is cut off leaves loose pieces for the next one, never a tag that
-can't be pulled. Docker Hub has releases only, and nothing there is pruned.
+It lists everything first, what stays and what goes with the reason, and a
+run that removes takes that list and nothing else. If any image can't be
+read, or the registry has a tag the list lacks, it removes nothing. GitHub
+refuses to delete a public image pulled more than 5,000 times, and a run
+stops there. A run by hand from the Actions tab lists too, unless you untick
+dry run. One that is cut off leaves loose pieces for the next removal, never
+a tag that can't be pulled. Docker Hub has releases only, and nothing there is pruned.
 
 ## Which tag to pull
 
@@ -179,9 +179,10 @@ back.
 Tags can't move together. A registry moves one at a time and the two
 registries know nothing of each other, so for some seconds `1` can be the
 new version while `latest` is the old one, and Docker Hub is minutes behind
-GHCR. Each tag always points at one whole, checked image. Untagged builds a
-stopped run leaves behind are removed by Prune images after a day, which is
-why to re-run all jobs and not only the failed ones.
+GHCR. Each tag always points at one whole, checked image. Prune images
+counts the untagged builds of a stopped run as old after a day, and the next
+removal takes them, which is why to re-run all jobs and not only the failed
+ones.
 
 ## If a release is bad
 
