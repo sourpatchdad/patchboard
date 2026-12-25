@@ -16,7 +16,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { cleanVars } from '../../scripts/start-server.ts';
 import type { Container, UpdateJob } from '../../shared/types.ts';
 import { config, withConfig } from '../config.ts';
-import type { Listed } from '../update-guards.ts';
+import { mountProblem, type ComposeFile, type Listed, type Mount } from '../update-guards.ts';
 import { clearUpdate, pendingUpdates, recordDiunNotice } from '../updates.ts';
 import { changesLink } from '../selfcheck.ts';
 import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, restartUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchBatchEnd, watchJob } from '../updater.ts';
@@ -39,7 +39,7 @@ req.end(JSON.stringify(args));
 `,
 );
 
-type Ctr = { Id?: string; Name: string; Image: string; Config: { Image: string; Labels: Record<string, string> }; State: { Status: string; Health?: { Status: string } }; Mounts?: { Source: string; Destination: string }[] };
+type Ctr = { Id?: string; Name: string; Image: string; Config: { Image: string; Labels: Record<string, string> }; State: { Status: string; Health?: { Status: string } }; Mounts?: Mount[] };
 const OLD = 'sha256:' + 'a'.repeat(64);
 const NEW = 'sha256:' + 'b'.repeat(64);
 const REF = 'lscr.io/linuxserver/sonarr:latest';
@@ -50,6 +50,8 @@ let calls: string[][];
 /** Containers beside the updatable ones, as Docker's list has them. Null: the list can't be read. */
 let others: Listed[] | null;
 /** What the next commands do. */
+/** What `compose config` prints for the next checks; null: it fails. */
+let resolves: ((service: string) => ComposeFile) | null;
 let plan: { onPull?: () => void; pullTo: string; pullFails?: boolean; upFails?: boolean; health?: string; slowUp?: number };
 
 const labels = (service: string) => ({
@@ -69,6 +71,7 @@ function reset(): void {
   images = { [REF]: { Id: OLD, RepoDigests: [] }, [OLD]: { Id: OLD, RepoDigests: [] }, [NEW]: { Id: NEW, RepoDigests: [] } };
   calls = [];
   others = [];
+  resolves = (service) => ({ services: { [service]: {} } });
   plan = { pullTo: NEW, health: 'healthy' };
 }
 
@@ -98,6 +101,7 @@ const server: Server = createServer((req, res) => {
     }
     if (url.pathname === '/_cli') {
       const args = JSON.parse(body) as string[];
+      if (args.includes('config')) return json(200, resolves ? { code: 0, out: JSON.stringify(resolves(args.at(-1)!)) } : { code: 1, out: 'invalid interpolation format for "SECRET123"' });
       calls.push(args);
       const service = args[args.length - 1];
       if (args.includes('pull')) {
@@ -798,4 +802,114 @@ test('a rollback is refused too, before the tag moves, and gives its turn back',
     assert.equal((await settled(await startRollback(j.id, () => {}))).status, 'done');
     assert.equal(containers.sonarr.Image, OLD);
   });
+});
+
+// Folders and volumes: what the file says from here against what the container has.
+const web = (volumes: NonNullable<NonNullable<ComposeFile['services']>[string]>['volumes'], more: ComposeFile = {}): ComposeFile => ({ ...more, services: { web: { ...more.services?.web, volumes } } });
+const bind = (source: string, target = '/config') => ({ type: 'bind', source, target });
+const has = (Source: string, Destination = '/config'): Mount => ({ Type: 'bind', Source, Destination });
+
+test('a folder or volume that would come out somewhere else is a problem, and the same place never is', () => {
+  const says = (file: ComposeFile, ...mounts: Mount[]) => mountProblem('web', '/srv/media', mounts, file);
+  // ~, $HOME and an unset shell variable all look like this: another host folder.
+  const home = says(web([bind('/tmp/appdata')]), has('/root/appdata'))!;
+  assert.match(home, /puts \/config in \/tmp\/appdata, but the running container has it in \/root\/appdata\. An update could start it without its data\./);
+  assert.match(home, /write out the full path\. Otherwise run docker compose up -d in \/srv\/media on the host once/);
+  assert.match(says(web([bind('/g', '/g')]), has('/mnt/tank/g', '/g'))!, /puts \/g in \/g/);
+  assert.match(says(web([bind('/tmp', '/tmp')]), has('/root', '/root'))!, /has nothing there/, 'the inside path moved too');
+  assert.match(says(web([bind('/srv/a'), bind('/tmp/b', '/b')]), has('/srv/a'), has('/root/b', '/b'))!, /puts \/b in/, 'one of several');
+  const vol = { type: 'volume', source: 'data', target: '/config' };
+  const named: Mount = { Type: 'volume', Name: 'media_data', Source: '/var/lib/docker/volumes/media_data/_data', Destination: '/config' };
+  assert.match(says(web([vol], { volumes: { data: { name: 'other_data' } } }), named)!, /in the volume other_data, but the running container has it in media_data/);
+  assert.match(says(web([bind('/srv/a')]), named)!, /has it in media_data/, 'a folder in place of a volume');
+  assert.match(says(web([vol], { volumes: { data: { name: 'media_data' } } }), has('/srv/a'))!, /the volume media_data/, 'a volume in place of a folder');
+  assert.match(says(web([], { services: { web: { secrets: [{ source: 'key', target: '/run/secrets/key' }] } }, secrets: { key: { file: '/tmp/key' } } }), has('/root/key', '/run/secrets/key'))!, /\/run\/secrets\/key in \/tmp\/key/);
+  assert.match(says({ services: { other: {} } })!, /no service named web/);
+  // The same place, however it is written.
+  assert.equal(says(web([bind('/root/appdata')]), has('/root/appdata')), undefined);
+  assert.equal(says(web([bind('/srv/a/', '/config/')]), has('/srv/a')), undefined, 'trailing slashes');
+  assert.equal(says(web([bind('/')]), has('/')), undefined);
+  assert.equal(says(web([bind('/Users/me/a')]), has('/host_mnt/Users/me/a')), undefined, 'Docker Desktop');
+  assert.equal(says(web([vol], { volumes: { data: { name: 'media_data' } } }), named), undefined);
+  assert.equal(says(web([], { services: { web: { secrets: [{ source: 'key' }], configs: [{ source: 'c' }, { source: 'made' }] } }, secrets: { key: { file: '/srv/key' } }, configs: { c: { file: '/srv/c' }, made: {} } }), has('/srv/key', '/run/secrets/key'), has('/srv/c', '/c')), undefined);
+  // Not about data: anonymous volumes, memory, and a folder the file dropped.
+  assert.equal(says(web([{ type: 'volume', target: '/anon' }, { type: 'tmpfs', target: '/t' }]), has('/srv/old', '/old')), undefined);
+  assert.equal(says({ services: { web: { volumes: null } }, volumes: null }), undefined);
+});
+
+const elsewhere = (service: string): ComposeFile => ({ services: { [service]: { volumes: [bind('/tmp/appdata')] } } });
+
+test('an update that would move a folder is refused before anything is pulled', async () => {
+  resetUpdaterForTests();
+  containers.sonarr.Mounts = [has('/root/appdata')];
+  resolves = elsewhere;
+  await docker(async () => {
+    assert.match(((await eligibility(ctr('sonarr'))) as { reason: string }).reason, /puts \/config in \/tmp\/appdata/);
+    await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /puts \/config in \/tmp\/appdata/);
+    assert.deepEqual(calls, [], 'no pull, no recreate');
+    // The same folder, and it goes ahead.
+    containers.sonarr.Mounts = [has('/tmp/appdata')];
+    assert.equal((await settled(await startUpdate(ctr('sonarr'), async () => true, () => {}))).status, 'done');
+  });
+});
+
+test("Compose files that can't be read stop the update, and what Compose printed stays out of the reason", async () => {
+  resetUpdaterForTests();
+  resolves = null;
+  await docker(async () => {
+    const { reason } = (await eligibility(ctr('sonarr'))) as { reason: string };
+    assert.match(reason, /Docker Compose couldn't read its files here, so nothing was changed/);
+    assert.ok(!reason.includes('SECRET123'));
+    await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /couldn't read its files/);
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('Update all skips a container whose folder would move, and a file edited during the pull still stops it', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  containers.sonarr.Mounts = [has('/root/appdata')];
+  resolves = (s) => (s === 'sonarr' ? elsewhere(s) : { services: { [s]: {} } });
+  await docker(async () => {
+    await startBatch([ctr('sonarr'), ctr('radarr')], begin);
+    const end = getBatch()?.active ? await batchEnds() : getBatch()!;
+    assert.deepEqual(end.items.map((i) => i.status), ['skipped', 'done']);
+    assert.match(end.items[0].reason ?? '', /without its data/);
+    reset();
+    resetUpdaterForTests();
+    plan.onPull = () => (resolves = elsewhere);
+    const j = await settled(await startUpdate(ctr('sonarr'), async () => true, () => {}));
+    assert.equal(j.status, 'failed');
+    assert.equal(stepOf(j, 'recreate'), 'waiting');
+    untouched();
+  });
+});
+
+test('a rollback that would move a folder is refused before the tag moves', async () => {
+  resetUpdaterForTests();
+  containers.sonarr.Mounts = [has('/root/appdata')];
+  resolves = (s) => ({ services: { [s]: { volumes: [bind('/root/appdata')] } } });
+  await docker(async () => {
+    const j = await settled(await startUpdate(ctr('sonarr'), async () => true, () => {}));
+    assert.equal(j.status, 'done');
+    resolves = elsewhere;
+    await assert.rejects(startRollback(j.id, () => {}), /puts \/config in \/tmp\/appdata/);
+    assert.equal(images[REF].Id, NEW);
+    assert.equal(containers.sonarr.Image, NEW);
+  });
+});
+
+test('Patchboard itself is held to the same: no helper starts when its data would move', async () => {
+  resetUpdaterForTests();
+  const sockMount = has('/var/run/docker.sock', '/var/run/docker.sock');
+  containers.patchboard = { Name: '/patchboard', Image: OLD, Config: { Image: REF, Labels: labels('patchboard') }, State: { Status: 'running' }, Mounts: [sockMount, has('/mnt/real', '/data')] };
+  containers[hostname()] = containers.patchboard;
+  useDockerForTests({});
+  resolves = (s) => ({ services: { [s]: { volumes: [bind('/data', '/data')] } } });
+  await docker(async () => {
+    await assert.rejects(startUpdate(ctr('patchboard'), async () => true, () => {}), /puts \/data in \/data, but the running container has it in \/mnt\/real/);
+    assert.deepEqual(calls, []);
+  });
+  delete containers[hostname()];
+  useDockerForTests({});
 });

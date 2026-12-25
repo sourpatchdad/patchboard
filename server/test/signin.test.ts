@@ -39,7 +39,7 @@ test('Patchboard updates itself through a one-off helper with the socket and its
     '-v', '/var/run/docker.sock:/var/run/docker.sock',
     '-v', '/mnt/tank/compose/patchboard:/mnt/tank/compose/patchboard:ro',
     '-w', '/mnt/tank/compose/patchboard', '--entrypoint', 'env', 'ghcr.io/sourpatchdad/patchboard:edge',
-    '-i', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'HOME=/tmp', 'docker', 'compose', '-p', 'patchboard', '-f', '/mnt/tank/compose/patchboard/docker-compose.yml',
+    '-i', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', `HOME=${process.getuid?.() === 0 ? '/root' : '/tmp'}`, 'docker', 'compose', '-p', 'patchboard', '-f', '/mnt/tank/compose/patchboard/docker-compose.yml',
     'up', '-d', '--no-deps', '--pull', 'never', 'patchboard',
   ]);
 });
@@ -52,7 +52,7 @@ test('with the host\'s own Compose, the helper mounts it and runs it in place of
     '-v', '/srv/patchboard:/srv/patchboard:ro',
     '-v', '/usr/libexec/docker/cli-plugins/docker-compose:/usr/local/bin/host-compose:ro',
     '-w', '/srv/patchboard', '--entrypoint', 'env', 'pb:edge',
-    '-i', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'HOME=/tmp', '/usr/local/bin/host-compose', '-p', 'patchboard', '-f', '/srv/patchboard/compose.yml',
+    '-i', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', `HOME=${process.getuid?.() === 0 ? '/root' : '/tmp'}`, '/usr/local/bin/host-compose', '-p', 'patchboard', '-f', '/srv/patchboard/compose.yml',
     'up', '-d', '--no-deps', '--pull', 'never', 'patchboard',
   ]);
 });

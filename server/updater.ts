@@ -11,6 +11,8 @@
 // - A container whose network another one uses is refused: recreating it alone
 //   would leave the other with no network. Asked before the pull, again before
 //   the recreate, and before a rollback.
+// - So is one whose Compose file, read from here, puts its folders or volumes
+//   somewhere other than where the running container has them.
 // - One job at a time, server-wide.
 // - Patchboard itself: the pull runs here, then a one-off helper container,
 //   started from the image just pulled, recreates Patchboard's service. The
@@ -37,7 +39,7 @@ import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
 import { kvGet, kvSet, recordEvent, transaction } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
-import { networkProblem, type Listed } from './update-guards.ts';
+import { mountProblem, networkProblem, type ComposeFile, type Listed, type Mount } from './update-guards.ts';
 import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
 import { changesLink, localDigests, remoteDigest, verdict } from './selfcheck.ts';
@@ -49,7 +51,7 @@ interface Inspect {
   Image: string;
   Config: { Image: string; Labels?: Record<string, string> };
   State: { Status: string; Health?: { Status: string } };
-  Mounts?: { Source: string; Destination: string }[];
+  Mounts?: Mount[];
 }
 
 function dockerJson<T>(path: string): Promise<T> {
@@ -160,8 +162,14 @@ export function composeMounted(containers: Container[]): boolean {
   return [...dirs].some((d) => existsSync(d));
 }
 
+/**
+ * What `~` means to Compose here. Root's home when Patchboard runs as root,
+ * as stacks started with sudo have it. Otherwise /tmp: Docker's CLI needs a
+ * home it can read, and any other user's isn't knowable from in here.
+ */
+const HOME = process.getuid?.() === 0 ? '/root' : '/tmp';
 /** The whole environment Compose gets, here and in the helper: nothing of Patchboard's own to override a stack's values. */
-const composeEnv = () => ({ PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: '/tmp' });
+const composeEnv = () => ({ PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME });
 /** The full image's own PATH, for the helper. */
 const IMAGE_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
 
@@ -240,10 +248,54 @@ async function unsafe(r: Inspect): Promise<string | undefined> {
   } catch {
     return "Couldn't check whether other containers use this one's network, so nothing was changed.";
   }
-  return networkProblem(
+  const net = networkProblem(
     { id: r.Id, name: (r.Name ?? '').replace(/^\//, ''), project: labels['com.docker.compose.project'] ?? '', dir: labels['com.docker.compose.project.working_dir'] ?? '' },
     all,
   );
+  if (net) return net;
+  const service = labels['com.docker.compose.service'];
+  const dir = labels['com.docker.compose.project.working_dir'];
+  let file: ComposeFile;
+  try {
+    file = await readCompose(composeArgs(labels), service, dir);
+  } catch {
+    // What Compose printed can quote the file's values, so it stays out of this.
+    return `Docker Compose couldn't read its files here, so nothing was changed. Run docker compose config in ${dir} on the host to see why.`;
+  }
+  return mountProblem(service, dir, r.Mounts ?? [], file);
+}
+
+/** `compose` for a container's own project and files. */
+function composeArgs(labels: Record<string, string>): string[] {
+  const files = labels['com.docker.compose.project.config_files'].split(',').filter(Boolean);
+  return ['compose', '-p', labels['com.docker.compose.project'], ...files.flatMap((f) => ['-f', f])];
+}
+
+/** The program and arguments that run a docker command here: the host's own Compose, when mounted, in place of `docker compose`. */
+function program(args: string[]): [string, string[]] {
+  return args[0] === 'compose' && config.composeBinary ? [config.composeBinary, args.slice(1)] : [runner.command, [...runner.prefix, ...args]];
+}
+
+function childEnv(): Record<string, string> {
+  return { ...composeEnv(), ...(config.dockerHost ? { DOCKER_HOST: config.dockerHost } : {}) };
+}
+
+/** One service as Compose would create it from here. It holds the stack's secrets: compare it, never log it or pass it on. */
+function readCompose(compose: string[], service: string, cwd: string): Promise<ComposeFile> {
+  return new Promise((ok, fail) => {
+    const child = spawn(...program([...compose, 'config', '--format', 'json', service]), { cwd, env: childEnv(), timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const out: Buffer[] = [];
+    child.stdout.on('data', (b: Buffer) => out.push(b));
+    child.on('error', fail);
+    child.on('close', (code) => {
+      try {
+        if (code !== 0) throw new Error('compose config failed');
+        ok(JSON.parse(Buffer.concat(out).toString('utf8')) as ComposeFile);
+      } catch (err) {
+        fail(err as Error);
+      }
+    });
+  });
 }
 
 /** The same question asked again where time has passed: an update waits its turn, and a pull can take minutes. */
@@ -468,11 +520,8 @@ function step(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, key: st
 function run(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, args: string[], cwd: string): Promise<void> {
   return new Promise((ok, fail) => {
     // Minimal environment on purpose: see the note at the top of the file.
-    const env: Record<string, string> = composeEnv();
-    if (config.dockerHost) env.DOCKER_HOST = config.dockerHost;
-    // The host's own Compose, when mounted, runs in place of `docker compose`.
     const own = args[0] === 'compose' ? config.composeBinary : undefined;
-    const child = own ? spawn(own, args.slice(1), { cwd, env }) : spawn(runner.command, [...runner.prefix, ...args], { cwd, env });
+    const child = spawn(...program(args), { cwd, env: childEnv() });
     const onData = (buf: Buffer) => {
       for (const line of buf.toString('utf8').split(/\r?\n|\r/)) {
         const t = line.trim();
@@ -544,7 +593,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
   const project = labels['com.docker.compose.project'];
   const service = labels['com.docker.compose.service'];
   const files = labels['com.docker.compose.project.config_files'].split(',').filter(Boolean);
-  const compose = ['compose', '-p', project, ...files.flatMap((f) => ['-f', f])];
+  const compose = composeArgs(labels);
 
   const j: Job = {
     id: randomUUID(),

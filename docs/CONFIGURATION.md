@@ -144,6 +144,18 @@ says why, and leaves the container as it is when that would break something:
   which recreates both. A container from another stack needs recreating
   there afterward.
 
+- **A folder or volume would come out somewhere else.** Patchboard reads the
+  Compose file from inside its own container, where `~`, `${HOME}` and
+  variables you exported in a shell can differ from the host. When the file
+  read that way puts a folder or named volume in another place than the
+  running container has it, an update could start the app without its data.
+  Write out the full path, or set the variable in the project's own
+  environment file. The same goes for a folder you added or changed in the
+  file: run `docker compose up -d` on the host once, then update from here.
+
+With Patchboard running as root, as its image does, `~` is `/root`, the same
+as for a stack started with `sudo`.
+
 Updates run the Compose bundled in the image. If the host runs a different
 version, the two can disagree about whether a service changed, and each
 recreates containers the other started. To run the host's own Compose,

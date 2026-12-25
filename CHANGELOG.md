@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- **Updates no longer risk starting an app on an empty folder.** When `~` or
+  a shell variable in a Compose file would put its data somewhere else,
+  Patchboard refuses before pulling and shows both places.
 - **Patchboard's own update keeps your Compose file's values.** Variables such
   as `DATA_DIR` and `PORT` in the file now come from your project, not from
   Patchboard's image, which could start it on an empty data folder.

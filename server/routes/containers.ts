@@ -110,8 +110,8 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     }
     try {
       const ctr = hub.containers().find((x) => x.name === name);
-      const detail = await inspectContainer(name, hub.containers());
-      detail.update = ctr ? await eligibility(ctr) : { ok: false, reason: 'Not in the container list.' };
+      const [detail, update] = await Promise.all([inspectContainer(name, hub.containers()), ctr ? eligibility(ctr) : ({ ok: false, reason: 'Not in the container list.' } as const)]);
+      detail.update = update;
       return c.json(detail);
     } catch (err) {
       const msg = (err as Error).message;
