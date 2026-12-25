@@ -39,7 +39,7 @@ import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
 import { kvGet, kvSet, recordEvent, transaction } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
-import { envFilesNeeded, envFilesOptional, mountProblem, networkProblem, settingsChanged, shellProblem, type ComposeFile, type Listed, type Mount } from './update-guards.ts';
+import { envFilesNeeded, envFilesOptional, mountProblem, networkProblem, envFileVariables, settingsChanged, shellProblem, valuesLost, type ComposeFile, type Listed, type Mount } from './update-guards.ts';
 import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
 import { changesLink, localDigests, remoteDigest, verdict } from './selfcheck.ts';
@@ -283,11 +283,18 @@ async function unsafe(r: Inspect): Promise<string | undefined> {
   }
   const moved = mountProblem(service, dir, r.Mounts ?? [], file, onHost(labels));
   if (moved) return moved;
-  const changed = settingsChanged(service, file, { image: r.Config.Image, values: r.Config.Env ?? [] });
-  if (!changed.length) return undefined;
+  const running = { image: r.Config.Image, values: r.Config.Env ?? [] };
+  const changed = settingsChanged(service, file, running);
+  if (!changed.length && !file.services?.[service]?.env_file && !config.composeBinary) return undefined;
   try {
     const [raw, set] = await Promise.all([readCompose(compose, service, dir, ['--no-interpolate']), variablesSet(compose, dir)]);
-    return shellProblem(service, dir, changed, raw, set, onHost(labels));
+    const byFile = envFileVariables(service, raw, set);
+    if (byFile.length) {
+      // Another env file than the one it started with: compare what the files give, which Compose reads for this.
+      const [whole, image] = await Promise.all([readCompose(compose, service, dir), dockerJson<{ Config?: { Env?: string[] } }>(`/images/${encodeURIComponent(r.Image)}/json`)]);
+      for (const k of valuesLost(service, whole, running, image.Config?.Env ?? [])) if (!changed.includes(k)) changed.push(k);
+    }
+    return shellProblem(service, changed, raw, set, running, { dir, compose: onHost(labels), put: envFilesOf(labels)[0] ?? "the project's environment file" }, byFile);
   } catch {
     return "Couldn't check where its Compose file's values come from, so nothing was changed.";
   }
@@ -345,9 +352,9 @@ function childEnv(): Record<string, string> {
 const readCompose = async (compose: string[], service: string, cwd: string, flags: string[] = []): Promise<ComposeFile> =>
   JSON.parse(await composeSays([...compose, 'config', ...flags, '--format', 'json', service], cwd)) as ComposeFile;
 
-/** The names of the variables Compose can fill in here, from the project's environment file and the few Patchboard gives it. */
-const variablesSet = async (compose: string[], cwd: string): Promise<Set<string>> =>
-  new Set((await composeSays([...compose, 'config', '--environment'], cwd)).split('\n').filter((l) => l.includes('=')).map((l) => l.slice(0, l.indexOf('='))));
+/** What Compose can fill in here, from the project's environment file and the few variables Patchboard gives it. Secrets too: see readCompose. */
+const variablesSet = async (compose: string[], cwd: string): Promise<Map<string, string>> =>
+  new Map((await composeSays([...compose, 'config', '--environment'], cwd)).split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 
 function composeSays(args: string[], cwd: string): Promise<string> {
   return new Promise((ok, fail) => {

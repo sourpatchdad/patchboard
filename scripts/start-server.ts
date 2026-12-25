@@ -34,7 +34,9 @@ type Vars = Record<string, string | undefined>;
  * For a test whose answer must not depend on who runs it.
  */
 export function cleanVars(): Vars {
-  const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'];
+  const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA',
+    // So a server a test starts knows it is in one.
+    'NODE_TEST_CONTEXT'];
   const out: Vars = { DOCKER_HOST: 'tcp://127.0.0.1:9' };
   for (const k of keep) if (process.env[k] !== undefined) out[k] = process.env[k];
   return out;

@@ -156,9 +156,13 @@ says why, and leaves the container as it is when that would break something:
 - **A value would be lost.** An app keeps what the project's own environment
   file sets, and what a file given with `--env-file` sets. Patchboard can't
   see a variable you typed in a shell. When an app's environment or image
-  depends on one, put it in the project's environment file. Other settings
-  that depend on one, such as a port, aren't compared, so keep those
-  variables in the file too.
+  depends on one, put it in the project's environment file. Patchboard also
+  asks when you changed a default in the Compose file, because it can't tell
+  the two apart: run `docker compose up -d` on the host once.
+
+  It can't notice every case. Other settings, such as a port, aren't
+  compared. Neither is a shell value that replaced one your files also set,
+  or a name with no value inside an env file. Keep those in the files too.
 
 - **An env file is out of reach.** This covers the app's own `env_file` and
   one given with `--env-file`. Mount its folder into Patchboard at the same

@@ -70,6 +70,10 @@ test('a test without its own folder is stopped before it opens one, however it r
       spawns: `import { spawnSync } from 'node:child_process';
 const r = spawnSync(process.execPath, ['--input-type=module', '-e', 'await import(' + JSON.stringify(${at('db.ts')}) + ')'], { encoding: 'utf8' });
 if (r.status) throw new Error(r.stderr);`,
+      cleaned: `import { spawnSync } from 'node:child_process';
+const { cleanVars } = await import(${JSON.stringify(pathToFileURL(join(scripts, 'start-server.ts')).href)});
+const r = spawnSync(process.execPath, ['--input-type=module', '-e', 'await import(' + JSON.stringify(${at('db.ts')}) + ')'], { encoding: 'utf8', env: cleanVars() });
+if (r.status) throw new Error(r.stderr);`,
     };
     for (const [name, text] of Object.entries(forgot)) writeFileSync(join(cwd, `${name}.test.ts`), text);
     mkdirSync(join(cwd, 'used'));
@@ -80,7 +84,7 @@ if (r.status) throw new Error(r.stderr);`,
       // A temp folder of its own: cwd is inside the real one, which would count as disposable.
       for (const k of ['TMPDIR', 'TEMP', 'TMP']) vars[k] = join(cwd, 'tmp');
       for (const name of Object.keys(forgot)) {
-        for (const runner of name === 'spawns' ? [['--test']] : [['--test'], []]) {
+        for (const runner of ['spawns', 'cleaned'].includes(name) ? [['--test']] : [['--test'], []]) {
           const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', ...runner, `${name}.test.ts`], { cwd, env: vars, encoding: 'utf8', timeout: 60_000 });
           assert.notEqual(r.status, 0, `${name} ${runner} was let through`);
           assert.match(r.stdout + r.stderr, /A test tried to use a real data folder/, name);

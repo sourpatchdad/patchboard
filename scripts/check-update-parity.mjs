@@ -8,7 +8,10 @@
 // volume, network, image and folder it makes is its own and goes at the end.
 // Needs about three minutes, so it belongs with the release checks, not in CI.
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const PB = process.argv[2];
 const COMPOSE = process.argv[3] ?? '2.38.1';
@@ -266,7 +269,17 @@ const vals = `services:
 
 const stacks = ['web', 'pb', 'pb2', 'home', 'sick', 'vals'];
 const started = Date.now();
-/** Everything here is named or tagged by this run. */
+// A recreate leaves the old container's nameless volume behind. Docker says which container mounted which, as it happens.
+const notes = mkdtempSync(join(tmpdir(), 'pb-parity-'));
+const log = openSync(join(notes, 'events'), 'w');
+const events = spawn('docker', ['events', '--filter', 'type=volume', '--filter', 'type=container', '--filter', 'event=mount', '--filter', 'event=create', '--format', '{{json .}}'], { stdio: ['ignore', log, 'ignore'] });
+const nameless = () => {
+  const seen = readFileSync(join(notes, 'events'), 'utf8').split('\n').filter((l) => l.endsWith('}')).map((l) => JSON.parse(l));
+  // A replacement is made as `<old id>_<name>` and renamed.
+  const ours = new Set(seen.filter((e) => e.Type === 'container' && e.Actor.Attributes.name.includes(`${id}-`)).map((e) => e.Actor.ID));
+  return [...new Set(seen.filter((e) => e.Type === 'volume' && ours.has(e.Actor.Attributes.container) && /^[0-9a-f]{64}$/.test(e.Actor.ID)).map((e) => e.Actor.ID))];
+};
+/** Everything here is named or tagged by this run, or was mounted by one of its containers. */
 const cleanup = () => {
   raw(['run', '--rm', ...LABELS, '-v', '/root:/h', 'alpine:3', 'rm', '-rf', `/h/${id}-home`]);
   const mineIds = new Set(raw(['ps', '-aq', '--filter', `name=${id}-`]).stdout.split('\n').filter(Boolean));
@@ -276,6 +289,15 @@ const cleanup = () => {
   raw(['network', 'rm', N('front')]);
   raw(['volume', 'rm', `${N('web')}_stuff`]);
   raw(['volume', 'rm', VOL]);
+  const mounted = nameless();
+  const still = () => new Set(raw(['volume', 'ls', '-q']).stdout.split('\n'));
+  const before = still();
+  for (const v of mounted) if (before.has(v)) raw(['volume', 'rm', v]);
+  const after = still();
+  check('no nameless volume is left either', mounted.length > 0 && !mounted.some((v) => after.has(v)), mounted.length);
+  events.kill();
+  closeSync(log);
+  rmSync(notes, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   const tags = raw(['image', 'ls', '--format', '{{.Repository}}:{{.Tag}}']).stdout.split('\n').filter((x) => x.startsWith(`${REG}/`));
   if (tags.length) raw(['rmi', ...tags]);
   for (const x of made) raw(['rmi', x]);

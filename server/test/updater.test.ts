@@ -46,7 +46,7 @@ const NEW = 'sha256:' + 'b'.repeat(64);
 const REF = 'lscr.io/linuxserver/sonarr:latest';
 
 let containers: Record<string, Ctr>;
-let images: Record<string, { Id: string; RepoDigests: string[] }>;
+let images: Record<string, { Id: string; RepoDigests: string[]; Config?: { Env: string[] } }>;
 let calls: string[][];
 /** Containers beside the updatable ones, as Docker's list has them. Null: the list can't be read. */
 let others: Listed[] | null;
@@ -975,7 +975,7 @@ test('values from the shell that started the stack are never dropped, and an edi
     for (const environment of [{ MODE: '${MODE:-fallback}', URL: '${A:-${B}}', BARE: null, PRICE: 'a$$b' }, ['MODE=${MODE:-fallback}', 'URL=${A:-${B}}', 'BARE', 'PRICE=a$$b']]) {
       raw = (s) => ({ services: { [s]: { environment } } });
       const said = (await reason())!;
-      assert.match(said, /^Its Compose file uses A, B, BARE and MODE, which aren't set here, so an update would change MODE, URL and BARE\. Put them in the project's environment file\./);
+      assert.match(said, /^Its Compose file uses A, B, BARE and MODE, which aren't set here, so an update would change MODE, URL and BARE\. If the running values are right, put A, B, BARE and MODE in the project's environment file\. If the file is right, run docker compose -p media up -d in .* on the host once, then update here\.$/);
       assert.ok(!/SECRET123|production|fallback/.test(said), 'names only');
     }
     await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /so an update would change/);
@@ -991,13 +991,50 @@ test('values from the shell that started the stack are never dropped, and an edi
     // Home here is Patchboard's, not the person's.
     resolves = file({ MODE: '/root/x' });
     raw = file({ MODE: '${HOME}/x' });
-    assert.match((await reason())!, /uses HOME, which isn't set here, so an update would change MODE\. Put it in/);
+    assert.match((await reason())!, /uses HOME, which isn't set here the way your shell sets it, so an update would change MODE\. Write the value out in full where the file uses HOME\. If/);
+    // Something else in the same value was edited: a default that was in use stays in use.
+    const edited = async (was: string, text: string, now: string, ...set: string[]) => {
+      containers.sonarr.Config.Env = [`V=${was}`];
+      resolves = file({ V: now });
+      raw = file({ V: text });
+      setHere = set;
+      return reason();
+    };
+    assert.equal(await edited('db://me:old@db/x', 'db://${USR}:${PW}@${DBHOST:-db}/x', 'db://me:new@db/x', 'USR', 'PW'), undefined);
+    assert.equal(await edited('one', '${A:-${B:-x}}', 'two', 'A'), undefined);
+    assert.equal(await edited('a$b.c', '${A}$$b.${B-c}${C:+never}', 'new$$b.c', 'A'), undefined);
+    assert.equal(await edited('/root/old', '${HOME}/${A}', '/root/new', 'A'), undefined);
+    assert.match((await edited('db://me:old@real/x', 'db://${USR}:${PW}@${DBHOST:-db}/x', 'db://me:new@db/x', 'USR', 'PW'))!, /uses DBHOST/);
+    assert.match((await edited('typed', '${A:-${B:-x}}', 'x'))!, /uses A and B/);
+    assert.match((await edited('/home/me/x', '${HOME}/${A}', '/root/x', 'A'))!, /uses HOME/);
+    containers.sonarr.Config.Env = [];
     // The image's own tag.
     resolves = file({}, 'app:latest');
     raw = file({}, 'app:${TAG:-latest}');
     assert.match((await reason())!, /uses TAG, which isn't set here, so an update would change its image\./);
     setHere = ['TAG'];
     assert.equal(await reason(), undefined);
+  });
+});
+
+test('a variable that picks the env file is asked about when the values come out different', async () => {
+  resetUpdaterForTests();
+  const reason = async () => ((await eligibility(ctr('sonarr'))) as { reason?: string }).reason;
+  images[OLD].Config = { Env: ['PATH=/bin'] };
+  containers.sonarr.Config.Env = ['PATH=/bin', 'M=prod', 'ONLY_PROD=1'];
+  let values: Record<string, string> = { M: 'dev' };
+  resolves = (s) => ({ services: { [s]: { env_file: [{ path: composeFile, required: true }], environment: values } } });
+  raw = (s) => ({ services: { [s]: { env_file: '${STAGE:-dev}.conf' } } });
+  await docker(async () => {
+    assert.match((await reason())!, /uses STAGE, which isn't set here, so an update would change M and ONLY_PROD\./);
+    values = { M: 'prod', ONLY_PROD: '1' };
+    assert.equal(await reason(), undefined, 'the same values');
+    values = { M: 'dev' };
+    setHere = ['STAGE'];
+    assert.equal(await reason(), undefined, 'set in the project');
+    raw = (s) => ({ services: { [s]: { env_file: ['app.conf'] } } });
+    setHere = [];
+    assert.equal(await reason(), undefined, 'an edited env file');
   });
 });
 

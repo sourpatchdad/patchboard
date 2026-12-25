@@ -120,43 +120,116 @@ export const envFilesNeeded = (service: string, file: ComposeFile): string[] =>
 export const envFilesOptional = (service: string, file: ComposeFile): string[] =>
   envFiles(service, file).filter((e) => e.path && e.required === false).map((e) => plain(e.path!));
 
+/** What the running container has, as Docker reports it. */
+export interface Running { image: string; values: string[] }
+const valuesOf = (list: string[]) => new Map(list.filter((e) => e.includes('=')).map((e) => [e.slice(0, e.indexOf('=')), e.slice(e.indexOf('=') + 1)]));
+
 /** Settings of the running container that come out different when the file is read from here: names of variables, and `image`. */
-export function settingsChanged(service: string, file: ComposeFile, running: { image: string; values: string[] }): string[] {
+export function settingsChanged(service: string, file: ComposeFile, running: Running): string[] {
   const s = file.services?.[service];
-  const now = new Map(running.values.filter((e) => e.includes('=')).map((e) => [e.slice(0, e.indexOf('=')), e.slice(e.indexOf('=') + 1)]));
+  const now = valuesOf(running.values);
   const changed = [...environment(service, file)].filter(([k, v]) => now.has(k) && now.get(k) !== (v === null ? null : plain(v)));
   return [...changed.map(([k]) => k), ...(s?.image && plain(s.image) !== running.image ? ['image'] : [])];
 }
 
 /** Always set here, to a value that says nothing about the shell on the host. */
 const OURS = new Set(['HOME', 'PATH', 'PWD', 'OLDPWD', 'SHLVL', 'HOSTNAME', 'DOCKER_HOST']);
+const exactly = (s: string) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+const ANY = '[\\s\\S]*';
+
+/**
+ * What a text with variables in it can come out as here: a pattern, and the
+ * variables that aren't set here. One that is set may have been edited since
+ * the container was made, so it can be anything. One that isn't comes out as
+ * its default, or as nothing.
+ */
+function comesOutAs(text: string, set: Map<string, string>): { pattern: string; unset: string[] } {
+  const unset: string[] = [];
+  const read = (s: string): string => {
+    let out = '';
+    for (let i = 0; i < s.length; ) {
+      const plainName = /^\$([A-Za-z_]\w*)/.exec(s.slice(i));
+      const braced = /^\$\{([A-Za-z_]\w*)(:?[-+?])?/.exec(s.slice(i));
+      if (s.startsWith('$$', i)) {
+        out += '\\$';
+        i += 2;
+      } else if (plainName || braced) {
+        const [all, name, how] = (plainName ?? braced)!;
+        i += all.length;
+        let rest = '';
+        if (braced) {
+          // To the brace that closes this one: a default can hold variables of its own.
+          for (let depth = 1; i < s.length; i++) {
+            if (s.startsWith('${', i)) depth++;
+            if (s[i] === '}' && --depth === 0) break;
+            rest += s[i];
+          }
+          i++;
+        }
+        if (OURS.has(name)) {
+          unset.push(name);
+          out += exactly(set.get(name) ?? '');
+        } else if (set.has(name)) out += ANY;
+        else {
+          unset.push(name);
+          if (how?.endsWith('-')) out += read(rest);
+        }
+      } else out += exactly(s[i++]);
+    }
+    return out;
+  };
+  return { pattern: read(text).replaceAll(ANY + ANY, ANY), unset };
+}
+
+/** The variables that decide which env files this service reads, and aren't set here. */
+export const envFileVariables = (service: string, raw: ComposeFile, set: Map<string, string>): string[] =>
+  envFiles(service, raw).flatMap((e) => comesOutAs(e.path ?? '', set).unset);
+
+/** Names the container has that neither its image nor the file, with its env files read, gives it any more, or gives another value. */
+export function valuesLost(service: string, resolved: ComposeFile, running: Running, imageValues: string[]): string[] {
+  const now = valuesOf(running.values);
+  const given = new Map([...valuesOf(imageValues), ...[...environment(service, resolved)].map(([k, v]) => [k, v === null ? null : plain(v)] as const)]);
+  return [...now].filter(([k, v]) => given.get(k) !== v).map(([k]) => k);
+}
 
 /**
  * Which of those changes come from variables that aren't set here: the shell
  * that started the stack had them, and an update from here would fall back to
  * a default or to nothing. A value somebody edited in the file, or in the
  * project's environment file, is theirs to change and isn't counted.
- * `raw` is the file before its variables are filled in, `set` the names
- * Compose finds here. Only names go into the reason, never a value.
+ * `raw` is the file before its variables are filled in, `set` what Compose
+ * fills in here. Only names go into the reason, never a value.
  */
-export function shellProblem(service: string, dir: string, changed: string[], raw: ComposeFile, set: Set<string>, compose = 'docker compose'): string | undefined {
+export function shellProblem(service: string, changed: string[], raw: ComposeFile, set: Map<string, string>, running: Running, advice: { dir: string; compose: string; put: string }, byFile: string[] = []): string | undefined {
   const s = raw.services?.[service];
   const written = environment(service, raw);
+  const now = valuesOf(running.values);
   const settings: string[] = [];
-  const variables = new Set<string>();
+  const variables = new Set(byFile);
   for (const k of changed) {
     const text = k === 'image' ? s?.image : written.get(k);
+    // From an env file: only which file it is can depend on the shell.
+    if (text === undefined) {
+      if (byFile.length) settings.push(k);
+      continue;
+    }
     // `- NAME` with no value takes it from the shell too.
-    const uses = text === null ? [k] : [...(text ?? '').replaceAll('$$', '').matchAll(/\$\{?([A-Za-z_]\w*)/g)].map((m) => m[1]);
-    const unset = uses.filter((v) => !set.has(v) || OURS.has(v));
-    if (!unset.length) continue;
+    const { pattern, unset } = text === null ? { pattern: '', unset: set.has(k) ? [] : [k] } : comesOutAs(text, set);
+    const value = k === 'image' ? running.image : (now.get(k) ?? '');
+    // The container has what the file gives with those variables unset: something else in it was edited.
+    if (!unset.length || (text !== null && new RegExp(`^${pattern}$`).test(value))) continue;
     settings.push(k === 'image' ? 'its image' : k);
     for (const v of unset) variables.add(v);
   }
   if (!settings.length) return undefined;
   const vars = [...variables].sort();
+  const ours = vars.filter((v) => OURS.has(v));
+  const others = vars.filter((v) => !OURS.has(v));
+  const many = vars.length > 1;
   return (
-    `Its Compose file uses ${names(vars)}, which ${vars.length > 1 ? "aren't" : "isn't"} set here, so an update would change ${names(settings)}. ` +
-    `Put ${vars.length > 1 ? 'them' : 'it'} in the project's environment file. If the file's own value is the right one, run ${compose} up -d in ${dir} on the host once, then update here.`
+    `Its Compose file uses ${names(vars)}, which ${many ? "aren't" : "isn't"} set here${ours.length ? ' the way your shell sets it' : ''}, so an update would change ${names(settings)}. ` +
+    (others.length ? `If the running values are right, put ${names(others)} in ${advice.put}. ` : '') +
+    (ours.length ? `Write the value out in full where the file uses ${names(ours)}. ` : '') +
+    `If the file is right, run ${advice.compose} up -d in ${advice.dir} on the host once, then update here.`
   );
 }
