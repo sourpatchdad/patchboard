@@ -17,6 +17,12 @@
 - **A screen reader now says when a setup file has been restored.** The
   line saying it was replaced showed on the page without being read out.
 
+### Behind the scenes
+
+- **Updates from Patchboard and from the host are compared before a release.** A
+  check runs both on real containers and fails if settings, folders, networks or
+  files come out different.
+
 ## 1.36.0-rc.2 (2026-12-24)
 
 A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To

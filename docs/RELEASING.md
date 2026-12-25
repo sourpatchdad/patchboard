@@ -246,6 +246,10 @@ what you saw:
 - for a release, a run of CI on `main` that published `edge`, and one failed run that
   published nothing
 - `node scripts/check-live.mjs --pinned` and `--latest`
+- `node scripts/check-update-parity.mjs <the image>`, on a computer with
+  Docker: an update from Patchboard and one from the host give the same
+  container, with its files, whichever came last. It takes three minutes and
+  removes what it made. A server's Compose version can follow the image.
 
 ## Upgrades to test
 
