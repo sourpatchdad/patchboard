@@ -927,3 +927,20 @@ test('Patchboard itself is held to the same: no helper starts when its data woul
   delete containers[hostname()];
   useDockerForTests({});
 });
+
+test("a service whose own env file is out of reach is refused before the pull, and an optional one isn't", async () => {
+  resetUpdaterForTests();
+  const gone = join(dir, 'gone.conf');
+  const needs = (...env_file: { path: string; required?: boolean }[]) => (resolves = (s) => ({ services: { [s]: { env_file } } }));
+  await docker(async () => {
+    for (const e of [{ path: gone, required: true }, { path: gone }]) {
+      needs({ path: composeFile, required: true }, e);
+      const { reason } = (await eligibility(ctr('sonarr'))) as { reason: string };
+      assert.ok(reason.includes(`needs ${gone}, which Patchboard can't read`), reason);
+      await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /which Patchboard can't read/);
+    }
+    assert.deepEqual(calls, []);
+    needs({ path: composeFile, required: true }, { path: gone, required: false });
+    assert.deepEqual(await eligibility(ctr('sonarr')), { ok: true });
+  });
+});

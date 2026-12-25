@@ -181,10 +181,11 @@ const patchboard = (port) => {
     for (let i = 0; i < 60 && !among.every((n) => seen.has(n)); i++) {
       if ((await post('/api/updates/all')).status === 200) {
         let b;
+        const until = Date.now() + 150_000;
         do {
           await wait(500);
           b = await ask(`${url}/api/updates/batch`).then((r) => r.json());
-        } while (b?.active);
+        } while (b?.active && Date.now() < until);
         for (const x of b.items) seen.set(x.container, x);
       }
       await wait(1000);

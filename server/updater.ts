@@ -32,14 +32,14 @@ import { hostname } from 'node:os';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
-import { existsSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { isAbsolute, normalize, resolve, sep } from 'node:path';
 import type { Container, UpdateBatch, UpdateBatchItem, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
 import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
 import { kvGet, kvSet, recordEvent, transaction } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
-import { mountProblem, networkProblem, type ComposeFile, type Listed, type Mount } from './update-guards.ts';
+import { envFilesNeeded, mountProblem, networkProblem, type ComposeFile, type Listed, type Mount } from './update-guards.ts';
 import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
 import { changesLink, localDigests, remoteDigest, verdict } from './selfcheck.ts';
@@ -265,9 +265,21 @@ async function unsafe(r: Inspect): Promise<string | undefined> {
     file = await readCompose(compose, service, dir, ['--no-env-resolution']).catch(() => readCompose(compose, service, dir));
   } catch {
     // What Compose printed can quote the file's values, so it stays out of this.
-    return `Docker Compose couldn't read its files here, so nothing was changed. If docker compose config works in ${dir} on the host, a file the stack uses is outside the folders mounted into Patchboard.`;
+    return `Docker Compose couldn't read its files here, so nothing was changed. If docker compose config works in ${dir} on the host, the stack uses a file outside the folders mounted into Patchboard, or a variable set only in a shell there.`;
   }
+  // Only whether each can be read: Patchboard never opens one.
+  const missing = envFilesNeeded(service, file).find((p) => !readable(p));
+  if (missing) return `Its Compose file needs ${missing}, which Patchboard can't read. Mount that file's folder into Patchboard at the same path, read-only, to update it here.`;
   return mountProblem(service, dir, r.Mounts ?? [], file);
+}
+
+function readable(path: string): boolean {
+  try {
+    accessSync(path, constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** `compose` for a container's own project and files. */

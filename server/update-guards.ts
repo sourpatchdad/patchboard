@@ -43,7 +43,7 @@ export function networkProblem(target: { id: string; name: string; project: stri
 
 /** A Compose file with its variables and paths filled in, as `docker compose config --format json` prints it. */
 export interface ComposeFile {
-  services?: Record<string, { volumes?: { type?: string; source?: string; target?: string }[] | null; tmpfs?: string | string[] | null; secrets?: FileRef[] | null; configs?: FileRef[] | null } | undefined>;
+  services?: Record<string, { volumes?: { type?: string; source?: string; target?: string }[] | null; tmpfs?: string | string[] | null; env_file?: { path?: string; required?: boolean }[] | null; secrets?: FileRef[] | null; configs?: FileRef[] | null } | undefined>;
   volumes?: Record<string, { name?: string } | null> | null;
   secrets?: Record<string, { file?: string } | null> | null;
   configs?: Record<string, { file?: string } | null> | null;
@@ -101,3 +101,7 @@ export function mountProblem(service: string, dir: string, running: Mount[], fil
   }
   return undefined;
 }
+
+/** Env files this service can't start without, by path. Compose reads them only when it recreates, after the pull. */
+export const envFilesNeeded = (service: string, file: ComposeFile): string[] =>
+  (file.services?.[service]?.env_file ?? []).filter((e) => e.path && e.required !== false).map((e) => plain(e.path!));
