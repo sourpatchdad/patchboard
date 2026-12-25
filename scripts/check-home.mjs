@@ -300,6 +300,35 @@ try {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), setupImport.press('Enter')]);
   await chooser.setFiles([]);
   assert.deepEqual(await setupState(), unedited, 'canceling the keyboard file picker preserves setup');
+  // A restore, as a screen reader meets it: focus goes to the preview and back, and the result is
+  // announced. The status has to be on the page before its words are: one that arrives with them can go unread.
+  const setupSection = page.locator('.section').filter({ has: setupImport });
+  const restored = setupSection.locator('> [role="status"]');
+  const restoreFrom = async () => {
+    const [files] = await Promise.all([page.waitForEvent('filechooser'), setupImport.press('Enter')]);
+    await files.setFiles({ name: 'setup.json', mimeType: 'application/json', buffer: Buffer.from(await (await fetch(base + '/api/setup')).text()) });
+    await page.getByRole('group', { name: 'What this file brings' }).waitFor();
+    assert(await setupSection.locator('.setup-preview-focus').evaluate((el) => el === document.activeElement), 'the preview takes focus');
+  };
+  const backOnRestore = () => setupImport.evaluate((el) => el === document.activeElement);
+  assert.equal(await restored.count(), 1, 'the restore result has a status region before there is a result');
+  assert.equal((await restored.textContent()).trim(), '', 'the status region starts empty');
+  assert.equal(await restored.evaluate((el) => el.getBoundingClientRect().height), 0, 'an empty status region takes no room');
+  await restored.evaluate((el) => { window.restoreStatus = el; });
+  await restoreFrom();
+  await setupSection.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert(await backOnRestore(), 'canceling a restore returns focus');
+  assert.equal((await restored.textContent()).trim(), '', 'canceling announces no result');
+  await restoreFrom();
+  // A plain click with no pointer is how a screen reader presses: once arms Replace, twice confirms.
+  const replace = setupSection.locator('.hold');
+  await replace.evaluate((el) => el.click());
+  await setupSection.getByText(/again to confirm\.$/).waitFor({ state: 'attached' });
+  await replace.evaluate((el) => el.click());
+  await setupSection.getByText('Replaced. Every open tab shows the new boards.', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.restoreStatus.isConnected && window.restoreStatus.textContent.trim()), 'Replaced. Every open tab shows the new boards.', 'the result is announced in the region that was already there');
+  assert(await backOnRestore(), 'a finished restore returns focus');
+  assert.deepEqual(await setupState(), unedited, 'restoring the setup it already has changes nothing');
   await page.goto(base + '/settings?tab=connections&part=apps');
   const importButton = page.getByRole('button', { name: 'Import from Homepage', exact: true });
   await importButton.click();

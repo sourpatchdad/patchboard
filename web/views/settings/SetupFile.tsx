@@ -104,7 +104,8 @@ export function SetupFile() {
           </button>
         </div>
       )}
-      {msg && <p className="settings-note">{msg}</p>}
+      {/* Always here, so a screen reader is listening before the result arrives. */}
+      <div role="status">{msg && <p className="settings-note">{msg}</p>}</div>
       {err && <p className="crit-text" role="alert">{err}</p>}
     </Section>
   );
