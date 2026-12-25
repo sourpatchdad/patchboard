@@ -230,6 +230,12 @@ export function RowUpdate({ name }: { name: string }) {
       </span>
     );
   if (j?.status === 'done') return <span className="row-update-note ok-text">{tr('Updated')}</span>;
+  if (j?.refused)
+    return (
+      <Link to={`/c/${encodeURIComponent(name)}`} className="row-update-note">
+        {tr("Can't update from here")}
+      </Link>
+    );
   if (j?.status === 'failed')
     return (
       <Link to={`/c/${encodeURIComponent(name)}`} className="row-update-note crit-text">
@@ -278,13 +284,15 @@ export function UpdatePanel({ job, error, onRollback, onDismiss }: { job: Update
           : rollback
             ? tr('Rolled back in {time}.', { time: took })
             : tr('Updated in {time}.', { time: took })
+        : job.refused
+          ? tr('Not updated. {reason}', { reason: job.error ?? '' })
         : rollback
           ? tr('Rollback failed: {error}', { error: job.error ?? tr('unknown error') })
           : tr('Update failed: {error}', { error: job.error ?? tr('unknown error') });
 
   return (
     <Section title={title} className={`update-panel is-${job.status}`} count={job.from && job.to && job.from !== job.to ? `${job.from} → ${job.to}` : undefined}>
-      <p className={`update-summary ${job.status === 'failed' ? 'crit-text' : ''}`} role="status">{summary}</p>
+      <p className={`update-summary ${job.status === 'failed' && !job.refused ? 'crit-text' : ''}`} role="status">{summary}</p>
       <ol className="update-steps">
         {job.steps.map((s) => (
           <li key={s.key} data-status={s.status}>
@@ -298,7 +306,7 @@ export function UpdatePanel({ job, error, onRollback, onDismiss }: { job: Update
         ))}
       </ol>
       {job.log.length > 0 && (
-        <details className="update-log" open={job.status === 'failed'}>
+        <details className="update-log" open={job.status === 'failed' && !job.refused}>
           <summary>{tr('Output')}</summary>
           <div className="logs-out wrap">
             {job.log.map((l, i) => (
@@ -368,6 +376,7 @@ export function SelfUpdate({ name, waiting }: { name: string; waiting: boolean }
   const markedAt = snap?.updates[name]?.at ?? 0;
   if (j?.finishedAt && markedAt > j.finishedAt) return <UpdateButton name={name} busy={false} waiting={waiting} onStart={() => void u.start()} />;
   if (j?.status === 'done' && j.to && j.from !== j.to) return <span>Updated.</span>;
+  if (j?.refused) return <Link to={`/c/${encodeURIComponent(name)}`}>{tr("Can't update from here")}</Link>;
   if (j?.status === 'failed') return <Link to={`/c/${encodeURIComponent(name)}`} className="crit-text">{tr('Update failed. Open it')}</Link>;
   if (j?.status === 'done' && j.steps.find((s) => s.key === 'pull')?.note === 'Already the newest image') return <span>{tr('Already the newest image.')}</span>;
   return (

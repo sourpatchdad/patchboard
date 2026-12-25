@@ -1745,5 +1745,7 @@
  "Its link to Patchboard no longer works. A new link from Settings, Devices brings it back.": "Su enlace a Patchboard ya no funciona. Un enlace nuevo en Ajustes, Dispositivos lo recupera.",
  "Sign a lost device out at your proxy too: its sign-in there is separate.": "Cierra también la sesión de un dispositivo perdido en tu proxy: su sesión allí es aparte.",
  "Can't use {entries}.": "No se puede usar {entries}.",
- "Unknown time zone": "Zona horaria desconocida"
+ "Unknown time zone": "Zona horaria desconocida",
+ "{n} refused": "{n} rechazados",
+ "Not updated. {reason}": "No se actualizó. {reason}"
 }

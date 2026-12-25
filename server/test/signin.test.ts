@@ -7,6 +7,13 @@ import { hashPassword, passwordMatches } from '../security.ts';
 import { composeMounted, helperArgs } from '../updater.ts';
 import { isNewer, localDigests, parseRef } from '../selfcheck.ts';
 
+test('the self-update helper reads the env file the stack was started with', () => {
+  const args = helperArgs({ sock: '/var/run/docker.sock', dir: '/srv/pb', files: ['/srv/pb/compose.yml'], envFiles: ['/srv/values/prod.conf'], image: 'pb:edge', project: 'pb', service: 'pb', at: 9 });
+  assert.equal(args[args.indexOf('--env-file') + 1], '/srv/values/prod.conf');
+  assert.ok(args.indexOf('--env-file') < args.indexOf('up'));
+  assert.ok(args.includes('/srv/values:/srv/values:ro'));
+});
+
 test('A password set in Settings is stored as a salted scrypt hash and checks out', async () => {
   const h = hashPassword('correct horse battery');
   assert.match(h, /^scrypt\$[\w-]+\$[\w-]+$/);

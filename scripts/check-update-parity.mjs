@@ -55,8 +55,9 @@ const put = (file, text) => {
   const r = raw(['exec', '-i', N('host'), 'sh', '-c', `mkdir -p "$(dirname ${at})" && cat > ${at}`], text);
   if (r.status) throw new Error(r.stderr);
 };
-const compose = (stack, home, ...args) => {
-  const r = raw(['exec', '-e', `HOME=${home}`, '-w', `${P}/${N(stack)}`, N('host'), `${P}/bin/docker-compose`, ...args]);
+const compose = (stack, home, ...args) => composeWith(stack, [`HOME=${home}`], ...args);
+const composeWith = (stack, vars, ...args) => {
+  const r = raw(['exec', ...vars.flatMap((v) => ['-e', v]), '-w', `${P}/${N(stack)}`, N('host'), `${P}/bin/docker-compose`, ...args]);
   return { ok: !r.status, out: `${r.stdout}${r.stderr}`.trim() };
 };
 const hostUp = (stack, home = '/root') => {
@@ -254,7 +255,16 @@ const sick = `services:
     ${tag}
 `;
 
-const stacks = ['web', 'pb', 'pb2', 'home', 'sick'];
+const vals = `services:
+  vals:
+    image: ${REG}/home:dev
+    container_name: ${N('vals')}
+    init: true
+    environment: { MODE: "\${MODE:-fallback}", URL: "\${URL:-}" }
+    ${tag}
+`;
+
+const stacks = ['web', 'pb', 'pb2', 'home', 'sick', 'vals'];
 const started = Date.now();
 /** Everything here is named or tagged by this run. */
 const cleanup = () => {
@@ -295,10 +305,17 @@ try {
   put('pb/docker-compose.yml', board('pb'));
   put('pb/.env', `PORT=5062\nDATA_DIR=${P}/data/pb\n`);
   put('pb2/docker-compose.yml', board('pb2', 5063));
-  put('pb2/.env', `DATA_DIR=${P}/data/pb2\n`);
+  put('pb2/given.conf', `DATA_DIR=${P}/data/pb2\n`);
+  put('vals/docker-compose.yml', vals);
+  put('vals/given.conf', 'MODE=production\nURL=real\n');
   put('home/docker-compose.yml', homeStack);
   put('sick/docker-compose.yml', sick);
-  for (const s of ['web', 'pb', 'pb2', 'sick']) hostUp(s);
+  for (const s of ['web', 'pb', 'sick']) hostUp(s);
+  // These two take their values from a file named on the command line.
+  for (const s of ['pb2', 'vals']) {
+    const r = compose(s, '/root', '--env-file', 'given.conf', 'up', '-d');
+    if (!r.ok) throw new Error(r.out);
+  }
   hostUp('home', `${P}/people/nate`);
   const main = patchboard(5062);
   const second = patchboard(5063);
@@ -393,10 +410,9 @@ try {
   const all = await main.updateAll([w, N('db')]);
   const said = (n) => all.find((x) => x.container === n);
   check('Update all skips it and updates the rest', said(w)?.status === 'skipped' && said(N('db'))?.status === 'done' && cid(w) === before && cid(N('db')) !== db, all);
-  const advised = /docker compose up -d, then docker compose (up -d --no-deps --force-recreate [\w ]+)\./.exec(job.refused ?? '')?.[1];
-  hostUpdate('web');
-  if (advised) compose('web', '/root', ...advised.split(' '));
-  check('the commands in the refusal update it and leave all of them on the network', !!advised && cid(w) !== before && online(), [advised, interfaces(N('side')), interfaces(N('joined'))]);
+  const advised = (job.refused ?? '').match(/docker compose [^,.]+/g) ?? [];
+  const ran = advised.map((c) => compose('web', '/root', ...c.split(' ').slice(2)).ok);
+  check('the commands in the refusal update it and leave all of them on the network', ran.length === 3 && ran.every(Boolean) && cid(w) !== before && online(), [advised, interfaces(N('side')), interfaces(N('joined'))]);
   put('web/docker-compose.yml', web());
   hostUp('web');
   docker('run', '-d', '--init', '--name', N('outsider'), ...LABELS, '--network', `container:${w}`, `${REG}/base:dev`);
@@ -419,6 +435,25 @@ try {
   app('home', 3);
   job = await main.update(h);
   check("root's home on both: it goes ahead with its files", job.status === 'done' && read(h, '/data/kept') === 'root', brief(job));
+
+  section('Values from outside the Compose file');
+  const v = N('vals');
+  const valsWere = shape(v);
+  // 'home' has moved on since this one was made, so there is something to pull.
+  app('home', 4);
+  job = await main.update(v);
+  check('a stack started with --env-file is updated', job.status === 'done' && read(v, '/proc/self/environ').includes('REVISION=4'), brief(job));
+  same('and keeps the values from that file', valsWere, shape(v), /^\.Image|REVISION/);
+  check('they are the ones from the file', docker('exec', v, 'printenv', 'MODE') === 'production');
+  composeWith('vals', ['HOME=/root', 'MODE=typed'], 'up', '-d');
+  check('started again with a value typed in a shell', docker('exec', v, 'printenv', 'MODE') === 'typed');
+  app('home', 5);
+  before = cid(v);
+  job = await main.update(v);
+  check('a value only the shell had: refused, naming it', job.refused?.includes('uses MODE') && !job.refused.includes('typed') && cid(v) === before, brief(job));
+  put('vals/.env', 'MODE=typed\n');
+  job = await main.update(v);
+  check('put in the project, as the refusal says, it goes ahead with the value', job.status === 'done' && docker('exec', v, 'printenv', 'MODE') === 'typed' && cid(v) !== before, brief(job));
 
   section('Patchboard updating itself');
   const p = N('pb');
@@ -460,6 +495,16 @@ try {
   for (let i = 0; i < 60 && inspect(N('sick')).State.Health?.Status !== 'healthy'; i++) await wait(500);
   same('Patchboard put the previous image back, and nothing else changed', sickShape, shape(N('sick')));
   check('healthy, with its files', inspect(N('sick')).State.Health.Status === 'healthy' && read(N('sick'), '/data/kept') === 'kept');
+
+  section('Patchboard updating itself, started with --env-file');
+  const p2 = N('pb2');
+  const pb2Shape = shape(p2);
+  before = cid(p2);
+  job = await second.update(p2);
+  for (let i = 0; i < 120 && [before, ''].includes(cid(p2)); i++) await wait(500);
+  await second.ready();
+  check('it comes back on the new image', cid(p2) !== before && docker('exec', p2, 'printenv', 'PARITY') === '2', brief(job));
+  same('on the same data, with nothing else changed', pb2Shape, shape(p2), /^\.Image|PARITY/);
   check('the shared network was never recreated', docker('network', 'inspect', '-f', '{{.Id}}', N('front')) === net);
 } catch (err) {
   failed++;

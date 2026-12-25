@@ -172,12 +172,13 @@ export function UpdateAllCard({ batch, error, onStop, onDismiss }: { batch: Upda
   const skipped = batch.items.filter((i) => i.status === 'skipped');
   const current = count(batch, 'current');
   const left = count(batch, 'cancelled');
-  const title = batch.active ? runningTitle(batch) : left ? tr('Stopped') : failed.length && !done ? tr('Nothing updated') : done ? tr('{n} updated', { n: done }) : tr('Already up to date');
+  const title = batch.active ? runningTitle(batch) : left ? tr('Stopped') : failed.length + skipped.length && !done ? tr('Nothing updated') : done ? tr('{n} updated', { n: done }) : tr('Already up to date');
   const facts = [
     left > 0 && done > 0 && tr('{n} updated', { n: done }),
     failed.length > 0 && tr('{n} failed', { n: failed.length }),
+    skipped.length > 0 && tr('{n} refused', { n: skipped.length }),
     left > 0 && tn(left, '{n} left as it was', '{n} left as they were'),
-    current > 0 && done + failed.length + left > 0 && tr('{n} already newest', { n: current }),
+    current > 0 && done + failed.length + skipped.length + left > 0 && tr('{n} already newest', { n: current }),
   ].filter(Boolean);
   return (
     <section className={`batch${batch.active ? ' is-active' : ''}`} aria-label={tr('Update all')}>

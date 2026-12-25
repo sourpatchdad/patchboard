@@ -143,10 +143,10 @@ test('the end of an Update all run is one message that says what happened', () =
     ]),
     'warn',
   )!;
-  assert.equal(m.title, 'Update all finished: 2 updated, 1 failed');
+  assert.equal(m.title, 'Update all finished: 2 updated, 1 failed, 1 refused');
   assert.equal(m.level, 'warn');
   assert.equal(m.href, '/stacks');
-  assert.deepEqual(m.body.split('\n'), ['Updated: sonarr, radarr.', 'Failed: plex (Not healthy after 90 s).', 'Already newest: bazarr.', 'Left as it was: plain.', '4 containers in 1 m 38 s.']);
+  assert.deepEqual(m.body.split('\n'), ['Updated: sonarr, radarr.', 'Failed: plex (Not healthy after 90 s).', 'Refused: plain. The Stacks page says why.', 'Already newest: bazarr.', '4 containers in 1 m 38 s.']);
 });
 
 test('a clean Update all run is quiet, and silent when only critical problems are wanted', () => {
@@ -157,6 +157,9 @@ test('a clean Update all run is quiet, and silent when only critical problems ar
   assert.equal(m.body, 'Updated: sonarr.\n1 container in 12 s.');
   assert.equal(n.updateRunMessage(clean, 'critical'), null);
   assert.equal(n.updateRunMessage(run([{ container: 'bazarr', status: 'current' }]), 'warn')!.title, 'Update all finished: nothing was newer');
-  assert.equal(n.updateRunMessage(run([{ container: 'plain', status: 'skipped' }, { container: 'x', status: 'cancelled' }]), 'warn'), null, 'nothing ran, nothing to say');
+  assert.equal(n.updateRunMessage(run([{ container: 'x', status: 'cancelled' }]), 'warn'), null, 'nothing ran, nothing to say');
+  const refused = n.updateRunMessage(run([{ container: 'plain', status: 'skipped' }, { container: 'x', status: 'cancelled' }]), 'warn')!;
+  assert.equal(refused.title, 'Update all finished: 1 refused');
+  assert.equal(refused.body, 'Refused: plain. The Stacks page says why.\nLeft as it was: x.');
 });
 

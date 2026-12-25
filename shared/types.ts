@@ -291,6 +291,8 @@ export interface UpdateJob {
   from?: string;
   to?: string;
   error?: string;
+  /** With `failed`: it stopped itself before changing the container, and `error` says why. */
+  refused?: boolean;
 }
 
 /** One container in an Update all run. */
@@ -298,7 +300,7 @@ export interface UpdateBatchItem {
   container: string;
   /**
    * `current`: the pull found nothing newer. `skipped`: it can't be updated
-   * from here, and `reason` says why. `cancelled`: the run was stopped before
+   * from here, found at the start or at its turn, and `reason` says why. `cancelled`: the run was stopped before
    * its turn.
    */
   status: 'queued' | 'running' | 'done' | 'current' | 'failed' | 'skipped' | 'cancelled';

@@ -40,7 +40,7 @@ req.end(JSON.stringify(args));
 `,
 );
 
-type Ctr = { Id?: string; Name: string; Image: string; Config: { Image: string; Labels: Record<string, string> }; State: { Status: string; Health?: { Status: string } }; Mounts?: Mount[] };
+type Ctr = { Id?: string; Name: string; Image: string; Config: { Image: string; Labels: Record<string, string>; Env?: string[] }; State: { Status: string; Health?: { Status: string } }; Mounts?: Mount[] };
 const OLD = 'sha256:' + 'a'.repeat(64);
 const NEW = 'sha256:' + 'b'.repeat(64);
 const REF = 'lscr.io/linuxserver/sonarr:latest';
@@ -53,6 +53,9 @@ let others: Listed[] | null;
 /** What the next commands do. */
 /** What `compose config` prints for the next checks; null: it fails. */
 let resolves: ((service: string) => ComposeFile) | null;
+/** The same file before its variables are filled in, and the variables set here. */
+let raw: (service: string) => ComposeFile;
+let setHere: string[];
 /** Compose too old for --no-env-resolution, or a file out of reach with it. */
 let oldCompose = false;
 let plan: { onPull?: () => void; pullTo: string; pullFails?: boolean; upFails?: boolean; health?: string; slowUp?: number };
@@ -75,6 +78,8 @@ function reset(): void {
   calls = [];
   others = [];
   oldCompose = false;
+  raw = (service) => ({ services: { [service]: {} } });
+  setHere = [];
   resolves = (service) => ({ services: { [service]: {} } });
   plan = { pullTo: NEW, health: 'healthy' };
 }
@@ -105,6 +110,8 @@ const server: Server = createServer((req, res) => {
     }
     if (url.pathname === '/_cli') {
       const args = JSON.parse(body) as string[];
+      if (args.includes('--environment')) return json(200, { code: 0, out: ['PATH=/bin', 'HOME=/root', ...setHere.map((k) => `${k}=SECRET123`)].join('\n') });
+      if (args.includes('--no-interpolate')) return json(200, { code: 0, out: JSON.stringify(raw(args.at(-1)!)) });
       if (args.includes('config')) return json(200, resolves && !(oldCompose && args.includes('--no-env-resolution')) ? { code: 0, out: JSON.stringify(resolves(args.at(-1)!)) } : { code: 1, out: 'invalid interpolation format for "SECRET123"' });
       calls.push(args);
       const service = args[args.length - 1];
@@ -728,7 +735,7 @@ test("a container whose network another one uses is refused before anything is p
   others = [onNetworkOf('sonarr')];
   const el = (await docker(() => eligibility(ctr('sonarr')))) as { ok: boolean; reason: string };
   assert.equal(el.ok, false);
-  assert.match(el.reason, /^qbittorrent uses this container's network and would lose it\. Update on the host instead, in .*: docker compose pull, then docker compose up -d, then docker compose up -d --no-deps --force-recreate torrents\.$/);
+  assert.match(el.reason, /^qbittorrent uses this container's network and would lose it\. Update on the host instead, in .*: docker compose -p media pull, then docker compose -p media up -d, then docker compose -p media up -d --no-deps --force-recreate torrents\.$/);
   assert.ok(el.reason.includes(dir) && !/isn't in this stack/.test(el.reason));
   await assert.rejects(docker(() => startUpdate(ctr('sonarr'), async () => true, () => {})), /qbittorrent uses this container's network/);
   assert.deepEqual(calls, [], 'no pull, no recreate');
@@ -740,7 +747,7 @@ test('the shared network is found by name, short id, from another stack and when
   const id = idOf(containers.sonarr);
   assert.match((await reason([onNetworkOf('sonarr', { HostConfig: { NetworkMode: 'container:sonarr' } })]))!, /qbittorrent uses/);
   assert.match((await reason([onNetworkOf('sonarr', { HostConfig: { NetworkMode: `container:${id.slice(0, 12)}` } })]))!, /qbittorrent uses/);
-  assert.match((await reason([onNetworkOf('sonarr', { stack: 'other' })]))!, /then docker compose up -d\. Then recreate qbittorrent, which isn't in this stack\.$/);
+  assert.match((await reason([onNetworkOf('sonarr', { stack: 'other' })]))!, /then docker compose -p media up -d\. Then recreate qbittorrent, which isn't in this stack\.$/);
   assert.match((await reason([onNetworkOf('sonarr', { Labels: null })]))!, /isn't in this stack/);
   assert.match((await reason([onNetworkOf('sonarr', { Names: ['/b'] }), onNetworkOf('sonarr', { Names: ['/a'], stack: 'x' }), onNetworkOf('sonarr', { Names: ['/c'], stack: 'x' })]))!, /^a, b and c use .* Then recreate a and c, which aren't in this stack\.$/);
   // Not this container's network.
@@ -762,6 +769,8 @@ test('a shared network that appears while an update waits, or during its pull, s
     assert.equal((await settled(first)).status, 'done');
     const j = await settled(second);
     assert.equal(j.status, 'failed');
+    assert.equal(j.refused, true);
+    assert.equal(stepOf(j, 'pull'), 'skipped');
     assert.match(j.error ?? '', /qbittorrent uses this container's network/);
     assert.ok(!calls.some((c) => c.at(-1) === 'radarr'), 'not even pulled');
   });
@@ -814,11 +823,11 @@ const bind = (source: string, target = '/config') => ({ type: 'bind', source, ta
 const has = (Source: string, Destination = '/config'): Mount => ({ Type: 'bind', Source, Destination });
 
 test('a folder or volume that would come out somewhere else is a problem, and the same place never is', () => {
-  const says = (file: ComposeFile, ...mounts: Mount[]) => mountProblem('web', '/srv/media', mounts, file);
+  const says = (file: ComposeFile, ...mounts: Mount[]) => mountProblem('web', '/srv/media', mounts, file, 'docker compose -p media');
   // ~, $HOME and an unset shell variable all look like this: another host folder.
   const home = says(web([bind('/tmp/appdata')]), has('/root/appdata'))!;
   assert.match(home, /puts \/config in \/tmp\/appdata, but the running container has it in \/root\/appdata\. An update could start it without its data\./);
-  assert.match(home, /write out the full path\. Otherwise run docker compose up -d in \/srv\/media on the host once/);
+  assert.match(home, /write out the full path\. Otherwise run docker compose -p media up -d in \/srv\/media on the host once/);
   assert.match(says(web([bind('/g', '/g')]), has('/mnt/tank/g', '/g'))!, /puts \/g in \/g/);
   assert.match(says(web([bind('/tmp', '/tmp')]), has('/root', '/root'))!, /has nothing there/, 'the inside path moved too');
   assert.match(says(web([bind('/srv/a'), bind('/tmp/b', '/b')]), has('/srv/a'), has('/root/b', '/b'))!, /puts \/b in/, 'one of several');
@@ -941,7 +950,108 @@ test("a service whose own env file is out of reach is refused before the pull, a
       await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /which Patchboard can't read/);
     }
     assert.deepEqual(calls, []);
+    // Optional, and missing from a folder Patchboard sees: missing on the host too.
     needs({ path: composeFile, required: true }, { path: gone, required: false });
     assert.deepEqual(await eligibility(ctr('sonarr')), { ok: true });
+    // Optional, in a folder Patchboard can't see: it may well be there.
+    const hidden = join(tmpdir(), 'pb-not-mounted', 'app.conf');
+    needs({ path: hidden, required: false });
+    assert.match(((await eligibility(ctr('sonarr'))) as { reason: string }).reason, /uses .*app\.conf, which Patchboard can't read/);
+    // Docker's empty folder in place of a file it couldn't mount.
+    needs({ path: dir, required: true });
+    assert.match(((await eligibility(ctr('sonarr'))) as { reason: string }).reason, /which Patchboard can't read/);
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('values from the shell that started the stack are never dropped, and an edit to the file still goes through', async () => {
+  resetUpdaterForTests();
+  const reason = async () => ((await eligibility(ctr('sonarr'))) as { reason?: string }).reason;
+  containers.sonarr.Config.Env = ['MODE=production', 'URL=real-SECRET123', 'BARE=x', 'PRICE=a$b', 'LIT=1', 'EMPTY=', 'FROM_IMAGE=1'];
+  const file = (environment: Record<string, string | null>, image = REF): ((s: string) => ComposeFile) => (s) => ({ services: { [s]: { image, environment } } });
+  await docker(async () => {
+    resolves = file({ MODE: 'fallback', URL: '', BARE: null, PRICE: 'a$$b', LIT: '1', EMPTY: '' });
+    // Both ways Compose gives a file back before filling it in.
+    for (const environment of [{ MODE: '${MODE:-fallback}', URL: '${A:-${B}}', BARE: null, PRICE: 'a$$b' }, ['MODE=${MODE:-fallback}', 'URL=${A:-${B}}', 'BARE', 'PRICE=a$$b']]) {
+      raw = (s) => ({ services: { [s]: { environment } } });
+      const said = (await reason())!;
+      assert.match(said, /^Its Compose file uses A, B, BARE and MODE, which aren't set here, so an update would change MODE, URL and BARE\. Put them in the project's environment file\./);
+      assert.ok(!/SECRET123|production|fallback/.test(said), 'names only');
+    }
+    await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /so an update would change/);
+    assert.deepEqual(calls, []);
+    // Set in the project's environment file, whatever its value: theirs to change.
+    setHere = ['MODE', 'A', 'B', 'BARE'];
+    assert.equal(await reason(), undefined);
+    // A plain value edited in the file, and one the container never had.
+    setHere = [];
+    resolves = file({ LIT: '2', ADDED: 'x' });
+    raw = file({ LIT: '2', ADDED: '${ADDED:-x}' });
+    assert.equal(await reason(), undefined);
+    // Home here is Patchboard's, not the person's.
+    resolves = file({ MODE: '/root/x' });
+    raw = file({ MODE: '${HOME}/x' });
+    assert.match((await reason())!, /uses HOME, which isn't set here, so an update would change MODE\. Put it in/);
+    // The image's own tag.
+    resolves = file({}, 'app:latest');
+    raw = file({}, 'app:${TAG:-latest}');
+    assert.match((await reason())!, /uses TAG, which isn't set here, so an update would change its image\./);
+    setHere = ['TAG'];
+    assert.equal(await reason(), undefined);
+  });
+});
+
+test('a stack started with --env-file is updated and rolled back with it, and refused when it is out of reach', async () => {
+  resetUpdaterForTests();
+  const given = join(dir, 'prod.conf');
+  writeFileSync(given, 'MODE=production\n');
+  const label = 'com.docker.compose.project.environment_file';
+  containers.sonarr.Config.Labels = { ...labels('sonarr'), [label]: given };
+  await docker(async () => {
+    const j = await settled(await startUpdate(ctr('sonarr'), async () => true, () => {}));
+    assert.equal(j.status, 'done', j.error);
+    assert.equal((await settled(await startRollback(j.id, () => {}))).status, 'done');
+    assert.equal(calls.length, 3);
+    for (const c of calls) assert.equal(c[c.indexOf('--env-file') + 1], given, c.join(' '));
+    calls = [];
+    containers.sonarr.Config.Labels[label] = join(dir, 'moved.conf');
+    assert.match(((await eligibility(ctr('sonarr'))) as { reason: string }).reason, /^The stack was started with .*moved\.conf, which Patchboard can't read/);
+    await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /moved\.conf/);
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('the commands to run on the host name the stack the way it was started', async () => {
+  resetUpdaterForTests();
+  others = [onNetworkOf('sonarr')];
+  const said = async (more: Record<string, string>) => {
+    containers.sonarr.Config.Labels = { ...labels('sonarr'), ...more };
+    return /: (.*?) pull, then/.exec(((await eligibility(ctr('sonarr'))) as { reason: string }).reason)?.[1];
+  };
+  const odd = join(dir, "it's prod.yml");
+  writeFileSync(odd, 'services: {}\n');
+  await docker(async () => {
+    assert.equal(await said({}), 'docker compose -p media', 'a file Compose finds by itself');
+    assert.equal(await said({ 'com.docker.compose.project': 'renamed', 'com.docker.compose.project.config_files': odd }), `docker compose -p renamed -f '${odd.replace("'", "'\\''")}'`);
+  });
+});
+
+test('Update all tells updated, already current, failed and refused apart, however late the refusal comes', async () => {
+  resetUpdaterForTests();
+  const { updateHistory } = await import('../update-history.ts');
+  more('late', 'broken');
+  containers.plain = { Name: '/plain', Image: OLD, Config: { Image: REF, Labels: {} }, State: { Status: 'running' } };
+  plan.slowUp = 60;
+  await docker(async () => {
+    await startBatch([ctr('sonarr'), ctr('plain'), ctr('late'), ctr('broken')], begin);
+    others = [onNetworkOf('late')];
+    for (let i = 0; i < 300 && getBatch()!.items[0].status === 'running'; i++) await new Promise((r) => setTimeout(r, 10));
+    plan.pullFails = true;
+    const end = await batchEnds();
+    assert.deepEqual(end.items.map((i) => i.status), ['done', 'skipped', 'skipped', 'failed']);
+    assert.match(end.items[2].reason ?? '', /qbittorrent uses this container's network/);
+    assert.equal(containers.late.Image, OLD);
+    assert.equal(updateHistory('late').length, 0, 'nothing happened to it, so its history has nothing');
+    assert.equal(updateHistory('broken')[0].status, 'failed');
   });
 });

@@ -10,6 +10,11 @@
 - **Patchboard's own update keeps your Compose file's values.** Variables such
   as `DATA_DIR` and `PORT` in the file now come from your project, not from
   Patchboard's image, which could start it on an empty data folder.
+- **Updates keep the values a stack was started with.** Patchboard now reads
+  the file you gave Compose with `--env-file`, and refuses when a value came
+  only from a shell or from an env file it can't read.
+- **Update all counts refused updates apart from failed ones.** It no longer
+  says everything is up to date when it refused some.
 - **Updates no longer cut off containers that share a network.** When another
   container uses this one's network, such as an app behind a VPN container,
   Patchboard refuses the update before pulling and says how to do it on the

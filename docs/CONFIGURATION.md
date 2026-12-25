@@ -153,6 +153,20 @@ says why, and leaves the container as it is when that would break something:
   environment file. The same goes for a folder you added or changed in the
   file: run `docker compose up -d` on the host once, then update from here.
 
+- **A value would be lost.** An app keeps what the project's own environment
+  file sets, and what a file given with `--env-file` sets. Patchboard can't
+  see a variable you typed in a shell. When an app's environment or image
+  depends on one, put it in the project's environment file. Other settings
+  that depend on one, such as a port, aren't compared, so keep those
+  variables in the file too.
+
+- **An env file is out of reach.** This covers the app's own `env_file` and
+  one given with `--env-file`. Mount its folder into Patchboard at the same
+  path, read-only.
+
+**Update all** counts these as refused, apart from the ones that failed, and
+gives each reason.
+
 With Patchboard running as root, as its image does, `~` is `/root`, the same
 as for a stack started with `sudo`.
 

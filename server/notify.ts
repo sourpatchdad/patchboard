@@ -260,22 +260,25 @@ export function updateRunMessage(b: UpdateBatch, min: 'critical' | 'warn' = conf
   const done = names('done');
   const current = names('current');
   const failed = b.items.filter((i) => i.status === 'failed');
-  const left = [...names('cancelled'), ...names('skipped')];
-  if (!done.length && !current.length && !failed.length) return null;
+  const refused = names('skipped');
+  const left = names('cancelled');
+  if (!done.length && !current.length && !failed.length && !refused.length) return null;
   if (min === 'critical' && !failed.length) return null;
   const head = [
     ...(done.length ? [`${done.length} updated`] : []),
     ...(failed.length ? [`${failed.length} failed`] : []),
-    ...(!done.length && !failed.length ? ['nothing was newer'] : []),
+    ...(refused.length ? [`${refused.length} refused`] : []),
+    ...(!done.length && !failed.length && !refused.length ? ['nothing was newer'] : []),
   ].join(', ');
   const secs = Math.max(1, Math.round(((b.finishedAt ?? b.startedAt) - b.startedAt) / 1000));
   const took = secs < 60 ? `${secs} s` : `${Math.floor(secs / 60)} m ${secs % 60} s`;
   const lines = [
     ...(done.length ? [`Updated: ${done.join(', ')}.`] : []),
     ...failed.map((i) => `Failed: ${i.container}${i.reason ? ` (${i.reason.replace(/\.$/, '')})` : ''}.`),
+    ...(refused.length ? [`Refused: ${refused.join(', ')}. The Stacks page says why.`] : []),
     ...(current.length ? [`Already newest: ${current.join(', ')}.`] : []),
     ...(left.length ? [`Left as ${left.length === 1 ? 'it was' : 'they were'}: ${left.join(', ')}.`] : []),
-    `${count(done.length + current.length + failed.length, 'container', 'containers')} in ${took}.`,
+    ...(done.length + current.length + failed.length ? [`${count(done.length + current.length + failed.length, 'container', 'containers')} in ${took}.`] : []),
   ];
   return { title: `Update all finished: ${head}`, body: lines.join('\n'), level: failed.length ? 'warn' : 'resolved', href: '/stacks' };
 }
