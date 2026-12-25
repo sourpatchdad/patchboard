@@ -1,6 +1,6 @@
 {
   "name": "patchboard",
-  "version": "1.36.0-rc.2",
+  "version": "1.36.0-rc.3",
   "private": true,
   "description": "A self-hosted homelab dashboard and start page that tells you what's broken: it reads Docker, finds your apps and puts the fix one click away.",
   "license": "AGPL-3.0-only",

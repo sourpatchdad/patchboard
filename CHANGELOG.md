@@ -1,39 +1,9 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- **Updates no longer risk starting an app on an empty folder.** When `~` or
-  a shell variable in a Compose file would put its data somewhere else,
-  Patchboard refuses before pulling and shows both places.
-- **Patchboard's own update keeps your Compose file's values.** Variables such
-  as `DATA_DIR` and `PORT` in the file now come from your project, not from
-  Patchboard's image, which could start it on an empty data folder.
-- **Updates keep the values a stack was started with.** Patchboard now reads
-  the file you gave Compose with `--env-file`. It refuses when it finds a value
-  only your shell had, or an env file it can't read.
-- **Update all counts refused updates apart from failed ones.** It no longer
-  says everything is up to date when it refused some.
-- **Updates no longer cut off containers that share a network.** When another
-  container uses this one's network, such as an app behind a VPN container,
-  Patchboard refuses the update before pulling and says how to do it on the
-  host.
-- **A screen reader now says when a setup file has been restored.** The
-  line saying it was replaced showed on the page without being read out.
-
-### Behind the scenes
-
-- **Tests and adapter checks never open your own data folder.** Each one makes
-  a temporary folder first, and stops if it has none.
-- **Updates from Patchboard and from the host are compared before a release.** A
-  check runs both on real containers and fails if settings, folders, networks or
-  files come out different.
-
-## 1.36.0-rc.2 (2026-12-24)
+## 1.36.0-rc.3 (2026-12-25)
 
 A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To
-try it, set the image to `ghcr.io/sourpatchdad/patchboard:1.36.0-rc.2`.
+try it, set the image to `ghcr.io/sourpatchdad/patchboard:1.36.0-rc.3`.
 
 **First, stop Patchboard and back it up.** 1.35.0 can't read a Trakt sign-in
 this version has encrypted.
@@ -76,6 +46,23 @@ include what to check behind a reverse proxy.
 
 ### Fixed
 
+- **Updates check for unexpected changes to storage locations.** When `~` or
+  a shell variable in a Compose file would put an app's data somewhere else,
+  Patchboard refuses before pulling and shows both places.
+- **Patchboard's own update keeps your Compose file's values.** Variables such
+  as `DATA_DIR` and `PORT` in the file now come from your project, not from
+  Patchboard's image, which could start it on an empty data folder.
+- **Updates detect missing environment settings before proceeding.** Patchboard
+  reads the file you gave Compose with `--env-file`. It refuses when it finds
+  a value only your shell had, or an env file it can't read. It can't notice
+  every case. [CONFIGURATION.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md#mounts)
+- **Update all counts refused updates apart from failed ones.** It no longer
+  says everything is up to date when it refused some.
+- **Updates check for containers that depend on another container's network.**
+  When one shares the network of the container you're updating, as apps behind
+  a VPN do, Patchboard refuses before pulling and says how to do it on the host.
+- **A screen reader now says when a setup file has been restored.** The
+  line saying it was replaced showed on the page without being read out.
 - **Typing a place into Clocks no longer breaks the page.** The preview
   waits for a whole time zone. An entry that isn't one is named once you
   leave its line, and has to be corrected before the widget is saved.
@@ -195,6 +182,11 @@ include what to check behind a reverse proxy.
 
 ### Behind the scenes
 
+- **Tests and adapter checks never open your own data folder.** Each one makes
+  a temporary folder first, and stops if it has none.
+- **Updates from Patchboard and from the host are compared before a release.** A
+  check runs both on real containers and fails if settings, folders, networks or
+  files come out different.
 - **One cleanup looks after old builds.** Two weekly workflows with
   different rules removed old `edge-` and `dev-` images. The one that stays
   keeps the newest ten of each and only lists the rest. Removing them takes a
