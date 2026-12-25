@@ -134,27 +134,43 @@ export function settingsChanged(service: string, file: ComposeFile, running: Run
 
 /** Always set here, to a value that says nothing about the shell on the host. */
 const OURS = new Set(['HOME', 'PATH', 'PWD', 'OLDPWD', 'SHLVL', 'HOSTNAME', 'DOCKER_HOST']);
-const exactly = (s: string) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
-const ANY = '[\\s\\S]*';
+/** A text with gaps: strings that must be there, in order, and null for anything at all. */
+type Gapped = (string | null)[];
+
+/** Whether a value has this shape. One pass from left to right, however many gaps there are. */
+function fits(value: string, shape: Gapped): boolean {
+  const texts = shape.reduce<string[]>((all, p) => (p === null ? [...all, ''] : [...all.slice(0, -1), all.at(-1)! + p]), ['']);
+  if (texts.length === 1) return value === texts[0];
+  const [first, last] = [texts[0], texts.at(-1)!];
+  if (value.length < first.length + last.length || !value.startsWith(first) || !value.endsWith(last)) return false;
+  const middle = value.slice(first.length, value.length - last.length);
+  let at = 0;
+  for (const x of texts.slice(1, -1)) {
+    const found = middle.indexOf(x, at);
+    if (found < 0) return false;
+    at = found + x.length;
+  }
+  return true;
+}
 
 /**
- * What a text with variables in it can come out as here: a pattern, and the
- * variables that aren't set here. One that is set may have been edited since
- * the container was made, so it can be anything. One that isn't comes out as
- * its default, or as nothing.
+ * What a text with variables in it can come out as, and which of them aren't
+ * set here. `gaps` says whose value to leave open: the ones that are set,
+ * which may have been edited since the container was made, or the unset ones,
+ * which a shell may have had.
  */
-function comesOutAs(text: string, set: Map<string, string>): { pattern: string; unset: string[] } {
+function comesOutAs(text: string, set: Map<string, string>, gaps: 'set' | 'unset'): { shape: Gapped; unset: string[] } {
   const unset: string[] = [];
-  const read = (s: string): string => {
-    let out = '';
+  const read = (s: string): Gapped => {
+    const out: Gapped = [];
     for (let i = 0; i < s.length; ) {
-      const plainName = /^\$([A-Za-z_]\w*)/.exec(s.slice(i));
-      const braced = /^\$\{([A-Za-z_]\w*)(:?[-+?])?/.exec(s.slice(i));
+      const plainName = /^\$([A-Za-z_]\w*)/.exec(s.slice(i, i + 200));
+      const braced = /^\$\{([A-Za-z_]\w*)(:?[-+?])?/.exec(s.slice(i, i + 200));
       if (s.startsWith('$$', i)) {
-        out += '\\$';
+        out.push('$');
         i += 2;
       } else if (plainName || braced) {
-        const [all, name, how] = (plainName ?? braced)!;
+        const [all, name, how = ''] = (plainName ?? braced)!;
         i += all.length;
         let rest = '';
         if (braced) {
@@ -166,24 +182,26 @@ function comesOutAs(text: string, set: Map<string, string>): { pattern: string; 
           }
           i++;
         }
-        if (OURS.has(name)) {
+        const value = set.get(name);
+        // Set everywhere, so only its value can differ.
+        if (OURS.has(name) && how.endsWith('+')) out.push(...read(rest));
+        else if (OURS.has(name) || value === undefined) {
           unset.push(name);
-          out += exactly(set.get(name) ?? '');
-        } else if (set.has(name)) out += ANY;
-        else {
-          unset.push(name);
-          if (how?.endsWith('-')) out += read(rest);
-        }
-      } else out += exactly(s[i++]);
+          const here = OURS.has(name) ? [value ?? ''] : how.endsWith('-') ? read(rest) : [];
+          out.push(...(gaps === 'unset' ? [null] : here));
+        } else if (how.endsWith('+')) out.push(...(how === '+' || value ? read(rest) : []));
+        else if (how === ':-' && !value) out.push(...read(rest));
+        else out.push(gaps === 'set' ? null : value);
+      } else out.push(s[i++]);
     }
     return out;
   };
-  return { pattern: read(text).replaceAll(ANY + ANY, ANY), unset };
+  return { shape: read(text), unset };
 }
 
-/** The variables that decide which env files this service reads, and aren't set here. */
+/** The variables that decide which env files this service reads, and aren't set here. Compose runs in the stack's own folder, so PWD is. */
 export const envFileVariables = (service: string, raw: ComposeFile, set: Map<string, string>): string[] =>
-  envFiles(service, raw).flatMap((e) => comesOutAs(e.path ?? '', set).unset);
+  envFiles(service, raw).flatMap((e) => comesOutAs(e.path ?? '', set, 'set').unset).filter((v) => v !== 'PWD');
 
 /** Names the container has that neither its image nor the file, with its env files read, gives it any more, or gives another value. */
 export function valuesLost(service: string, resolved: ComposeFile, running: Running, imageValues: string[]): string[] {
@@ -214,10 +232,12 @@ export function shellProblem(service: string, changed: string[], raw: ComposeFil
       continue;
     }
     // `- NAME` with no value takes it from the shell too.
-    const { pattern, unset } = text === null ? { pattern: '', unset: set.has(k) ? [] : [k] } : comesOutAs(text, set);
+    const { shape, unset } = text === null ? { shape: [], unset: set.has(k) ? [] : [k] } : comesOutAs(text, set, 'set');
+    if (!unset.length) continue;
     const value = k === 'image' ? running.image : (now.get(k) ?? '');
-    // The container has what the file gives with those variables unset: something else in it was edited.
-    if (!unset.length || (text !== null && new RegExp(`^${pattern}$`).test(value))) continue;
+    // The container has what the file gives with those variables unset, and what is set
+    // here doesn't explain the rest of it: something else in the value was edited.
+    if (text !== null && fits(value, shape) && !fits(value, comesOutAs(text, set, 'unset').shape)) continue;
     settings.push(k === 'image' ? 'its image' : k);
     for (const v of unset) variables.add(v);
   }
@@ -233,3 +253,12 @@ export function shellProblem(service: string, changed: string[], raw: ComposeFil
     `If the file is right, run ${advice.compose} up -d in ${advice.dir} on the host once, then update here.`
   );
 }
+
+const PROXY = /^(https?|ftp|no|all)_proxy$/i;
+/** Proxy settings the container has and its Compose file doesn't give it: the Docker client on the host can add them to whatever it creates. */
+export const proxies = (names: string[]): string[] => names.filter((k) => PROXY.test(k));
+export const hasProxy = (running: Running): boolean => proxies([...valuesOf(running.values).keys()]).length > 0;
+export const proxyProblem = (lost: string[]): string | undefined =>
+  lost.length
+    ? `This container has ${names(lost.sort())}, which its Compose file doesn't set. The Docker client on the host adds ${lost.length > 1 ? 'them' : 'it'}, and an update from here would leave ${lost.length > 1 ? 'them' : 'it'} out. Put ${lost.length > 1 ? 'them' : 'it'} under environment in the Compose file.`
+    : undefined;

@@ -164,6 +164,10 @@ says why, and leaves the container as it is when that would break something:
   compared. Neither is a shell value that replaced one your files also set,
   or a name with no value inside an env file. Keep those in the files too.
 
+  Docker on the host can also add proxy settings to every container it
+  creates. Patchboard asks you to put those under `environment` in the
+  Compose file, because its own Docker client doesn't have them.
+
 - **An env file is out of reach.** This covers the app's own `env_file` and
   one given with `--env-file`. Mount its folder into Patchboard at the same
   path, read-only.

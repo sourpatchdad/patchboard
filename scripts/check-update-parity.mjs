@@ -476,6 +476,14 @@ try {
   put('vals/.env', 'MODE=typed\n');
   job = await main.update(v);
   check('put in the project, as the refusal says, it goes ahead with the value', job.status === 'done' && docker('exec', v, 'printenv', 'MODE') === 'typed' && cid(v) !== before, brief(job));
+  const dockerConfig = (text) => raw(['exec', '-i', N('host'), 'sh', '-c', text ? 'mkdir -p /root/.docker && cat > /root/.docker/config.json' : 'rm /root/.docker/config.json'], text);
+  dockerConfig('{"proxies":{"default":{"httpProxy":"http://proxy.invalid:3128"}}}');
+  compose('vals', '/root', 'up', '-d', '--force-recreate');
+  dockerConfig('');
+  check("the host's Docker client added a proxy", docker('exec', v, 'printenv', 'HTTP_PROXY') === 'http://proxy.invalid:3128');
+  before = cid(v);
+  job = await main.update(v);
+  check('refused, naming it, and left alone', job.refused?.includes('HTTP_PROXY') && !job.refused.includes('proxy.invalid') && cid(v) === before, brief(job));
 
   section('Patchboard updating itself');
   const p = N('pb');

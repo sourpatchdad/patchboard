@@ -1007,12 +1007,39 @@ test('values from the shell that started the stack are never dropped, and an edi
     assert.match((await edited('db://me:old@real/x', 'db://${USR}:${PW}@${DBHOST:-db}/x', 'db://me:new@db/x', 'USR', 'PW'))!, /uses DBHOST/);
     assert.match((await edited('typed', '${A:-${B:-x}}', 'x'))!, /uses A and B/);
     assert.match((await edited('/home/me/x', '${HOME}/${A}', '/root/x', 'A'))!, /uses HOME/);
+    // Set here to SECRET123, with a shell's value right beside it.
+    assert.match((await edited('SECRET123-typed', '${A}${SUFFIX:-}', 'SECRET123', 'A'))!, /uses SUFFIX/);
+    assert.match((await edited('SECRET123-typed', '${A:-no}${SUFFIX}', 'SECRET123', 'A'))!, /uses SUFFIX/);
+    assert.equal(await edited('old', '${A}${SUFFIX:-}', 'SECRET123', 'A'), undefined);
+    assert.equal(await edited('old-h', '${A}${HOME:+-h}', 'new-h', 'A'), undefined, 'HOME is set everywhere');
+    // A shell value inside what a set variable switches on.
+    assert.match((await edited('SECRET123/typed', '${A}${A:+/${GONE:-x}}', 'SECRET123/x', 'A'))!, /uses GONE/);
+    // Many gaps and a long value: one pass, not a search that grows with each.
+    const many = Array.from({ length: 12 }, (_, i) => `V${i}`);
+    const began = Date.now();
+    assert.match((await edited(','.repeat(50_000), `${many.map((v) => `\${${v}}`).join(',')}\${GONE:-z}`, 'z', ...many))!, /uses GONE/);
+    assert.ok(Date.now() - began < 1500, `${Date.now() - began} ms`);
     containers.sonarr.Config.Env = [];
     // The image's own tag.
     resolves = file({}, 'app:latest');
     raw = file({}, 'app:${TAG:-latest}');
     assert.match((await reason())!, /uses TAG, which isn't set here, so an update would change its image\./);
     setHere = ['TAG'];
+    assert.equal(await reason(), undefined);
+  });
+});
+
+test('proxy settings the Docker client on the host added are asked about, and ones from the image or the file are not', async () => {
+  resetUpdaterForTests();
+  const reason = async () => ((await eligibility(ctr('sonarr'))) as { reason?: string }).reason;
+  images[OLD].Config = { Env: ['NO_PROXY=localhost'] };
+  containers.sonarr.Config.Env = ['HTTP_PROXY=http://u:SECRET123@p', 'http_proxy=http://u:SECRET123@p', 'NO_PROXY=localhost', 'OTHER=1'];
+  await docker(async () => {
+    assert.match((await reason())!, /^This container has HTTP_PROXY and http_proxy, which its Compose file doesn't set\. .* Put them under environment in the Compose file\.$/);
+    assert.ok(!(await reason())!.includes('SECRET123'));
+    await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /HTTP_PROXY/);
+    assert.deepEqual(calls, []);
+    resolves = (s) => ({ services: { [s]: { environment: { HTTP_PROXY: 'http://u:SECRET123@p', http_proxy: 'http://u:SECRET123@p' } } } });
     assert.equal(await reason(), undefined);
   });
 });
@@ -1035,6 +1062,8 @@ test('a variable that picks the env file is asked about when the values come out
     raw = (s) => ({ services: { [s]: { env_file: ['app.conf'] } } });
     setHere = [];
     assert.equal(await reason(), undefined, 'an edited env file');
+    raw = (s) => ({ services: { [s]: { env_file: '${PWD}/app.conf' } } });
+    assert.equal(await reason(), undefined, "the stack's own folder");
   });
 });
 

@@ -39,7 +39,7 @@ import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
 import { kvGet, kvSet, recordEvent, transaction } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
-import { envFilesNeeded, envFilesOptional, mountProblem, networkProblem, envFileVariables, settingsChanged, shellProblem, valuesLost, type ComposeFile, type Listed, type Mount } from './update-guards.ts';
+import { envFilesNeeded, envFilesOptional, mountProblem, networkProblem, envFileVariables, hasProxy, proxies, proxyProblem, settingsChanged, shellProblem, valuesLost, type ComposeFile, type Listed, type Mount } from './update-guards.ts';
 import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
 import { changesLink, localDigests, remoteDigest, verdict } from './selfcheck.ts';
@@ -285,16 +285,20 @@ async function unsafe(r: Inspect): Promise<string | undefined> {
   if (moved) return moved;
   const running = { image: r.Config.Image, values: r.Config.Env ?? [] };
   const changed = settingsChanged(service, file, running);
-  if (!changed.length && !file.services?.[service]?.env_file && !config.composeBinary) return undefined;
+  if (!changed.length && !file.services?.[service]?.env_file && !config.composeBinary && !hasProxy(running)) return undefined;
   try {
     const [raw, set] = await Promise.all([readCompose(compose, service, dir, ['--no-interpolate']), variablesSet(compose, dir)]);
     const byFile = envFileVariables(service, raw, set);
-    if (byFile.length) {
-      // Another env file than the one it started with: compare what the files give, which Compose reads for this.
+    let proxy: string[] = [];
+    if (byFile.length || hasProxy(running)) {
+      // What the env files give counts here, so Compose reads them for this.
       const [whole, image] = await Promise.all([readCompose(compose, service, dir), dockerJson<{ Config?: { Env?: string[] } }>(`/images/${encodeURIComponent(r.Image)}/json`)]);
-      for (const k of valuesLost(service, whole, running, image.Config?.Env ?? [])) if (!changed.includes(k)) changed.push(k);
+      const lost = valuesLost(service, whole, running, image.Config?.Env ?? []);
+      if (byFile.length) for (const k of lost) if (!changed.includes(k)) changed.push(k);
+      proxy = proxies(lost).filter((k) => !changed.includes(k));
     }
-    return shellProblem(service, changed, raw, set, running, { dir, compose: onHost(labels), put: envFilesOf(labels)[0] ?? "the project's environment file" }, byFile);
+    const shell = shellProblem(service, changed, raw, set, running, { dir, compose: onHost(labels), put: envFilesOf(labels)[0] ?? "the project's environment file" }, byFile);
+    return shell ?? proxyProblem(proxy);
   } catch {
     return "Couldn't check where its Compose file's values come from, so nothing was changed.";
   }
