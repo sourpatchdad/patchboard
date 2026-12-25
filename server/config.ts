@@ -9,6 +9,8 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve, sep } from 'node:path';
 import { parseDevices } from './wake.ts';
 import { parseDeviceDays } from '../shared/sync.ts';
 
@@ -70,6 +72,14 @@ export function recheckMs(raw: string | undefined): number {
   return Math.min(60, Number.isFinite(n) && n > 0 ? Math.max(n, 0.05) : 60) * 60_000;
 }
 
+/** Set by Node's test runner, for a test file and what it starts. A test file run without the runner shows in its name. */
+const testing = env.NODE_TEST_CONTEXT !== undefined || /\.test\.ts$/.test(process.argv[1] ?? '');
+/** A test never opens a data folder somebody uses, whatever it forgot to set. Outside a test this changes nothing. */
+function notUnderTest(dir: string): string {
+  if (testing && !resolve(dir).startsWith(resolve(tmpdir()) + sep)) throw new Error("A test tried to use a real data folder. Make \"import './isolate.ts';\" its first import.");
+  return dir;
+}
+
 /** A folder mounted at its usual place inside the container, or nothing. */
 const mounted = (path: string): string | undefined => (process.platform !== 'win32' && existsSync(path) ? path : undefined);
 
@@ -114,7 +124,7 @@ function build(str: Lookup) {
     autoRollback: env.AUTO_ROLLBACK !== '0' && env.AUTO_ROLLBACK !== 'false',
     /** A public demo starts over this often (minutes): it exits and Docker restarts it on an empty tmpfs. 0 never. */
     demoResetMinutes: Math.max(0, Math.min(24 * 60, Number(env.DEMO_RESET_MINUTES) || 0)),
-    dataDir: str('DATA_DIR') ?? './data',
+    dataDir: notUnderTest(str('DATA_DIR') ?? './data'),
     catalogPath: str('CATALOG_PATH') ?? './config/services.yaml',
     staticDir: str('STATIC_DIR') ?? './dist/web',
 

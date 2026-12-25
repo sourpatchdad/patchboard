@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { config } from '../config.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -57,6 +57,48 @@ test('so does every check script that runs server code itself', () => {
   const { reach, without } = unprotected(scripts, /^(?!_).*\.(?:mjs|ts)$/, first);
   assert.ok(reach.includes('check-live.mjs'));
   assert.deepEqual(without, [], `Make "${first}" the first import in these`);
+});
+
+test('a test without its own folder is stopped before it opens one, however it reaches the database', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'pb-forgot-'));
+  try {
+    const at = (f: string) => JSON.stringify(pathToFileURL(join(server, f)).href);
+    const forgot: Record<string, string> = {
+      plain: `await import(${at('db.ts')});`,
+      key: `await import(${at('vault.ts')});`,
+      hidden: `/*\nimport './isolate.ts';\n*/\nconst f = 'db'; await import(${at('')} + \`/\${f}.ts\`);`,
+      spawns: `import { spawnSync } from 'node:child_process';
+const r = spawnSync(process.execPath, ['--input-type=module', '-e', 'await import(' + JSON.stringify(${at('db.ts')}) + ')'], { encoding: 'utf8' });
+if (r.status) throw new Error(r.stderr);`,
+    };
+    for (const [name, text] of Object.entries(forgot)) writeFileSync(join(cwd, `${name}.test.ts`), text);
+    mkdirSync(join(cwd, 'used'));
+    for (const given of [undefined, join(cwd, 'used')]) {
+      const vars: Record<string, string | undefined> = { ...process.env, DATA_DIR: given };
+      if (!given) delete vars.DATA_DIR;
+      delete vars.NODE_TEST_CONTEXT;
+      // A temp folder of its own: cwd is inside the real one, which would count as disposable.
+      for (const k of ['TMPDIR', 'TEMP', 'TMP']) vars[k] = join(cwd, 'tmp');
+      for (const name of Object.keys(forgot)) {
+        for (const runner of name === 'spawns' ? [['--test']] : [['--test'], []]) {
+          const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', ...runner, `${name}.test.ts`], { cwd, env: vars, encoding: 'utf8', timeout: 60_000 });
+          assert.notEqual(r.status, 0, `${name} ${runner} was let through`);
+          assert.match(r.stdout + r.stderr, /A test tried to use a real data folder/, name);
+        }
+      }
+    }
+    assert.deepEqual(readdirSync(cwd).sort(), [...Object.keys(forgot).map((n) => `${n}.test.ts`), 'used'].sort(), 'nothing was made');
+    assert.deepEqual(readdirSync(join(cwd, 'used')), []);
+    // The same server code outside a test: unchanged.
+    const vars: Record<string, string | undefined> = { ...process.env };
+    delete vars.DATA_DIR;
+    delete vars.NODE_TEST_CONTEXT;
+    const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', `await import(${at('db.ts')});`], { cwd, env: vars, encoding: 'utf8', timeout: 60_000 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(readdirSync(join(cwd, 'data')).includes('patchboard.db'), './data stays the default');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 });
 
 test('a test run by itself leaves ./data and the folder in DATA_DIR alone', () => {

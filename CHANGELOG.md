@@ -20,7 +20,7 @@
 ### Behind the scenes
 
 - **Tests and adapter checks never open your own data folder.** Each one makes
-  a temporary folder first, however it is started.
+  a temporary folder first, and stops if it has none.
 - **Updates from Patchboard and from the host are compared before a release.** A
   check runs both on real containers and fails if settings, folders, networks or
   files come out different.
