@@ -2,6 +2,7 @@
 // route module itself lives. Moving the route into server/routes once broke
 // every drawing while the car's data kept loading.
 
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { Hono } from 'hono';

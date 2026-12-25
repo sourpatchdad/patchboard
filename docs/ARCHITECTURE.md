@@ -268,7 +268,7 @@ New words a person reads go through `t()` and into all six catalogs in
 | Check | Command | Needs |
 |---|---|---|
 | Types | `npm run typecheck` | |
-| Unit and route tests | `npm test` | |
+| Unit and route tests | `npm test` | A test that reaches the config or the database imports `server/test/isolate.ts` first, so it runs on a temporary data folder. |
 | Translations, docs, changelog, site | `npm run i18n:check`, `npm run docs:check`, `npm run changelog:check`, `npm run site:check` | |
 | Files the build and the image serve | `npm run test:assets` | |
 | Home, keyboard and layout in a browser | `npm run test:ui` | Chrome or Chromium |

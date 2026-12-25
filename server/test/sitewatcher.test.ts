@@ -1,3 +1,4 @@
+import './isolate.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fromSiteWatcher } from '../adapters/monitors.ts';

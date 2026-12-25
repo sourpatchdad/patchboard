@@ -28,6 +28,7 @@
 // runs a command in one of the app's containers and returns what it printed.
 // Not part of CI: the images are large and the answer depends on what the
 // app's authors published today. Run it when you touch an adapter it covers.
+import '../server/test/isolate.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

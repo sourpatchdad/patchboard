@@ -1,3 +1,4 @@
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, existsSync, mkdtempSync } from 'node:fs';

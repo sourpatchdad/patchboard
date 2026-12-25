@@ -5,6 +5,7 @@
 // recreate, unhealthy then rollback, Patchboard updating itself, and two
 // clicks at once.
 
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';

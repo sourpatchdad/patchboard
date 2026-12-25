@@ -1,3 +1,4 @@
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { daysUntil, moonAt, nextDay } from '../../shared/almanac.ts';

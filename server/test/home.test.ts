@@ -1,3 +1,4 @@
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { createSocket } from 'node:dgram';
 import { test } from 'node:test';
