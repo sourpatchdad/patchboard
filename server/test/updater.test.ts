@@ -52,6 +52,8 @@ let others: Listed[] | null;
 /** What the next commands do. */
 /** What `compose config` prints for the next checks; null: it fails. */
 let resolves: ((service: string) => ComposeFile) | null;
+/** Compose too old for --no-env-resolution, or a file out of reach with it. */
+let oldCompose = false;
 let plan: { onPull?: () => void; pullTo: string; pullFails?: boolean; upFails?: boolean; health?: string; slowUp?: number };
 
 const labels = (service: string) => ({
@@ -71,6 +73,7 @@ function reset(): void {
   images = { [REF]: { Id: OLD, RepoDigests: [] }, [OLD]: { Id: OLD, RepoDigests: [] }, [NEW]: { Id: NEW, RepoDigests: [] } };
   calls = [];
   others = [];
+  oldCompose = false;
   resolves = (service) => ({ services: { [service]: {} } });
   plan = { pullTo: NEW, health: 'healthy' };
 }
@@ -101,7 +104,7 @@ const server: Server = createServer((req, res) => {
     }
     if (url.pathname === '/_cli') {
       const args = JSON.parse(body) as string[];
-      if (args.includes('config')) return json(200, resolves ? { code: 0, out: JSON.stringify(resolves(args.at(-1)!)) } : { code: 1, out: 'invalid interpolation format for "SECRET123"' });
+      if (args.includes('config')) return json(200, resolves && !(oldCompose && args.includes('--no-env-resolution')) ? { code: 0, out: JSON.stringify(resolves(args.at(-1)!)) } : { code: 1, out: 'invalid interpolation format for "SECRET123"' });
       calls.push(args);
       const service = args[args.length - 1];
       if (args.includes('pull')) {
@@ -710,7 +713,7 @@ test('COMPOSE_BINARY that is there but cannot start stops an update before it st
 const onNetworkOf = (name: string, over: Partial<Listed> & { stack?: string } = {}): Listed => ({
   Id: 'd'.repeat(64),
   Names: ['/qbittorrent'],
-  Labels: { 'com.docker.compose.project': over.stack ?? 'media' },
+  Labels: { 'com.docker.compose.project': over.stack ?? 'media', 'com.docker.compose.service': 'torrents' },
   HostConfig: { NetworkMode: `container:${idOf(containers[name])}` },
   ...over,
 });
@@ -724,7 +727,7 @@ test("a container whose network another one uses is refused before anything is p
   others = [onNetworkOf('sonarr')];
   const el = (await docker(() => eligibility(ctr('sonarr')))) as { ok: boolean; reason: string };
   assert.equal(el.ok, false);
-  assert.match(el.reason, /^qbittorrent uses this container's network and would lose it\. Update on the host instead: docker compose pull, then docker compose up -d, in /);
+  assert.match(el.reason, /^qbittorrent uses this container's network and would lose it\. Update on the host instead, in .*: docker compose pull, then docker compose up -d, then docker compose up -d --no-deps --force-recreate torrents\.$/);
   assert.ok(el.reason.includes(dir) && !/isn't in this stack/.test(el.reason));
   await assert.rejects(docker(() => startUpdate(ctr('sonarr'), async () => true, () => {})), /qbittorrent uses this container's network/);
   assert.deepEqual(calls, [], 'no pull, no recreate');
@@ -736,7 +739,7 @@ test('the shared network is found by name, short id, from another stack and when
   const id = idOf(containers.sonarr);
   assert.match((await reason([onNetworkOf('sonarr', { HostConfig: { NetworkMode: 'container:sonarr' } })]))!, /qbittorrent uses/);
   assert.match((await reason([onNetworkOf('sonarr', { HostConfig: { NetworkMode: `container:${id.slice(0, 12)}` } })]))!, /qbittorrent uses/);
-  assert.match((await reason([onNetworkOf('sonarr', { stack: 'other' })]))!, /Then recreate qbittorrent, which isn't in this stack\.$/);
+  assert.match((await reason([onNetworkOf('sonarr', { stack: 'other' })]))!, /then docker compose up -d\. Then recreate qbittorrent, which isn't in this stack\.$/);
   assert.match((await reason([onNetworkOf('sonarr', { Labels: null })]))!, /isn't in this stack/);
   assert.match((await reason([onNetworkOf('sonarr', { Names: ['/b'] }), onNetworkOf('sonarr', { Names: ['/a'], stack: 'x' }), onNetworkOf('sonarr', { Names: ['/c'], stack: 'x' })]))!, /^a, b and c use .* Then recreate a and c, which aren't in this stack\.$/);
   // Not this container's network.
@@ -832,6 +835,14 @@ test('a folder or volume that would come out somewhere else is a problem, and th
   assert.equal(says(web([bind('/Users/me/a')]), has('/host_mnt/Users/me/a')), undefined, 'Docker Desktop');
   assert.equal(says(web([vol], { volumes: { data: { name: 'media_data' } } }), named), undefined);
   assert.equal(says(web([], { services: { web: { secrets: [{ source: 'key' }], configs: [{ source: 'c' }, { source: 'made' }] } }, secrets: { key: { file: '/srv/key' } }, configs: { c: { file: '/srv/c' }, made: {} } }), has('/srv/key', '/run/secrets/key'), has('/srv/c', '/c')), undefined);
+  const dsock = has('/run/host-services/docker.proxy.sock', '/var/run/docker.sock');
+  assert.equal(says(web([bind('/var/run/docker.sock', '/var/run/docker.sock')]), dsock), undefined, "Docker Desktop's socket");
+  assert.match(says(web([bind('/srv/fake.sock', '/var/run/docker.sock')]), dsock)!, /puts/);
+  assert.equal(says(web([bind('/srv/d$$x', '/d$$y')]), has('/srv/d$x', '/d$y')), undefined, 'compose config doubles a $');
+  // Memory in place of files.
+  assert.match(says({ services: { web: { tmpfs: ['/config:size=1m'] } } }, has('/srv/a'))!, /keeps \/config in memory/);
+  assert.match(says(web([{ type: 'tmpfs', target: '/config' }]), named)!, /keeps \/config in memory/);
+  assert.equal(says({ services: { web: { tmpfs: '/run' } } }, has('/srv/a')), undefined);
   // Not about data: anonymous volumes, memory, and a folder the file dropped.
   assert.equal(says(web([{ type: 'volume', target: '/anon' }, { type: 'tmpfs', target: '/t' }]), has('/srv/old', '/old')), undefined);
   assert.equal(says({ services: { web: { volumes: null } }, volumes: null }), undefined);
@@ -847,6 +858,9 @@ test('an update that would move a folder is refused before anything is pulled', 
     assert.match(((await eligibility(ctr('sonarr'))) as { reason: string }).reason, /puts \/config in \/tmp\/appdata/);
     await assert.rejects(startUpdate(ctr('sonarr'), async () => true, () => {}), /puts \/config in \/tmp\/appdata/);
     assert.deepEqual(calls, [], 'no pull, no recreate');
+    // The same answer from a Compose that has to read the env files.
+    oldCompose = true;
+    assert.match(((await eligibility(ctr('sonarr'))) as { reason: string }).reason, /puts \/config in \/tmp\/appdata/);
     // The same folder, and it goes ahead.
     containers.sonarr.Mounts = [has('/tmp/appdata')];
     assert.equal((await settled(await startUpdate(ctr('sonarr'), async () => true, () => {}))).status, 'done');

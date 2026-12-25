@@ -57,6 +57,12 @@ test('with the host\'s own Compose, the helper mounts it and runs it in place of
   ]);
 });
 
+test('the helper sees the host folders Patchboard sees, once each and read-only, and nothing else of its own', () => {
+  const m = (Source: string, Destination = Source, Type = 'bind') => ({ Type, Source, Destination });
+  const args = helperArgs({ sock: '/var/run/docker.sock', dir: '/mnt/tank/compose/pb', files: ['/mnt/tank/compose/pb/compose.yml'], image: 'pb:edge', project: 'pb', service: 'pb', at: 4, compose: '/opt/dc', mounts: [m('/var/run/docker.sock'), m('/mnt/tank/compose'), m('/mnt/tank/compose/pb'), m('/srv/data', '/data'), m('/opt/dc', '/usr/local/bin/host-compose'), m('/vol', '/vol', 'volume')] });
+  assert.deepEqual(args.filter((_, i) => args[i - 1] === '-v'), ['/var/run/docker.sock:/var/run/docker.sock', '/mnt/tank/compose/pb:/mnt/tank/compose/pb:ro', '/mnt/tank/compose:/mnt/tank/compose:ro', '/opt/dc:/usr/local/bin/host-compose:ro']);
+});
+
 // What the helper's container starts, run for real with the variables its image sets.
 test('the helper gives Compose none of its image\'s own variables', { skip: process.platform === 'win32' && 'runs env' }, () => {
   const image = { DATA_DIR: '/data', PORT: '3200', NODE_ENV: 'production', NODE_OPTIONS: '--no-warnings', CATALOG_PATH: '/app/x', STATIC_DIR: '/app/y', PATCHBOARD_BUILD: 'abc', NODE_VERSION: '26', HOSTNAME: 'f00d', HOME: '/root', PATCHBOARD_SECRET_KEY: 'made-up' };

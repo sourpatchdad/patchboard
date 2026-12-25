@@ -6,7 +6,7 @@
 // "The host" is a container running the Compose a server has (2.38.1 unless
 // told otherwise), against the Compose in Patchboard's image. Every container,
 // volume, network, image and folder it makes is its own and goes at the end.
-// Needs about four minutes, so it belongs with the release checks, not in CI.
+// Needs about three minutes, so it belongs with the release checks, not in CI.
 
 import { spawnSync } from 'node:child_process';
 
@@ -71,11 +71,18 @@ const hostUpdate = (stack, home = '/root') => {
 
 // Images: small apps whose every revision has its own id, pushed to the private registry.
 const made = new Set();
+const imageOf = (ref) => raw(['image', 'inspect', '-f', '{{.Id}}', ref]).stdout.trim();
+/** Push a new revision. The local tag goes back to what it was, so only a pull brings the new one here. */
 const publish = (from, name, changes) => {
-  const c = docker('create', ...LABELS, from);
-  made.add(docker('commit', ...changes.flatMap((x) => ['--change', x]), c, `${REG}/${name}`));
-  docker('rm', '-v', c);
-  docker('push', '-q', `${REG}/${name}`);
+  const ref = `${REG}/${name}`;
+  const had = imageOf(ref);
+  docker('create', '--name', N('new'), ...LABELS, from);
+  const now = docker('commit', ...changes.flatMap((x) => ['--change', x]), N('new'), ref);
+  made.add(now);
+  docker('rm', '-v', N('new'));
+  docker('push', '-q', ref);
+  if (had) docker('tag', had, ref);
+  return now;
 };
 const app = (name, rev, extra = []) => publish('alpine:3', `${name}:dev`, [`ENV REVISION=${rev}`, 'VOLUME /scratch', 'CMD ["sleep","99999"]', ...extra]);
 
@@ -85,7 +92,11 @@ const cid = (name) => raw(['inspect', '-f', '{{.Id}}', name]).stdout.trim();
 const interfaces = (name) => Number(raw(['exec', name, 'sh', '-c', 'ls /sys/class/net | grep -c eth']).stdout.trim() || -1);
 const read = (name, file) => raw(['exec', name, 'cat', file]).stdout.trim();
 const write = (name, file, text) => docker('exec', name, 'sh', '-c', `echo ${text} > ${file}`);
-const exists = (path) => raw(['run', '--rm', ...LABELS, '-v', '/root:/h:ro', 'alpine:3', 'test', '-e', path.replace(/^\/root/, '/h')]).status === 0;
+const exists = (path) => {
+  const { status, stderr } = raw(['run', '--rm', ...LABELS, '-v', '/root:/h:ro', 'alpine:3', 'test', '-e', path.replace(/^\/root/, '/h')]);
+  if (status !== 0 && status !== 1) throw new Error(stderr);
+  return status === 0;
+};
 
 /** Labels Compose writes about its own work. They can differ with nothing about the container differing. */
 const OWN = ['config-hash', 'version', 'image', 'replace', 'depends_on'].map((k) => `com.docker.compose.${k}`);
@@ -160,19 +171,25 @@ const patchboard = (port) => {
     const r = await post(`/api/jobs/${jobId}/rollback`);
     return r.status === 200 ? follow(r.body.id) : { refused: r.body?.error ?? `HTTP ${r.status}` };
   };
-  /** Press Update all, and wait for the run to end. */
+  /**
+   * Press Update all until every one of these has been through it, and give
+   * back what became of each. Patchboard can look while the host is partway
+   * through pulling, so they needn't all be in the same run.
+   */
   const updateAll = async (among) => {
-    for (let i = 0; i < 60; i++) {
-      const r = await post('/api/updates/all');
-      if (r.status === 200 && among.every((n) => r.body.items.some((x) => x.container === n))) break;
+    const seen = new Map();
+    for (let i = 0; i < 60 && !among.every((n) => seen.has(n)); i++) {
+      if ((await post('/api/updates/all')).status === 200) {
+        let b;
+        do {
+          await wait(500);
+          b = await ask(`${url}/api/updates/batch`).then((r) => r.json());
+        } while (b?.active);
+        for (const x of b.items) seen.set(x.container, x);
+      }
       await wait(1000);
     }
-    for (let i = 0; i < 400; i++) {
-      const b = await ask(`${url}/api/updates/batch`).then((r) => r.json());
-      if (b && !b.active) return b.items;
-      await wait(500);
-    }
-    return [];
+    return [...seen.values()];
   };
   const save = async (name, value) => (await ask(`${url}/api/secrets/${name}`, { method: 'PUT', headers: { 'X-Patchboard': 'action', 'content-type': 'application/json' }, body: JSON.stringify({ value }) })).ok;
   return { ready, update, rollback, updateAll, save };
@@ -200,7 +217,7 @@ const web = ({ image = `${REG}/web:dev`, env = '', side = false } = {}) => `serv
     container_name: ${N('db')}
     init: true
     ${tag}
-${side ? `  side:\n    image: ${REG}/base:dev\n    container_name: ${N('side')}\n    init: true\n    network_mode: service:web\n    ${tag}\n` : ''}volumes:
+${side ? `  joined:\n    image: ${REG}/base:dev\n    container_name: ${N('joined')}\n    init: true\n    network_mode: container:${N('web')}\n    depends_on: [web]\n    ${tag}\n  side:\n    image: ${REG}/base:dev\n    container_name: ${N('side')}\n    init: true\n    network_mode: service:web\n    ${tag}\n` : ''}volumes:
   stuff:
 networks:
   front: { external: true, name: ${N('front')} }
@@ -238,12 +255,30 @@ const sick = `services:
 
 const stacks = ['web', 'pb', 'pb2', 'home', 'sick'];
 const started = Date.now();
+/** Everything here is named or tagged by this run. */
+const cleanup = () => {
+  raw(['run', '--rm', ...LABELS, '-v', '/root:/h', 'alpine:3', 'rm', '-rf', `/h/${id}-home`]);
+  const mineIds = new Set(raw(['ps', '-aq', '--filter', `name=${id}-`]).stdout.split('\n').filter(Boolean));
+  for (const s of raw(['ps', '-a', '--format', '{{.ID}} {{.Image}}']).stdout.split('\n')) if (s.includes(`${REG}/`)) mineIds.add(s.split(' ')[0]);
+  if (mineIds.size) raw(['rm', '-f', '-v', ...mineIds]);
+  for (const s of stacks) raw(['network', 'rm', `${N(s)}_default`]);
+  raw(['network', 'rm', N('front')]);
+  raw(['volume', 'rm', `${N('web')}_stuff`]);
+  raw(['volume', 'rm', VOL]);
+  const tags = raw(['image', 'ls', '--format', '{{.Repository}}:{{.Tag}}']).stdout.split('\n').filter((x) => x.startsWith(`${REG}/`));
+  if (tags.length) raw(['rmi', ...tags]);
+  for (const x of made) raw(['rmi', x]);
+  const left = [['ps', '-a', '--format', '{{.Names}} {{.Image}}'], ['network', 'ls', '--format', '{{.Name}}'], ['volume', 'ls', '-q'], ['image', 'ls', '--format', '{{.Repository}}']].flatMap((a) => raw(a).stdout.split('\n').filter((x) => x.includes(id)));
+  check('nothing is left behind', !left.length && !exists(`/root/${id}-home`), left);
+};
+for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => (cleanup(), process.exit(130)));
+
 try {
   docker('volume', 'create', ...LABELS, VOL);
   docker('network', 'create', ...LABELS, N('front'));
   docker('run', '-d', '--name', N('registry'), ...LABELS, '-p', `127.0.0.1:${REG_PORT}:5000`, 'registry:2');
   docker('run', '-d', '--init', '--name', N('host'), ...LABELS, '-v', '/var/run/docker.sock:/var/run/docker.sock', '-v', `${P}:${P}`, 'alpine:3', 'sleep', '3600');
-  const bin = docker('create', ...LABELS, `docker/compose-bin:v${COMPOSE}`, 'none');
+  const bin = docker('create', '--name', N('bin'), ...LABELS, `docker/compose-bin:v${COMPOSE}`, 'none');
   const tar = spawnSync('docker', ['cp', `${bin}:/docker-compose`, '-'], { maxBuffer: 3e8 }).stdout;
   docker('rm', bin);
   const cp = spawnSync('docker', ['exec', '-i', N('host'), 'sh', '-c', `mkdir -p ${P}/bin && tar -xf - -C ${P}/bin && chmod 755 ${P}/bin/docker-compose`], { input: tar });
@@ -289,12 +324,13 @@ try {
   check('so does the host', cid(w) === before);
 
   section('A new image');
-  app('web', 2);
+  const newest = app('web', 2);
+  check('it is on the registry only', imageOf(`${REG}/web:dev`) === first.Image && newest !== first.Image);
   const db = cid(N('db'));
   job = await main.update(w);
   const byPatchboard = shape(w);
   check('Patchboard updates it', job.status === 'done' && step(job, 'healthy')?.note === 'healthy', brief(job));
-  check("it runs the registry's image", inspect(w).Image === docker('image', 'inspect', '-f', '{{.Id}}', `${REG}/web:dev`) && read(w, '/proc/self/environ').includes('REVISION=2'));
+  check("it runs the registry's image", byPatchboard.Image === newest && imageOf(`${REG}/web:dev`) === newest && read(w, '/proc/self/environ').includes('REVISION=2'));
   const digest = (await ask(`http://localhost:${REG_PORT}/v2/${id}/web/manifests/dev`, { method: 'HEAD', headers: { accept: 'application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json' } })).headers.get('docker-content-digest');
   check('under the digest the registry gives', !!digest && docker('image', 'inspect', '-f', '{{.RepoDigests}}', `${REG}/web:dev`).includes(digest), digest);
   same('nothing else about it changed', first, byPatchboard, /^\.Image|REVISION/);
@@ -344,16 +380,22 @@ try {
   app('web', 6);
   app('db', 2);
   before = cid(w);
+  const had = imageOf(`${REG}/web:dev`);
   const onNet = interfaces(N('side'));
   job = await main.update(w);
-  check('the update is refused, naming it', job.refused?.includes(`${N('side')} uses this container's network`), brief(job));
-  check('nothing was pulled or recreated', cid(w) === before && docker('image', 'inspect', '-f', '{{.Config.Env}}', `${REG}/web:dev`).includes('REVISION=6') && inspect(w).State.Running);
-  check('the other one keeps its network', onNet > 0 && interfaces(N('side')) === onNet, interfaces(N('side')));
+  check('the update is refused, naming it', job.refused?.startsWith(`${N('joined')} and ${N('side')} use this container's network`), brief(job));
+  check('nothing was pulled or recreated', cid(w) === before && imageOf(`${REG}/web:dev`) === had && inspect(w).State.Running);
+  const online = () => [N('side'), N('joined')].every((n) => interfaces(n) === onNet);
+  check('the others keep their network', onNet > 0 && online());
+  // Pulled on the host and not yet recreated: that is what Update all picks up.
+  compose('web', '/root', 'pull');
   const all = await main.updateAll([w, N('db')]);
   const said = (n) => all.find((x) => x.container === n);
   check('Update all skips it and updates the rest', said(w)?.status === 'skipped' && said(N('db'))?.status === 'done' && cid(w) === before && cid(N('db')) !== db, all);
+  const advised = /docker compose up -d, then docker compose (up -d --no-deps --force-recreate [\w ]+)\./.exec(job.refused ?? '')?.[1];
   hostUpdate('web');
-  check('the host updates both, and both are on the network', cid(w) !== before && interfaces(N('side')) === onNet, interfaces(N('side')));
+  if (advised) compose('web', '/root', ...advised.split(' '));
+  check('the commands in the refusal update it and leave all of them on the network', !!advised && cid(w) !== before && online(), [advised, interfaces(N('side')), interfaces(N('joined'))]);
   put('web/docker-compose.yml', web());
   hostUp('web');
   docker('run', '-d', '--init', '--name', N('outsider'), ...LABELS, '--network', `container:${w}`, `${REG}/base:dev`);
@@ -422,21 +464,8 @@ try {
   failed++;
   console.log(`FAIL stopped early: ${err.stack}`);
   for (const n of ['pb', 'pb2']) console.log(`${n}: ${raw(['inspect', '-f', '{{.State.Status}} restarts={{.RestartCount}}', N(n)]).stdout.trim()}\n${raw(['logs', '--tail', '8', N(n)]).stderr}`);
-} finally {
-  // Everything here is named or labeled by this run.
-  raw(['run', '--rm', ...LABELS, '-v', '/root:/h', 'alpine:3', 'rm', '-rf', `/h/${id}-home`]);
-  const mineIds = new Set(raw(['ps', '-aq', '--filter', `name=${id}-`]).stdout.split('\n').filter(Boolean));
-  for (const s of raw(['ps', '-a', '--format', '{{.ID}} {{.Image}}']).stdout.split('\n')) if (s.includes(`${REG}/`)) mineIds.add(s.split(' ')[0]);
-  if (mineIds.size) raw(['rm', '-f', '-v', ...mineIds]);
-  for (const s of stacks) raw(['network', 'rm', `${N(s)}_default`]);
-  raw(['network', 'rm', N('front')]);
-  raw(['volume', 'rm', `${N('web')}_stuff`]);
-  raw(['volume', 'rm', VOL]);
-  const tags = raw(['image', 'ls', '--format', '{{.Repository}}:{{.Tag}}']).stdout.split('\n').filter((x) => x.startsWith(`${REG}/`));
-  if (tags.length) raw(['rmi', ...tags]);
-  for (const x of made) raw(['rmi', x]);
-  const left = raw(['ps', '-aq', '--filter', `name=${id}-`]).stdout.trim();
-  check('nothing is left behind', !left && raw(['volume', 'inspect', VOL]).status !== 0, left);
 }
+cleanup();
+
 console.log(`\n${failed ? `${failed} failed` : 'All passed'} in ${Math.round((Date.now() - started) / 1000)} s`);
 process.exit(failed ? 1 : 0);

@@ -177,10 +177,13 @@ const IMAGE_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
  * The helper that recreates Patchboard: its own new image, run once with the
  * Docker socket and the compose folders at their host paths, removed after.
  */
-export function helperArgs(o: { sock: string; dir: string; files: string[]; image: string; project: string; service: string; at: number; compose?: string }): string[] {
+export function helperArgs(o: { sock: string; dir: string; files: string[]; image: string; project: string; service: string; at: number; compose?: string; mounts?: Mount[] }): string[] {
   const dirs = [...new Set([o.dir, ...o.files.map((f) => dirname(f))])];
   // `compose`: the host path of the host's own Compose, which the helper runs too.
   const own = '/usr/local/bin/host-compose';
+  // What Patchboard sees at the host's own paths, the helper sees too: a file the
+  // stack links to or names outside its folder reads the same in both.
+  for (const m of o.mounts ?? []) if (m.Type === 'bind' && m.Source === m.Destination && m.Destination !== '/var/run/docker.sock' && m.Destination !== own && !dirs.includes(m.Source)) dirs.push(m.Source);
   return [
     'run', '-d', '--rm', '--name', `patchboard-self-update-${o.at}`, '--user', '0:0',
     '-v', `${o.sock}:/var/run/docker.sock`,
@@ -257,10 +260,12 @@ async function unsafe(r: Inspect): Promise<string | undefined> {
   const dir = labels['com.docker.compose.project.working_dir'];
   let file: ComposeFile;
   try {
-    file = await readCompose(composeArgs(labels), service, dir);
+    const compose = composeArgs(labels);
+    // Without the env files, which this never needs: one that another service names can be out of reach here. An older Compose can't leave them out.
+    file = await readCompose(compose, service, dir, ['--no-env-resolution']).catch(() => readCompose(compose, service, dir));
   } catch {
     // What Compose printed can quote the file's values, so it stays out of this.
-    return `Docker Compose couldn't read its files here, so nothing was changed. Run docker compose config in ${dir} on the host to see why.`;
+    return `Docker Compose couldn't read its files here, so nothing was changed. If docker compose config works in ${dir} on the host, a file the stack uses is outside the folders mounted into Patchboard.`;
   }
   return mountProblem(service, dir, r.Mounts ?? [], file);
 }
@@ -281,9 +286,9 @@ function childEnv(): Record<string, string> {
 }
 
 /** One service as Compose would create it from here. It holds the stack's secrets: compare it, never log it or pass it on. */
-function readCompose(compose: string[], service: string, cwd: string): Promise<ComposeFile> {
+function readCompose(compose: string[], service: string, cwd: string, flags: string[] = []): Promise<ComposeFile> {
   return new Promise((ok, fail) => {
-    const child = spawn(...program([...compose, 'config', '--format', 'json', service]), { cwd, env: childEnv(), timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const child = spawn(...program([...compose, 'config', ...flags, '--format', 'json', service]), { cwd, env: childEnv(), timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] });
     const out: Buffer[] = [];
     child.stdout.on('data', (b: Buffer) => out.push(b));
     child.on('error', fail);
@@ -649,7 +654,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       recordEvent('container.action', c.name, 'update');
       if (self) {
         // Recreating our own container ends this process, so a helper does it.
-        await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, image: r.Config.Image, project, service, at: Date.now(), compose: await hostCompose() }), dir);
+        await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, image: r.Config.Image, project, service, at: Date.now(), compose: await hostCompose(), mounts: r.Mounts }), dir);
         step(j, 'recreate', 'done', 'Handed to a helper. Patchboard restarts on the new image and this page reconnects.');
         step(j, 'healthy', 'skipped');
         j.status = 'done';

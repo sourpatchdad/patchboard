@@ -139,10 +139,10 @@ says why, and leaves the container as it is when that would break something:
 
 - **Another container uses its network,** through `network_mode: service:...`
   or `container:...`, as apps behind a VPN container do. Recreated alone, it
-  would leave them running with no network. Update on the host, in the
-  stack's folder, with `docker compose pull` and `docker compose up -d`,
-  which recreates both. A container from another stack needs recreating
-  there afterward.
+  would leave them running with no network. The message gives the commands
+  to run on the host instead. The last one recreates the containers that
+  share the network, because `docker compose up -d` alone can leave them cut
+  off. One from another stack needs recreating there.
 
 - **A folder or volume would come out somewhere else.** Patchboard reads the
   Compose file from inside its own container, where `~`, `${HOME}` and
