@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { config, withConfig } from '../config.ts';
 import { hashPassword, passwordMatches } from '../security.ts';
@@ -37,8 +38,8 @@ test('Patchboard updates itself through a one-off helper with the socket and its
     'run', '-d', '--rm', '--name', 'patchboard-self-update-1', '--user', '0:0',
     '-v', '/var/run/docker.sock:/var/run/docker.sock',
     '-v', '/mnt/tank/compose/patchboard:/mnt/tank/compose/patchboard:ro',
-    '-w', '/mnt/tank/compose/patchboard', '--entrypoint', 'docker', 'ghcr.io/sourpatchdad/patchboard:edge',
-    'compose', '-p', 'patchboard', '-f', '/mnt/tank/compose/patchboard/docker-compose.yml',
+    '-w', '/mnt/tank/compose/patchboard', '--entrypoint', 'env', 'ghcr.io/sourpatchdad/patchboard:edge',
+    '-i', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'HOME=/tmp', 'docker', 'compose', '-p', 'patchboard', '-f', '/mnt/tank/compose/patchboard/docker-compose.yml',
     'up', '-d', '--no-deps', '--pull', 'never', 'patchboard',
   ]);
 });
@@ -50,10 +51,26 @@ test('with the host\'s own Compose, the helper mounts it and runs it in place of
     '-v', '/var/run/docker.sock:/var/run/docker.sock',
     '-v', '/srv/patchboard:/srv/patchboard:ro',
     '-v', '/usr/libexec/docker/cli-plugins/docker-compose:/usr/local/bin/host-compose:ro',
-    '-w', '/srv/patchboard', '--entrypoint', '/usr/local/bin/host-compose', 'pb:edge',
-    '-p', 'patchboard', '-f', '/srv/patchboard/compose.yml',
+    '-w', '/srv/patchboard', '--entrypoint', 'env', 'pb:edge',
+    '-i', 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'HOME=/tmp', '/usr/local/bin/host-compose', '-p', 'patchboard', '-f', '/srv/patchboard/compose.yml',
     'up', '-d', '--no-deps', '--pull', 'never', 'patchboard',
   ]);
+});
+
+// What the helper's container starts, run for real with the variables its image sets.
+test('the helper gives Compose none of its image\'s own variables', { skip: process.platform === 'win32' && 'runs env' }, () => {
+  const image = { DATA_DIR: '/data', PORT: '3200', NODE_ENV: 'production', NODE_OPTIONS: '--no-warnings', CATALOG_PATH: '/app/x', STATIC_DIR: '/app/y', PATCHBOARD_BUILD: 'abc', NODE_VERSION: '26', HOSTNAME: 'f00d', HOME: '/root', PATCHBOARD_SECRET_KEY: 'made-up' };
+  for (const compose of [undefined, '/usr/libexec/docker/cli-plugins/docker-compose']) {
+    const args = helperArgs({ sock: '/var/run/docker.sock', dir: '/srv/patchboard', files: ['/srv/patchboard/compose.yml'], image: 'pb:edge', project: 'patchboard', service: 'patchboard', at: 3, compose });
+    const entry = args[args.indexOf('--entrypoint') + 1];
+    const rest = args.slice(args.indexOf('pb:edge') + 1);
+    // Up to Compose itself, which here is a second `env` that prints what it was given.
+    const upTo = rest.findIndex((a) => a === 'docker' || a === '/usr/local/bin/host-compose');
+    assert.ok(upTo >= 0);
+    const r = spawnSync(entry, [...rest.slice(0, upTo), 'env'], { env: { PATH: process.env.PATH, ...image }, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(r.stdout.trim().split('\n').map((l) => l.split('=')[0]).sort(), ['HOME', 'PATH']);
+  }
 });
 
 test('Patchboard reads its own image reference and spots a newer digest', () => {

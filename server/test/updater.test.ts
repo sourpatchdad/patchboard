@@ -450,7 +450,7 @@ test('Patchboard updating itself hands the recreate to a helper container from t
   assert.equal(stepOf(j, 'healthy'), 'skipped');
   const helper = calls.find((c) => c[0] === 'run')!;
   assert.ok(helper, 'a helper ran');
-  assert.deepEqual(helper.slice(helper.indexOf('--entrypoint'), helper.indexOf('--entrypoint') + 3), ['--entrypoint', 'docker', REF]);
+  assert.deepEqual(helper.slice(helper.indexOf('--entrypoint'), helper.indexOf('--entrypoint') + 4), ['--entrypoint', 'env', REF, '-i']);
   assert.ok(helper.includes('/var/run/docker.sock:/var/run/docker.sock'));
   assert.ok(!calls.some((c) => c.includes('up') && c[0] !== 'run'), 'Patchboard never recreates itself directly');
   delete containers[hostname()];

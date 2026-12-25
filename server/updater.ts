@@ -19,6 +19,9 @@
 //   own variables hold API keys; if they leaked into a child process they
 //   could override a stack's own .env values with the same names. Compose
 //   reads each stack's .env itself; Patchboard never opens it.
+// - The self-update helper starts from an image that sets its own DATA_DIR,
+//   PORT and more, so its Compose runs under `env -i` with those same two
+//   variables and nothing else.
 // - COMPOSE_BINARY swaps the bundled Compose for the host's own, mounted
 //   read-only, so the host and Patchboard agree on each service's config hash.
 
@@ -157,6 +160,11 @@ export function composeMounted(containers: Container[]): boolean {
   return [...dirs].some((d) => existsSync(d));
 }
 
+/** The whole environment Compose gets, here and in the helper: nothing of Patchboard's own to override a stack's values. */
+const composeEnv = () => ({ PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: '/tmp' });
+/** The full image's own PATH, for the helper. */
+const IMAGE_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+
 /**
  * The helper that recreates Patchboard: its own new image, run once with the
  * Docker socket and the compose folders at their host paths, removed after.
@@ -169,7 +177,10 @@ export function helperArgs(o: { sock: string; dir: string; files: string[]; imag
     'run', '-d', '--rm', '--name', `patchboard-self-update-${o.at}`, '--user', '0:0',
     '-v', `${o.sock}:/var/run/docker.sock`,
     ...dirs.flatMap((d) => ['-v', `${d}:${d}:ro`]),
-    ...(o.compose ? ['-v', `${o.compose}:${own}:ro`, '-w', o.dir, '--entrypoint', own, o.image] : ['-w', o.dir, '--entrypoint', 'docker', o.image, 'compose']),
+    ...(o.compose ? ['-v', `${o.compose}:${own}:ro`] : []),
+    '-w', o.dir, '--entrypoint', 'env', o.image,
+    '-i', `PATH=${IMAGE_PATH}`, `HOME=${composeEnv().HOME}`,
+    ...(o.compose ? [own] : ['docker', 'compose']),
     '-p', o.project, ...o.files.flatMap((f) => ['-f', f]),
     'up', '-d', '--no-deps', '--pull', 'never', o.service,
   ];
@@ -457,7 +468,7 @@ function step(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, key: st
 function run(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, args: string[], cwd: string): Promise<void> {
   return new Promise((ok, fail) => {
     // Minimal environment on purpose: see the note at the top of the file.
-    const env: Record<string, string> = { PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: '/tmp' };
+    const env: Record<string, string> = composeEnv();
     if (config.dockerHost) env.DOCKER_HOST = config.dockerHost;
     // The host's own Compose, when mounted, runs in place of `docker compose`.
     const own = args[0] === 'compose' ? config.composeBinary : undefined;

@@ -153,6 +153,11 @@ nothing entered again, and these few minutes:
    docker compose up -d
    ```
 
+   Use these commands, not Patchboard's own Update button, if your Compose
+   file fills in `${DATA_DIR}`, `${PORT}` or another variable Patchboard
+   itself uses. Before 1.36.0 the button put Patchboard's own values there,
+   which can start it on an empty data folder.
+
    Then check Settings, Connections, Sign-in and keys, under Security. If
    Patchboard doesn't start, `docker logs patchboard` says why: a sign-in set
    in Settings whose key is missing now stops it instead of leaving it open.
