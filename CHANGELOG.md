@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- **Updates no longer cut off containers that share a network.** When another
+  container uses this one's network, such as an app behind a VPN container,
+  Patchboard refuses the update before pulling and says how to do it on the
+  host.
 - **A screen reader now says when a setup file has been restored.** The
   line saying it was replaced showed on the page without being read out.
 

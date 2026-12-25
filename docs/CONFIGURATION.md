@@ -134,6 +134,16 @@ the left to yours:
 `POOL_PATH`, `DOCS_PATH` and `LOGS_PATH` point somewhere else instead, and
 `COMPOSE_ROOT` limits updates to one folder.
 
+An update recreates one container and nothing else. Patchboard refuses it,
+says why, and leaves the container as it is when that would break something:
+
+- **Another container uses its network,** through `network_mode: service:...`
+  or `container:...`, as apps behind a VPN container do. Recreated alone, it
+  would leave them running with no network. Update on the host, in the
+  stack's folder, with `docker compose pull` and `docker compose up -d`,
+  which recreates both. A container from another stack needs recreating
+  there afterward.
+
 Updates run the Compose bundled in the image. If the host runs a different
 version, the two can disagree about whether a service changed, and each
 recreates containers the other started. To run the host's own Compose,

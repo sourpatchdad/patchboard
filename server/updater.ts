@@ -8,6 +8,9 @@
 //   host's own path, which means you mounted that folder for it. COMPOSE_ROOT
 //   narrows that to one folder. TrueNAS apps (/mnt/.ix-apps) are refused.
 // - Locally built images (no registry to pull from) are refused.
+// - A container whose network another one uses is refused: recreating it alone
+//   would leave the other with no network. Asked before the pull, again before
+//   the recreate, and before a rollback.
 // - One job at a time, server-wide.
 // - Patchboard itself: the pull runs here, then a one-off helper container,
 //   started from the image just pulled, recreates Patchboard's service. The
@@ -31,12 +34,14 @@ import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
 import { kvGet, kvSet, recordEvent, transaction } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
+import { networkProblem, type Listed } from './update-guards.ts';
 import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
 import { changesLink, localDigests, remoteDigest, verdict } from './selfcheck.ts';
 import type { SelfCheck } from '../shared/types.ts';
 
 interface Inspect {
+  Id: string;
   Name?: string;
   Image: string;
   Config: { Image: string; Labels?: Record<string, string> };
@@ -215,6 +220,27 @@ function probeCompose(bin: string): Promise<string | undefined> {
   });
 }
 
+/** Why recreating this container from here would break something, or nothing when it is safe. */
+async function unsafe(r: Inspect): Promise<string | undefined> {
+  const labels = r.Config.Labels ?? {};
+  let all: Listed[];
+  try {
+    all = await dockerJson<Listed[]>('/containers/json?all=1');
+  } catch {
+    return "Couldn't check whether other containers use this one's network, so nothing was changed.";
+  }
+  return networkProblem(
+    { id: r.Id, name: (r.Name ?? '').replace(/^\//, ''), project: labels['com.docker.compose.project'] ?? '', dir: labels['com.docker.compose.project.working_dir'] ?? '' },
+    all,
+  );
+}
+
+/** The same question asked again where time has passed: an update waits its turn, and a pull can take minutes. */
+async function refuseUnsafe(name: string): Promise<void> {
+  const problem = await unsafe(await inspect(name));
+  if (problem) throw new Error(problem);
+}
+
 /** Whether a container can be updated from Patchboard, and why not. */
 export async function eligibility(c: Container): Promise<UpdateEligibility> {
   // An update recreates from the compose files, which live on that other machine.
@@ -251,6 +277,8 @@ export async function eligibility(c: Container): Promise<UpdateEligibility> {
   if (image.startsWith('sha256:') || image === `${project}-${service}` || image === `${project}_${service}`) {
     return { ok: false, reason: 'Built locally from source. Update it by rebuilding the stack.' };
   }
+  const problem = await unsafe(r);
+  if (problem) return { ok: false, reason: problem };
   return { ok: true };
 }
 
@@ -532,6 +560,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       const self = c.name === (await whoAmI());
       j.self = self;
       if (self) persist();
+      await refuseUnsafe(c.name);
       // Asked before the pull: if the pull then brings nothing new, this
       // digest is the image Patchboard runs, and the hourly check knows it.
       const before = self ? await remoteDigest(r.Config.Image) : null;
@@ -554,6 +583,8 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       }
       j.to = fresh.replace(/^sha256:/, '').slice(0, 12);
       step(j, 'pull', 'done', `New image ${j.to}`);
+      // Nothing is recreated yet, so a refusal here leaves nothing to roll back.
+      await refuseUnsafe(c.name);
       step(j, 'recreate', 'running');
       recordEvent('container.action', c.name, 'update');
       if (self) {
@@ -612,6 +643,8 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
   let r: Inspect;
   try {
     r = await inspect(prev.container);
+    const problem = await unsafe(r);
+    if (problem) throw new Error(problem);
   } catch (err) {
     release();
     throw err;

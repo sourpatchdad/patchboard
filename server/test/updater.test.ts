@@ -16,6 +16,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { cleanVars } from '../../scripts/start-server.ts';
 import type { Container, UpdateJob } from '../../shared/types.ts';
 import { config, withConfig } from '../config.ts';
+import type { Listed } from '../update-guards.ts';
 import { clearUpdate, pendingUpdates, recordDiunNotice } from '../updates.ts';
 import { changesLink } from '../selfcheck.ts';
 import { checkSelfImage, eligibility, getBatch, latestJobFor, rememberSameImage, resetUpdaterForTests, restartUpdaterForTests, selfCheckStatus, startBatch, startRollback, startUpdate, stopBatch, useDockerForTests, watchBatchEnd, watchJob } from '../updater.ts';
@@ -38,7 +39,7 @@ req.end(JSON.stringify(args));
 `,
 );
 
-type Ctr = { Name: string; Image: string; Config: { Image: string; Labels: Record<string, string> }; State: { Status: string; Health?: { Status: string } }; Mounts?: { Source: string; Destination: string }[] };
+type Ctr = { Id?: string; Name: string; Image: string; Config: { Image: string; Labels: Record<string, string> }; State: { Status: string; Health?: { Status: string } }; Mounts?: { Source: string; Destination: string }[] };
 const OLD = 'sha256:' + 'a'.repeat(64);
 const NEW = 'sha256:' + 'b'.repeat(64);
 const REF = 'lscr.io/linuxserver/sonarr:latest';
@@ -46,8 +47,10 @@ const REF = 'lscr.io/linuxserver/sonarr:latest';
 let containers: Record<string, Ctr>;
 let images: Record<string, { Id: string; RepoDigests: string[] }>;
 let calls: string[][];
+/** Containers beside the updatable ones, as Docker's list has them. Null: the list can't be read. */
+let others: Listed[] | null;
 /** What the next commands do. */
-let plan: { pullTo: string; pullFails?: boolean; upFails?: boolean; health?: string; slowUp?: number };
+let plan: { onPull?: () => void; pullTo: string; pullFails?: boolean; upFails?: boolean; health?: string; slowUp?: number };
 
 const labels = (service: string) => ({
   'com.docker.compose.project': 'media',
@@ -56,12 +59,16 @@ const labels = (service: string) => ({
   'com.docker.compose.project.config_files': composeFile,
 });
 
+/** A container's id: its own, or one made from its name. */
+const idOf = (c: Ctr) => c.Id ?? Buffer.from(c.Name).toString('hex').padEnd(64, '0');
+
 function reset(): void {
   containers = {
     sonarr: { Name: '/sonarr', Image: OLD, Config: { Image: REF, Labels: labels('sonarr') }, State: { Status: 'running', Health: { Status: 'healthy' } } },
   };
   images = { [REF]: { Id: OLD, RepoDigests: [] }, [OLD]: { Id: OLD, RepoDigests: [] }, [NEW]: { Id: NEW, RepoDigests: [] } };
   calls = [];
+  others = [];
   plan = { pullTo: NEW, health: 'healthy' };
 }
 
@@ -71,10 +78,11 @@ const server: Server = createServer((req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
   req.on('end', () => {
+    if (url.pathname === '/containers/json') return others ? json(200, [...Object.values(containers).map((c) => ({ Id: idOf(c), Names: [c.Name], Labels: c.Config.Labels, HostConfig: { NetworkMode: 'media_default' } })), ...others]) : json(500, {});
     const ctr = /^\/containers\/([^/]+)\/json$/.exec(url.pathname);
     if (ctr) {
       const c = containers[decodeURIComponent(ctr[1])];
-      return c ? json(200, c) : json(404, { message: 'No such container' });
+      return c ? json(200, { ...c, Id: idOf(c) }) : json(404, { message: 'No such container' });
     }
     const img = /^\/images\/(.+)\/json$/.exec(url.pathname);
     if (img) {
@@ -93,6 +101,7 @@ const server: Server = createServer((req, res) => {
       calls.push(args);
       const service = args[args.length - 1];
       if (args.includes('pull')) {
+        plan.onPull?.();
         if (plan.pullFails) return json(200, { code: 1, out: 'Error response from daemon: unauthorized, see https://registry.example/token?apikey=SECRET123' });
         images[REF] = images[plan.pullTo];
         return json(200, { code: 0, out: 'latest: Pulling from linuxserver/sonarr\nStatus: Downloaded newer image' });
@@ -691,4 +700,102 @@ test('COMPOSE_BINARY that is there but cannot start stops an update before it st
   const e = await withConfig({ DOCKER_SOCKET: sock, COMPOSE_BINARY: own }, () => eligibility(ctr('sonarr')));
   assert.equal(e.ok, false);
   assert.match(e.reason ?? '', /can't start inside Patchboard's image/);
+});
+
+// Containers on another's network: an app behind a VPN container, say.
+const onNetworkOf = (name: string, over: Partial<Listed> & { stack?: string } = {}): Listed => ({
+  Id: 'd'.repeat(64),
+  Names: ['/qbittorrent'],
+  Labels: { 'com.docker.compose.project': over.stack ?? 'media' },
+  HostConfig: { NetworkMode: `container:${idOf(containers[name])}` },
+  ...over,
+});
+const untouched = (name = 'sonarr') => {
+  assert.equal(containers[name].Image, OLD, 'still on its image');
+  assert.ok(!calls.some((c) => c.includes('up')), 'nothing was recreated');
+};
+
+test("a container whose network another one uses is refused before anything is pulled", async () => {
+  resetUpdaterForTests();
+  others = [onNetworkOf('sonarr')];
+  const el = (await docker(() => eligibility(ctr('sonarr')))) as { ok: boolean; reason: string };
+  assert.equal(el.ok, false);
+  assert.match(el.reason, /^qbittorrent uses this container's network and would lose it\. Update on the host instead: docker compose pull, then docker compose up -d, in /);
+  assert.ok(el.reason.includes(dir) && !/isn't in this stack/.test(el.reason));
+  await assert.rejects(docker(() => startUpdate(ctr('sonarr'), async () => true, () => {})), /qbittorrent uses this container's network/);
+  assert.deepEqual(calls, [], 'no pull, no recreate');
+  assert.equal(latestJobFor('sonarr'), undefined, 'and no job');
+});
+
+test('the shared network is found by name, short id, from another stack and when stopped', async () => {
+  const reason = async (list: Listed[]) => ((others = list), ((await docker(() => eligibility(ctr('sonarr')))) as { reason?: string }).reason);
+  const id = idOf(containers.sonarr);
+  assert.match((await reason([onNetworkOf('sonarr', { HostConfig: { NetworkMode: 'container:sonarr' } })]))!, /qbittorrent uses/);
+  assert.match((await reason([onNetworkOf('sonarr', { HostConfig: { NetworkMode: `container:${id.slice(0, 12)}` } })]))!, /qbittorrent uses/);
+  assert.match((await reason([onNetworkOf('sonarr', { stack: 'other' })]))!, /Then recreate qbittorrent, which isn't in this stack\.$/);
+  assert.match((await reason([onNetworkOf('sonarr', { Labels: null })]))!, /isn't in this stack/);
+  assert.match((await reason([onNetworkOf('sonarr', { Names: ['/b'] }), onNetworkOf('sonarr', { Names: ['/a'], stack: 'x' }), onNetworkOf('sonarr', { Names: ['/c'], stack: 'x' })]))!, /^a, b and c use .* Then recreate a and c, which aren't in this stack\.$/);
+  // Not this container's network.
+  for (const mode of ['bridge', 'host', 'none', 'media_default', `container:${'e'.repeat(64)}`, 'container:sonarr2', 'container:']) {
+    assert.equal(await reason([onNetworkOf('sonarr', { HostConfig: { NetworkMode: mode } })]), undefined, mode);
+  }
+  assert.match((await reason(null as never))!, /Couldn't check whether other containers use this one's network/);
+});
+
+test('a shared network that appears while an update waits, or during its pull, still stops it', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  plan.slowUp = 60;
+  await docker(async () => {
+    const first = await startUpdate(ctr('sonarr'), async () => true, () => {});
+    const second = await startUpdate(ctr('radarr'), async () => true, () => {});
+    assert.equal(second.status, 'queued');
+    others = [onNetworkOf('radarr')];
+    assert.equal((await settled(first)).status, 'done');
+    const j = await settled(second);
+    assert.equal(j.status, 'failed');
+    assert.match(j.error ?? '', /qbittorrent uses this container's network/);
+    assert.ok(!calls.some((c) => c.at(-1) === 'radarr'), 'not even pulled');
+  });
+  reset();
+  resetUpdaterForTests();
+  plan.onPull = () => (others = [onNetworkOf('sonarr')]);
+  await docker(async () => {
+    const j = await settled(await startUpdate(ctr('sonarr'), async () => true, () => {}));
+    assert.equal(j.status, 'failed');
+    assert.equal(stepOf(j, 'recreate'), 'waiting');
+    untouched();
+    await assert.rejects(startRollback(j.id, () => {}), /nothing to roll back/i);
+  });
+});
+
+test('Update all skips a container whose network another one uses, and updates the rest', async () => {
+  resetUpdaterForTests();
+  more('radarr');
+  others = [onNetworkOf('sonarr')];
+  await docker(async () => {
+    await startBatch([ctr('sonarr'), ctr('radarr')], begin);
+    const end = getBatch()?.active ? await batchEnds() : getBatch()!;
+    assert.deepEqual(end.items.map((i) => i.status), ['skipped', 'done']);
+    assert.match(end.items[0].reason ?? '', /qbittorrent uses this container's network/);
+    assert.equal(containers.sonarr.Image, OLD);
+    assert.equal(containers.radarr.Image, NEW);
+  });
+});
+
+test('a rollback is refused too, before the tag moves, and gives its turn back', async () => {
+  resetUpdaterForTests();
+  await docker(async () => {
+    const j = await settled(await startUpdate(ctr('sonarr'), async () => true, () => {}));
+    assert.equal(j.status, 'done');
+    others = [onNetworkOf('sonarr')];
+    calls = [];
+    await assert.rejects(startRollback(j.id, () => {}), /qbittorrent uses this container's network/);
+    assert.equal(images[REF].Id, NEW, 'the tag stays');
+    assert.equal(containers.sonarr.Image, NEW);
+    assert.deepEqual(calls, []);
+    others = [];
+    assert.equal((await settled(await startRollback(j.id, () => {}))).status, 'done');
+    assert.equal(containers.sonarr.Image, OLD);
+  });
 });
