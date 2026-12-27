@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Security fixes for the web server Patchboard is built on.** If a
+  sign-in proxy lets some paths through, check yours against the two rules
+  in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
+
 ## 1.36.0-rc.3 (2026-12-25)
 
 A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To

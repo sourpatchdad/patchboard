@@ -203,9 +203,15 @@ else you change.
    pass it again within the hour, and a path it lets through carries no name.
    Two kinds of address carry a token of their own and can't sign in there,
    so let them through if you use them from outside: `/api/hooks/` for Diun
-   and `/panel/` for e-paper panels. Let `/api/v1`, for API keys, through
-   only if the proxy removes `TRUSTED_USER_HEADER` from what visitors send:
-   without a key, Patchboard believes that header there too.
+   and `/panel/` for e-paper panels. You can let `/api/v1`, for API keys,
+   through as well. Two rules hold for every path you let through:
+   - The proxy removes `TRUSTED_USER_HEADER` from what visitors send.
+     Patchboard believes that header, whoever wrote it.
+   - Name the path with the proxy's own path rule: `location` in nginx,
+     `handle` in Caddy, `PathPrefix` in Traefik. Those read an address the
+     way Patchboard does. A pattern on the raw address, such as nginx's
+     `$request_uri`, doesn't, and neither does Traefik before 3.4.1, or
+     before 2.11.25 on version 2.
 
 If a change goes wrong, put the old Compose file back and run
 `docker compose up -d`. If the data folder was changed too, restore the
