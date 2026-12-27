@@ -1747,5 +1747,8 @@
  "Can't use {entries}.": "Impossible d'utiliser {entries}.",
  "Unknown time zone": "Fuseau horaire inconnu",
  "{n} refused": "{n} refusés",
- "Not updated. {reason}": "Pas de mise à jour. {reason}"
+ "Not updated. {reason}": "Pas de mise à jour. {reason}",
+ "Can't load this board right now. Nothing on it has changed.": "Impossible de charger ce tableau pour l'instant. Rien n'y a changé.",
+ "Can't load the latest version of this board. You can change it once it loads.": "Impossible de charger la dernière version de ce tableau. Vous pourrez le modifier une fois qu'elle sera chargée.",
+ "This board was saved on another device while you changed it. Discard your changes to see that version.": "Ce tableau a été enregistré sur un autre appareil pendant que vous le modifiiez. Annulez vos modifications pour voir cette version."
 }

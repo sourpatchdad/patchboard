@@ -1747,5 +1747,8 @@
  "Can't use {entries}.": "Não é possível usar {entries}.",
  "Unknown time zone": "Fuso horário desconhecido",
  "{n} refused": "{n} recusados",
- "Not updated. {reason}": "Não atualizado. {reason}"
+ "Not updated. {reason}": "Não atualizado. {reason}",
+ "Can't load this board right now. Nothing on it has changed.": "Não é possível carregar este painel agora. Nada nele mudou.",
+ "Can't load the latest version of this board. You can change it once it loads.": "Não é possível carregar a versão mais recente deste painel. Você poderá alterá-lo quando ela carregar.",
+ "This board was saved on another device while you changed it. Discard your changes to see that version.": "Este painel foi salvo em outro dispositivo enquanto você o alterava. Descarte suas alterações para ver essa versão."
 }

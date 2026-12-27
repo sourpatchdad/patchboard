@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- **A Home that didn't load no longer turns into the default.** Saving
+  the default there replaced your own. Now any board that doesn't load says
+  so and tries again, and you can't change it until it does.
 - **Security fixes for the web server Patchboard is built on.** If a
   sign-in proxy lets some paths through, check yours against the two rules
   in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).

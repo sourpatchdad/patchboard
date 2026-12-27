@@ -1747,5 +1747,8 @@
  "Can't use {entries}.": "Nicht verwendbar: {entries}.",
  "Unknown time zone": "Unbekannte Zeitzone",
  "{n} refused": "{n} abgelehnt",
- "Not updated. {reason}": "Nicht aktualisiert. {reason}"
+ "Not updated. {reason}": "Nicht aktualisiert. {reason}",
+ "Can't load this board right now. Nothing on it has changed.": "Dieses Board lässt sich gerade nicht laden. An ihm hat sich nichts geändert.",
+ "Can't load the latest version of this board. You can change it once it loads.": "Die neueste Version dieses Boards lässt sich nicht laden. Du kannst es ändern, sobald sie geladen ist.",
+ "This board was saved on another device while you changed it. Discard your changes to see that version.": "Dieses Board wurde auf einem anderen Gerät gespeichert, während du es geändert hast. Verwirf deine Änderungen, um diese Version zu sehen."
 }

@@ -1718,6 +1718,13 @@ html[data-eink] .palette-item[aria-selected='true'] {
   column-gap: 0.5em;
 }
 
+/* On a board it's the one thing to press, so a finger gets room. */
+@media (pointer: coarse) {
+  :is(.board-wrap, .board-loading) > .load-failed .text-button {
+    min-height: 44px;
+  }
+}
+
 /* A checkbox and its words: one style everywhere, themed, with room between. */
 .toggle,
 .check {

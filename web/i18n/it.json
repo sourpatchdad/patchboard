@@ -1747,5 +1747,8 @@
  "Can't use {entries}.": "Impossibile usare {entries}.",
  "Unknown time zone": "Fuso orario sconosciuto",
  "{n} refused": "{n} rifiutati",
- "Not updated. {reason}": "Non aggiornato. {reason}"
+ "Not updated. {reason}": "Non aggiornato. {reason}",
+ "Can't load this board right now. Nothing on it has changed.": "Al momento non si riesce a caricare questa bacheca. Non è cambiato nulla.",
+ "Can't load the latest version of this board. You can change it once it loads.": "Non si riesce a caricare l'ultima versione di questa bacheca. Potrai modificarla quando sarà caricata.",
+ "This board was saved on another device while you changed it. Discard your changes to see that version.": "Questa bacheca è stata salvata su un altro dispositivo mentre la modificavi. Annulla le tue modifiche per vedere quella versione."
 }

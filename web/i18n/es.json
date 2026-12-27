@@ -1747,5 +1747,8 @@
  "Can't use {entries}.": "No se puede usar {entries}.",
  "Unknown time zone": "Zona horaria desconocida",
  "{n} refused": "{n} rechazados",
- "Not updated. {reason}": "No se actualizó. {reason}"
+ "Not updated. {reason}": "No se actualizó. {reason}",
+ "Can't load this board right now. Nothing on it has changed.": "Ahora no se puede cargar este tablero. No ha cambiado nada en él.",
+ "Can't load the latest version of this board. You can change it once it loads.": "No se puede cargar la última versión de este tablero. Podrás cambiarlo cuando se cargue.",
+ "This board was saved on another device while you changed it. Discard your changes to see that version.": "Este tablero se guardó en otro dispositivo mientras lo cambiabas. Descarta tus cambios para ver esa versión."
 }

@@ -462,8 +462,130 @@ try {
   await typist.locator('.board .clocks .clock-unknown').nth(1).waitFor();
   assert.equal(await typist.locator('.board .clocks .clock-time').count(), 2, 'List and Big clock both keep the place that works');
   await keys.close();
+
+  // A board that didn't load: it says so, asks again, and nothing can be saved over the one on the server.
+  const kept = { version: 1, columns: 3, name: 'Kept', widgets: ['attention', 'clocks', 'search'].map((type) => ({ id: type, type, size: 'm', span: 1 })) };
+  const ways = {
+    'a cut connection': (route) => route.abort('connectionreset'),
+    'a proxy error page': (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }),
+    'a sign-in page': (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Sign in</h1>' }),
+    'a proxy without the page': (route) => route.fulfill({ status: 404, contentType: 'text/html', body: '<h1>Not found</h1>' }),
+    'a server error': (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Internal"}' }),
+    'an answer without a board': (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+  };
+  const opened = async (options = {}) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', ...options });
+    const p = await context.newPage();
+    p.on('pageerror', (err) => errors.push(err.message));
+    p.failing = '';
+    p.failed = 0;
+    await p.route('**/api/boards/home', (route) => {
+      if (route.request().method() !== 'GET' || !p.failing) return route.continue();
+      p.failed++;
+      return ways[p.failing](route);
+    });
+    return p;
+  };
+  const failsAgain = async (p, why) => {
+    const before = p.failed;
+    for (let i = 0; i < 150 && p.failed === before; i++) await p.waitForTimeout(100);
+    assert(p.failed > before, `${why}: the board was asked for again`);
+  };
+  const names = async () => { const { board: b } = await board(); return [b.name, ...b.widgets.map((w) => w.type)].join(); };
+  const editors = (p) => p.locator('.board-customize, .board-start').filter({ hasText: /Arrange|Add widget/ });
+  const asleep = (p) => p.locator('.load-failed', { hasText: "Can't load" });
+  for (const [at, how] of Object.keys(ways).entries()) {
+    await action('/api/boards/home', kept);
+    // Every other one on a phone, and arriving on a link that opens Arrange.
+    const p = await opened(at % 2 ? { viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true } : {});
+    p.failing = how;
+    await p.goto(base + (at % 2 ? '/?arrange=1' : '/'));
+    await asleep(p).waitFor({ timeout: 10_000 });
+    assert.equal(await p.locator('.board .cell').count(), 0, `${how}: no other board stands in for the one that didn't load`);
+    assert.equal(await editors(p).count() + await p.locator('.board-bar').count(), 0, `${how}: nothing to arrange or save`);
+    // Right after it asked by itself, so the next request within a second is the button's.
+    await failsAgain(p, how);
+    await p.waitForTimeout(200);
+    const before = p.failed;
+    await p.getByRole('button', { name: 'Try again' }).click();
+    await p.waitForTimeout(1000);
+    assert(p.failed > before, `${how}: Try again asks again`);
+    assert.equal(await names(), 'Kept,attention,clocks,search', `${how}: the saved board is untouched`);
+    p.failing = '';
+    // It may have come back by itself just before the press.
+    await p.getByRole('button', { name: 'Try again' }).click({ timeout: 2000 }).catch(() => {});
+    await p.locator('.board .cell[data-type="clocks"]').waitFor();
+    assert.equal(await asleep(p).count(), 0, `${how}: the message goes once it loads`);
+    await (at % 2 ? p.locator('.board-bar') : editors(p).first()).waitFor();
+    await p.context().close();
+  }
+  // A proxy's 404 is not a deleted board; Patchboard's own is.
+  {
+    const p = await opened();
+    await p.route('**/api/boards/other-board', (route) => (p.failing ? ways[p.failing](route) : route.continue()));
+    p.failing = 'a proxy without the page';
+    await p.goto(base + '/b/other-board');
+    await asleep(p).waitFor({ timeout: 10_000 });
+    p.failing = '';
+    await p.locator('.board-start').waitFor({ timeout: 15_000 });
+    await p.goto(base + '/b/nothing-here');
+    await p.getByText('That board was deleted.').waitFor();
+    await p.context().close();
+  }
+  // It comes back without a tap, for a screen nobody touches: Home, and a page showing one widget.
+  for (const path of ['/', '/w/home/clocks']) {
+    const p = await opened();
+    p.failing = 'a cut connection';
+    await p.goto(base + path);
+    await asleep(p).waitFor({ timeout: 10_000 });
+    p.failing = '';
+    await p.locator('.clocks').first().waitFor({ timeout: 15_000 });
+    await p.context().close();
+  }
+  // Saved on another device, and the new version doesn't load here: the cards stay, and saving waits for it.
+  {
+    const p = await opened();
+    await p.goto(base + '/');
+    await p.locator('.board .cell[data-type="clocks"]').waitFor();
+    await p.waitForTimeout(1000);
+    p.failing = 'a cut connection';
+    await action('/api/boards/home', { ...kept, name: 'Elsewhere' });
+    await asleep(p).waitFor({ timeout: 10_000 });
+    assert.equal(await p.locator('.board .cell[data-type="clocks"]').count(), 1, 'a failed refresh keeps the cards');
+    assert.equal(await editors(p).count(), 0, 'and no arranging from the old version');
+    p.failing = '';
+    await editors(p).first().waitFor({ timeout: 15_000 });
+    // The same while arranging: Save says why, and keeps the draft.
+    await p.getByRole('button', { name: 'Arrange board' }).click();
+    p.failing = 'a server error';
+    await Promise.all([failsAgain(p, 'saved elsewhere while arranging'), action('/api/boards/home', { ...kept, name: 'Elsewhere again' })]);
+    await p.waitForTimeout(300);
+    await p.locator('.board-name').fill('From here');
+    await p.locator('.board-bar .board-save').click();
+    await p.locator('.board-bar [role="alert"]').waitFor();
+    assert.match(await names(), /^Elsewhere again,/, 'a draft of the old version is not saved over the new one');
+    assert.equal(await p.locator('.board-name').inputValue(), 'From here', 'and what was typed stays');
+    // Once the new version has loaded, the draft is still older than it.
+    p.failing = '';
+    await p.waitForResponse((r) => r.url().endsWith('/api/boards/home') && r.ok(), { timeout: 15_000 });
+    await p.waitForTimeout(300);
+    await p.locator('.board-bar .board-save').click();
+    await p.locator('.board-bar [role="alert"]', { hasText: 'another device' }).waitFor();
+    assert.match(await names(), /^Elsewhere again,/, 'nor after the new version loads');
+    await p.context().close();
+  }
+  // Nobody has saved a Home yet: the default still shows, ready to arrange.
+  {
+    assert((await page.request.delete(`${base}/api/boards/home`, { headers: { 'X-Patchboard': 'action' } })).ok());
+    const p = await opened();
+    await p.goto(base + '/');
+    await p.locator('.board .cell').first().waitFor();
+    await editors(p).first().waitFor();
+    assert.equal(await asleep(p).count(), 0, 'a Home nobody has saved is not a failed load');
+    await p.context().close();
+  }
   assert.deepEqual(errors, []);
-  console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows, keyboard paths and typing into Clocks passed.');
+  console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows, keyboard paths, typing into Clocks and a failed board load passed.');
 } finally {
   await browser?.close();
   await server.stop();

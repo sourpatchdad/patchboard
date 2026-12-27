@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { t } from '../lib/i18n.ts';
 
 /**
- * A Settings section that couldn't load: why, and a way to ask again. The
- * section keeps what it last showed around this line.
+ * A Settings section or a board that couldn't load: why, and a way to ask
+ * again. What it last showed stays around this line.
  */
 export function LoadFailed({ text, retry }: { text: string; retry: () => unknown }) {
   const [busy, setBusy] = useState(false);
