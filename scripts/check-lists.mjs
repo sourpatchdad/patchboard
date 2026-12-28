@@ -25,6 +25,8 @@ const SETTLED_MS = 6_000;
 
 const bad = [];
 let passed = 0;
+/** Shortened lists that were given room. */
+let roomed = 0;
 const is = (what, ok, was = '') => (ok ? passed++ : bad.push(`${what}${was ? `: ${was}` : ''}`));
 
 /** In the page: every card's place on the page, and how many rows it shows. */
@@ -205,6 +207,39 @@ async function check(browser, base, board, screen) {
       await settled(page);
       is(`${tag}: a narrower window left a list open`, !(await page.locator('.cell-more[aria-expanded="true"]').count()));
     }
+    // Room opens under a shortened list: its rows come back, also while a card in another column runs past the end.
+    for (const crowded of [false, true]) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await settled(page);
+      const at = `${tag}: ${crowded ? 'with another column too long, ' : ''}room came`;
+      const plan = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('.board > .cell')].map((c) => ({ id: c.id, r: c.getBoundingClientRect(), short: !!c.querySelector('.cell-more'), rows: c.querySelectorAll('.cell-body li').length }));
+        const beside = (a, b) => a.r.left < b.r.right - 1 && a.r.right > b.r.left + 1;
+        for (const list of all.filter((c) => c.short)) {
+          const gives = all.filter((c) => c !== list && !c.short && beside(c, list) && c.r.height > 90).sort((a, b) => b.r.height - a.r.height)[0];
+          const far = all.filter((c) => !c.short && !beside(c, list) && (!gives || !beside(c, gives))).sort((a, b) => b.r.bottom - a.r.bottom)[0];
+          if (gives) return { list: list.id, rows: list.rows, gives: gives.id, far: far?.id };
+        }
+        return null;
+      });
+      if (!plan || (crowded && !plan.far)) continue;
+      if (crowded) {
+        await page.evaluate((id) => {
+          const c = document.getElementById(id);
+          const end = Math.max(...[...document.querySelectorAll('.board > .cell')].map((o) => o.getBoundingClientRect().bottom));
+          c.querySelector('.cell-body').style.minHeight = `${c.querySelector('.cell-body').offsetHeight + end - c.getBoundingClientRect().bottom + 40}px`;
+        }, plan.far);
+        await settled(page);
+      }
+      const rows = () => page.evaluate((id) => document.querySelectorAll(`#${id} .cell-body li`).length, plan.list);
+      const before = await rows();
+      await page.evaluate((id) => void (document.querySelector(`#${id} .cell-body`).style.display = 'none'), plan.gives);
+      await settled(page);
+      const now = await rows();
+      roomed++;
+      is(`${at}, and ${plan.list} stayed short`, now > before, `${before} rows, then ${now}, after ${plan.gives} went`);
+    }
     return ids.length;
   } finally {
     await context.close().catch(() => {});
@@ -239,6 +274,7 @@ try {
       }
     }));
   }
+  if (!roomed) bad.push('No shortened list was given room, so that was not checked');
   if (!lists) bad.push('No list was shortened, so nothing was checked');
 } finally {
   await browser?.close().catch(() => {});

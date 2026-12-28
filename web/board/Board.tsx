@@ -741,6 +741,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     };
     const ro = new ResizeObserver(queue);
     ro.observe(el);
+    // A card can get shorter without the board doing so, when another column is the tallest: that's room too.
+    for (const card of el.querySelectorAll<HTMLElement>(':scope > .cell > .cell-inner')) ro.observe(card);
     queue();
     return () => {
       ro.disconnect();
