@@ -14,6 +14,7 @@ import { Section } from '../components/ui.tsx';
 import { locale } from '../lib/region.ts';
 import { msg, t } from '../lib/i18n.ts';
 import { Sheet } from '../components/Sheet.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 import { containerMap } from '../lib/services.ts';
 import { useNow, useStore, WithSources } from '../lib/store.tsx';
 import { KINDS, NEEDS_OWN, needsTerms, widgetReady } from './ready.ts';
@@ -373,13 +374,7 @@ export function WidgetGallery({ board, boardName, columns, colWidth, onScreen, i
     <Sheet title={t('Add widget')} onClose={onClose} className="gallery">
       <div className="gallery-tools">
         <input className="field palette-input" type="search" placeholder={t('Search widgets: plex, disks, cameras')} aria-label={t('Search widgets')} value={find} onChange={(e) => setFind(e.target.value)} autoFocus />
-        <span className="seg" role="group" aria-label={t('Kind')}>
-          {['', ...KINDS.map(([k]) => k)].map((k) => (
-            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-              {k ? t(k) : t('All')}
-            </button>
-          ))}
-        </span>
+        <Segmented label={t('Kind')} options={['', ...KINDS.map(([k]) => k)].map((k) => [k, k ? t(k) : t('All')] as const)} value={kind} onChange={setKind} />
       </div>
       <div className="gallery-scroll">
         {shown.length === 0 && <p className="settings-note">{t('No widget matches "{find}".', { find: find.trim() })}</p>}

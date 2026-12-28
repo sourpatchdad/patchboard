@@ -14,6 +14,8 @@ import { ask, useList } from '../lib/live-list.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { Result } from '../components/Result.tsx';
 
 type Id = 'pihole' | 'adguard';
 const NAMES: Record<Id, string> = { pihole: 'Pi-hole', adguard: 'AdGuard Home' };
@@ -97,44 +99,16 @@ export function Blocking() {
         ))}
       </ul>
       <div className="page-toolbar blk-toolbar">
-        <div className="seg" role="group" aria-label={tr('Show')}>
-          {VIEWS.map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-              {tr(label)}
-            </button>
-          ))}
-        </div>
+        <Segmented label={tr('Show')} options={VIEWS.map(([v, words]) => [v, tr(words)] as const)} value={view} onChange={setView} />
         {view === 'queries' && (
-          <div className="seg" role="group" aria-label={tr('Queries')}>
-            <button type="button" aria-pressed={show === 'all'} onClick={() => setShow('all')}>
-              {tr('All')}
-            </button>
-            <button type="button" aria-pressed={show === 'blocked'} onClick={() => setShow('blocked')}>
-              {tr('Blocked')}
-            </button>
-          </div>
+          <Segmented label={tr('Queries')} options={[['all', tr('All')], ['blocked', tr('Blocked')]]} value={show} onChange={setShow} />
         )}
         {ids.length > 1 && (
-          <div className="seg" role="group" aria-label={tr('Blocker')}>
-            {ids.map((id) => (
-              <button key={id} type="button" aria-pressed={on === id} onClick={() => setOn(id)}>
-                {NAMES[id]}
-              </button>
-            ))}
-          </div>
+          <Segmented label={tr('Blocker')} options={ids.map((id) => [id, NAMES[id]] as const)} value={on} onChange={setOn} />
         )}
         {view === 'queries' && <input className="field" type="search" placeholder={tr('Filter by domain')} aria-label={tr('Filter by domain')} value={q} onChange={(e) => setQ(e.target.value)} />}
       </div>
-      {said && (
-        <p className="req-done" role="status">
-          {said}
-        </p>
-      )}
-      {err && (
-        <p className="crit-text" role="alert">
-          {err}
-        </p>
-      )}
+      <Result done={said} failed={err} />
       {view === 'queries' && <Queries id={on} q={q} blocked={show === 'blocked'} lists={lists} ro={ro} put={put} />}
       {view === 'lists' && <Lists lists={lists} loadErr={listed.err} ro={ro} put={put} />}
     </div>

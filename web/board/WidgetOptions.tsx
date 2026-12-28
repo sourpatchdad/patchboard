@@ -13,6 +13,8 @@ import { t, tx } from '../lib/i18n.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { HaPicker } from './HomeWidgets.tsx';
+import { Field } from '../components/Field.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 
 /** Width on the board, in columns: "1", "2", or "Full" for every column. */
 export const spanLabel = (n: number, cols: number) => (n >= cols ? t('Full width') : String(n));
@@ -55,29 +57,22 @@ function EntriesField({ field: f, value, onChange }: { field: WidgetField; value
   const settled = value.split('\n').filter((_, i) => i !== typing).join('\n');
   const wrong = f.unusable!(settled);
   return (
-    <label>
-      <span>{f.label}</span>
-      <textarea
-        className="field"
-        rows={4}
-        value={value}
-        placeholder={f.placeholder}
-        aria-invalid={wrong.length > 0 || undefined}
-        onChange={(e) => (setTyping(lineAt(e.target)), onChange(e.target.value))}
-        onSelect={(e) => {
-          const line = lineAt(e.currentTarget);
-          setTyping((was) => (was === line ? was : null));
-        }}
-        onBlur={() => setTyping(null)}
-      />
-      {wrong.length > 0 ? (
-        <small className="ws-hint warn-text" role="alert">
-          {t("Can't use {entries}.", { entries: wrong.map((x) => `"${x}"`).join(', ') })} {f.hint}
-        </small>
-      ) : (
-        f.hint && <small className="ws-hint">{f.hint}</small>
+    <Field label={f.label} hint={f.hint} error={wrong.length > 0 && <>{t("Can't use {entries}.", { entries: wrong.map((x) => `"${x}"`).join(', ') })} {f.hint}</>}>
+      {(input) => (
+        <textarea
+          {...input}
+          rows={4}
+          value={value}
+          placeholder={f.placeholder}
+          onChange={(e) => (setTyping(lineAt(e.target)), onChange(e.target.value))}
+          onSelect={(e) => {
+            const line = lineAt(e.currentTarget);
+            setTyping((was) => (was === line ? was : null));
+          }}
+          onBlur={() => setTyping(null)}
+        />
       )}
-    </label>
+    </Field>
   );
 }
 
@@ -138,13 +133,12 @@ export function WidgetOptions({
       )}
       <div className="ws-row">
         <span>{t('Width')}</span>
-        <span className="seg" role="group" aria-label={t('Width')}>
-          {Array.from({ length: columns }, (_, k) => k + 1).map((n) => (
-            <button key={n} type="button" aria-pressed={spanOf(w, columns) === n} aria-label={n === columns ? t('Full width') : t('{n} of {total} columns wide', { n: String(n), total: String(columns) })} onClick={() => onSpan(n)}>
-              {spanLabel(n, columns)}
-            </button>
-          ))}
-        </span>
+        <Segmented
+          label={t('Width')}
+          options={Array.from({ length: columns }, (_, k) => k + 1).map((n) => [n, spanLabel(n, columns), n === columns ? t('Full width') : t('{n} of {total} columns wide', { n: String(n), total: String(columns) })] as const)}
+          value={spanOf(w, columns)}
+          onChange={onSpan}
+        />
       </div>
       {where && onColumn && (
         <label>
@@ -161,16 +155,13 @@ export function WidgetOptions({
       )}
       <p className="ws-wide-note">{t('Width and Column apply on wide screens.')}</p>
       {o.limit && (
-        <label>
-          <span>{t('Items to show, {min} to {max}', { min: String(o.limit[1]), max: String(o.limit[2]) })}</span>
-          <input className="field" type="number" min={o.limit[1]} max={o.limit[2]} value={cfg.limit ?? ''} placeholder={String(o.limit[0])} aria-invalid={badLimit || undefined} onChange={(e) => set('limit', e.target.value)} />
-          {!badLimit && fitShows !== undefined && fitShows < Number(cfg.limit || o.limit[0]) && <small className="ws-hint">{t('Fit the window shows {n} right now, to keep the board on one screen.', { n: String(fitShows) })}</small>}
-          {badLimit && (
-            <small className="ws-hint warn-text" role="alert">
-              {t('Use a whole number from {min} to {max}. Until then it shows {n}.', { min: String(o.limit[1]), max: String(o.limit[2]), n: String(o.limit[0]) })}
-            </small>
-          )}
-        </label>
+        <Field
+          label={t('Items to show, {min} to {max}', { min: String(o.limit[1]), max: String(o.limit[2]) })}
+          hint={fitShows !== undefined && fitShows < Number(cfg.limit || o.limit[0]) && t('Fit the window shows {n} right now, to keep the board on one screen.', { n: String(fitShows) })}
+          error={badLimit && t('Use a whole number from {min} to {max}. Until then it shows {n}.', { min: String(o.limit[1]), max: String(o.limit[2]), n: String(o.limit[0]) })}
+        >
+          {(input) => <input {...input} type="number" min={o.limit![1]} max={o.limit![2]} value={cfg.limit ?? ''} placeholder={String(o.limit![0])} onChange={(e) => set('limit', e.target.value)} />}
+        </Field>
       )}
       {(o.fields ?? []).map((f) =>
         f.pick ? (
@@ -189,44 +180,21 @@ export function WidgetOptions({
         ) : f.unusable ? (
           <EntriesField key={f.key} field={f} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : (
-          <label key={f.key}>
-            <span>{f.label}</span>
-            {f.multiline ? <textarea className="field" rows={4} value={cfg[f.key] ?? ''} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} /> : <input className="field" value={cfg[f.key] ?? ''} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />}
-            {cfg[f.key]?.trim() && f.check(cfg[f.key]) === null ? (
-              <small className="ws-hint warn-text" role="alert">
-                {t('Nothing here can be used yet.')} {f.hint}
-              </small>
-            ) : (
-              f.hint && <small className="ws-hint">{f.hint}</small>
-            )}
-          </label>
+          <Field key={f.key} label={f.label} hint={f.hint} error={cfg[f.key]?.trim() && f.check(cfg[f.key]) === null && <>{t('Nothing here can be used yet.')} {f.hint}</>}>
+            {(input) => (f.multiline ? <textarea {...input} rows={4} value={cfg[f.key] ?? ''} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} /> : <input {...input} value={cfg[f.key] ?? ''} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />)}
+          </Field>
         ),
       )}
       {o.days && (
         <div className="ws-row">
           <span>{t('Look ahead')}</span>
-          <span className="seg" role="group" aria-label={t('Look ahead')}>
-            {[
-              ['', t('One week')],
-              ['14', t('Two weeks')],
-            ].map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={(cfg.days ?? '') === v || (v === '' && cfg.days === '7')} onClick={() => set('days', v)}>
-                {label}
-              </button>
-            ))}
-          </span>
+          <Segmented label={t('Look ahead')} options={[['', t('One week')], ['14', t('Two weeks')]]} value={cfg.days === '7' ? '' : (cfg.days ?? '')} onChange={(v) => set('days', v)} />
         </div>
       )}
       {viewsOf(w.type).length > 0 && (
         <div className="ws-row">
           <span>{t('Show as')}</span>
-          <span className="seg" role="group" aria-label={t('Show as')}>
-            {viewsOf(w.type).map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={(cfg.view ?? '') === v} onClick={() => set('view', v)}>
-                {t(label)}
-              </button>
-            ))}
-          </span>
+          <Segmented label={t('Show as')} options={viewsOf(w.type).map(([v, label]) => [v, t(label)] as const)} value={cfg.view ?? ''} onChange={(v) => set('view', v)} />
         </div>
       )}
       {cfg.view === 'number' && (NUMBERS[w.type]?.length ?? 0) > 1 && (
@@ -244,28 +212,18 @@ export function WidgetOptions({
       {o.styles && cfg.view !== 'number' && (
         <div className="ws-row">
           <span>{t('Look')}</span>
-          <span className="seg" role="group" aria-label={t('Look')}>
-            {o.styles.map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={(cfg.style ?? '') === v} onClick={() => set('style', v)}>
-                {v === '' && w.type === 'apps' ? `${label} (${homeApps === 'patchbay' ? t('icons') : t('tiles')})` : label}
-              </button>
-            ))}
-          </span>
+          <Segmented
+            label={t('Look')}
+            options={o.styles.map(([v, label]) => [v, v === '' && w.type === 'apps' ? `${label} (${homeApps === 'patchbay' ? t('icons') : t('tiles')})` : label] as const)}
+            value={cfg.style ?? ''}
+            onChange={(v) => set('style', v)}
+          />
         </div>
       )}
       {o.names && appsLook === 'patchbay' && (
         <div className="ws-row">
           <span>{t('Names under icons')}</span>
-          <span className="seg" role="group" aria-label={t('Names under icons')}>
-            {[
-              ['', t('On hover')],
-              ['show', t('Always')],
-            ].map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={(cfg.names ?? '') === v} onClick={() => set('names', v)}>
-                {label}
-              </button>
-            ))}
-          </span>
+          <Segmented label={t('Names under icons')} options={[['', t('On hover')], ['show', t('Always')]]} value={cfg.names ?? ''} onChange={(v) => set('names', v)} />
         </div>
       )}
       {HA_WIDGETS[w.type] && <HaPicker type={w.type} value={cfg.entities} onChange={(v) => set('entities', v)} />}

@@ -13,6 +13,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { FeedEntry, FeedsResponse } from '../../shared/types.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
 import { Ago, Empty } from '../components/ui.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 import { count } from '../lib/format.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useNow, useStore } from '../lib/store.tsx';
@@ -347,19 +348,7 @@ export function Feeds() {
               </label>
             </div>
             {/* The same sort control as Logs and Stacks. */}
-            <div className="seg seg-small feeds-sort" role="group" aria-label="Sort articles">
-              {(
-                [
-                  ['newest', 'Newest'],
-                  ['oldest', 'Oldest'],
-                  ['quick', 'Quick reads'],
-                ] as [FeedSort, string][]
-              ).map(([v, label]) => (
-                <button key={v} type="button" aria-pressed={sort === v} onClick={() => setSort(v)}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented<FeedSort> className="seg-small feeds-sort" label="Sort articles" options={[['newest', 'Newest'], ['oldest', 'Oldest'], ['quick', 'Quick reads']]} value={sort} onChange={setSort} />
             {filtered && (
               <button type="button" className="text-button feeds-clear" onClick={clearFilters}>
                 Clear filters

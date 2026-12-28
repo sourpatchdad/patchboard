@@ -19,6 +19,8 @@ import { locale } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { Result } from '../components/Result.tsx';
 
 const QUEUE_EVERY_MS = 5000;
 const PAGE = 60;
@@ -97,35 +99,19 @@ export function Library() {
       </div>
 
       <div className="page-toolbar">
-        <div className="seg lib-views" role="group" aria-label={tr('Show')}>
-          {VIEWS.filter(([v]) => !(ro && v === 'add') && (v !== 'subtitles' || snap.sources.bazarr) && (v !== 'indexers' || snap.sources.prowlarr)).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-              {tr(label)}
-              {v === 'queue' && queueCount > 0 && <span className="dlp-count">{queueCount}</span>}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="lib-views"
+          label={tr('Show')}
+          options={VIEWS.filter(([v]) => !(ro && v === 'add') && (v !== 'subtitles' || snap.sources.bazarr) && (v !== 'indexers' || snap.sources.prowlarr)).map(([v, words]) => [v, <>{tr(words)}{v === 'queue' && queueCount > 0 && <span className="dlp-count">{queueCount}</span>}</>] as const)}
+          value={view}
+          onChange={setView}
+        />
         {apps.length > 1 && view !== 'indexers' && (
-          <div className="seg" role="group" aria-label={tr('Shows or films')}>
-            {APPS.map(([a, label]) => (
-              <button key={a} type="button" aria-pressed={on === a} onClick={() => setApp(a)}>
-                {tr(label)}
-              </button>
-            ))}
-          </div>
+          <Segmented label={tr('Shows or films')} options={APPS.map(([a, words]) => [a, tr(words)] as const)} value={on} onChange={setApp} />
         )}
       </div>
 
-      {said && (
-        <p className="req-done" role="status">
-          {said}
-        </p>
-      )}
-      {err && (
-        <p className="crit-text" role="alert">
-          {err}
-        </p>
-      )}
+      <Result done={said} failed={err} />
 
       {view === 'items' && <Items app={on} shows={shows} ro={ro} act={act} />}
       {view === 'wanted' && <Wanted app={on} shows={shows} ro={ro} act={act} />}

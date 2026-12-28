@@ -7,6 +7,7 @@ import { Empty } from '../components/ui.tsx';
 import { dayLabel, dayOffset, plural } from '../lib/format.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 import { useNow, useStore } from '../lib/store.tsx';
 import { groupDrops, ReleaseRow, useReleases } from './Home.tsx';
 import { locale } from '../lib/region.ts';
@@ -58,19 +59,7 @@ export function Upcoming() {
         />
       </div>
       {ahead.length > 0 && (
-        <div className="seg sort-seg" role="group" aria-label="Show">
-          {(
-            [
-              ['all', `Everything ${releases.length}`],
-              ['episode', `Episodes ${episodes}`],
-              ['movie', `Films ${films}`],
-            ] as [Kind, string][]
-          ).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={kind === v} onClick={() => setKind(v)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented<Kind> className="sort-seg" label="Show" options={[['all', `Everything ${releases.length}`], ['episode', `Episodes ${episodes}`], ['movie', `Films ${films}`]]} value={kind} onChange={setKind} />
       )}
       {!any && <Empty>Connect Sonarr, Radarr or Trakt to fill this calendar.</Empty>}
       {any && byDay.size === 0 && <Empty>{kind === 'all' ? 'Nothing scheduled in the next two weeks.' : 'None of these in the next two weeks.'}</Empty>}

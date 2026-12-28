@@ -16,6 +16,7 @@ import { setupFinisher } from '../lib/finish-setup.ts';
 import { uploadAppIcon } from './AppIcon.tsx';
 import { Icon } from './ui.tsx';
 import { Button } from './Button.tsx';
+import { Segmented } from './Segmented.tsx';
 
 
 export interface Place {
@@ -278,20 +279,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
                   ))}
                 </select>
               </label>
-              <div className="seg" role="group" aria-label={tr('Time format')}>
-                {([[false, '12-hour'], [true, '24-hour']] as const).map(([v, l]) => (
-                  <button key={l} type="button" aria-pressed={a.clock24 === v} onClick={() => setAppearance({ clock24: v })}>
-                    {tr(l)}
-                  </button>
-                ))}
-              </div>
-              <div className="seg" role="group" aria-label={tr('Temperature units')}>
-                {([['f', '°F'], ['c', '°C']] as const).map(([v, l]) => (
-                  <button key={v} type="button" aria-pressed={a.temp === v} onClick={() => setAppearance({ temp: v })}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Segmented label={tr('Time format')} options={[[false, tr('12-hour')], [true, tr('24-hour')]]} value={a.clock24} onChange={(clock24) => setAppearance({ clock24 })} />
+              <Segmented label={tr('Temperature units')} options={[['f', '°F'], ['c', '°C']]} value={a.temp} onChange={(temp) => setAppearance({ temp })} />
             </div>
           )}
 

@@ -18,6 +18,7 @@ import { CustomizePage } from '../components/PageCustomize.tsx';
 import { RowUpdate } from '../components/Updater.tsx';
 import { BatchRowStatus, UpdateAllButton, UpdateAllCard, useUpdateBatch } from '../components/UpdateAll.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 
 const LOOSE = 'Standalone';
 /** Its stack: the compose project, with the host's name when it's another machine's. */
@@ -129,20 +130,7 @@ export function Stacks() {
         />
       </div>
       <div className="page-toolbar">
-        <div className="seg sort-seg" role="group" aria-label="Sort stacks">
-          {(
-            [
-              ['problems', 'Problems first'],
-              ['name', 'A to Z'],
-              ['cpu', 'Busiest CPU'],
-              ['memory', 'Most memory'],
-            ] as [SortKey, string][]
-          ).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={sort === v} onClick={() => setSort(v)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented<SortKey> className="sort-seg" label="Sort stacks" options={[['problems', 'Problems first'], ['name', 'A to Z'], ['cpu', 'Busiest CPU'], ['memory', 'Most memory']]} value={sort} onChange={setSort} />
         {/* Stays while the filter is on, even with nothing left, so there's always a way out. */}
         {(updateCount > 0 || onlyUpdates) && (
           <button type="button" className="chip" aria-pressed={onlyUpdates} onClick={toggleUpdates}>

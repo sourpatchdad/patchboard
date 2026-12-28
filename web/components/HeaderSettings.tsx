@@ -5,6 +5,7 @@
 import { type Appearance, setAppearance, useAppearance } from '../lib/appearance.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
 import { Sheet } from './Sheet.tsx';
+import { Segmented } from './Segmented.tsx';
 import { usePhone } from '../lib/phone.ts';
 
 const LABELS: Partial<Record<keyof Appearance, string>> = { homeStatusSize: msg('Status size'), homeClockSize: msg('Clock size'), homeWeather: msg('Weather view') };
@@ -14,13 +15,7 @@ export function HeaderSettings() {
   // A phone shows the time itself, so its header keeps only the date.
   const phone = usePhone();
   const seg = <K extends keyof Appearance>(key: K, options: [Appearance[K], string][], disabled = false) => (
-    <div className="seg" role="group" aria-label={tr(LABELS[key] ?? '')}>
-      {options.map(([v, label]) => (
-        <button key={String(v)} type="button" disabled={disabled} aria-pressed={a[key] === v} onClick={() => setAppearance({ [key]: v } as Partial<Appearance>)}>
-          {tr(label)}
-        </button>
-      ))}
-    </div>
+    <Segmented label={tr(LABELS[key] ?? '')} options={options.map(([v, words]) => [v as string | boolean, tr(words)] as const)} value={a[key] as string | boolean} disabled={disabled} onChange={(v) => setAppearance({ [key]: v } as Partial<Appearance>)} />
   );
   return (
     <>

@@ -17,6 +17,8 @@ import { StreamRow } from '../components/StreamRow.tsx';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { Result } from '../components/Result.tsx';
 
 type View = 'watching' | 'libraries';
 const VIEWS: [View, string][] = [
@@ -59,25 +61,15 @@ export function Media() {
         <h1 className="page-title">{tr('Media')}</h1>
       </div>
       <div className="page-toolbar">
-        <div className="seg lib-views" role="group" aria-label={tr('Show')}>
-          {VIEWS.map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-              {tr(label)}
-              {v === 'watching' && streams.length > 0 && <span className="dlp-count">{streams.length}</span>}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="lib-views"
+          label={tr('Show')}
+          options={VIEWS.map(([v, words]) => [v, <>{tr(words)}{v === 'watching' && streams.length > 0 && <span className="dlp-count">{streams.length}</span>}</>] as const)}
+          value={view}
+          onChange={setView}
+        />
       </div>
-      {said && (
-        <p className="req-done" role="status">
-          {said}
-        </p>
-      )}
-      {err && (
-        <p className="crit-text" role="alert">
-          {err}
-        </p>
-      )}
+      <Result done={said} failed={err} />
       {view === 'watching' && <Watching streams={streams} many={servers.length > 1} ro={ro} onSaid={setSaid} onErr={setErr} />}
       {view === 'libraries' && <Libraries ro={ro} onSaid={setSaid} onErr={setErr} />}
     </div>

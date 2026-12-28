@@ -15,6 +15,8 @@ import { ask as askServer, call, useList } from '../lib/live-list.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { Result } from '../components/Result.tsx';
 
 type View = 'waiting' | 'coming' | 'ask';
 const VIEWS: [View, string][] = [
@@ -74,26 +76,16 @@ export function Requests() {
       </div>
 
       <div className="page-toolbar">
-        <div className="seg lib-views" role="group" aria-label={tr('Show')}>
-          {VIEWS.filter(([v]) => !(ro && v === 'ask')).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-              {tr(label)}
-              {!!badge[v] && <span className="dlp-count">{badge[v]}</span>}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="lib-views"
+          label={tr('Show')}
+          options={VIEWS.filter(([v]) => !(ro && v === 'ask')).map(([v, words]) => [v, <>{tr(words)}{!!badge[v] && <span className="dlp-count">{badge[v]}</span>}</>] as const)}
+          value={view}
+          onChange={setView}
+        />
       </div>
 
-      {said && (
-        <p className="req-done" role="status">
-          {said}
-        </p>
-      )}
-      {err && (
-        <p className="crit-text" role="alert">
-          {err}
-        </p>
-      )}
+      <Result done={said} failed={err} />
 
       {view === 'waiting' && <Waiting ro={ro} onSaid={setSaid} onErr={setErr} onTotal={onTotal} />}
       {view === 'coming' && <Coming onTotal={onTotal} />}

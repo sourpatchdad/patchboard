@@ -17,6 +17,7 @@ import { PAGE_NAMES } from '../../components/AppSheet.tsx';
 import { opening, Section } from '../../components/ui.tsx';
 import { IntegrationForm, type SetupResult } from '../../components/IntegrationSetup.tsx';
 import { Button } from '../../components/Button.tsx';
+import { Segmented } from '../../components/Segmented.tsx';
 
 /**
  * The sentence a search found, when it isn't the one a description starts
@@ -274,20 +275,17 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
       )}
       {which === 'services' && <div className="int-tools">
         <input className="field" type="search" value={find} placeholder={tr('Find a connection')} aria-label={tr('Find a connection')} onChange={(e) => setFind(e.target.value)} />
-        <span className="seg" role="group" aria-label={tr('Show')}>
-          {(
-            [
-              ...(waiting.length ? [['here', tr('Running here {n}', { n: waiting.length })] as const] : []),
-              ['all', tr('All {n}', { n: rows.length })],
-              ['on', tr('On {n}', { n: on.length })],
-              ['off', tr('Not set up {n}', { n: off.length })],
-            ] as const
-          ).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>
-              {label}
-            </button>
-          ))}
-        </span>
+        <Segmented
+          label={tr('Show')}
+          options={[
+            ...(waiting.length ? [['here', tr('Running here {n}', { n: waiting.length })] as const] : []),
+            ['all', tr('All {n}', { n: rows.length })],
+            ['on', tr('On {n}', { n: on.length })],
+            ['off', tr('Not set up {n}', { n: off.length })],
+          ]}
+          value={show}
+          onChange={setShow}
+        />
       </div>}
       {/* Categories in a set order, A to Z inside, in two columns that stand on
           their own: opening a form grows only its column, so nothing beside it moves. */}

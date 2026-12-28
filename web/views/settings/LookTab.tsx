@@ -4,6 +4,7 @@ import { Section } from '../../components/ui.tsx';
 import { BrandName } from '../../components/BrandName.tsx';
 import { PhoneTabs } from '../../components/PhoneTabs.tsx';
 import { AppIconSection } from '../../components/AppIcon.tsx';
+import { Segmented } from '../../components/Segmented.tsx';
 import {
   ACCENTS,
   type Appearance,
@@ -39,24 +40,12 @@ export function LookTab() {
       <Section title="Theme" className="span-all">
         <div className="look-screen">
           <span id="look-screen">{tr('Screen')}</span>
-          <div className="seg" role="group" aria-labelledby="look-screen">
-            {(
-              [
-                ['', msg('Standard')],
-                ['bw', msg('E-ink')],
-                ['color', msg('Color e-ink')],
-              ] as const
-            ).map(([v, label]) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={(a.eink ? (a.einkColor ? 'color' : 'bw') : '') === v}
-                onClick={() => setAppearance({ eink: v !== '', einkColor: v === 'color' })}
-              >
-                {tr(label)}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            labelledBy="look-screen"
+            options={[['', tr('Standard')], ['bw', tr('E-ink')], ['color', tr('Color e-ink')]]}
+            value={a.eink ? (a.einkColor ? 'color' : 'bw') : ''}
+            onChange={(v) => setAppearance({ eink: v !== '', einkColor: v === 'color' })}
+          />
         </div>
         {a.eink ? (
           <p className="settings-note">{tr('For an e-ink reader or panel: no motion, and one redraw a minute. Only this screen changes; a wall device is set from Devices.')}</p>

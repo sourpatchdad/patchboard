@@ -27,6 +27,7 @@ import { useLeaveGuard } from '../lib/leave.ts';
 import { breakable } from '../lib/format.ts';
 import { Button } from '../components/Button.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 
 export function Apps() {
   const { snap } = useStore();
@@ -270,19 +271,7 @@ export function Apps() {
         </div>
       ) : (
         <div className="page-toolbar">
-          <div className="seg sort-seg" role="group" aria-label="Sort apps">
-            {(
-              [
-                ['catalog', 'Your order'],
-                ['status', 'Problems first'],
-                ['name', 'A to Z'],
-              ] as [TileSort, string][]
-            ).map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={sort === v} onClick={() => setSort(v)}>
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented<TileSort> className="sort-seg" label="Sort apps" options={[['catalog', 'Your order'], ['status', 'Problems first'], ['name', 'A to Z']]} value={sort} onChange={setSort} />
           {!snap.readOnly && (
             <div className="apps-actions">
               <button type="button" className="button button-quiet" aria-label={t('Add an app')} onClick={() => setAdding(true)}>

@@ -5,6 +5,7 @@ import { useAppearance } from '../lib/appearance.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Empty } from '../components/ui.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
 import { useStore } from '../lib/store.tsx';
 import { containerMap, ctrState, type JackState, serviceFor, statusLine } from '../lib/services.ts';
@@ -104,19 +105,7 @@ export function Logs() {
           value={listFilter}
           onChange={(e) => setListFilter(e.target.value)}
         />
-        <div className="seg seg-small" role="group" aria-label="Sort containers">
-          {(
-            [
-              ['problems', 'Problems first'],
-              ['name', 'A to Z'],
-              ['recent', 'Newest'],
-            ] as [ListSort, string][]
-          ).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={listSort === v} onClick={() => setListSort(v)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented<ListSort> className="seg-small" label="Sort containers" options={[['problems', 'Problems first'], ['name', 'A to Z'], ['recent', 'Newest']]} value={listSort} onChange={setListSort} />
         <ul className="ctr-list">
           {listed.map((c) => (
             <li key={c.name}>

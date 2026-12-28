@@ -15,6 +15,8 @@ import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import type { DownloadClientId, DownloadEntry, DownloadList, DownloadState, EntryAction, FilePriority, TorrentDetail } from '../../shared/types.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter } from '../components/ui.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { Result } from '../components/Result.tsx';
 import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/downloads.tsx';
 import { ago, agoLong, breakable, eta, size, speed } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
@@ -180,28 +182,16 @@ export function Downloads() {
       {!ro && <AddDownload clients={clients} onAdded={(name) => (setSaid(tr('Added {name}.', { name })), reload())} />}
 
       <div className="page-toolbar dlp-toolbar">
-        <div className="seg" role="group" aria-label={tr('Show')}>
-          {FILTERS.map(([f, label]) =>
-            f === 'all' || counts.get(f) || filter === f ? (
-              <button key={f} type="button" aria-pressed={filter === f} onClick={() => (setFilter(f), setMore(PAGE))}>
-                {tr(label)} <span className="dlp-count">{counts.get(f)}</span>
-              </button>
-            ) : null,
-          )}
-        </div>
+        <Segmented
+          label={tr('Show')}
+          options={FILTERS.filter(([f]) => f === 'all' || counts.get(f) || filter === f).map(([f, words]) => [f, <>{tr(words)} <span className="dlp-count">{counts.get(f)}</span></>] as const)}
+          value={filter}
+          onChange={(f) => (setFilter(f), setMore(PAGE))}
+        />
         <input className="field" type="search" placeholder={tr('Filter downloads')} aria-label={tr('Filter downloads')} value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} />
       </div>
 
-      {said && (
-        <p className="req-done" role="status">
-          {said}
-        </p>
-      )}
-      {err && (
-        <p className="crit-text" role="alert">
-          {err}
-        </p>
-      )}
+      <Result done={said} failed={err} />
 
       {lists.size === 0 && errors.size === 0 ? (
         <div className="dlp-loading" aria-busy="true" />
