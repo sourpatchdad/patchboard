@@ -719,6 +719,31 @@ try {
     assert.deepEqual(thrown, []);
     await context.close();
   }
+  // The arranging bar on a small phone, in every language: changed, and after a failed save, everything in it stays on it.
+  {
+    const cut = [];
+    await Promise.all(['en', 'de', 'es', 'fr', 'it', 'nl', 'pt'].map(async (lang) => {
+      const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: 'dark', serviceWorkers: 'block' });
+      await context.addInitScript((l) => localStorage.setItem('pb-appearance', JSON.stringify({ lang: l })), lang);
+      const p = await context.newPage();
+      const bar = () => p.evaluate(() => {
+        const b = document.querySelector('.board-bar').getBoundingClientRect();
+        const out = [...document.querySelectorAll('.board-bar-row > :is(button, input)')].filter((e) => e.getClientRects().length).map((e) => [e.textContent || 'the name', e.getBoundingClientRect()]);
+        return out.filter(([what, r]) => r.left < b.left || r.right > b.right || (what === 'the name' && r.width < 50) || r.top > out[0][1].bottom).map(([what, r]) => `${what} ${Math.round(r.left)} to ${Math.round(r.right)} of ${Math.round(b.right)}`);
+      });
+      await p.route(/\/api\/boards\/home/, (r) => (r.request().method() === 'PUT' ? r.abort() : r.continue()));
+      await p.goto(base + '/?arrange=1');
+      await p.locator('.board-bar .board-name').fill('Mine');
+      await p.locator('.board-bar-row > .hold').waitFor();
+      cut.push(...(await bar()).map((x) => `${lang}, changed: ${x}`));
+      await p.locator('.board-bar .board-save').click();
+      await p.locator('.board-bar [role=alert]').waitFor();
+      cut.push(...(await bar()).map((x) => `${lang}, not saved: ${x}`));
+      if (process.env.BAR_SHOTS) await p.screenshot({ path: `${process.env.BAR_SHOTS}/save-failed-360-${lang}.png` });
+      await context.close();
+    }));
+    assert.deepEqual(cut, [], 'the arranging bar cuts nothing off');
+  }
   // A container ignored on purpose is down nowhere. Before that it is down on every one of these pages.
   {
     const name = 'immich-server';

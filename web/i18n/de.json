@@ -1794,5 +1794,6 @@
  "Reconnecting. {n} things needed you at {time}.": "Verbindung wird wiederhergestellt. Um {time} brauchten dich {n} Dinge.",
  "Connected again.": "Wieder verbunden.",
  "{name} was renamed or removed on another device. Close this and look again.": "{name} wurde auf einem anderen Gerät umbenannt oder entfernt. Schließ das hier und sieh nach.",
- "{name} was also changed on another device. Press Done again to save yours over it.": "{name} wurde auch auf einem anderen Gerät geändert. Drück noch einmal auf Fertig, um deine Version darüber zu speichern."
+ "{name} was also changed on another device. Press Done again to save yours over it.": "{name} wurde auch auf einem anderen Gerät geändert. Drück noch einmal auf Fertig, um deine Version darüber zu speichern.",
+ "Discard": "Verwerfen"
 }

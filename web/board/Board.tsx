@@ -987,6 +987,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               {short < 120 ? t('A little too tall to fit, even with lists at their shortest,') : t('Too tall to fit, even with lists at their shortest,')} {draft.wall ? t('so the lowest cards run below the screen.') : t('so lists stay full length and the page scrolls.')} {tiles ? t('Apps as icons, or moving a widget to another board, would make room.') : t('Moving a widget to another board would make room.')}
             </p>
           )}
+          {error && <p className="crit-text board-error" role="alert">{error}</p>}
           <div className="board-bar-row">
             <input
               className="field board-name"
@@ -1002,7 +1003,6 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               onChange={(e) => setDraft((d) => (d ? { ...d, name: e.target.value } : d))}
             />
             <span className="board-bar-hint">{t('Drag into a column, then above or below another card. Hover or focus for controls.')}</span>
-            {error && <span className="crit-text" role="alert">{error}</span>}
             {notice && !error && <span className="drawer-note">{notice}</span>}
             {undo && !draft.widgets.some((x) => x.id === undo.w.id) && (
               <span className="drawer-note board-undo">
@@ -1029,8 +1029,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               {t('More')}
             </button>
             {dirty ? (
-              <HoldButton className="text-button" danger hint={t('Hold to discard changes')} onConfirm={doneArranging}>
-                {t('Discard changes')}
+              <HoldButton className="text-button" danger hint={t('Hold to discard changes')} label={footPhone ? t('Discard changes') : undefined} onConfirm={doneArranging}>
+                {footPhone ? t('Discard') : t('Discard changes')}
               </HoldButton>
             ) : (
               <button type="button" className="text-button" onClick={doneArranging}>

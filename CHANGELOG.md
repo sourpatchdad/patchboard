@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
 - **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.
 - **A list of updates no longer breaks when a waiting one starts.** The page showed an error instead of the update's progress. The update itself went on.
 - **A Home that didn't load no longer turns into the default.** Saving

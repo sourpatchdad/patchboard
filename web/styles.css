@@ -7778,6 +7778,10 @@ a.vw:hover {
   gap: 4px 16px;
 }
 
+.ignore-ask:has(.ignore-how) .text-button {
+  font-size: 12px;
+}
+
 .ignore-how {
   display: flex;
   gap: 16px;
@@ -13292,6 +13296,12 @@ html[data-eink] .route-error-text {
   min-width: 0;
 }
 
+/* Why a save failed: above the row, so the name and Save keep their room. */
+.board-bar > .board-error {
+  width: 100%;
+  margin: 0;
+}
+
 .board-bar-tools {
   padding-top: 10px;
   border-top: 1px solid var(--line);
@@ -13342,7 +13352,7 @@ html[data-eink] .route-error-text {
     display: none;
   }
 
-  .is-editing .board-bar .board-bar-row:first-child {
+  .is-editing .board-bar > .board-bar-row:not(.board-bar-tools) {
     flex-wrap: nowrap;
   }
 
@@ -22481,7 +22491,7 @@ a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
 @media (max-width: 760px) {
   .thresholds-save.is-changed { bottom: var(--tabbar-h, 60px); }
   /* After a removal the undo line takes its own row, so the board name keeps its width. */
-  .is-editing .board-bar .board-bar-row:first-child:has(.board-undo) { flex-wrap: wrap; }
+  .is-editing .board-bar > .board-bar-row:not(.board-bar-tools):has(.board-undo) { flex-wrap: wrap; }
   .is-editing .board-bar .board-undo { flex: 1 1 100%; order: -1; }
 }
 .field[aria-invalid='true'] { border-color: var(--crit); }
