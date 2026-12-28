@@ -433,6 +433,8 @@ try {
       failed++;
       console.error('A widget that broke on a wall did not come back by itself within a minute.');
     }
+    // The board takes the widget's new height in, then settles: the mark from before it came back doesn't count.
+    await page.clock.runFor(500);
     await check(page, 'wall-media widget back', 'a wall with a widget that came back', Date.now());
     await context.close();
   }

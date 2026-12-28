@@ -23,8 +23,9 @@ const PAGES = pick(args, '--only', ['/', '/server', '/stacks', '/reading', '/upc
 // A 1080p and 1440p screen, laptops at 100%, 125% and 150% scaling, a tablet and a phone.
 const SIZES = [[1920, 1080], [2560, 1440], [1280, 720], [1536, 864], [1707, 1067], [1366, 768], [820, 1180], [402, 874]];
 const DENSITIES = ['compact', 'comfortable', 'large'];
-// Fit trims Home to the window's height, so Home also gets every height from 600 to 1380 at two widths.
-const HOME = !PAGES.includes('/') ? [] : [1280, 1920].flatMap((w) => Array.from({ length: 14 }, (_, i) => [w, 600 + i * 60]));
+// Fit trims Home to the window's height, so Home also gets every height from 600 to 1380 at three widths.
+// At 820 the header's alerts wrap with a scrollbar and not without one, which was a loop of its own.
+const HOME = !PAGES.includes('/') ? [] : [820, 1280, 1920].flatMap((w) => Array.from({ length: 14 }, (_, i) => [w, 600 + i * 60]));
 const AT_ONCE = 4;
 
 const server = await startServer({ vars: { DEMO: '1' } });

@@ -414,6 +414,9 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     // Welcome disappearing and board tabs appearing, without resetting when
     // Fit itself changes the board's height.
     let room: number[] = [];
+    /** The room last seen with a scrollbar showing, and without one. */
+    let seen: Record<string, number[]> = {};
+    let bar = '';
     const ro = new ResizeObserver(() => {
       const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
       // The width with the scrollbar's own counted back in: trimming that makes the page fit takes the
@@ -426,7 +429,16 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       const next = [box.top + window.scrollY, box.width + scrollbar, foot?.getBoundingClientRect().height ?? 0];
       // A zoomed page also shifts by a fraction of a pixel when the board's height changes (the
       // header above it grew 0.2px at the large density): that is the same room too.
-      if (room.length && next.every((v, i) => Math.abs(v - room[i]) < 2)) return;
+      const same = (a?: number[]) => !!a && next.every((v, i) => Math.abs(v - a[i]) < 2);
+      if (room.length && same(room)) return;
+      // The scrollbar's 10px can also wrap a line of the header, or unwrap it, which moves the board.
+      // With a scrollbar and without one are two rooms, and going back to the one it had is not
+      // news. A change while the scrollbar stays as it was is, and what the other one was is forgotten.
+      const now = scrollbar > 0 ? 'shown' : 'gone';
+      const known = now !== bar && same(seen[now]);
+      seen = now === bar ? { [now]: next } : { ...seen, [now]: next };
+      bar = now;
+      if (known) return void (room = next);
       // Drawing a wall tighter moves the board up under a tighter status line: the
       // same window, not new room. Starting over would loosen it and tighten it, forever.
       const self = performance.now() < tightening.current;
