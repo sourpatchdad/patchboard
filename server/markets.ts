@@ -23,6 +23,7 @@ const COINS: Record<string, string> = {
   LTC: 'litecoin',
   DOT: 'polkadot',
   XMR: 'monero',
+  XNO: 'nano',
   BNB: 'binancecoin',
   AVAX: 'avalanche-2',
   LINK: 'chainlink',

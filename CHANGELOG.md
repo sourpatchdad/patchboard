@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Markets prices XNO as the Nano coin.** `XNO` used to fall through to a
+  stock lookup, which has no such ticker, so the line never showed a price.
+
 ## 1.35.0 (2026-12-21)
 
 Audiobook requests join Seerr's in the Requests widget, and a second
