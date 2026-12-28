@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { type AppOrder, applyOrder, carryUnknown, keepWideOrder, orderOf, phoneCatalog, renamePhoneOrder, validateOrder } from '../../shared/order.ts';
+import { validateBoard } from '../../shared/board.ts';
 import { KEEP_ERROR } from '../../shared/keep.ts';
 import type { Catalog } from '../../shared/types.ts';
 
@@ -218,5 +219,9 @@ test('something that cannot be written down is refused with a reason, not a cras
   round.self = round;
   let deep: unknown = 1;
   for (let i = 0; i < 20_000; i++) deep = [deep];
-  for (const later of [round, deep]) assert.deepEqual(validateOrder({ groups: [], apps: {}, added: [{ name: 'Plex', group: 'A', later }] }), { error: KEEP_ERROR });
+  for (const later of [round, deep]) {
+    assert.deepEqual(validateOrder({ groups: [], apps: {}, added: [{ name: 'Plex', group: 'A', later }] }), { error: KEEP_ERROR });
+    assert.deepEqual(validateOrder({ groups: [], apps: {}, stats: { Plex: { url: 'http://nas.example', fields: [], later } } }), { error: KEEP_ERROR });
+    assert.deepEqual(validateBoard({ widgets: [{ id: 'a', type: 'later', config: { later } }] }), { error: KEEP_ERROR });
+  }
 });

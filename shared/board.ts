@@ -538,6 +538,7 @@ export function validateBoard(input: unknown, keep = true): { board: Board } | {
   const raw = input as { widgets?: unknown; columns?: unknown } | null;
   if (!raw || !Array.isArray(raw.widgets)) return { error: 'Expected { widgets: [...] }' };
   if (raw.widgets.length > 40) return { error: 'At most 40 widgets' };
+  if (sizeOf(raw) === Infinity) return { error: KEEP_ERROR };
   const seen = new Set<string>();
   const widgets: Widget[] = [];
   let kept = 0;

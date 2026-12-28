@@ -196,6 +196,7 @@ export function validateOrder(input: unknown, keep = true): { order: AppOrder } 
   const raw = input as Record<string, unknown> | null;
   const isMap = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
   if (!raw || !Array.isArray(raw.groups) || !isMap(raw.apps)) return { error: 'Expected { groups: [...], apps: { group: [...] } }' };
+  if (sizeOf(raw) === Infinity) return { error: KEEP_ERROR };
   if (raw.groups.length > 100 || !raw.groups.every(isName)) return { error: 'Bad group list' };
   const entries = Object.entries(raw.apps);
   if (entries.length > 100) return { error: 'Too many groups' };
