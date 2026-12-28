@@ -1814,5 +1814,6 @@
  "Cards": "Cartões",
  "Move {name}": "Mover {name}",
  "Up and down arrows move it.": "As setas para cima e para baixo o movem.",
- "Width of {name}": "Largura de {name}"
+ "Width of {name}": "Largura de {name}",
+ "Drop this screen's own arrangement and follow the board's again.": "Descarta a disposição própria desta tela e volta a seguir a do painel."
 }

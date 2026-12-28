@@ -410,6 +410,8 @@ start from a layout.
   save is the phone's, and wider screens keep theirs. Match the wide
   layout, under More, drops it. List arranges names instead of cards, and
   a very small phone starts there.
+- So does a screen with room for fewer columns than the board has, such as an
+  upright tablet: its order, sides and widths are its own.
 - Cards keep full previews and fitted counts. The floating arrange bar
   holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
   Reset sit under More, grouped as layout, colors and starting over.

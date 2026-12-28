@@ -1814,5 +1814,6 @@
  "Cards": "Tarjetas",
  "Move {name}": "Mover {name}",
  "Up and down arrows move it.": "Las flechas arriba y abajo lo mueven.",
- "Width of {name}": "Ancho de {name}"
+ "Width of {name}": "Ancho de {name}",
+ "Drop this screen's own arrangement and follow the board's again.": "Descarta la disposición propia de esta pantalla y vuelve a seguir la del tablero."
 }

@@ -13334,6 +13334,10 @@ html[data-eink] .route-error-text {
 }
 
 /* Taking hold of a card outside Arrange: a mouse finds the handle at its top edge. */
+.cell-inner:has(> .cell-grab) {
+  position: relative;
+}
+
 .cell-grab {
   position: absolute;
   z-index: 2;
@@ -14071,9 +14075,9 @@ html[data-eink] .cell.is-dragging .cell-body { box-shadow: 0 0 0 2px var(--ink);
 .is-arranging .cell:is(.is-dragging, .is-resizing)::after { border-color: var(--accent); }
 .cell.is-dragging::after { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 html[data-eink] .cell.is-dragging::after { background: none; }
-.cell-resize { bottom: 24px; opacity: 0; pointer-events: none; }
-.cell:is(:hover, :focus-within, .is-resizing) .cell-resize { opacity: 1; pointer-events: auto; }
-@media (hover: none) { .cell-resize { opacity: 1; pointer-events: auto; } }
+.cell-resize { bottom: 24px; opacity: 0; }
+.cell:is(:hover, :focus-within, .is-resizing) .cell-resize { opacity: 1; }
+@media (hover: none) { .cell-resize { opacity: 1; } }
 
 /* A title gets two lines before it shortens; metadata keeps a dependable baseline. */
 .feeds-brief .feedlist a { min-height: 68px; align-content: center; }

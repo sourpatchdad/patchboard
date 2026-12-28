@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { attentionInHeader, DEFAULT_BOARD, phoneOrder, STARTERS, validateBoard } from '../../shared/board.ts';
+import { attentionInHeader, DEFAULT_BOARD, narrowOrder, phoneOrder, STARTERS, validateBoard } from '../../shared/board.ts';
 
 test("a phone's own order is kept apart from the board's, and survives cards coming and going", () => {
   const widgets = ['attention', 'vitals', 'upcoming', 'notes'].map((id) => ({ id, type: id, size: 'm' }));
@@ -25,6 +25,27 @@ test("a phone's own order is kept apart from the board's, and survives cards com
   const fewer = validateBoard({ widgets: widgets.filter((w) => w.id !== 'vitals'), phone: v.board.phone });
   assert.ok('board' in fewer);
   assert.deepEqual(fewer.board.phone, ['notes', 'attention', 'upcoming']);
+});
+
+test("a tablet's arrangement is kept apart from the board's, by how many columns fit", () => {
+  const widgets = ['attention', 'vitals', 'upcoming', 'notes'].map((id, i) => ({ id, type: id, size: 'm', column: (i % 3) + 1 }));
+  const narrow = { 2: [{ id: 'notes', column: 2, span: 1 }, { id: 'gone', column: 1 }, { id: 'vitals', column: 3, span: 9 }, { id: 'notes', column: 1 }, 7, null, { id: 'upcoming', column: 1, span: 2 }], 9: [{ id: 'notes' }], 1: 'no' };
+  const v = validateBoard({ widgets, narrow });
+  assert.ok('board' in v);
+  // The board's own places are untouched. Unknown and repeated cards, and places that don't exist, are dropped.
+  assert.deepEqual(v.board.widgets.map((w) => [w.id, w.column]), [['attention', 1], ['vitals', 2], ['upcoming', 3], ['notes', 1]]);
+  assert.deepEqual(v.board.narrow, { 2: [{ id: 'notes', column: 2, span: 1 }, { id: 'vitals' }, { id: 'upcoming', column: 1, span: 2 }] });
+  assert.deepEqual(narrowOrder(v.board, 2).map((w) => w.id), ['attention', 'notes', 'vitals', 'upcoming']);
+  // Another number of columns has none of its own, so it follows the board.
+  assert.deepEqual(narrowOrder(v.board, 3).map((w) => w.id), ['attention', 'vitals', 'upcoming', 'notes']);
+  // Saved again it is the same, and a board that has none says nothing.
+  const again = validateBoard(v.board);
+  assert.ok('board' in again);
+  assert.deepEqual(again.board, v.board);
+  for (const none of [undefined, null, [], 'x', {}, { 2: [] }]) {
+    const w = validateBoard({ widgets, narrow: none });
+    assert.ok('board' in w && !('narrow' in w.board));
+  }
 });
 
 test('every starter layout is a board the server accepts as it is', () => {

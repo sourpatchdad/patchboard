@@ -112,7 +112,15 @@ export interface Board {
    * there. Wider screens keep `widgets` as placed, so neither undoes the other.
    */
   phone?: string[];
+  /**
+   * The arrangement on a screen with room for fewer columns than the board has (a tablet, a small
+   * window), by how many fit, from the first time someone arranges there. The board stays as placed.
+   */
+  narrow?: Record<string, Spot[]>;
 }
+
+/** A card's place with fewer columns: the list is their order, `span` its width there if it has its own. */
+export interface Spot { id: string; column?: number; span?: number }
 
 /**
  * The cards in the order a phone shows them: its own order once it has one,
@@ -505,17 +513,40 @@ const EVERYTHING: Board = {
   ],
 };
 
+/** The cards in the order a screen with room for `cols` columns shows them, when the board has more. */
+export const narrowOrder = (b: Pick<Board, 'widgets' | 'narrow'>, cols: number): Widget[] => phoneOrder({ widgets: b.widgets, phone: b.narrow?.[cols]?.map((s) => s.id) });
+
 /** A new board with nothing on it but Needs attention, which lives in the header. */
 export const EMPTY_BOARD: Board = { version: 1, columns: 3, widgets: [{ id: 'attention', type: 'attention', size: 'm' }] };
 
 const ID = /^[a-z0-9-]{1,40}$/;
 const CONTAINER = /^[\w.-]{1,128}(@[a-z0-9][a-z0-9-]{0,29})?$/;
 
-const BOARD_KEYS = new Set(['version', 'name', 'columns', 'fit', 'wall', 'look', 'widgets', 'phone']);
+const BOARD_KEYS = new Set(['version', 'name', 'columns', 'fit', 'wall', 'look', 'widgets', 'phone', 'narrow']);
 const WIDGET_KEYS = new Set(['id', 'type', 'size', 'span', 'column', 'config']);
 /** Every setting any widget here takes. One that isn't for this widget is dropped, as before; one no widget knows is a newer version's. */
 const CONFIG_KEYS = new Set(['container', 'json', 'entities', 'title', 'limit', 'style', 'days', 'names', 'view', 'number', ...Object.values(WIDGET_INFO).flatMap((i) => (i.options.fields ?? []).map((f) => f.key))]);
 const TYPE = /^[a-zA-Z0-9-]{1,40}$/;
+
+/** Arrangements for fewer columns, with only the cards the board still has and places that exist. */
+function cleanNarrow(raw: unknown, ids: Set<string>): Record<string, Spot[]> | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const out: Record<string, Spot[]> = {};
+  for (let cols = 1; cols <= 5; cols++) {
+    const list = (raw as Record<string, unknown>)[cols];
+    if (!Array.isArray(list)) continue;
+    const had = new Set<string>();
+    const fits = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= cols;
+    const spots: Spot[] = [];
+    for (const x of list as Partial<Spot>[]) {
+      if (typeof x?.id !== 'string' || !ids.has(x.id) || had.has(x.id)) continue;
+      had.add(x.id);
+      spots.push({ id: x.id, ...(fits(x.column) ? { column: x.column } : {}), ...(fits(x.span) ? { span: x.span } : {}) });
+    }
+    if (spots.length) out[cols] = spots;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 /** False for a widget a newer Patchboard added. Its card says so, and its settings are only kept. */
 export const knownWidget = (type: string): type is WidgetType => Object.hasOwn(WIDGET_INFO, type);
@@ -603,7 +634,8 @@ export function validateBoard(input: unknown, keep = true): { board: Board } | {
   if (kept + (look ? sizeOf(unknownFields(look, LOOK_KEYS)) : 0) > KEEP_MAX) return { error: KEEP_ERROR };
   const rawPhone = (raw as { phone?: unknown }).phone;
   const phone = Array.isArray(rawPhone) ? [...new Set(rawPhone.filter((x): x is string => typeof x === 'string' && seen.has(x)))] : [];
-  return { board: { ...more, version: 1, ...(name ? { name } : {}), ...(columns ? { columns } : {}), ...(fit ? { fit } : {}), ...(wall ? { wall } : {}), ...(look ? { look } : {}), widgets, ...(phone.length ? { phone } : {}) } };
+  const narrow = cleanNarrow((raw as { narrow?: unknown }).narrow, seen);
+  return { board: { ...more, version: 1, ...(name ? { name } : {}), ...(columns ? { columns } : {}), ...(fit ? { fit } : {}), ...(wall ? { wall } : {}), ...(look ? { look } : {}), widgets, ...(phone.length ? { phone } : {}), ...(narrow ? { narrow } : {}) } };
 }
 
 /** The shared settings, kept only when they make sense for this widget. */

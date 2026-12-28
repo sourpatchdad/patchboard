@@ -9,6 +9,7 @@
 // drawn, so a card still gliding is measured where it will be.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.hasAttribute('data-eink');
@@ -49,18 +50,22 @@ export function useGlide(box: HTMLElement | null, on: boolean, held: string | nu
     const calmUntil = performance.now() + (matchMedia('(hover: none)').matches ? 500 : 0);
     const pass = () => {
       const z = scaleOf(box);
-      const quiet = still();
+      const quiet = still() || performance.now() < calmUntil;
+      // Every place is read before anything is set moving: reading after each one starts would
+      // have the browser work out the whole page again for every card.
+      const go: { el: HTMLElement; id: string; dx: number; dy: number }[] = [];
       for (const el of items(box)) {
         const id = el.dataset.lift!;
         const now = at(el);
         const old = was.get(id);
         was.set(id, now);
-        if (!old || quiet || performance.now() < calmUntil || id === hold.current || (Math.abs(old.x - now.x) < 1 && Math.abs(old.y - now.y) < 1)) continue;
+        if (!old || quiet || id === hold.current || (Math.abs(old.x - now.x) < 1 && Math.abs(old.y - now.y) < 1)) continue;
         // Partway through an earlier glide: go on from where it is drawn.
-        const m = new DOMMatrix(getComputedStyle(el).transform);
+        const m = running.get(id)?.playState === 'running' ? new DOMMatrix(getComputedStyle(el).transform) : null;
+        go.push({ el, id, dx: (old.x - now.x) / z + (m?.e ?? 0), dy: (old.y - now.y) / z + (m?.f ?? 0) });
+      }
+      for (const { el, id, dx, dy } of go) {
         running.get(id)?.cancel();
-        const dx = (old.x - now.x) / z + m.e;
-        const dy = (old.y - now.y) / z + m.f;
         running.set(id, el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 240, easing: EASE }));
       }
     };
@@ -142,6 +147,9 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
     };
     const stop = (cancelled: boolean) => {
       const h = held.current;
+      // Letting go goes by where the cards are now. A quick flick can end before React has drawn
+      // its move, so the last place is drawn first.
+      if (h?.started && !cancelled) flushSync(() => point(h));
       held.current = null;
       speed = 0;
       if (!h?.started) return;
@@ -172,8 +180,10 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
         if (Math.hypot(e.clientX - h.x, e.clientY - h.y) < 5) return;
         h.started = true;
         document.body.classList.add('is-sorting');
-        cb.current.onStart?.(h.id);
-        setLifted(h.id);
+        flushSync(() => {
+          cb.current.onStart?.(h.id);
+          setLifted(h.id);
+        });
       }
       e.preventDefault();
       h.x = e.clientX;
@@ -216,6 +226,13 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
     window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', gone);
+    // The wheel turned with a card in hand: the page goes by under it, and it stays with the pointer.
+    const scrolled = () => {
+      if (raf || !held.current?.started) return;
+      draw();
+      point(held.current);
+    };
+    window.addEventListener('scroll', scrolled, { passive: true });
     const away = () => stop(true);
     window.addEventListener('blur', away);
     // The device was turned with a card in hand: nothing is where it was, so the card goes back.
@@ -232,6 +249,7 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', gone);
+      window.removeEventListener('scroll', scrolled);
       window.removeEventListener('blur', away);
       window.removeEventListener('resize', turned);
       if (held.current?.started) cb.current.onCancel();

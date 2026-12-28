@@ -10,11 +10,11 @@ import { SkyIcon } from '../components/SkyIcon.tsx';
 import { focusLost } from '../lib/focus.ts';
 import { Sheet } from '../components/Sheet.tsx';
 import { Roll } from '../components/Roll.tsx';
-import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { type ContextType, type CSSProperties, Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
-import { type Board as BoardData, cleanBoardName, DEFAULT_COLUMNS, EMPTY_BOARD, HOME_ID, MIN_COLUMN_PX, noteKey, NUMBERS, phoneOrder, spanOf, STARTERS, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle, knownWidget } from '../../shared/board.ts';
+import { type Board as BoardData, cleanBoardName, DEFAULT_COLUMNS, EMPTY_BOARD, HOME_ID, MIN_COLUMN_PX, narrowOrder, noteKey, NUMBERS, phoneOrder, spanOf, type Spot, STARTERS, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle, knownWidget } from '../../shared/board.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useLongPress } from '../lib/longpress.ts';
 import { NumberView } from './OneNumber.tsx';
@@ -1190,6 +1190,19 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const chosen = shown?.columns ?? DEFAULT_COLUMNS;
   /** One column's width, for previews drawn at the size they'll be on this board. */
   const cols = boardW ? Math.min(chosen, Math.max(1, Math.floor((boardW + GAP_PX) / (MIN_COLUMN_PX + GAP_PX)))) : chosen;
+  /** Room for fewer columns than the board has: this screen's own arrangement, if it has one. */
+  const narrow = !footPhone && cols < chosen;
+  const spotOf = (d: BoardData | null | undefined, wid: string) => (narrow ? d?.narrow?.[cols]?.find((x) => x.id === wid) : undefined);
+  /** Columns a card takes on this screen. */
+  const spanHere = (w: Widget, d: BoardData | null | undefined = shown) => Math.min(spotOf(d, w.id)?.span ?? spanOf(w, chosen), cols);
+  /** Every card's place here, to change and hand to `withSpots`. */
+  const spots = (d: Draft): Spot[] =>
+    narrowOrder(d, cols).map((w) => {
+      const own = spotOf(d, w.id);
+      const column = own?.column ?? d.sides?.[cols]?.[w.id];
+      return { id: w.id, ...(column ? { column } : {}), ...(own?.span ? { span: own.span } : {}) };
+    });
+  const withSpots = (d: Draft, list: Spot[]): Draft => (JSON.stringify(list) === JSON.stringify(spots(d)) ? d : { ...d, narrow: { ...d.narrow, [cols]: list } });
   const sidesNow = () => Object.fromEntries(Object.entries(seatsOf(boardEl!, cols)).map(([cell, seat]) => [cell.slice(2), seat.c]));
   /** The draft Arrange starts from. With columns missing here, cards stay on the side they were on. */
   const begin = (b: BoardData): Draft => {
@@ -1202,7 +1215,11 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const colWidth = boardW ? (boardW - GAP_PX * (cols - 1)) / cols : 380;
   /** Lists Fit shortened that someone opened. New room closes them, since the board is fitted afresh. */
   const [opened, setOpened] = useState<string[]>([]);
-  const { trim, left, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall, cols === 1, opened.length > 0, () => setOpened((o) => (o.length ? [] : o)), editing && !quick && !quickAdd && matchMedia('(hover: none)').matches && draft.fit === board?.fit && draft.wall === board?.wall && draft.columns === board?.columns, snap);
+  // The same list from one draw to the next while nothing in it changed: Fit starts over on a new one.
+  const fitted = shown ? (narrow ? shown.widgets.map((w) => ({ ...w, span: spanHere(w) })) : shown.widgets) : NONE;
+  const fittingKey = narrow ? JSON.stringify(fitted) : '';
+  const fitting = useMemo(() => fitted, [narrow ? fittingKey : shown?.widgets]);
+  const { trim, left, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, fitting, editing, !!shown?.wall, cols === 1, opened.length > 0, () => setOpened((o) => (o.length ? [] : o)), editing && !quick && !quickAdd && matchMedia('(hover: none)').matches && draft.fit === board?.fit && draft.wall === board?.wall && draft.columns === board?.columns, snap);
   useEffect(() => setOpened([]), [id, editing]);
   /** Where the cards sat when the first list was opened. */
   const [sat, setSat] = useState<Record<string, Seat> | null>(null);
@@ -1210,7 +1227,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   // The status line above names fewer alerts on a wall drawn tighter.
   useEffect(() => onTight?.(tight), [tight]);
   useWallFill(!!shown?.wall && !!shown?.fit && !editing, boardEl);
-  const alignedHeights = useListCardAlignment(boardEl, shown?.widgets.map((w) => `${w.id}:${w.column ?? ''}:${w.span ?? ''}`).join(',') ?? '', opened.length > 0);
+  const alignedHeights = useListCardAlignment(boardEl, shown ? shown.widgets.map((w) => `${w.id}:${w.column ?? ''}:${w.span ?? ''}`).join(',') + JSON.stringify(narrow ? shown.narrow?.[cols] ?? '' : '') : '', opened.length > 0);
   const short = over;
   /** A drag or a resize in hand: everything until it ends is one step to undo. */
   const [holding, setHolding] = useState(false);
@@ -1224,17 +1241,28 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   };
   const sayPlace = (moved: string) => {
     const d = draftRef.current;
-    const list = d ? (footPhone ? phoneOrder(d) : d.widgets) : [];
+    const list = d ? (footPhone ? phoneOrder(d) : narrow ? narrowOrder(d, cols) : d.widgets) : [];
     const n = list.findIndex((w) => w.id === moved);
     if (n >= 0) setSaid(t('{name} moved to {n} of {count}.', { name: nameOf(list[n]), n: n + 1, count: list.length }));
   };
   /** On a phone: names in a list, or the cards themselves. Too small for cards starts with names. */
   const [asList, setAsList] = useState(() => innerWidth < 350 || innerHeight < 500);
+  /** The cards as they stand, column by column. */
+  const standing = () => (boardEl ? [...boardEl.querySelectorAll<HTMLElement>(':scope > .cell')].map((el) => placeOf(el, boardEl)).sort((a, b) => a.left - b.left || a.top - b.top).map((c) => `${c.id}:${Math.round(c.left)}`).join() : '');
+  const stood = useRef('');
+  /** The order the cards are written in the page, kept while one is in hand. */
+  const lineup = useRef<string[]>([]);
   const lift = useLift(boardEl, { onStart: () => {
+    stood.current = standing();
     if (!draftRef.current) openBoard('arrange');
     setHolding(true);
     setGone('');
-  }, onDrop: (id) => (setHolding(false), sayPlace(id)), onCancel: revert, edges: () => ({ top: Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0), bottom: document.querySelector('.board-bar')?.getBoundingClientRect().top ?? innerHeight }), onPoint: (drag, card) => {
+  }, onDrop: (id) => {
+    // Set down where it was taken from: nothing to undo and nothing to save.
+    if (standing() === stood.current) return revert();
+    setHolding(false);
+    sayPlace(id);
+  }, onCancel: revert, edges: () => ({ top: Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0), bottom: document.querySelector('.board-bar')?.getBoundingClientRect().top ?? innerHeight }), onPoint: (drag, card) => {
     const draft = draftRef.current;
     if (!boardEl || !draft) return;
     const rect = boardEl.getBoundingClientRect();
@@ -1242,7 +1270,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     const moving = draft.widgets.find((w) => w.id === drag);
     const slot = cells.find((c) => c.id === drag)?.rect;
     if (!moving || !slot) return;
-    const span = Math.min(spanOf(moving, chosen), cols);
+    const span = spanHere(moving, draft);
     const unit = (rect.width + GAP_PX) / cols;
     // Everything goes by the card as it's drawn, not by where on it the pointer is.
     const column = Math.max(1, Math.min(cols - span + 1, Math.round((card.left - rect.left) / unit) + 1));
@@ -1266,22 +1294,32 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
       });
       return;
     }
+    if (narrow) {
+      // A tablet moves the card in its own arrangement, and leaves the board's own as placed.
+      setDraft((d) => {
+        if (!d) return d;
+        const list = spots(d);
+        const from = list.findIndex((x) => x.id === drag);
+        const [spot] = list.splice(from, 1);
+        const target = before ? list.findIndex((x) => x.id === before.id) : after ? list.findIndex((x) => x.id === after.id) + 1 : from;
+        list.splice(Math.max(0, target), 0, { ...spot, column });
+        return withSpots(d, list);
+      });
+      return;
+    }
     setDraft((d) => {
       if (!d) return d;
       // Pin the current columns on the first placement, so other columns do
       // not get repacked because this card became shorter or moved.
       const ws = d.widgets.map((w) => {
         const cell = cells.find((c) => c.id === w.id);
-        // Fewer columns here than the board has: only a card sent to another side takes a new one.
-        if (cols < chosen) return w.id === drag && w.column && d.sides?.[cols]?.[w.id] !== column ? { ...w, column } : { ...w };
         return { ...w, column: w.id === drag ? column : w.column ?? (cell ? Math.round((cell.rect.left - rect.left) / unit) + 1 : undefined) };
       });
       const from = ws.findIndex((w) => w.id === drag);
       const [widget] = ws.splice(from, 1);
       const target = before ? ws.findIndex((w) => w.id === before.id) : after ? ws.findIndex((w) => w.id === after.id) + 1 : Math.min(from, ws.length);
       ws.splice(Math.max(0, target), 0, widget);
-      const sides = d.sides?.[cols] && { ...d.sides, [cols]: { ...d.sides[cols], [drag]: column } };
-      return JSON.stringify([ws, sides]) === JSON.stringify([d.widgets, d.sides]) ? d : { ...d, widgets: ws, ...(sides ? { sides } : {}) };
+      return JSON.stringify(ws) === JSON.stringify(d.widgets) ? d : { ...d, widgets: ws };
     });
   } });
   useGlide(boardEl, editing && !quick, lift.lifted);
@@ -1359,9 +1397,29 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
       ids.splice(to, 0, ids.splice(from, 1)[0]);
       return { ...d, phone: ids };
     });
+  /** The arrows with fewer columns: the same move, in this screen's own arrangement. */
+  const moveNarrow = (fromId: string, toId: string) =>
+    setDraft((d) => {
+      if (!d) return d;
+      const list = spots(d);
+      const [from, to] = [list.findIndex((x) => x.id === fromId), list.findIndex((x) => x.id === toId)];
+      if (from < 0 || to < 0 || from === to) return d;
+      list.splice(to, 0, list.splice(from, 1)[0]);
+      return withSpots(d, list);
+    });
+  const resize = (wid: string, n: number) =>
+    narrow
+      ? setDraft((d) => (d ? withSpots(d, spots(d).map((x) => (x.id === wid ? { ...x, span: n, ...(x.column ? { column: Math.min(x.column, cols - n + 1) } : {}) } : x))) : d))
+      : update((ws) => ws.map((x) => (x.id === wid ? { ...x, span: n } : x)));
   /** A card added on a phone that has its own order goes last there too. */
-  const withNew = (d: BoardData, w: Widget): BoardData => ({ ...d, widgets: [...d.widgets, w], ...(footPhone && d.phone ? { phone: [...d.phone, w.id] } : {}) });
-  const visibleWidgets = (footPhone ? phoneOrder(shown) : shown.widgets).filter((w) => w.type !== 'attention' || w.config?.style === 'card' || homeStatusSize === 'hidden');
+  const withNew = (d: BoardData, w: Widget): BoardData => ({ ...d, widgets: [...d.widgets, w], ...(footPhone && d.phone ? { phone: [...d.phone, w.id] } : {}), ...(narrow && d.narrow?.[cols] ? { narrow: { ...d.narrow, [cols]: [...d.narrow[cols], { id: w.id, column: 1 }] } } : {}) });
+  const visibleWidgets = (footPhone ? phoneOrder(shown) : narrow ? narrowOrder(shown, cols) : shown.widgets).filter((w) => w.type !== 'attention' || w.config?.style === 'card' || homeStatusSize === 'hidden');
+  /**
+   * With a card in hand the cards keep their places in the page and only their order changes. Moved
+   * for real, each would be taken out and put back, and a full board styled again at every step.
+   */
+  if (!lift.lifted) lineup.current = visibleWidgets.map((w) => w.id);
+  const drawn = lift.lifted ? [...visibleWidgets].sort((a, b) => lineup.current.indexOf(a.id) - lineup.current.indexOf(b.id)) : visibleWidgets;
   const home = id === HOME_ID;
   takeHeld.current = (card, at) => {
     const held = (card as HTMLElement).dataset.lift;
@@ -1376,8 +1434,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     setSaid(t('{name} removed.', { name: nameOf(w) }));
     setGone(t('{name} removed.', { name: nameOf(w) }));
   };
-  const sides = cols < chosen ? draft?.sides?.[cols] : undefined;
-  const columnOf = (w: Widget) => sides?.[w.id] ?? w.column;
+  const sideOf = (w: Widget) => spotOf(shown, w.id)?.column ?? (narrow ? draft?.sides?.[cols]?.[w.id] : undefined);
+  const columnOf = (w: Widget) => sideOf(w) ?? w.column;
   /** Apps shown as tiles, which take far more room than icons. */
   const tiles = shown.widgets.some((w) => w.type === 'apps' && (w.config?.style || homeApps) !== 'patchbay');
 
@@ -1489,8 +1547,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
               </span>
               {cols < chosen && <small>{t('{n} fit in this window', { n: cols })}</small>}
             </span>
-            {footPhone && draft.phone && (
-              <button type="button" className="text-button" title={t("Drop this phone order and follow the board's order on wider screens again.")} onClick={() => setDraft((d) => (d ? { ...d, phone: undefined } : d))}>
+            {(footPhone ? !!draft.phone : narrow && !!draft.narrow?.[cols]?.length) && (
+              <button type="button" className="text-button" title={footPhone ? t("Drop this phone order and follow the board's order on wider screens again.") : t("Drop this screen's own arrangement and follow the board's again.")} onClick={() => setDraft((d) => (d ? (footPhone ? { ...d, phone: undefined } : { ...d, sides: undefined, narrow: { ...d.narrow, [cols]: [] } }) : d))}>
                 {t('Match the wide layout')}
               </button>
             )}
@@ -1583,15 +1641,17 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
         />
       )}
       <div className="board" ref={setBoardEl} data-board={id} data-cols={cols} data-fit={(!!shown.fit && (cols > 1 || !!shown.wall)) || undefined} data-tight={(!!shown.wall && tight) || undefined} data-snug={(!shown.wall && tight > 0) || undefined} data-open={opened.length > 0 || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, '--cols': cols } as CSSProperties}>
-        {visibleWidgets.map((w) => {
+        {drawn.map((w) => {
           const peers = columnOf(w) && !footPhone ? visibleWidgets.filter((other) => columnOf(other) === columnOf(w)) : visibleWidgets;
           return (<Cell
             key={w.id}
             w={w}
+            order={lift.lifted ? visibleWidgets.indexOf(w) : undefined}
             editing={editing}
             index={peers.indexOf(w)}
             count={peers.length}
-            span={Math.min(spanOf(w, chosen), cols)}
+            span={spanHere(w)}
+            narrow={narrow}
             cols={cols}
             chosen={chosen}
             limit={opened.includes(w.id) ? undefined : trim[w.id]}
@@ -1603,12 +1663,13 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
               setOpened((o) => (o.includes(w.id) ? o.filter((x) => x !== w.id) : [...o, w.id]));
             }}
             posterHeight={posters[w.id]}
-            side={sides?.[w.id]}
+            side={sideOf(w)}
             bare={bare[w.id]}
             alignedHeight={alignedHeights[w.id]}
             onMove={(from, to) => {
               if (!peers[from] || !peers[to]) return;
               if (footPhone) movePhone(peers[from].id, peers[to].id);
+              else if (narrow) moveNarrow(peers[from].id, peers[to].id);
               else move(shown.widgets.indexOf(peers[from]), shown.widgets.indexOf(peers[to]));
               setSaid(t('{name} moved to {n} of {count}.', { name: nameOf(w), n: to + 1, count: peers.length }));
               // Focus stays with the widget: the same arrow, or the other one at an end.
@@ -1620,7 +1681,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
                 (same && !same.disabled ? same : other)?.focus();
               }, 30);
             }}
-            onSpan={(n) => update((ws) => ws.map((x) => (x.id === w.id ? { ...x, span: n } : x)))}
+            onSpan={(n) => resize(w.id, n)}
             onRemove={() => {
               // Focus goes to the neighbor's controls, not the page.
               const at = peers.indexOf(w);
@@ -1640,9 +1701,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             onHold={setHolding}
             onRevert={revert}
             dragging={lift.lifted === w.id}
-          >
-            <WidgetBody w={w} board={id} now={now} editing={editing} downloadsOnBoard={shown.widgets.some((x) => x.type === 'downloads')} saved={!!board?.widgets.some((x) => x.id === w.id && x.config?.json === w.config?.json)} />
-          </Cell>);
+            body={{ board: id, now, downloadsOnBoard: shown.widgets.some((x) => x.type === 'downloads'), saved: !!board?.widgets.some((x) => x.id === w.id && x.config?.json === w.config?.json) }}
+          />);
         })}
       </div>
 
@@ -1846,12 +1906,17 @@ function Cell(props: {
   /** Where the card stays put while a list is open. */
   seat?: Seat;
   posterHeight?: number;
-  /** Arranging with fewer columns than the board has: the column it was in when Arrange opened. */
+  /** With fewer columns than the board has: the column it has there, once arranged there or while arranging. */
   side?: number;
+  /** Fewer columns than the board has: widths go by what fits here. */
+  narrow: boolean;
+  /** Its place among the cards while one is in hand. */
+  order?: number;
   /** A wall shelf showing its posters without titles. */
   bare?: boolean;
   alignedHeight?: number;
-  children: ReactNode;
+  /** What its content needs from the board. */
+  body: Omit<BodyProps, 'w' | 'editing'>;
   onMove: (from: number, to: number) => void;
   onSpan: (n: number) => void;
   onRemove: () => void;
@@ -1876,12 +1941,14 @@ function Cell(props: {
   const [resizing, setResizing] = useState(false);
   const phone = usePhone();
   const info = widgetInfo(w.type);
+  const wide = props.narrow ? props.cols : props.chosen;
   // A card keeps the column it was arranged in while every column fits. On a
   // narrower screen (a tablet showing a three-column board in two) the cards
   // flow in their order into whichever column is shortest, instead of every
-  // card from the missing columns piling into the last one. Arrange keeps them pinned.
+  // card from the missing columns piling into the last one. Arrange keeps them pinned,
+  // and so does an arrangement saved on a screen with this many columns.
   const column = props.side ?? w.column;
-  const pinned = !!column && (props.cols >= props.chosen || (editing && (props.cols === 1 || props.side !== undefined)));
+  const pinned = !!column && (props.cols >= props.chosen || props.side !== undefined || (editing && props.cols === 1));
 
   useLayoutEffect(() => {
     const el = inner.current;
@@ -1926,7 +1993,7 @@ function Cell(props: {
       data-type={w.type}
       data-bare={props.bare ? '' : undefined}
       id={`w-${w.id}`}
-      style={{ gridRowStart: props.seat?.r, gridRowEnd: `span ${rows}`, gridColumn: props.seat ? `${props.seat.c} / span ${props.span}` : pinned ? `${Math.max(1, Math.min(column!, props.cols - props.span + 1))} / span ${props.span}` : `span ${props.span}` }}
+      style={{ order: props.order, gridRowStart: props.seat?.r, gridRowEnd: `span ${rows}`, gridColumn: props.seat ? `${props.seat.c} / span ${props.span}` : pinned ? `${Math.max(1, Math.min(column!, props.cols - props.span + 1))} / span ${props.span}` : `span ${props.span}` }}
     >
       <div ref={inner} className="cell-inner">
         {!editing && props.onTake && (
@@ -1952,9 +2019,9 @@ function Cell(props: {
                     : ''}
             </span>
             <span className="cell-sizes" role="group" aria-label={t('Columns wide')}>
-              {Array.from({ length: props.chosen }, (_, k) => k + 1).map((n) => (
-                <button key={n} type="button" aria-pressed={spanOf(w, props.chosen) === n} title={t('{n} of {count} columns', { n, count: props.chosen })} onClick={() => props.onSpan(n)}>
-                  {spanLabel(n, props.chosen)}
+              {Array.from({ length: wide }, (_, k) => k + 1).map((n) => (
+                <button key={n} type="button" aria-pressed={(props.narrow ? props.span : spanOf(w, wide)) === n} title={t('{n} of {count} columns', { n, count: wide })} onClick={() => props.onSpan(n)}>
+                  {spanLabel(n, wide)}
                 </button>
               ))}
             </span>
@@ -2047,9 +2114,7 @@ function Cell(props: {
           </span>
         )}
         <div className="cell-body" inert={editing || undefined} style={{ minHeight: props.alignedHeight ? `${props.alignedHeight - 24}px` : undefined, '--fit-poster-height': props.posterHeight ? `${props.posterHeight}px` : undefined } as CSSProperties}>
-          <WidgetCtx.Provider value={{ ...settingsOf(w, props.limit, phone && !editing), editing, configure: props.onQuick }}>
-            {props.children}
-          </WidgetCtx.Provider>
+          <CellContent {...props.body} w={w} editing={editing} ctx={{ ...settingsOf(w, props.limit, phone && !editing), editing, configure: props.onQuick }} />
           {!!props.left && (
             <Button kind="word" className="cell-more" aria-expanded={props.open} aria-label={`${widgetTitle(w) || t(info.name)}: ${props.open ? t('Show less') : t('Show {n} more', { n: props.left })}`} onClick={props.onMore}>
               {props.open ? t('Show less') : t('Show {n} more', { n: props.left })}
@@ -2147,6 +2212,20 @@ export function WidgetAlone({ boardId, widgetId }: { boardId: string; widgetId: 
 }
 
 type BodyProps = { w: Widget; board: string; now: number; saved: boolean; editing?: boolean; downloadsOnBoard?: boolean };
+
+/**
+ * A card's content on the board. While arranging it is drawn again only when something it shows
+ * changed, not each time a card moves: on a full board that was most of the work of a drag.
+ * Live data reaches it all the same, through the store.
+ */
+const CellContent = memo(
+  ({ ctx, ...body }: BodyProps & { ctx: ContextType<typeof WidgetCtx> }) => (
+    <WidgetCtx.Provider value={ctx}>
+      <WidgetBody {...body} />
+    </WidgetCtx.Provider>
+  ),
+  (a, b) => !!a.editing && !!b.editing && JSON.stringify({ ...a, w: { ...a.w, column: 0 } }) === JSON.stringify({ ...b, w: { ...b.w, column: 0 } }),
+);
 
 /** One widget's content. An error in it stays in its own card. */
 function WidgetBody(props: BodyProps) {

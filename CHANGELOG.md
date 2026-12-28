@@ -65,9 +65,9 @@
   Arrange from Settings, Devices and then saved or discarded, and kept you on the board.
 - **More errors are read aloud.** 23 error messages showed on screen without a word
   to a screen reader.
-- **Arranging on a tablet leaves the wide layout alone.** Cards jumped to the other side
-  when Arrange opened, and saving could move columns on wider screens. Lists also keep
-  their length.
+- **Arranging on a tablet leaves the wide layout alone.** A screen with room for fewer
+  columns now keeps its own order, sides and widths, and shows them exactly as you
+  saved them. Lists also keep their length while you arrange.
 
 ### Better
 

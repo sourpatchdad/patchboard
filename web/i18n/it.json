@@ -1814,5 +1814,6 @@
  "Cards": "Schede",
  "Move {name}": "Sposta {name}",
  "Up and down arrows move it.": "Le frecce su e giù lo spostano.",
- "Width of {name}": "Larghezza di {name}"
+ "Width of {name}": "Larghezza di {name}",
+ "Drop this screen's own arrangement and follow the board's again.": "Scarta la disposizione propria di questo schermo e segui di nuovo quella della bacheca."
 }

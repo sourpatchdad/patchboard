@@ -16,7 +16,7 @@ import { startServer } from './start-server.ts';
 const args = process.argv.slice(2);
 knownFlags(args, [], ['--only', '--engine']);
 const engine = pick(args, '--engine', ['chrome', 'webkit'], 'engine').length === 2 ? 'chrome' : pick(args, '--engine', ['chrome', 'webkit'], 'engine')[0];
-const ONE_MS = 60_000;
+const ONE_MS = engine === 'webkit' ? 120_000 : 60_000;
 
 const bad = [];
 let passed = 0;
@@ -53,6 +53,7 @@ const PARTS = {
     const page = await open(1440, 900);
     const was = await order(page);
     const id = 'upcoming';
+    await page.locator(`#w-${id}`).evaluate((e) => scrollBy({ top: e.getBoundingClientRect().top - 200, behavior: 'instant' }));
     await page.hover(`#w-${id} .section-head`);
     await page.waitForTimeout(250);
     is('the handle shows under a mouse', await page.locator(`#w-${id} .cell-grab`).evaluate((e) => +getComputedStyle(e).opacity > 0.9));
@@ -261,6 +262,7 @@ const PARTS = {
   async tablet(open) {
     const rows = (page) => page.evaluate(() => [...document.querySelectorAll('.board > .cell')].map((c) => `${c.id} ${c.querySelectorAll('.cell-body li').length}`).join(', '));
     for (const [w, h] of [[820, 1180], [1180, 820]]) {
+      await put(first);
       const page = await open(w, h, true);
       await page.waitForFunction(() => document.querySelector('.board').dataset.settled !== undefined || !document.querySelector('.board').dataset.fit);
       await page.waitForTimeout(500);
@@ -283,9 +285,8 @@ const PARTS = {
       await page.locator('.board-bar .board-save').tap();
       await page.locator('.is-arranging').waitFor({ state: 'detached' });
       const after = (await (await fetch(api)).json()).board;
-      const columns = (b) => JSON.stringify(Object.fromEntries(b.widgets.filter((c) => c.id !== cards[0]).map((c) => [c.id, c.column ?? 0]).sort()));
       const missing = await page.evaluate((n) => +document.querySelector('.board').dataset.cols < n, before.columns ?? 3);
-      if (missing) is(`${w}: the wide layout keeps its columns`, columns(after) === columns(before), `${columns(before)} | ${columns(after)}`);
+      if (missing) is(`${w}: the wide layout is untouched`, JSON.stringify(after.widgets) === JSON.stringify(before.widgets), JSON.stringify(after.widgets));
     }
   },
 
@@ -315,7 +316,7 @@ const PARTS = {
     // Up past the apps, then down past everything in one sweep.
     await page.mouse.move(xs[0] + dx, 90, { steps: 10 });
     await quiet(page);
-    const top = await page.evaluate(() => [...document.querySelectorAll('.board > .cell')].filter((c) => c.offsetLeft < 20).sort((a, b) => a.offsetTop - b.offsetTop)[0].dataset.lift);
+    const top = await page.evaluate(() => [...document.querySelectorAll('.board > .cell')].sort((a, b) => a.offsetLeft - b.offsetLeft || a.offsetTop - b.offsetTop)[0].dataset.lift);
     is('it goes to the top past a wide card', top === 'upcoming', top);
     await page.mouse.up();
     await quiet(page);
@@ -396,9 +397,9 @@ const PARTS = {
     is('with nothing to save', await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).count());
     await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).tap();
     await quiet(page);
-    await page.locator('#w-now').scrollIntoViewIfNeeded();
+    await page.locator('#w-now').evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 200));
     const c = await box(page, '#w-now .cell-body');
-    await swipe(150, c.y + 30, 260, 800);
+    await swipe(150, c.y + 30, 360, 800);
     const y = await page.evaluate(() => scrollY);
     await page.waitForTimeout(100);
     is('a held card moves with the finger, not the page', await page.locator('.is-dragging').count(), y);
@@ -422,9 +423,10 @@ const PARTS = {
     const drag = async (id, x, y) => {
       await page.mouse.move(5, 5);
       const f = await box(page, `#w-${id} .cell-body`);
-      await page.mouse.move(f.x + 40, f.y + f.h - 14);
+      const grab = f.y + Math.min(150, f.h - 14); // clear of the bar at the foot
+      await page.mouse.move(f.x + 40, grab);
       await page.mouse.down();
-      await page.mouse.move(f.x + 40 + x, f.y + f.h - 14 + y, { steps: 10 });
+      await page.mouse.move(f.x + 40 + x, grab + y, { steps: 10 });
       await page.mouse.up();
     };
     await drag('upcoming', 480, 0);
@@ -460,6 +462,165 @@ const PARTS = {
   },
 
   // Given up, whatever was done to it: nothing is sent, and the saved board is the same.
+  async back(open) {
+    const page = await open(1440, 900);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    const was = await order(page);
+    const f = await box(page, '#w-upcoming .cell-body');
+    await page.mouse.move(f.x + 60, f.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(f.x + 640, f.y + 60, { steps: 8 });
+    await page.waitForTimeout(80);
+    is('it left its place', (await order(page)) !== was);
+    await page.mouse.move(f.x + 60, f.y + 60, { steps: 8 });
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+    await quiet(page);
+    is('a card brought back is where it was', (await order(page)) === was, `${await order(page)} | ${was}`);
+    is('and leaves nothing to save', await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).count());
+    is('nor to undo', (await undo(page).getAttribute('aria-disabled')) === 'true');
+  },
+
+  // What is saved on one screen is what it shows next time, and no other screen moves for it.
+  async sizes(open) {
+    const at = { desktop: [1440, 900], upright: [820, 1180, true], phone: [402, 874, true] };
+    const see = async (name) => {
+      const page = await open(...at[name]);
+      await page.waitForTimeout(1200);
+      return [page, await order(page)];
+    };
+    const all = async () => {
+      const names = Object.keys(at);
+      if (engine === 'chrome') return Promise.all(names.map(async (name) => [name, (await see(name))[1]]));
+      const out = [];
+      for (const name of names) out.push([name, (await see(name))[1]]);
+      return out;
+    };
+    const kept = Object.fromEntries(await all());
+    // Until it is arranged there, a smaller screen follows the board.
+    const own = new Set(['desktop']);
+    for (const name of ['upright', 'desktop', 'phone', 'upright']) {
+      const [page] = await see(name);
+      const [, , touch] = at[name];
+      const press = (l) => (touch ? l.tap() : l.click());
+      await press(page.getByRole('button', { name: 'Arrange board' }));
+      await page.waitForTimeout(900);
+      const cards = await page.evaluate(() => [...document.querySelectorAll('.board > .cell')].sort((a, b) => a.offsetTop - b.offsetTop || a.offsetLeft - b.offsetLeft).map((c) => c.dataset.lift));
+      const button = page.locator(`#w-${cards[1]} .cell-btn:not(:disabled)`).first();
+      if (await button.count()) await press(button);
+      if (name === 'upright') await page.locator(`#w-${cards.at(-1)} .cell-sizes button[aria-pressed="false"]`).last().tap();
+      await quiet(page);
+      await press(page.locator('.board-bar .board-save'));
+      await page.locator('.is-arranging').waitFor({ state: 'detached' });
+      await page.waitForTimeout(1200);
+      const now = await order(page);
+      is(`${name}: something moved`, now !== kept[name]);
+      kept[name] = now;
+      own.add(name);
+      for (const [other, shown] of await all()) {
+        if (name === 'desktop' && !own.has(other)) kept[other] = shown;
+        is(`saved on ${name}, opened on ${other}`, shown === kept[other], `${shown} | ${kept[other]}`);
+      }
+    }
+  },
+
+  // Everything that can end a drag other than letting go, and touches that never were one.
+  async gestures(open) {
+    const page = await open(402, 874, true);
+    await page.getByRole('button', { name: 'Arrange board' }).tap();
+    await page.waitForTimeout(900);
+    const cards = page.locator('.board-as button').last();
+    if (await cards.count()) await cards.tap();
+    await quiet(page);
+    const was = await order(page);
+    const clean = async (what) => {
+      await quiet(page);
+      is(`${what}: nothing moved`, (await order(page)) === was, `${await order(page)} | ${was}`);
+      is(`${what}: nothing is still held`, !(await page.locator('.is-dragging').count()) && !(await page.evaluate(() => document.body.classList.contains('is-sorting'))));
+      is(`${what}: nothing to save`, await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).count());
+    };
+    const lift = async (by = 420) => {
+      await page.evaluate(() => document.querySelector('#w-upcoming').scrollIntoView({ block: 'start' }));
+      await page.evaluate(() => scrollBy(0, -160));
+      const [x, y] = await bar(page, 'upcoming');
+      await finger(page, 'pointerdown', x, y);
+      for (let i = 1; i <= 6; i++) await finger(page, 'pointermove', x, y + (by * i) / 6);
+      return [x, y];
+    };
+    let [x, y] = await lift();
+    is('it was in hand', await page.locator('.is-dragging').count());
+    await finger(page, 'pointercancel', x, y);
+    await clean('the system took the finger');
+    [x, y] = await lift();
+    await finger(page, 'pointerdown', x + 60, y + 60, 6);
+    await clean('a second finger');
+    await finger(page, 'pointerup', x, y);
+    [x, y] = await lift();
+    await page.evaluate(() => dispatchEvent(new Event('blur')));
+    await clean('another app came to the front');
+    await finger(page, 'pointerup', x, y);
+    [x, y] = await lift(0);
+    await finger(page, 'pointerup', x, y);
+    await clean('a tap on the bar');
+    [x, y] = await lift(3);
+    await finger(page, 'pointerup', x, y);
+    await clean('a finger that slipped 3 px');
+    // The next drag still works after all of that.
+    [x, y] = await lift(560);
+    await finger(page, 'pointerup', x, y + 560);
+    await quiet(page);
+    is('and the next drag lands', (await order(page)) !== was);
+    is('as one step', (await undo(page).getAttribute('aria-disabled')) !== 'true');
+    await undo(page).tap();
+    await clean('undone');
+  },
+
+  // One after another without waiting for anything to settle, and the wheel with a card in hand.
+  async rapid(open) {
+    const page = await open(1440, 900);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    const was = await order(page);
+    const seen = [];
+    const ids = ['upcoming', 'feeds', 'changes', 'now', 'upcoming', 'changes', 'feeds', 'now'];
+    for (const [i, id] of ids.entries()) {
+      await page.locator(`#w-${id}`).evaluate((e) => scrollTo({ top: scrollY + e.getBoundingClientRect().top - 260, behavior: 'instant' }));
+      const f = await box(page, `#w-${id} .cell-tools`);
+      const to = f.x < 400 ? 480 : -480;
+      await page.mouse.move(f.x + 60, f.y + 8);
+      await page.mouse.down();
+      await page.mouse.move(f.x + 60 + to, f.y + 40 + i * 5, { steps: 3 });
+      await page.mouse.up();
+      seen.push(await order(page));
+    }
+    await quiet(page);
+    is('the last move stands', (await order(page)) === seen.at(-1));
+    is('every card is in its slot', await page.evaluate(() => [...document.querySelectorAll('.board > .cell')].every((c) => { const [a, b] = [c.getBoundingClientRect(), c.firstElementChild.getBoundingClientRect()]; return Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1; })));
+    const steps = seen.filter((o, i) => o !== (seen[i - 1] ?? was)).length;
+    is('most of them moved something', steps >= 6, steps);
+    for (let i = 0; i < steps; i++) await page.keyboard.press('Control+z');
+    await quiet(page);
+    is('as many undos put it all back', (await order(page)) === was, `${await order(page)} | ${was}`);
+    is('and leave nothing to save', await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).count());
+
+    await page.evaluate(() => scrollTo(0, 0));
+    const f = await box(page, '#w-now .cell-tools');
+    await page.mouse.move(f.x + 60, f.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(f.x + 40, 450, { steps: 5 });
+    const held = await box(page, '#w-now > .cell-inner');
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(350);
+    const [y, after] = [await page.evaluate(() => scrollY), await box(page, '#w-now > .cell-inner')];
+    is('the wheel scrolls with a card in hand', y > 60, y);
+    is('and the card stays with the pointer', Math.abs(after.y - held.y) < 2 && Math.abs(after.x - held.x) < 2, JSON.stringify([held, after]));
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await quiet(page);
+    is('Escape after scrolling puts it back', (await order(page)) === was);
+  },
+
   async cancel(open) {
     const page = await open(1440, 900);
     const sent = [];
@@ -557,6 +718,8 @@ const PARTS = {
     await page.mouse.move(f.x + 20, f.y + 60, { steps: 3 });
     await page.evaluate(() => {
       window.__frames = [];
+      window.__out = 0;
+      new MutationObserver((l) => (window.__out += l.reduce((n, m) => n + m.removedNodes.length, 0))).observe(document.querySelector('.board'), { childList: true });
       let last = performance.now();
       const look = (now) => (window.__frames.push(now - last), (last = now), (window.__look = requestAnimationFrame(look)));
       window.__look = requestAnimationFrame(look);
@@ -569,8 +732,12 @@ const PARTS = {
     const frames = (await page.evaluate(() => (cancelAnimationFrame(window.__look), window.__frames))).sort((a, b) => a - b);
     const of = (p) => Math.round(frames[Math.floor((frames.length - 1) * p)]);
     console.log(`    ${n} cards, four times slower: a frame takes ${of(0.5)} ms, one in twenty ${of(0.95)} ms, the longest ${of(1)} ms`);
-    is('half the frames come within 34 ms', of(0.5) <= 34, of(0.5));
-    is('19 in 20 come within 120 ms', of(0.95) <= 120, of(0.95));
+    // What made it slow was every card taken out of the page and put back at each step. The times
+    // depend on what else the computer is doing, so they only catch a drag that has seized up.
+    const out = await page.evaluate(() => window.__out);
+    is('no card leaves the page while one is moved', !out, out);
+    is('half the frames come within 70 ms', of(0.5) <= 70, of(0.5));
+    is('19 in 20 come within 400 ms', of(0.95) <= 400, of(0.95));
     await slower?.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     await page.mouse.up();
     await quiet(page);

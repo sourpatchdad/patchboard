@@ -1814,5 +1814,6 @@
  "Cards": "Karten",
  "Move {name}": "{name} verschieben",
  "Up and down arrows move it.": "Mit den Pfeiltasten nach oben und unten verschieben.",
- "Width of {name}": "Breite von {name}"
+ "Width of {name}": "Breite von {name}",
+ "Drop this screen's own arrangement and follow the board's again.": "Die eigene Anordnung dieses Bildschirms verwerfen und wieder der des Boards folgen."
 }
