@@ -10,7 +10,7 @@ import { agoLong } from '../../lib/format.ts';
 import { t as tr } from '../../lib/i18n.ts';
 import { SelfUpdate } from '../../components/Updater.tsx';
 import { VersionLine } from '../../components/WhatsNew.tsx';
-import { Busy } from '../../components/Busy.tsx';
+import { Button } from '../../components/Button.tsx';
 
 /** Patchboard's version, whether a newer image is out, and updating it from here. */
 export function AppVersion() {
@@ -49,9 +49,9 @@ export function AppVersion() {
       <VersionLine />
       <span className={newer ? 'warn-text' : undefined}>{status}</span>
       {!ro && (
-        <button type="button" className="text-button" aria-disabled={busy || undefined} onClick={() => !busy && void checkNow()}>
-          <Busy on={!!(busy)} word={tr('Checking...')}>{tr('Check now')}</Busy>
-        </button>
+        <Button kind="word" busy={busy} working={tr('Checking...')} onClick={() => void checkNow()}>
+          {tr('Check now')}
+        </Button>
       )}
       {err && <span className="crit-text" role="alert">{err}</span>}
       {/* Update shows when there is one, or when Patchboard can't tell; never beside "Up to date". */}

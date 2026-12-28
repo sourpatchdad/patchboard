@@ -6,7 +6,7 @@ import { baseVersion, isPrerelease, isVersionTag, showVersion } from '../../shar
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import type { SelfRelease } from '../../shared/types.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from './Sheet.tsx';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { SelfUpdate } from './Updater.tsx';
@@ -40,7 +40,6 @@ export default function WhatsNew({
   onClose: () => void;
 }) {
   const { snap } = useStore();
-  const modal = useModal<HTMLDivElement>(onClose);
   const me = snap!.self!;
   const image = me.container ? containerMap(snap).get(me.container)?.image : undefined;
   const tag = image?.split(':').pop() ?? '';
@@ -57,70 +56,55 @@ export default function WhatsNew({
   const title = newer.length ? `Update to v${newer[0].version}` : newImage ? 'A newer image is out' : `What's new in v${baseVersion(version)}`;
 
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer whats-new" ref={modal} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head whats-new-head">
-          <Mark />
-          <div>
-            <h2>{title}</h2>
-            <p className="settings-note">
-              You're on v{showVersion(version)}
-              {tag ? `, from the ${tag} tag` : ''}.
-            </p>
-          </div>
-          <button type="button" className="text-button" onClick={onClose}>
-            Close
-          </button>
-        </header>
-        <div className="whats-new-body">
-          {shown.map((r) => (
-            <section key={r.version} className="whats-new-release">
-              <h3>
-                v{r.version} <span className="whats-new-date">{day(r.at)}</span>
-              </h3>
-              <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.notes) }} />
-            </section>
-          ))}
-          {earlier.length > 0 && (
-            <section className="whats-new-earlier" aria-label="Earlier releases">
-              <h3>Earlier releases</h3>
-              {earlier.map((r) => (
-                <details key={r.version}>
-                  <summary>
-                    v{r.version} <span className="whats-new-date">{day(r.at)}</span>
-                  </summary>
-                  <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.notes) }} />
-                </details>
-              ))}
-            </section>
-          )}
-          {!shown.length && (
-            <p className="settings-note">
-              {newImage
-                ? "No release notes for this build yet. It's the newest image on your tag."
-                : 'Patchboard shows release notes once it can reach GitHub.'}
-            </p>
-          )}
-        </div>
-        <footer className="whats-new-foot">
-          {(newer.length > 0 || newImage) &&
-            (pinned ? (
-              <p className="settings-note">
-                Your compose file pins <code>{tag}</code>, which never moves. Change it to {next ? <code>{next}</code> : <><code>latest</code> or <code>1</code></>}, then run{' '}
-                <code>docker compose pull &amp;&amp; docker compose up -d</code>.
-              </p>
-            ) : canUpdate ? (
-              <SelfUpdate name={me.container!} waiting={newImage} />
-            ) : (
-              <p className="settings-note">
-                Run <code>docker compose pull &amp;&amp; docker compose up -d</code> where Patchboard's compose file lives.
-              </p>
+    <Sheet title={title} mark={<Mark />} note={<p className="settings-note">You're on v{showVersion(version)}{tag ? `, from the ${tag} tag` : ''}.</p>} onClose={onClose} className="whats-new">
+      <div className="whats-new-body">
+        {shown.map((r) => (
+          <section key={r.version} className="whats-new-release">
+            <h3>
+              v{r.version} <span className="whats-new-date">{day(r.at)}</span>
+            </h3>
+            <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.notes) }} />
+          </section>
+        ))}
+        {earlier.length > 0 && (
+          <section className="whats-new-earlier" aria-label="Earlier releases">
+            <h3>Earlier releases</h3>
+            {earlier.map((r) => (
+              <details key={r.version}>
+                <summary>
+                  v{r.version} <span className="whats-new-date">{day(r.at)}</span>
+                </summary>
+                <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.notes) }} />
+              </details>
             ))}
-          <a className="text-button" href={RELEASES} target="_blank" rel="noreferrer">
-            All releases on GitHub
-          </a>
-        </footer>
+          </section>
+        )}
+        {!shown.length && (
+          <p className="settings-note">
+            {newImage
+              ? "No release notes for this build yet. It's the newest image on your tag."
+              : 'Patchboard shows release notes once it can reach GitHub.'}
+          </p>
+        )}
       </div>
-    </div>
+      <footer className="whats-new-foot">
+        {(newer.length > 0 || newImage) &&
+          (pinned ? (
+            <p className="settings-note">
+              Your compose file pins <code>{tag}</code>, which never moves. Change it to {next ? <code>{next}</code> : <><code>latest</code> or <code>1</code></>}, then run{' '}
+              <code>docker compose pull &amp;&amp; docker compose up -d</code>.
+            </p>
+          ) : canUpdate ? (
+            <SelfUpdate name={me.container!} waiting={newImage} />
+          ) : (
+            <p className="settings-note">
+              Run <code>docker compose pull &amp;&amp; docker compose up -d</code> where Patchboard's compose file lives.
+            </p>
+          ))}
+        <a className="text-button" href={RELEASES} target="_blank" rel="noreferrer">
+          All releases on GitHub
+        </a>
+      </footer>
+    </Sheet>
   );
 }

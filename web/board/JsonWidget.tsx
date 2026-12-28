@@ -3,12 +3,12 @@
 // configuration through the server before anything is saved.
 
 import { send } from '../lib/send.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from '../components/Sheet.tsx';
 import { useEffect, useState } from 'react';
 import { FORMATS, type FieldFormat, type JsonField, type JsonWidgetConfig, toneFor } from '../../shared/jsonwidget.ts';
 import { ago, duration, size } from '../lib/format.ts';
 import { locale } from '../lib/region.ts';
-import { Busy } from '../components/Busy.tsx';
+import { Button } from '../components/Button.tsx';
 
 interface Result {
   values: { label: string; value: unknown }[];
@@ -98,7 +98,6 @@ const EMPTY_FIELD: JsonField = { label: '', path: '', format: 'number' };
 
 /** Build and test a configuration. Calls onSave with the validated JSON string. */
 export function JsonEditor({ initial, onSave, onClose }: { initial: JsonWidgetConfig | null; onSave: (json: string) => void; onClose: () => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   const [cfg, setCfg] = useState<JsonWidgetConfig>(
     initial ?? { title: '', url: '', headers: {}, interval: 60, fields: [{ ...EMPTY_FIELD }] },
   );
@@ -131,87 +130,79 @@ export function JsonEditor({ initial, onSave, onClose }: { initial: JsonWidgetCo
   const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
 
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer jw-editor" ref={modal} role="dialog" aria-label="API numbers widget" onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>API numbers</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            Close
-          </button>
-        </header>
-        <div className="jw-form">
-          <label>
-            <span>Title</span>
-            <input className="field" value={cfg.title} placeholder="Pi-hole" onChange={(e) => setCfg({ ...cfg, title: e.target.value })} />
-          </label>
-          <label className="jw-wide">
-            <span>URL that returns JSON</span>
-            <input className="field mono" value={cfg.url} placeholder="http://192.168.1.10/api/stats" onChange={(e) => setCfg({ ...cfg, url: e.target.value })} />
-          </label>
-          <label className="jw-wide">
-            <span>
-              Headers, one per line. Paste a key as it is: saving the board moves it to Settings, Keys and leaves{' '}
-              <code>{'${secret:NAME}'}</code> here, so it never reaches a browser.
-            </span>
-            <textarea className="field mono" rows={2} value={headersText} placeholder={'X-Api-Key: paste the key'} onChange={(e) => setHeadersText(e.target.value)} />
-          </label>
-          <label>
-            <span>Refresh every (seconds)</span>
-            <input className="field" type="number" min={15} value={cfg.interval} onChange={(e) => setCfg({ ...cfg, interval: Number(e.target.value) || 60 })} />
-          </label>
-          <label>
-            <span>Clicking the title opens</span>
-            <input className="field" value={cfg.href ?? ''} placeholder="http://192.168.1.10/admin" onChange={(e) => setCfg({ ...cfg, href: e.target.value || undefined })} />
-          </label>
-        </div>
-
-        <h3 className="jw-sub">Values to show</h3>
-        <div className="jw-fields">
-          <span>Label</span>
-          <span>Path</span>
-          <span>Format</span>
-          <span title="Amber at or past this">Warn at</span>
-          <span title="Red at or past this">Red at</span>
-          <span />
-          {cfg.fields.map((f, i) => (
-            <FieldRow key={i} f={f} onChange={(p) => setField(i, p)} onRemove={() => setCfg((c) => ({ ...c, fields: c.fields.filter((_, j) => j !== i) }))} num={num} />
-          ))}
-        </div>
-        {cfg.fields.length < 4 && (
-          <button type="button" className="text-button" onClick={() => setCfg((c) => ({ ...c, fields: [...c.fields, { ...EMPTY_FIELD }] }))}>
-            Add a value
-          </button>
-        )}
-        <p className="settings-note">
-          Paths read into the response with dots: <code>queries.blocked</code>, <code>items[0].count</code>. If red is above amber, higher is worse; if below,
-          lower is worse.
-        </p>
-
-        <div className="jw-actions">
-          <button type="button" className="button button-quiet" disabled={busy} onClick={() => void test()}>
-            <Busy on={!!(busy)} word={'Testing...'}>Test</Busy>
-          </button>
-          <button type="button" className="button board-save" onClick={() => onSave(JSON.stringify(full()))}>
-            Apply
-          </button>
-          {error && <span className="crit-text" role="alert">{error}</span>}
-        </div>
-
-        {preview && (
-          <div className="jw-preview">
-            <div className="jw-values">
-              {full().fields.map((f, i) => (
-                <div className="jw-value" key={i} data-tone={toneFor(f, preview.values[i]?.value)}>
-                  <span className="jw-num">{preview.error ? '...' : formatValue(preview.values[i]?.value, f)}</span>
-                  <span className="jw-label">{f.label || 'unnamed'}</span>
-                </div>
-              ))}
-            </div>
-            {preview.error ? <p className="crit-text" role="alert">{preview.error}</p> : <pre className="jw-sample">{preview.sample}</pre>}
-          </div>
-        )}
+    <Sheet title="API numbers" name="API numbers widget" onClose={onClose} className="jw-editor">
+      <div className="jw-form">
+        <label>
+          <span>Title</span>
+          <input className="field" value={cfg.title} placeholder="Pi-hole" onChange={(e) => setCfg({ ...cfg, title: e.target.value })} />
+        </label>
+        <label className="jw-wide">
+          <span>URL that returns JSON</span>
+          <input className="field mono" value={cfg.url} placeholder="http://192.168.1.10/api/stats" onChange={(e) => setCfg({ ...cfg, url: e.target.value })} />
+        </label>
+        <label className="jw-wide">
+          <span>
+            Headers, one per line. Paste a key as it is: saving the board moves it to Settings, Keys and leaves{' '}
+            <code>{'${secret:NAME}'}</code> here, so it never reaches a browser.
+          </span>
+          <textarea className="field mono" rows={2} value={headersText} placeholder={'X-Api-Key: paste the key'} onChange={(e) => setHeadersText(e.target.value)} />
+        </label>
+        <label>
+          <span>Refresh every (seconds)</span>
+          <input className="field" type="number" min={15} value={cfg.interval} onChange={(e) => setCfg({ ...cfg, interval: Number(e.target.value) || 60 })} />
+        </label>
+        <label>
+          <span>Clicking the title opens</span>
+          <input className="field" value={cfg.href ?? ''} placeholder="http://192.168.1.10/admin" onChange={(e) => setCfg({ ...cfg, href: e.target.value || undefined })} />
+        </label>
       </div>
-    </div>
+
+      <h3 className="jw-sub">Values to show</h3>
+      <div className="jw-fields">
+        <span>Label</span>
+        <span>Path</span>
+        <span>Format</span>
+        <span title="Amber at or past this">Warn at</span>
+        <span title="Red at or past this">Red at</span>
+        <span />
+        {cfg.fields.map((f, i) => (
+          <FieldRow key={i} f={f} onChange={(p) => setField(i, p)} onRemove={() => setCfg((c) => ({ ...c, fields: c.fields.filter((_, j) => j !== i) }))} num={num} />
+        ))}
+      </div>
+      {cfg.fields.length < 4 && (
+        <button type="button" className="text-button" onClick={() => setCfg((c) => ({ ...c, fields: [...c.fields, { ...EMPTY_FIELD }] }))}>
+          Add a value
+        </button>
+      )}
+      <p className="settings-note">
+        Paths read into the response with dots: <code>queries.blocked</code>, <code>items[0].count</code>. If red is above amber, higher is worse; if below,
+        lower is worse.
+      </p>
+
+      <div className="jw-actions">
+        <Button kind="quiet" busy={busy} working="Testing..." onClick={() => void test()}>
+          Test
+        </Button>
+        <button type="button" className="button board-save" onClick={() => onSave(JSON.stringify(full()))}>
+          Apply
+        </button>
+        {error && <span className="crit-text" role="alert">{error}</span>}
+      </div>
+
+      {preview && (
+        <div className="jw-preview">
+          <div className="jw-values">
+            {full().fields.map((f, i) => (
+              <div className="jw-value" key={i} data-tone={toneFor(f, preview.values[i]?.value)}>
+                <span className="jw-num">{preview.error ? '...' : formatValue(preview.values[i]?.value, f)}</span>
+                <span className="jw-label">{f.label || 'unnamed'}</span>
+              </div>
+            ))}
+          </div>
+          {preview.error ? <p className="crit-text" role="alert">{preview.error}</p> : <pre className="jw-sample">{preview.sample}</pre>}
+        </div>
+      )}
+    </Sheet>
   );
 }
 

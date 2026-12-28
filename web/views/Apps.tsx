@@ -25,7 +25,7 @@ import { useLongPress } from '../lib/longpress.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { useLeaveGuard } from '../lib/leave.ts';
 import { breakable } from '../lib/format.ts';
-import { Busy } from '../components/Busy.tsx';
+import { Button } from '../components/Button.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
 
 export function Apps() {
@@ -49,7 +49,7 @@ export function Apps() {
   const [clash, setClash] = useState<{ rev: string; matchWide: boolean } | null>(null);
   /** The draft as editing began, to tell whether anything changed. */
   const [began, setBegan] = useState('');
-  useLeaveGuard(!!draft && JSON.stringify(draft) !== began, 'Leave without saving your changes to the apps?');
+  useLeaveGuard(!!draft && JSON.stringify(draft) !== began, t("Your changes to the apps aren't saved."));
   const [params, setParams] = useSearchParams();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -263,9 +263,9 @@ export function Apps() {
             <button type="button" className="button button-quiet" onClick={() => (setDraft(null), setOpenForm(null))}>
               Cancel
             </button>
-            <button type="button" className="button board-save" disabled={saving} onClick={() => void save(false)}>
-              <Busy on={!!(saving)} word={'Saving...'}>Save</Busy>
-            </button>
+            <Button kind="solid" busy={saving} working="Saving..." onClick={() => void save(false)}>
+              Save
+            </Button>
           </span>
         </div>
       ) : (

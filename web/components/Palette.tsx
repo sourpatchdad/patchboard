@@ -17,6 +17,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { FastmailData, LinkdingBookmark, MinifluxData } from '../../shared/types.ts';
 import { setAppearance, THEMES } from '../lib/appearance.ts';
+import { ask } from '../lib/ask.ts';
+import { t } from '../lib/i18n.ts';
 import { useStore } from '../lib/store.tsx';
 import { alertAge, alertTitle, needsYou } from '../lib/attention.ts';
 import { containerMap, isExternal, standingOf, stateWord } from '../lib/services.ts';
@@ -209,7 +211,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
             boost: trouble ? 200 : 0,
             run: async () => {
               const failed = await sendOr(`/api/containers/${encodeURIComponent(c.name)}/action`, { body: { action: a }, act: true, ms: SLOW_MS });
-              if (failed) return window.alert(`${verb} failed: ${failed}`);
+              if (failed) return void ask({ title: `${verb} ${c.name} failed`, about: failed, no: t('Close') });
               navigate(`/c/${encodeURIComponent(c.name)}?sent=${a}`);
             },
           });

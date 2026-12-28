@@ -64,6 +64,9 @@
 
 ### Better
 
+- **Leaving with unsaved changes asks in Patchboard's own words.** Keep editing
+  or Leave without saving, in your language, in place of the browser's own box.
+  Escape keeps your changes.
 - **Pinch to zoom works on every page.** Two fingers make anything larger, on a phone,
   tablet or wall. One finger still swipes.
 - **Phone tabs have arrows on a touch screen.** Changing the order no longer needs

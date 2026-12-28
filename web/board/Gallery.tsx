@@ -13,7 +13,7 @@ import { ConnectOne, providersFor } from '../components/ConnectOne.tsx';
 import { Section } from '../components/ui.tsx';
 import { locale } from '../lib/region.ts';
 import { msg, t } from '../lib/i18n.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from '../components/Sheet.tsx';
 import { containerMap } from '../lib/services.ts';
 import { useNow, useStore, WithSources } from '../lib/store.tsx';
 import { KINDS, NEEDS_OWN, needsTerms, widgetReady } from './ready.ts';
@@ -250,7 +250,7 @@ export function WidgetSheet({
   busy?: boolean;
 }) {
   const { snap } = useStore();
-  const modal = useModal<HTMLDivElement>(onCancel);
+  const modal = useRef<HTMLElement>(null);
   const info = widgetInfo(w.type);
   const ready = widgetReady(snap)[w.type] !== false;
   const needsPick = w.type === 'container' && !w.config?.container;
@@ -260,45 +260,31 @@ export function WidgetSheet({
   const wrong = info.options.fields?.some((f) => f.unusable?.(w.config?.[f.key] ?? '').length);
   const primary = () => (wrong ? modal.current?.querySelector<HTMLElement>('textarea[aria-invalid]')?.focus() : onPrimary());
   return (
-    <div className="palette-backdrop" onClick={onCancel}>
-      <div className="palette drawer widget-sheet" ref={modal} role="dialog" aria-label={mode === 'add' ? t('Add {name}', { name: info.name }) : t('Edit {name}', { name: w.config?.title || info.name })} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{w.config?.title || info.name}</h2>
-          {onBack ? (
-            <button type="button" className="text-button" onClick={onBack}>
-              {t('All widgets')}
-            </button>
-          ) : (
-            <button type="button" className="text-button" onClick={onCancel}>
-              {t('Cancel')}
-            </button>
-          )}
-        </header>
-        <div className="ws-split">
-          <Preview w={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} />
-          <div className="ws-side">
-            <p className="settings-note">{info.about}</p>
-            {waiting && <p className="ws-needs">{providersFor(sources, snap).list.length > 3 ? t('Connect an app and this shows your own.') : t('Needs {name}. Connect it and this shows your own.', { name: appsFor(sources, snap) })}</p>}
-            <WidgetOptions
-              w={w}
-              columns={columns}
-              fitShows={fitShows}
-              where={mode !== 'add'}
-              onChange={(config) => onWidget({ ...w, config })}
-              onSpan={(span) => onWidget({ ...w, span })}
-              onColumn={(column) => onWidget({ ...w, column })}
-            />
-          </div>
+    <Sheet title={w.config?.title || info.name} name={mode === 'add' ? t('Add {name}', { name: info.name }) : t('Edit {name}', { name: w.config?.title || info.name })} close={t('Cancel')} action={onBack && <button type="button" className="text-button" onClick={onBack}>{t('All widgets')}</button>} ref={modal} onClose={onCancel} className="widget-sheet">
+      <div className="ws-split">
+        <Preview w={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} />
+        <div className="ws-side">
+          <p className="settings-note">{info.about}</p>
+          {waiting && <p className="ws-needs">{providersFor(sources, snap).list.length > 3 ? t('Connect an app and this shows your own.') : t('Needs {name}. Connect it and this shows your own.', { name: appsFor(sources, snap) })}</p>}
+          <WidgetOptions
+            w={w}
+            columns={columns}
+            fitShows={fitShows}
+            where={mode !== 'add'}
+            onChange={(config) => onWidget({ ...w, config })}
+            onSpan={(span) => onWidget({ ...w, span })}
+            onColumn={(column) => onWidget({ ...w, column })}
+          />
         </div>
-        <footer className="ws-foot">
-          {error && <p className="crit-text" role="alert">{error}</p>}
-          {waiting && <ConnectOne sources={sources} className="button board-save" label={t('Connect')} />}
-          <button type="button" className={waiting ? 'button button-quiet' : 'button board-save'} disabled={(mode === 'add' && !ready) || needsPick || busy} onClick={primary}>
-            {mode === 'add' ? t('Add to {board}', { board: boardName }) : mode === 'quick' ? t('Save') : t('Done')}
-          </button>
-        </footer>
       </div>
-    </div>
+      <footer className="ws-foot">
+        {error && <p className="crit-text" role="alert">{error}</p>}
+        {waiting && <ConnectOne sources={sources} className="button board-save" label={t('Connect')} />}
+        <button type="button" className={waiting ? 'button button-quiet' : 'button board-save'} disabled={(mode === 'add' && !ready) || needsPick || busy} onClick={primary}>
+          {mode === 'add' ? t('Add to {board}', { board: boardName }) : mode === 'quick' ? t('Save') : t('Done')}
+        </button>
+      </footer>
+    </Sheet>
   );
 }
 
@@ -337,7 +323,6 @@ function Card({ type, columns, colWidth, onScreen, samples, render, taken, onOpe
  * options; Add puts it on the board.
  */
 export function WidgetGallery({ board, boardName, columns, colWidth, onScreen, initialFind = '', render, onClose, onAdd }: { board: Board; boardName: string; columns: number; colWidth: number; /** Columns this screen shows: fewer than the board has on a narrow window. */ onScreen: number; initialFind?: string; render: RenderWidget; onClose: () => void; onAdd: (w: Widget) => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   const [find, setFind] = useState(initialFind);
   const [kind, setKind] = useState('');
   const [open, setOpen] = useState<Widget | null>(null);
@@ -385,43 +370,35 @@ export function WidgetGallery({ board, boardName, columns, colWidth, onScreen, i
     );
 
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer gallery" ref={modal} role="dialog" aria-label={t('Add widget')} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{t('Add widget')}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            {t('Close')}
-          </button>
-        </header>
-        <div className="gallery-tools">
-          <input className="field palette-input" type="search" placeholder={t('Search widgets: plex, disks, cameras')} aria-label={t('Search widgets')} value={find} onChange={(e) => setFind(e.target.value)} autoFocus />
-          <span className="seg" role="group" aria-label={t('Kind')}>
-            {['', ...KINDS.map(([k]) => k)].map((k) => (
-              <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                {k ? t(k) : t('All')}
-              </button>
-            ))}
-          </span>
-        </div>
-        <div className="gallery-scroll">
-          {shown.length === 0 && <p className="settings-note">{t('No widget matches "{find}".', { find: find.trim() })}</p>}
-          {(kind ? [kind] : [...KINDS.map(([k]) => k), msg('Other')]).map((k) => {
-            const list = shown.filter((w) => kindOf(w) === k).sort((a, b) => rank(a) - rank(b));
-            if (!list.length) return null;
-            return (
-              <section key={k} className="gallery-kind" aria-label={t(k)}>
-                {!kind && <h3>{t(k)}</h3>}
-                <ul className="gallery-grid">
-                  {list.map((w) => (
-                    <Card key={w} type={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} taken={taken(w)} onOpen={() => pick(w)} />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+    <Sheet title={t('Add widget')} onClose={onClose} className="gallery">
+      <div className="gallery-tools">
+        <input className="field palette-input" type="search" placeholder={t('Search widgets: plex, disks, cameras')} aria-label={t('Search widgets')} value={find} onChange={(e) => setFind(e.target.value)} autoFocus />
+        <span className="seg" role="group" aria-label={t('Kind')}>
+          {['', ...KINDS.map(([k]) => k)].map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
+              {k ? t(k) : t('All')}
+            </button>
+          ))}
+        </span>
       </div>
-    </div>
+      <div className="gallery-scroll">
+        {shown.length === 0 && <p className="settings-note">{t('No widget matches "{find}".', { find: find.trim() })}</p>}
+        {(kind ? [kind] : [...KINDS.map(([k]) => k), msg('Other')]).map((k) => {
+          const list = shown.filter((w) => kindOf(w) === k).sort((a, b) => rank(a) - rank(b));
+          if (!list.length) return null;
+          return (
+            <section key={k} className="gallery-kind" aria-label={t(k)}>
+              {!kind && <h3>{t(k)}</h3>}
+              <ul className="gallery-grid">
+                {list.map((w) => (
+                  <Card key={w} type={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} taken={taken(w)} onOpen={() => pick(w)} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </Sheet>
   );
 }
 

@@ -10,7 +10,7 @@ import { UI_SETUP } from '../../shared/setup.ts';
 import type { Snapshot } from '../../shared/types.ts';
 import { iconFor, integrationOf, isConnected } from '../lib/connect.ts';
 import { t } from '../lib/i18n.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from './Sheet.tsx';
 import { AppConnection, PrinterHint, ShowsUpIn } from './AppSheet.tsx';
 import { Brief, Icon, Section } from './ui.tsx';
 
@@ -61,24 +61,15 @@ export function AlsoConnected({ snap, onOpen }: { snap: Snapshot; onOpen: (id: s
 
 /** One service's sheet: what it adds, its connection, and where it shows up. */
 export function ServiceSheet({ id, connect, feeds = true, onSaved, onClose }: { id: string; connect: boolean; /** Where it shows up; off over a board being arranged, whose own add does that. */ feeds?: boolean; onSaved?: () => void; onClose: () => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   const integration = INTEGRATIONS.find((i) => i.id === id);
   if (!integration) return null;
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer widget-settings" ref={modal} role="dialog" aria-label={integration.name} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{integration.name}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            {t('Close')}
-          </button>
-        </header>
-        <Brief text={t(integration.adds)} />
-        <div className="ws-form">
-          <AppConnection integration={integration} startOpen={connect} about={false} onChange={() => onSaved?.()} />
-          {feeds ? <ShowsUpIn integration={integration} /> : integration.id === 'homeassistant' && <PrinterHint />}
-        </div>
+    <Sheet title={integration.name} onClose={onClose} className="widget-settings">
+      <Brief text={t(integration.adds)} />
+      <div className="ws-form">
+        <AppConnection integration={integration} startOpen={connect} about={false} onChange={() => onSaved?.()} />
+        {feeds ? <ShowsUpIn integration={integration} /> : integration.id === 'homeassistant' && <PrinterHint />}
       </div>
-    </div>
+    </Sheet>
   );
 }

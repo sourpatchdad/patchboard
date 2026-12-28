@@ -4,14 +4,14 @@
 
 import { sendOr } from '../lib/send.ts';
 import { Arrow } from './ui.tsx';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from './Sheet.tsx';
 import { useCallback, useState } from 'react';
 import { useLongPress } from '../lib/longpress.ts';
 import type { PageId, PageSettings } from '../../shared/pages.ts';
 import { moved, useDragSort } from '../lib/dragsort.ts';
 import { useStore } from '../lib/store.tsx';
 import { t as tr } from '../lib/i18n.ts';
-import { Busy } from './Busy.tsx';
+import { Button } from './Button.tsx';
 
 export interface SectionDef {
   id: string;
@@ -55,7 +55,6 @@ export function CustomizePage({ page, title, sections, lists, narrow = false }: 
 }
 
 function Panel({ page, title, sections, lists, saved, narrow, onClose }: { page: PageId; title: string; sections: SectionDef[]; lists: HideList[]; saved: PageSettings; narrow: boolean; onClose: () => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   const ids = sections.map((s) => s.id);
   // A narrow screen arranges its own sections: it starts from the wide
   // arrangement, and saving here never moves the wide one (or the reverse).
@@ -99,92 +98,84 @@ function Panel({ page, title, sections, lists, saved, narrow, onClose }: { page:
     });
 
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer widget-settings page-panel" ref={modal} role="dialog" aria-label={tr('Customize {page}', { page: tr(title) })} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{tr('Customize')}{' '}{title}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            {tr('Cancel')}
-          </button>
-        </header>
+    <Sheet title={<>{tr('Customize')}{' '}{title}</>} name={tr('Customize {page}', { page: tr(title) })} close={tr('Cancel')} onClose={onClose} className="widget-settings page-panel">
 
-        {sections.length > 0 && (
-          <>
-            <p className="settings-note">{tr('Untick what you don\'t need; drag to reorder.')}</p>
-            {groups.map((g) => {
-              const ids = order.filter((id) => (label(id)?.group ?? '') === g);
-              return (
-                <div key={g || 'all'}>
-                  {g && <h3 className="jw-sub">{g}</h3>}
-                  <ul className="sec-list">
-                    {ids.map((id, i) => (
-                      <li key={id} className={`sec-row ${sort.dragging === id ? 'is-dragging' : ''}`} {...sort.bind(id)}>
-                        <span className="grip" data-grip="sec" aria-hidden>
-                          ⠿
-                        </span>
-                        <label className="sec-check">
-                          <input
-                            type="checkbox"
-                            checked={!hidden.has(id)}
-                            onChange={() =>
-                              setHidden((h) => {
-                                const n = new Set(h);
-                                if (n.has(id)) n.delete(id);
-                                else n.add(id);
-                                return n;
-                              })
-                            }
-                          />
-                          <span>{label(id)?.label}</span>
-                        </label>
-                        <span className="arrange-btns">
-                          <button type="button" className="cell-btn" disabled={i === 0} onClick={() => step(id, -1)} aria-label={tr('Move {name} up', { name: label(id)?.label ?? '' })}>
-                            <Arrow to="up" />
-                          </button>
-                          <button type="button" className="cell-btn" disabled={i === ids.length - 1} onClick={() => step(id, 1)} aria-label={tr('Move {name} down', { name: label(id)?.label ?? '' })}>
-                            <Arrow to="down" />
-                          </button>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </>
-        )}
-
-        {lists.map((l) =>
-          l.items.length ? (
-            <div key={l.key} className="hide-list">
-              <h3 className="jw-sub">{l.title}</h3>
-              {l.note && <p className="settings-note">{l.note}</p>}
-              <div className="hide-chips">
-                {l.items.map((item) => {
-                  const on = !hides[l.key].has(item);
-                  return (
-                    <button key={item} type="button" className={`chip ${on ? '' : 'is-off'}`} aria-pressed={on} onClick={() => toggle(l.key, item)}>
-                      {item}
-                    </button>
-                  );
-                })}
+      {sections.length > 0 && (
+        <>
+          <p className="settings-note">{tr('Untick what you don\'t need; drag to reorder.')}</p>
+          {groups.map((g) => {
+            const ids = order.filter((id) => (label(id)?.group ?? '') === g);
+            return (
+              <div key={g || 'all'}>
+                {g && <h3 className="jw-sub">{g}</h3>}
+                <ul className="sec-list">
+                  {ids.map((id, i) => (
+                    <li key={id} className={`sec-row ${sort.dragging === id ? 'is-dragging' : ''}`} {...sort.bind(id)}>
+                      <span className="grip" data-grip="sec" aria-hidden>
+                        ⠿
+                      </span>
+                      <label className="sec-check">
+                        <input
+                          type="checkbox"
+                          checked={!hidden.has(id)}
+                          onChange={() =>
+                            setHidden((h) => {
+                              const n = new Set(h);
+                              if (n.has(id)) n.delete(id);
+                              else n.add(id);
+                              return n;
+                            })
+                          }
+                        />
+                        <span>{label(id)?.label}</span>
+                      </label>
+                      <span className="arrange-btns">
+                        <button type="button" className="cell-btn" disabled={i === 0} onClick={() => step(id, -1)} aria-label={tr('Move {name} up', { name: label(id)?.label ?? '' })}>
+                          <Arrow to="up" />
+                        </button>
+                        <button type="button" className="cell-btn" disabled={i === ids.length - 1} onClick={() => step(id, 1)} aria-label={tr('Move {name} down', { name: label(id)?.label ?? '' })}>
+                          <Arrow to="down" />
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          ) : null,
-        )}
+            );
+          })}
+        </>
+      )}
 
-        <div className="jw-actions">
-          <button type="button" className="button board-save" disabled={busy} onClick={() => void done()}>
-            <Busy on={!!(busy)} word={tr('Saving...')}>{tr('Save')}</Busy>
+      {lists.map((l) =>
+        l.items.length ? (
+          <div key={l.key} className="hide-list">
+            <h3 className="jw-sub">{l.title}</h3>
+            {l.note && <p className="settings-note">{l.note}</p>}
+            <div className="hide-chips">
+              {l.items.map((item) => {
+                const on = !hides[l.key].has(item);
+                return (
+                  <button key={item} type="button" className={`chip ${on ? '' : 'is-off'}`} aria-pressed={on} onClick={() => toggle(l.key, item)}>
+                    {item}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null,
+      )}
+
+      <div className="jw-actions">
+        <Button kind="solid" busy={busy} working={tr('Saving...')} onClick={() => void done()}>
+          {tr('Save')}
+        </Button>
+        {own && saved.phone && (
+          <button type="button" className="text-button" disabled={busy} onClick={() => void done(true)}>
+            {tr('Match the wide layout')}
           </button>
-          {own && saved.phone && (
-            <button type="button" className="text-button" disabled={busy} onClick={() => void done(true)}>
-              {tr('Match the wide layout')}
-            </button>
-          )}
-          {err && <span className="crit-text" role="alert">{err}</span>}
-        </div>
+        )}
+        {err && <span className="crit-text" role="alert">{err}</span>}
       </div>
-    </div>
+    </Sheet>
   );
 }

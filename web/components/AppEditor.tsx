@@ -7,7 +7,7 @@
 
 import { send, SLOW_MS } from '../lib/send.ts';
 import { CertChanged } from './CertTrust.tsx';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from './Sheet.tsx';
 import { useMemo, useRef, useState } from 'react';
 import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
 import type { AddedApp, AppOrder } from '../../shared/order.ts';
@@ -19,7 +19,7 @@ import type { Bookmark, Catalog, DiscoveredService, Service } from '../../shared
 import { moved, useDragSort } from '../lib/dragsort.ts';
 import { useUnsaved } from '../lib/leave.ts';
 import { Icon, Arrow } from './ui.tsx';
-import { Busy } from './Busy.tsx';
+import { Button } from './Button.tsx';
 
 export interface EditGroup {
   key: string;
@@ -613,7 +613,6 @@ export function AppForm({
   onClose: () => void;
   onSave: (app: Service, group: string, stat: JsonWidgetConfig | null) => void;
 }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   const ours = app.source === 'ui';
   const [v, setV] = useState<Service>(app);
   const [g, setG] = useState(group);
@@ -671,90 +670,82 @@ export function AppForm({
   };
 
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer widget-settings" ref={modal} role="dialog" aria-label={isNew ? 'Add an app' : `Edit ${app.name}`} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{isNew ? 'Add an app' : ours ? `Edit ${app.name}` : app.name}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            Cancel
-          </button>
-        </header>
-        {!ours && <p className="settings-note">This app comes from {app.source === 'labels' ? 'a Docker label' : 'services.yaml'}. Change its name and link there, and its icon and live number here.</p>}
-        <div className="ws-form">
-          {/* Here to fix it: the connection leads. */}
-          {openConnection && <AppConnection app={{ ...v, name: v.name || app.name }} startOpen onChange={() => setConnTick((n) => n + 1)} />}
-          {ours && (
-            <>
-              <label>
-                <span>Name</span>
-                <input className="field" value={v.name} maxLength={60} autoFocus placeholder="Jellyfin" onChange={(e) => setV({ ...v, name: e.target.value })} />
-              </label>
-              <label>
-                <span>Link, opened when you click it</span>
-                <input className="field mono" value={v.href ?? ''} placeholder="https://jellyfin.example.com" onChange={(e) => setV({ ...v, href: e.target.value })} />
-              </label>
-              <label>
-                <span>Container, for its status, logs and actions</span>
-                <select className="field" value={v.container ?? ''} onChange={(e) => setV({ ...v, container: e.target.value || undefined })}>
-                  <option value="">None, only a link</option>
-                  {containers.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Group</span>
-                <input className="field" list="pb-groups" value={g} placeholder="Pick or type a new one" onChange={(e) => setG(e.target.value)} />
-                <datalist id="pb-groups">
-                  {groups.map((x) => (
-                    <option key={x} value={x} />
-                  ))}
-                </datalist>
-              </label>
-            </>
-          )}
-          <div className="ws-row">
-            <span>Icon</span>
-            <div className="icon-pick">
-              <button type="button" className="icon-preview" title="Upload your own icon" aria-label="Upload your own icon" disabled={busy} onClick={() => file.current?.click()}>
-                <Icon key={v.icon ?? autoIcon} name={v.name || '?'} icon={v.icon || (ours ? autoIcon : app.icon)} size={56} />
-              </button>
-              <input
-                className="field mono"
-                value={v.icon ?? ''}
-                placeholder={ours ? `${autoIcon || 'name'} (matched by name)` : 'Leave empty to use the catalog icon'}
-                aria-label="Icon name or URL"
-                onChange={(e) => setV({ ...v, icon: e.target.value || undefined })}
-              />
-              <button type="button" className="button button-quiet" disabled={busy} onClick={() => file.current?.click()}>
-                <Busy on={!!(busy)} word={'Uploading...'}>Upload</Busy>
-              </button>
-              <input
-                ref={file}
-                type="file"
-                hidden
-                accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/x-icon"
-                onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])}
-              />
-            </div>
-            <span className="settings-note">
-              A name from <a href="https://dashboardicons.com" target="_blank" rel="noreferrer">dashboard icons</a> or <a href="https://selfh.st/icons/" target="_blank" rel="noreferrer">selfh.st</a> (like <code>jellyfin</code>), any image URL, or your own file.
-            </span>
+    <Sheet title={isNew ? 'Add an app' : ours ? `Edit ${app.name}` : app.name} name={isNew ? 'Add an app' : `Edit ${app.name}`} close="Cancel" onClose={onClose} className="widget-settings">
+      {!ours && <p className="settings-note">This app comes from {app.source === 'labels' ? 'a Docker label' : 'services.yaml'}. Change its name and link there, and its icon and live number here.</p>}
+      <div className="ws-form">
+        {/* Here to fix it: the connection leads. */}
+        {openConnection && <AppConnection app={{ ...v, name: v.name || app.name }} startOpen onChange={() => setConnTick((n) => n + 1)} />}
+        {ours && (
+          <>
+            <label>
+              <span>Name</span>
+              <input className="field" value={v.name} maxLength={60} autoFocus placeholder="Jellyfin" onChange={(e) => setV({ ...v, name: e.target.value })} />
+            </label>
+            <label>
+              <span>Link, opened when you click it</span>
+              <input className="field mono" value={v.href ?? ''} placeholder="https://jellyfin.example.com" onChange={(e) => setV({ ...v, href: e.target.value })} />
+            </label>
+            <label>
+              <span>Container, for its status, logs and actions</span>
+              <select className="field" value={v.container ?? ''} onChange={(e) => setV({ ...v, container: e.target.value || undefined })}>
+                <option value="">None, only a link</option>
+                {containers.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Group</span>
+              <input className="field" list="pb-groups" value={g} placeholder="Pick or type a new one" onChange={(e) => setG(e.target.value)} />
+              <datalist id="pb-groups">
+                {groups.map((x) => (
+                  <option key={x} value={x} />
+                ))}
+              </datalist>
+            </label>
+          </>
+        )}
+        <div className="ws-row">
+          <span>Icon</span>
+          <div className="icon-pick">
+            <button type="button" className="icon-preview" title="Upload your own icon" aria-label="Upload your own icon" disabled={busy} onClick={() => file.current?.click()}>
+              <Icon key={v.icon ?? autoIcon} name={v.name || '?'} icon={v.icon || (ours ? autoIcon : app.icon)} size={56} />
+            </button>
+            <input
+              className="field mono"
+              value={v.icon ?? ''}
+              placeholder={ours ? `${autoIcon || 'name'} (matched by name)` : 'Leave empty to use the catalog icon'}
+              aria-label="Icon name or URL"
+              onChange={(e) => setV({ ...v, icon: e.target.value || undefined })}
+            />
+            <Button kind="quiet" busy={busy} working="Uploading..." onClick={() => file.current?.click()}>
+              Upload
+            </Button>
+            <input
+              ref={file}
+              type="file"
+              hidden
+              accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/x-icon"
+              onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])}
+            />
           </div>
-          <CertChanged name={app.name} />
-          {!openConnection && <AppConnection app={{ ...v, name: v.name || app.name }} onChange={() => setConnTick((n) => n + 1)} />}
-          <LiveNumberFields key={connTick} app={{ ...v, name: v.name || app.name }} d={live} onChange={setLive} />
-          <ShowsUpIn app={{ ...v, name: v.name || app.name }} />
+          <span className="settings-note">
+            A name from <a href="https://dashboardicons.com" target="_blank" rel="noreferrer">dashboard icons</a> or <a href="https://selfh.st/icons/" target="_blank" rel="noreferrer">selfh.st</a> (like <code>jellyfin</code>), any image URL, or your own file.
+          </span>
         </div>
-        <div className="jw-actions">
-          <button type="button" className="button board-save" onClick={() => void done()}>
-            {saveLabel ?? (isNew ? 'Add' : 'Apply')}
-          </button>
-          {(err || error) && <span className="crit-text" role="alert">{err || error}</span>}
-        </div>
+        <CertChanged name={app.name} />
+        {!openConnection && <AppConnection app={{ ...v, name: v.name || app.name }} onChange={() => setConnTick((n) => n + 1)} />}
+        <LiveNumberFields key={connTick} app={{ ...v, name: v.name || app.name }} d={live} onChange={setLive} />
+        <ShowsUpIn app={{ ...v, name: v.name || app.name }} />
       </div>
-    </div>
+      <div className="jw-actions">
+        <button type="button" className="button board-save" onClick={() => void done()}>
+          {saveLabel ?? (isNew ? 'Add' : 'Apply')}
+        </button>
+        {(err || error) && <span className="crit-text" role="alert">{err || error}</span>}
+      </div>
+    </Sheet>
   );
 }

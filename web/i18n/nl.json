@@ -1795,5 +1795,10 @@
  "Connected again.": "Weer verbonden.",
  "{name} was renamed or removed on another device. Close this and look again.": "{name} is op een ander apparaat hernoemd of verwijderd. Sluit dit en kijk opnieuw.",
  "{name} was also changed on another device. Press Done again to save yours over it.": "{name} is ook op een ander apparaat gewijzigd. Druk nog eens op Klaar om de jouwe eroverheen op te slaan.",
- "Discard": "Weggooien"
+ "Discard": "Weggooien",
+ "Leave without saving?": "Weggaan zonder op te slaan?",
+ "Keep editing": "Verder bewerken",
+ "Leave without saving": "Weggaan zonder op te slaan",
+ "Your changes to this board aren't saved.": "Je wijzigingen aan dit bord zijn niet opgeslagen.",
+ "Your changes to the apps aren't saved.": "Je wijzigingen aan de apps zijn niet opgeslagen."
 }

@@ -1636,28 +1636,28 @@ a.jack:focus-visible {
   animation: palette-in var(--dur-2) var(--ease-out);
 }
 
-/* Two versions of one board: what happened, then each way out, all alike. */
-.version-clash {
+/* A question: what happened, then each way out, all alike. */
+.ask {
   display: grid;
   gap: var(--s12);
   width: min(440px, calc(calc(100vw / var(--zoom)) - 32px));
   padding: var(--s20);
 }
 
-.version-clash :is(h2, p) {
+.ask :is(h2, p) {
   margin: 0;
 }
 
-.version-clash h2 {
+.ask h2 {
   font-size: 17px;
   overflow-wrap: anywhere;
 }
 
-.version-clash > .text-button {
+.ask > .text-button {
   justify-self: start;
 }
 
-.version-clash-picks {
+.ask-answers {
   display: grid;
   gap: var(--s8);
 }
@@ -4122,9 +4122,13 @@ details[open] > summary::before,
   border-radius: var(--radius);
 }
 
-.shortcuts {
+/* One long page of help, which scrolls as one in a short window. */
+.palette.shortcuts {
+  display: block;
   padding: var(--s20) 22px;
   max-width: 420px;
+  max-height: calc(85vh / var(--zoom));
+  overflow-y: auto;
 }
 
 .shortcuts h2 {
@@ -13753,22 +13757,22 @@ html[data-eink] .route-error-text {
 
 /* The mark stands beside the title and the version line under it; Close keeps
    the title's baseline. */
-.whats-new-head {
+.drawer-head.has-mark {
   align-items: flex-start;
   gap: 14px;
 }
 
-.whats-new-head .pb-mark {
+.drawer-head.has-mark .pb-mark {
   height: 38px;
   margin-top: var(--s2);
 }
 
-.whats-new-head > div {
+.drawer-head.has-mark > div {
   flex: 1;
   min-width: 0;
 }
 
-.whats-new-head .settings-note {
+.drawer-head.has-mark .settings-note {
   margin: var(--s6) 0 0;
 }
 

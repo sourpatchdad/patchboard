@@ -5,6 +5,8 @@
 
 import { useEffect } from 'react';
 import { useBlocker } from 'react-router-dom';
+import { ask } from './ask.ts';
+import { t } from './i18n.ts';
 
 /** One entry for each place on screen that holds unsaved work. */
 const held = new Set<object>();
@@ -35,13 +37,19 @@ export function whenSaved(f: () => void): () => void {
   return () => void waiting.delete(f);
 }
 
-export function useLeaveGuard(dirty: boolean, question: string): void {
+/** `about` says what would be lost. */
+export function useLeaveGuard(dirty: boolean, about: string): void {
   useUnsaved(dirty);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    if (window.confirm(question)) blocker.proceed();
-    else blocker.reset();
+    let here = true;
+    void ask({ title: t('Leave without saving?'), about, no: t('Keep editing'), yes: t('Leave without saving') }).then((yes) => {
+      if (!here) return;
+      if (yes) blocker.proceed();
+      else blocker.reset();
+    });
+    return () => void (here = false);
   }, [blocker.state]);
   useEffect(() => {
     if (!dirty) return;

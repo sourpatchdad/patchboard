@@ -4,7 +4,7 @@
 
 import { type Appearance, setAppearance, useAppearance } from '../lib/appearance.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from './Sheet.tsx';
 import { usePhone } from '../lib/phone.ts';
 
 const LABELS: Partial<Record<keyof Appearance, string>> = { homeStatusSize: msg('Status size'), homeClockSize: msg('Clock size'), homeWeather: msg('Weather view') };
@@ -46,19 +46,10 @@ export function HeaderSettings() {
 
 /** The header's controls over the board: changes show behind the panel as you make them. */
 export function HeaderPanel({ onClose }: { onClose: () => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer header-panel" ref={modal} role="dialog" aria-label={tr('Edit header')} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{tr('Edit header')}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            {tr('Done')}
-          </button>
-        </header>
-        <p className="settings-note">{tr('This browser only.')}</p>
-        <HeaderSettings />
-      </div>
-    </div>
+    <Sheet title={tr('Edit header')} close={tr('Done')} onClose={onClose} className="header-panel">
+      <p className="settings-note">{tr('This browser only.')}</p>
+      <HeaderSettings />
+    </Sheet>
   );
 }

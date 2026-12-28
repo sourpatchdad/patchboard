@@ -93,6 +93,28 @@ export async function reachCases(browser, base) {
         await kept(page, say, `Undo of "${name}"`);
       }
     }),
+    run('Leaving', {}, async (page, say) => {
+      page.on('dialog', (d) => (wrong.push("Leaving: the browser's own dialog showed"), d.dismiss()));
+      await page.goto(base);
+      await page.getByRole('button', { name: 'Arrange board' }).click();
+      await page.getByRole('button', { name: /^Remove / }).first().focus();
+      await page.keyboard.press('Enter');
+      const link = page.getByRole('link', { name: 'Server', exact: true }).first();
+      const ask = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+      await link.click();
+      await ask.waitFor();
+      say(new URL(page.url()).pathname === '/', 'the page left before the answer');
+      await settle(page);
+      say((await at(page)) === 'button Keep editing', `the keyboard starts on ${await at(page)}`);
+      await page.keyboard.press('Escape');
+      await ask.waitFor({ state: 'detached' });
+      say(await page.locator('.board-bar').isVisible(), 'Escape lost the draft');
+      await kept(page, say, 'staying');
+      await link.click();
+      await ask.getByRole('button', { name: 'Leave without saving' }).click();
+      await page.waitForURL('**/server');
+      say((await ask.count()) === 0, 'the question stays after leaving');
+    }),
     run('Requests', {}, async (page, say) => {
       await page.goto(`${base}/requests`);
       const approve = page.getByRole('button', { name: /^Approve / });

@@ -4,7 +4,7 @@ import { useStore } from '../../lib/store.tsx';
 import { locale } from '../../lib/region.ts';
 import { t as tr } from '../../lib/i18n.ts';
 import { Section } from '../../components/ui.tsx';
-import { Busy } from '../../components/Busy.tsx';
+import { Button } from '../../components/Button.tsx';
 import { getJson } from '../../lib/get-json.ts';
 import { LoadFailed } from '../../components/LoadFailed.tsx';
 
@@ -86,9 +86,9 @@ export function Digest() {
         ))}
       </figure>
       {!ro && !none && (
-        <button type="button" className="button button-quiet" disabled={busy} onClick={() => void sendNow()}>
-          <Busy on={!!(busy)} word={tr('Sending...')}>{tr('Send one now')}</Busy>
-        </button>
+        <Button kind="quiet" busy={busy} working={tr('Sending...')} onClick={() => void sendNow()}>
+          {tr('Send one now')}
+        </Button>
       )}
       {note && (
         <p className={note.ok ? 'settings-note' : 'crit-text'} role="status">

@@ -15,7 +15,7 @@ import { useStore } from '../lib/store.tsx';
 import { setupFinisher } from '../lib/finish-setup.ts';
 import { uploadAppIcon } from './AppIcon.tsx';
 import { Icon } from './ui.tsx';
-import { Busy } from './Busy.tsx';
+import { Button } from './Button.tsx';
 
 
 export interface Place {
@@ -363,9 +363,9 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
               {tr('Restore a setup file')}
             </button>
             <input ref={restore} type="file" accept="application/json,.json,.yaml,.yml" hidden onChange={(e) => void restoreFile(e.currentTarget)} />
-            <button type="submit" className="button board-save" aria-disabled={busy || undefined}>
-              <Busy on={!!(busy)} word={tr('Setting up...')}>{tr('Open Patchboard')}</Busy>
-            </button>
+            <Button kind="solid" type="submit" busy={busy} working={tr('Setting up...')}>
+              {tr('Open Patchboard')}
+            </Button>
           </div>
           {note('restore')}
           {note('done')}

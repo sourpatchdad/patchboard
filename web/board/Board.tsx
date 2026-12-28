@@ -8,7 +8,7 @@
 
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { focusLost } from '../lib/focus.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from '../components/Sheet.tsx';
 import { Roll } from '../components/Roll.tsx';
 import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -66,7 +66,7 @@ import { JsonEditor, JsonWidgetView, parseConfig } from './JsonWidget.tsx';
 import { Attention, Changes, FeedsBrief, Inbox, NextUp, NowPlaying, RecentlyAdded, UpcomingBrief } from '../views/Home.tsx';
 import { HomeAssistantWidget, WakeWidget, UptimeWidget, DnsWidget, SpeedWidget, PhotosWidget, ProxmoxWidget, DrivesWidget, SyncWidget, HostsWidget, PowerWidget, StorageWidget, DockerHostsWidget, NetworkWidget, CalendarWidget, NotesWidget, BooksWidget, RequestsWidget } from './HomeWidgets.tsx';
 import { locale } from '../lib/region.ts';
-import { Busy } from '../components/Busy.tsx';
+import { Button } from '../components/Button.tsx';
 
 const GAP_PX = 24;
 /**
@@ -835,7 +835,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   // Ask before discarding unsaved arranging: leaving the page, the
   // tab, or switching boards.
   const dirty = editing && !quick && JSON.stringify(draft) !== JSON.stringify(board);
-  useLeaveGuard(dirty, 'Leave without saving your changes to this board?');
+  useLeaveGuard(dirty, t("Your changes to this board aren't saved."));
   // Escape leaves Arrange when there is nothing to lose, as it closes every sheet.
   const leave = useRef(doneArranging);
   leave.current = doneArranging;
@@ -1949,7 +1949,6 @@ function ContainerWidget({ name }: { name: string }) {
 function NewBoard({ onClose }: { onClose: () => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
-  const modal = useModal<HTMLFormElement>(onClose);
   const [name, setName] = useState('');
   const [pick, setPick] = useState('empty');
   const late: Tried = useRef(null);
@@ -1969,48 +1968,30 @@ function NewBoard({ onClose }: { onClose: () => void }) {
     navigate(`/b/${made.id}`);
   };
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <form
-        className="palette drawer"
-        role="dialog"
-        ref={modal}
-        aria-label={t('New board')}
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void create();
-        }}
-      >
-        <header className="drawer-head">
-          <h2>{t('New board')}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            {t('Close')}
-          </button>
-        </header>
-        <input className="field palette-input" aria-label={t('Board name')} placeholder={t('Name, like Media or Server room')} maxLength={32} value={name} onChange={(e) => (setName(e.target.value), setError(''))} autoFocus />
-        <p className="drawer-sub">{t('Start with')}</p>
-        <ul className="drawer-list" aria-label={t('Start with')}>
-          {choices.map((c) => (
-            <li key={c.id}>
-              <button type="button" aria-pressed={pick === c.id} onClick={() => setPick(c.id)}>
-                <strong>{c.name}</strong>
-                <span>{c.about}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <footer className="drawer-foot">
-          {(() => {
-            const gone = leftOut((choices.find((c) => c.id === pick) ?? choices[0]).board, snap);
-            return gone.length ? <span className="drawer-note">{t('Leaves out {names} until their integrations are set up.', { names: gone.join(', ') })}</span> : null;
-          })()}
-          {error && <span className="crit-text" role="alert">{error}</span>}
-          <button type="submit" className="button board-save" disabled={busy}>
-            <Busy on={!!(busy)} word={t('Creating...')}>{t('Create board')}</Busy>
-          </button>
-        </footer>
-      </form>
-    </div>
+    <Sheet title={t('New board')} onSubmit={() => void create()} onClose={onClose}>
+      <input className="field palette-input" aria-label={t('Board name')} placeholder={t('Name, like Media or Server room')} maxLength={32} value={name} onChange={(e) => (setName(e.target.value), setError(''))} autoFocus />
+      <p className="drawer-sub">{t('Start with')}</p>
+      <ul className="drawer-list" aria-label={t('Start with')}>
+        {choices.map((c) => (
+          <li key={c.id}>
+            <button type="button" aria-pressed={pick === c.id} onClick={() => setPick(c.id)}>
+              <strong>{c.name}</strong>
+              <span>{c.about}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <footer className="drawer-foot">
+        {(() => {
+          const gone = leftOut((choices.find((c) => c.id === pick) ?? choices[0]).board, snap);
+          return gone.length ? <span className="drawer-note">{t('Leaves out {names} until their integrations are set up.', { names: gone.join(', ') })}</span> : null;
+        })()}
+        {error && <span className="crit-text" role="alert">{error}</span>}
+        <Button kind="solid" type="submit" busy={busy} working={t('Creating...')}>
+          {t('Create board')}
+        </Button>
+      </footer>
+    </Sheet>
   );
 }
 

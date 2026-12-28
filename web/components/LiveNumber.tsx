@@ -14,7 +14,7 @@ import type { Service } from '../../shared/types.ts';
 import { formatValue } from '../board/JsonWidget.tsx';
 import { integrationOf, isConnected } from '../lib/connect.ts';
 import { useStore } from '../lib/store.tsx';
-import { Busy } from './Busy.tsx';
+import { Button } from './Button.tsx';
 
 export interface LiveDraft {
   mode: string;
@@ -272,9 +272,9 @@ export function LiveNumberFields({ app, d, onChange }: { app: { name: string; hr
 
       {d.mode && (
         <div className="live-test">
-          <button type="button" className="button button-quiet" disabled={busy} onClick={() => void run()}>
-            <Busy on={!!(busy)} word={'Testing...'}>Test</Busy>
-          </button>
+          <Button kind="quiet" busy={busy} working="Testing..." onClick={() => void run()}>
+            Test
+          </Button>
           {test?.text && <span className="ok-text">{test.text}</span>}
           {test?.error && <span className="crit-text" role="alert">{test.error}</span>}
         </div>

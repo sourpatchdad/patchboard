@@ -16,7 +16,7 @@ import { runningHere } from '../../components/ConnectOne.tsx';
 import { PAGE_NAMES } from '../../components/AppSheet.tsx';
 import { opening, Section } from '../../components/ui.tsx';
 import { IntegrationForm, type SetupResult } from '../../components/IntegrationSetup.tsx';
-import { Busy } from '../../components/Busy.tsx';
+import { Button } from '../../components/Button.tsx';
 
 /**
  * The sentence a search found, when it isn't the one a description starts
@@ -258,9 +258,9 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
             <strong>{tn(envOnly.length, '{n} setting comes from your .env.', '{n} settings come from your .env.')}</strong>{' '}
             {tr('Save them in Patchboard, encrypted, and you can remove those lines. Nothing changes until you do; the .env keeps winning while it has them.')}
           </p>
-          <button type="button" className="button" disabled={adopting} onClick={() => void adopt()}>
-            <Busy on={!!(adopting)} word={tr('Saving...')}>{tr('Save them in Patchboard')}</Busy>
-          </button>
+          <Button kind="plain" busy={adopting} working={tr('Saving...')} onClick={() => void adopt()}>
+            {tr('Save them in Patchboard')}
+          </Button>
           {moveErr && <p className="crit-text" role="alert">{moveErr}</p>}
         </div>
       )}

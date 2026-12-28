@@ -1,4 +1,6 @@
 import { useModal } from '../lib/modal.ts';
+import { Asked } from './Dialog.tsx';
+import { Sheet } from './Sheet.tsx';
 import { StaleLine, StaleVoice } from './Stale.tsx';
 import { count } from '../lib/format.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -526,6 +528,7 @@ export function Shell() {
         </svg>
       </button>
 
+      <Asked />
       <Palette open={palette} onClose={() => setPalette(false)} onKeys={() => (setPalette(false), setHelp(true))} />
       {moreOpen && <MoreSheet items={more} badges={badges} feedback={household ? undefined : { version: snap?.self?.version, path: location.pathname }} onJump={() => (setMoreOpen(false), setPalette(true))} onClose={() => setMoreOpen(false)} />}
       {help && <KeyboardHelp mac={mac} household={household} version={snap?.self?.version} path={location.pathname} onClose={() => setHelp(false)} />}
@@ -591,39 +594,35 @@ function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: 
 }
 
 function KeyboardHelp({ mac, household, version, path, onClose }: { mac: boolean; household: boolean; version?: string; path: string; onClose: () => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette shortcuts" ref={modal} onKeyDown={(e) => { if (e.key === '?') { e.preventDefault(); e.stopPropagation(); onClose(); } }} role="dialog" aria-label="Help" onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head"><h2>Help</h2><button type="button" className="text-button" onClick={onClose}>Close</button></header>
-        <p className="help-links">
-          <a href={HELP.tour} target="_blank" rel="noreferrer">A tour of every page</a>
-          <a href={HELP.integrations} target="_blank" rel="noreferrer">Connecting your apps</a>
-          <a href={HELP.configuration} target="_blank" rel="noreferrer">Configuration</a>
-        </p>
-        {!household && (
-          <>
-            <h3 className="jw-sub">Ideas and problems</h3>
-            <p className="help-links">
-              <a href={ideaUrl(version, path)} target="_blank" rel="noreferrer">Suggest an idea</a>
-              <a href={appUrl()} target="_blank" rel="noreferrer">Ask for an app</a>
-              <a href={problemUrl(version)} target="_blank" rel="noreferrer">Report a problem</a>
-            </p>
-            <p className="help-note">Each opens on GitHub with your version filled in and nothing private. You send it from your own GitHub account.</p>
-            {version && <p className="help-note">Patchboard v{version}</p>}
-          </>
-        )}
-        <h3 className="jw-sub">Keyboard</h3>
-        <dl>
-          <div><dt><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd> <kbd>/</kbd></dt><dd>Jump to anything</dd></div>
-          {Object.entries(GO).filter(([, [to]]) => !(household && adminPage(to))).map(([k, [, label]]) => (
-            <div key={k}><dt><kbd>g</kbd> <kbd>{k}</kbd></dt><dd>{label}</dd></div>
-          ))}
-          <div><dt><kbd>j</kbd> <kbd>k</kbd> <kbd>o</kbd> <kbd>u</kbd></dt><dd>Reading: next, previous, open, back to the list</dd></div>
-          <div><dt><kbd>.</kbd></dt><dd>The worst thing that needs you</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd>This help</dd></div>
-        </dl>
-      </div>
-    </div>
+    <Sheet title="Help" onClose={onClose} className="shortcuts" onKeyDown={(e) => { if (e.key === '?') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
+      <p className="help-links">
+        <a href={HELP.tour} target="_blank" rel="noreferrer">A tour of every page</a>
+        <a href={HELP.integrations} target="_blank" rel="noreferrer">Connecting your apps</a>
+        <a href={HELP.configuration} target="_blank" rel="noreferrer">Configuration</a>
+      </p>
+      {!household && (
+        <>
+          <h3 className="jw-sub">Ideas and problems</h3>
+          <p className="help-links">
+            <a href={ideaUrl(version, path)} target="_blank" rel="noreferrer">Suggest an idea</a>
+            <a href={appUrl()} target="_blank" rel="noreferrer">Ask for an app</a>
+            <a href={problemUrl(version)} target="_blank" rel="noreferrer">Report a problem</a>
+          </p>
+          <p className="help-note">Each opens on GitHub with your version filled in and nothing private. You send it from your own GitHub account.</p>
+          {version && <p className="help-note">Patchboard v{version}</p>}
+        </>
+      )}
+      <h3 className="jw-sub">Keyboard</h3>
+      <dl>
+        <div><dt><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd> <kbd>/</kbd></dt><dd>Jump to anything</dd></div>
+        {Object.entries(GO).filter(([, [to]]) => !(household && adminPage(to))).map(([k, [, label]]) => (
+          <div key={k}><dt><kbd>g</kbd> <kbd>{k}</kbd></dt><dd>{label}</dd></div>
+        ))}
+        <div><dt><kbd>j</kbd> <kbd>k</kbd> <kbd>o</kbd> <kbd>u</kbd></dt><dd>Reading: next, previous, open, back to the list</dd></div>
+        <div><dt><kbd>.</kbd></dt><dd>The worst thing that needs you</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>This help</dd></div>
+      </dl>
+    </Sheet>
   );
 }

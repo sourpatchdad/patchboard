@@ -36,6 +36,24 @@ const sha = (x) => createHash('sha256').update(x).digest('hex');
 const TIME = new Date(2026, 5, 17, 16, 18);
 
 const PAGES = { home: '/', server: '/server', apps: '/apps', stacks: '/stacks', container: '/c/jellyfin', media: '/media', downloads: '/downloads', requests: '/requests', upcoming: '/upcoming', library: '/library', reading: '/reading', monitor: '/monitor', look: '/settings?tab=look', alerts: '/settings?tab=alerts', connections: '/settings?tab=connections' };
+// A sheet over a page: where it is, and what to press, in turn. In two looks, at the size of the window.
+const SHEETS = {
+  gallery: ['/', '.board-foot button:text-is("Add widget")'],
+  widget: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:not(:disabled)'],
+  numbers: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:has(strong:text("API numbers"))'],
+  'new-board': ['/', 'button:text-is("New board")'],
+  header: ['/', '.board-header-settings'],
+  help: ['/', '.topbar-help'],
+  more: ['/', 'nav button:has-text("More")'],
+  customize: ['/server', 'button:text-is("Customize")'],
+  mutes: ['/monitor', '.mon-mute'],
+  import: ['/settings?tab=connections&part=apps', 'button:text-is("Import from Homepage")'],
+  service: ['/apps?service=plex'],
+  'add-app': ['/apps?add=1'],
+  'edit-app': ['/apps?app=Immich'],
+  'whats-new': ['/settings', '.version-line'],
+};
+const HERE = { help: ['desktop'], more: ['phone'] };
 const WALLS = ['wall-clock', 'wall-house', 'wall-media'];
 const SIZES = { desktop: { viewport: { width: 1440, height: 900 } }, phone: { viewport: { width: 402, height: 874 }, hasTouch: true, isMobile: true } };
 const WALL = { wall: { viewport: { width: 1280, height: 800 }, hasTouch: true } };
@@ -166,10 +184,12 @@ async function take(folder) {
       boards[id] = `/b/${(await r.json()).id}`;
     }
     const views = [];
-    const all = { ...PAGES, ...boards };
+    const all = { ...PAGES, ...boards, ...Object.fromEntries(Object.entries(SHEETS).map(([k, [path]]) => [k, path])) };
     for (const name of pick(flags, '--only', Object.keys(all), 'page')) {
       for (const [size, screen] of Object.entries(name in boards ? WALL : SIZES)) {
+        if (HERE[name] && !HERE[name].includes(size)) continue;
         for (const [look, appearance] of Object.entries(LOOKS)) {
+          if (name in SHEETS && !['graphite', 'eink'].includes(look)) continue;
           const file = `${name}-${size}-${look}`;
           if (taken.done[file]) continue;
           const view = async (keep) => {
@@ -196,6 +216,12 @@ async function take(folder) {
             const page = await context.newPage();
             const shoot = async () => {
               await page.goto(server.base + all[name], { waitUntil: 'networkidle' });
+              if (name in SHEETS) {
+                for (const press of SHEETS[name].slice(1)) await page.locator(press).locator('visible=true').first().click({ timeout: 10_000 });
+                await page.locator('[role="dialog"]').first().waitFor({ timeout: 10_000 });
+                // The page behind has scrolled as far as it needed to for the press, which isn't always as far.
+                await page.addStyleTag({ content: '.palette-backdrop { background: var(--bg) !important; backdrop-filter: none !important; }' });
+              }
               await page.evaluate(() => document.fonts.ready);
               // Until nothing has moved for two seconds: Fit starts late on a busy computer and shortens lists in steps.
               await page.evaluate(async () => {
@@ -220,13 +246,13 @@ async function take(folder) {
                   await page.waitForTimeout(250);
                   continue;
                 }
-                const now = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
+                const now = await page.screenshot({ fullPage: !(name in SHEETS), animations: 'disabled', caret: 'hide' });
                 if (seen?.equals(now)) return now;
                 seen = now;
                 await page.waitForTimeout(250);
               }
               wrong.push('never held still');
-              return page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
+              return page.screenshot({ fullPage: !(name in SHEETS), animations: 'disabled', caret: 'hide' });
             };
             // Once for nothing, so both pictures come from a browser that has the page's files.
             await page.goto(server.base + all[name], { waitUntil: 'networkidle' });
@@ -279,7 +305,7 @@ async function compare(before, after) {
   // A set that lacks a view, or was given other data, would pass or fail for the wrong reason.
   const read = (f) => JSON.parse(readFileSync(join(f, 'taken.json'), 'utf8'));
   if (![sha(readFileSync(join(before, 'answers.json'))), read(before).by.data].includes(read(after).by.data) && before !== after) throw new Error(`${after} wasn't taken with --data=${before}`);
-  const only = pick(flags, '--only', [...Object.keys(PAGES), ...WALLS], 'page');
+  const only = pick(flags, '--only', [...Object.keys(PAGES), ...WALLS, ...Object.keys(SHEETS)], 'page');
   const page = (x) => x.replace(/-(desktop|phone|wall)-\w+\.png$/, '');
   const names = (f) => readdirSync(f).filter((x) => x.endsWith('.png') && !x.startsWith('moving-') && only.includes(page(x))).sort();
   const [x, y] = [names(before), names(after)];

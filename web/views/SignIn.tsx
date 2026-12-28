@@ -4,7 +4,7 @@
 
 import { send } from '../lib/send.ts';
 import { useEffect, useRef, useState } from 'react';
-import { Busy } from '../components/Busy.tsx';
+import { Button } from '../components/Button.tsx';
 import { t } from '../lib/i18n.ts';
 
 export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' | 'removed' }) {
@@ -84,9 +84,9 @@ export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' | 'remo
         <span>Password</span>
         <input ref={field} className="field" type="password" aria-invalid={!!error || undefined} aria-describedby={error ? 'signin-error' : undefined} autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      <button type="submit" className="button board-save" disabled={busy || !password}>
-        <Busy on={!!(busy)} word={'Signing in...'}>Sign in</Busy>
-      </button>
+      <Button kind="solid" type="submit" disabled={!password} busy={busy} working="Signing in...">
+        Sign in
+      </Button>
       {error && (
         <p id="signin-error" className="crit-text" role="alert">
           {error}

@@ -1795,5 +1795,10 @@
  "Connected again.": "Di nuovo connesso.",
  "{name} was renamed or removed on another device. Close this and look again.": "{name} è stata rinominata o rimossa su un altro dispositivo. Chiudi e ricontrolla.",
  "{name} was also changed on another device. Press Done again to save yours over it.": "{name} è stata modificata anche su un altro dispositivo. Premi di nuovo Fine per salvare la tua sopra.",
- "Discard": "Annulla"
+ "Discard": "Annulla",
+ "Leave without saving?": "Uscire senza salvare?",
+ "Keep editing": "Continua a modificare",
+ "Leave without saving": "Esci senza salvare",
+ "Your changes to this board aren't saved.": "Le tue modifiche a questa bacheca non sono salvate.",
+ "Your changes to the apps aren't saved.": "Le tue modifiche alle app non sono salvate."
 }

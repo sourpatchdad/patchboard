@@ -1795,5 +1795,10 @@
  "Connected again.": "Connexion rétablie.",
  "{name} was renamed or removed on another device. Close this and look again.": "{name} a été renommée ou retirée sur un autre appareil. Fermez ceci et regardez à nouveau.",
  "{name} was also changed on another device. Press Done again to save yours over it.": "{name} a aussi été modifiée sur un autre appareil. Appuyez encore sur OK pour enregistrer la vôtre par-dessus.",
- "Discard": "Annuler"
+ "Discard": "Annuler",
+ "Leave without saving?": "Quitter sans enregistrer ?",
+ "Keep editing": "Continuer les modifications",
+ "Leave without saving": "Quitter sans enregistrer",
+ "Your changes to this board aren't saved.": "Vos modifications de ce tableau ne sont pas enregistrées.",
+ "Your changes to the apps aren't saved.": "Vos modifications des applis ne sont pas enregistrées."
 }

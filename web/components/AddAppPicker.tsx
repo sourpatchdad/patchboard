@@ -13,7 +13,7 @@ import { UI_SETUP } from '../../shared/setup.ts';
 import type { Service } from '../../shared/types.ts';
 import { iconFor, integrationOf, isConnected } from '../lib/connect.ts';
 import { t } from '../lib/i18n.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from './Sheet.tsx';
 import { useStore } from '../lib/store.tsx';
 import { Icon } from './ui.tsx';
 
@@ -33,7 +33,6 @@ export interface Running {
 }
 
 export function AddAppPicker({ listed, running, onPick, onOpen, onClose }: { listed: Service[]; running: Running[]; onPick: (app: Service) => void; /** An app already on Apps: open its own sheet. */ onOpen?: (app: Service) => void; onClose: () => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   const { snap } = useStore();
   const [find, setFind] = useState('');
   const q = find.trim().toLowerCase();
@@ -64,77 +63,69 @@ export function AddAppPicker({ listed, running, onPick, onOpen, onClose }: { lis
   const nothing = !here.length && !kinds.length && !widgets.length;
 
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer add-app" ref={modal} role="dialog" aria-label={t('Add an app')} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{t('Add an app')}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            {t('Cancel')}
-          </button>
-        </header>
-        <input className="field" type="search" value={find} autoFocus placeholder={t('Find an app')} aria-label={t('Find an app')} onChange={(e) => setFind(e.target.value)} />
-        <div className="add-app-list">
-          {here.length > 0 && (
-            <section>
-              <h3>{t('Running here, not listed yet')}</h3>
-              <ul>
-                {here.map((r) => (
-                  <li key={r.container}>
-                    <button type="button" className="add-app-row" onClick={() => onPick({ name: r.name, icon: r.icon, href: r.href, container: r.container, source: 'ui' })}>
-                      <Icon name={r.name} icon={r.icon} size={24} />
-                      <span className="add-app-name">{r.name}</span>
-                      <span className="add-app-note mono">{r.container}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {kinds.map(([name, list]) => (
-            <section key={name}>
-              <h3>{t(name)}</h3>
-              <ul>
-                {list.map((i) => (
-                  <li key={i.id}>
-                    <button type="button" className="add-app-row" onClick={() => onPick({ name: i.name, source: 'ui' })}>
-                      <Icon name={i.name} icon={iconFor(i)} size={24} />
-                      <span className="add-app-name">{i.name}</span>
-                      {snap && isConnected(snap, i) && <span className="add-app-note">{t('Connected')}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-          {widgets.length > 0 && (
-            <section>
-              <h3>{t('Widgets')}</h3>
-              <ul>
-                {widgets.flatMap(({ w, feeds }) =>
-                  feeds.map((i) => {
-                    const app = listedFor(i);
-                    return (
-                      <li key={`${w}-${i.id}`}>
-                        <button type="button" className="add-app-row" onClick={() => (app && onOpen ? onOpen(app) : onPick({ name: i.name, source: 'ui' }))}>
-                          <Icon name={i.name} icon={iconFor(i)} size={24} />
-                          <span className="add-app-name">{t(WIDGET_INFO[w].name)}</span>
-                          <span className="add-app-note">{t('through {name}', { name: i.name })}</span>
-                        </button>
-                      </li>
-                    );
-                  }),
-                )}
-              </ul>
-            </section>
-          )}
-          {nothing && <p className="empty">{t('Nothing called that. Add it as a link below.')}</p>}
-        </div>
-        <footer className="add-app-foot">
-          <button type="button" className="button button-quiet" onClick={() => onPick({ name: find.trim(), source: 'ui' })}>
-            {t('Something else: any site, by its link')}
-          </button>
-        </footer>
+    <Sheet title={t('Add an app')} close={t('Cancel')} onClose={onClose} className="add-app">
+      <input className="field" type="search" value={find} autoFocus placeholder={t('Find an app')} aria-label={t('Find an app')} onChange={(e) => setFind(e.target.value)} />
+      <div className="add-app-list">
+        {here.length > 0 && (
+          <section>
+            <h3>{t('Running here, not listed yet')}</h3>
+            <ul>
+              {here.map((r) => (
+                <li key={r.container}>
+                  <button type="button" className="add-app-row" onClick={() => onPick({ name: r.name, icon: r.icon, href: r.href, container: r.container, source: 'ui' })}>
+                    <Icon name={r.name} icon={r.icon} size={24} />
+                    <span className="add-app-name">{r.name}</span>
+                    <span className="add-app-note mono">{r.container}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {kinds.map(([name, list]) => (
+          <section key={name}>
+            <h3>{t(name)}</h3>
+            <ul>
+              {list.map((i) => (
+                <li key={i.id}>
+                  <button type="button" className="add-app-row" onClick={() => onPick({ name: i.name, source: 'ui' })}>
+                    <Icon name={i.name} icon={iconFor(i)} size={24} />
+                    <span className="add-app-name">{i.name}</span>
+                    {snap && isConnected(snap, i) && <span className="add-app-note">{t('Connected')}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {widgets.length > 0 && (
+          <section>
+            <h3>{t('Widgets')}</h3>
+            <ul>
+              {widgets.flatMap(({ w, feeds }) =>
+                feeds.map((i) => {
+                  const app = listedFor(i);
+                  return (
+                    <li key={`${w}-${i.id}`}>
+                      <button type="button" className="add-app-row" onClick={() => (app && onOpen ? onOpen(app) : onPick({ name: i.name, source: 'ui' }))}>
+                        <Icon name={i.name} icon={iconFor(i)} size={24} />
+                        <span className="add-app-name">{t(WIDGET_INFO[w].name)}</span>
+                        <span className="add-app-note">{t('through {name}', { name: i.name })}</span>
+                      </button>
+                    </li>
+                  );
+                }),
+              )}
+            </ul>
+          </section>
+        )}
+        {nothing && <p className="empty">{t('Nothing called that. Add it as a link below.')}</p>}
       </div>
-    </div>
+      <footer className="add-app-foot">
+        <button type="button" className="button button-quiet" onClick={() => onPick({ name: find.trim(), source: 'ui' })}>
+          {t('Something else: any site, by its link')}
+        </button>
+      </footer>
+    </Sheet>
   );
 }

@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from '../components/Sheet.tsx';
 import type { FrigateData, FrigateEvent } from '../../shared/types.ts';
 import { Empty, Section } from '../components/ui.tsx';
 import { agoLong } from '../lib/format.ts';
@@ -109,7 +109,6 @@ function LiveFrame({ name }: { name: string }) {
  * and Patchboard holds no frames, so watching costs bandwidth, not memory.
  */
 function CameraLive({ name, web, onClose, onStep }: { name: string; web?: string; onClose: () => void; onStep?: (by: 1 | -1) => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   const { snap } = useStore();
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [name]);
@@ -134,46 +133,41 @@ function CameraLive({ name, web, onClose, onStep }: { name: string; web?: string
     document.addEventListener('visibilitychange', away);
     return () => document.removeEventListener('visibilitychange', away);
   }, [onClose]);
+  const actions = (
+    <span className="cam-live-actions">
+      {onStep && (
+        <>
+          <button type="button" className="text-button cam-step" aria-label="Previous camera" onClick={() => onStep(-1)}>
+            ‹
+          </button>
+          <button type="button" className="text-button cam-step" aria-label="Next camera" onClick={() => onStep(1)}>
+            ›
+          </button>
+        </>
+      )}
+      {web && (
+        <a className="text-button" href={`${web}/#${encodeURIComponent(name)}`} target="_blank" rel="noreferrer">
+          Open in Frigate
+        </a>
+      )}
+      <button type="button" className="text-button" onClick={onClose}>
+        Close
+      </button>
+    </span>
+  );
   return createPortal(
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer cam-live" ref={modal} role="dialog" aria-label={`${cameraName(name)}, live`} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>
-            {cameraName(name)} <span className="cam-live-tag">{snap?.demo ? 'Still' : 'Live'}</span>
-          </h2>
-          <span className="cam-live-actions">
-            {onStep && (
-              <>
-                <button type="button" className="text-button cam-step" aria-label="Previous camera" onClick={() => onStep(-1)}>
-                  ‹
-                </button>
-                <button type="button" className="text-button cam-step" aria-label="Next camera" onClick={() => onStep(1)}>
-                  ›
-                </button>
-              </>
-            )}
-            {web && (
-              <a className="text-button" href={`${web}/#${encodeURIComponent(name)}`} target="_blank" rel="noreferrer">
-                Open in Frigate
-              </a>
-            )}
-            <button type="button" className="text-button" onClick={onClose}>
-              Close
-            </button>
-          </span>
-        </header>
-        {snap?.demo ? (
-          <>
-            <LiveFrame name={name} />
-            <p className="settings-note">The demo has no cameras to stream, so this is a still. With Frigate connected, the camera plays live.</p>
-          </>
-        ) : failed ? (
-          <p className="settings-note">Couldn't start the live view. Three can be open at once; close one elsewhere, or try again.</p>
-        ) : (
-          <img key={name} className="cam-live-feed" src={`/api/live/frigate?camera=${encodeURIComponent(name)}`} alt={`${cameraName(name)}, live`} onError={() => setFailed(true)} onClick={onClose} />
-        )}
-      </div>
-    </div>,
+    <Sheet title={<>{cameraName(name)} <span className="cam-live-tag">{snap?.demo ? 'Still' : 'Live'}</span></>} name={`${cameraName(name)}, live`} action={actions} onClose={onClose} className="cam-live">
+      {snap?.demo ? (
+        <>
+          <LiveFrame name={name} />
+          <p className="settings-note">The demo has no cameras to stream, so this is a still. With Frigate connected, the camera plays live.</p>
+        </>
+      ) : failed ? (
+        <p className="settings-note">Couldn't start the live view. Three can be open at once; close one elsewhere, or try again.</p>
+      ) : (
+        <img key={name} className="cam-live-feed" src={`/api/live/frigate?camera=${encodeURIComponent(name)}`} alt={`${cameraName(name)}, live`} onError={() => setFailed(true)} onClick={onClose} />
+      )}
+    </Sheet>,
     document.body,
   );
 }

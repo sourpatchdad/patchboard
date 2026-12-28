@@ -11,7 +11,7 @@ import { INTEGRATIONS, type Integration } from '../../shared/integrations.ts';
 import type { Service, Snapshot } from '../../shared/types.ts';
 import { integrationOf } from '../lib/connect.ts';
 import { t } from '../lib/i18n.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from './Sheet.tsx';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { appLike, ServiceSheet } from './ServiceSheet.tsx';
@@ -40,28 +40,19 @@ export function providersFor(sources: string[], snap: Snapshot | null | undefine
 
 /** Which of several services you run: a short list, the ones running here marked. */
 export function WhichOne({ list, running, onPick, onClose }: { list: Integration[]; running: Set<string>; onPick: (id: string) => void; onClose: () => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer" ref={modal} role="dialog" aria-label={t('Which do you run?')} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{t('Which do you run?')}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            {t('Close')}
-          </button>
-        </header>
-        <ul className="drawer-list">
-          {list.map((i) => (
-            <li key={i.id}>
-              <button type="button" onClick={() => onPick(i.id)}>
-                <strong>{i.name}</strong>
-                <span>{running.has(sourceOf(i.id)) ? t('Running here') : opening(t(i.adds)).first}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <Sheet title={t('Which do you run?')} onClose={onClose}>
+      <ul className="drawer-list">
+        {list.map((i) => (
+          <li key={i.id}>
+            <button type="button" onClick={() => onPick(i.id)}>
+              <strong>{i.name}</strong>
+              <span>{running.has(sourceOf(i.id)) ? t('Running here') : opening(t(i.adds)).first}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
   );
 }
 

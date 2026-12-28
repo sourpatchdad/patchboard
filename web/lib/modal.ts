@@ -66,6 +66,15 @@ function hold(dialog: HTMLElement, close: () => void): () => void {
   };
 }
 
+/** What opened each dialog, and what opened that, nearest first: a step's own opener is gone when the step is. */
+const openers = new WeakMap<Element, Element[]>();
+function openedBy(): Element[] {
+  const el = document.activeElement;
+  if (!el || el === document.body) return [];
+  const over = el.closest('[aria-modal="true"]');
+  return [el, ...((over && openers.get(over)) ?? [])];
+}
+
 /** Keyboard containment and focus return for an overlay that blocks the page. */
 export function useModal<T extends HTMLElement>(onClose: () => void, open = true) {
   const ref = useRef<T>(null);
@@ -73,29 +82,32 @@ export function useModal<T extends HTMLElement>(onClose: () => void, open = true
   close.current = onClose;
   // What opened it, looked at before React's autoFocus moves focus into the new
   // overlay, and kept through every step it goes on to.
-  const origin = useRef<Element | null>(null);
+  const origin = useRef<Element[] | null>(null);
   if (!open) origin.current = null;
-  else origin.current ??= document.activeElement;
+  else origin.current ??= openedBy();
   const held = useRef<{ node: T; end: () => void } | null>(null);
   // After every render: a sheet with steps draws a new dialog for each.
   useLayoutEffect(() => {
     const node = open ? ref.current : null;
     if (node === (held.current?.node ?? null)) return;
     held.current?.end();
+    if (node) openers.set(node, origin.current ?? []);
     held.current = node && { node, end: hold(node, () => close.current()) };
   });
   useLayoutEffect(() => {
     if (!open) return;
-    const from = origin.current;
+    const from = origin.current ?? [];
     return () => {
       const node = held.current?.node;
       const inside = !document.activeElement || document.activeElement === document.body || !!node?.contains(document.activeElement);
       held.current?.end();
       held.current = null;
       if (!inside) return;
-      if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
+      const back = () => from.find((el) => el.isConnected);
+      const now = back();
+      if (now instanceof HTMLElement) now.focus({ preventScroll: true });
       // What opened it may be out of reach until the page has drawn without this.
-      focusLost(() => (from?.isConnected ? from : null), () => stack.at(-1), pageHeading);
+      focusLost(back, () => stack.at(-1), pageHeading);
     };
   }, [open]);
   return ref;
