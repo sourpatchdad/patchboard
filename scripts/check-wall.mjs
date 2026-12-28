@@ -433,8 +433,13 @@ try {
       failed++;
       console.error('A widget that broke on a wall did not come back by itself within a minute.');
     }
-    // The board takes the widget's new height in, then settles: the mark from before it came back doesn't count.
-    await page.clock.runFor(500);
+    // The board starts over for the widget's new height, a step at a time, and the mark from before it
+    // came back is still on for the first of them: measured once the cards have held still for half a second.
+    let [was, held] = ['', Date.now()];
+    for (const from = Date.now(); Date.now() - held < 500 && Date.now() - from < SETTLE_MS; await page.waitForTimeout(50)) {
+      const now = await page.evaluate(where);
+      if (now !== was) [was, held] = [now, Date.now()];
+    }
     await check(page, 'wall-media widget back', 'a wall with a widget that came back', Date.now());
     await context.close();
   }
