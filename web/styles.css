@@ -3642,8 +3642,20 @@ details[open] > summary::before,
   background: var(--sq-up);
 }
 
+/* Open where down is solid, so the two differ without their colors. */
 .sq-warn {
-  background: var(--warn);
+  border: 2px solid var(--warn);
+}
+
+/* Stopped on purpose all day: a dash. */
+.sq-off {
+  background: linear-gradient(var(--sq-up), var(--sq-up)) center / 100% 2px no-repeat;
+}
+
+/* Watched for only part of the day: half full. */
+.sq-part {
+  background: linear-gradient(to top, var(--sq-up) 50%, transparent 50%);
+  border: 1px solid var(--line);
 }
 
 .sq-down {

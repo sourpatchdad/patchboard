@@ -19,6 +19,10 @@ import { eligibility } from '../updater.ts';
 import { kvGet, kvSet, recordAudit, recordEvent } from '../db.ts';
 import { withMute } from '../../shared/feed.ts';
 import { FEED_MUTES } from '../hub.ts';
+import { meantSpans } from '../meant.ts';
+import { containerHistory } from '../uptime.ts';
+import { unwatched } from '../watched.ts';
+import { purposes } from '../../shared/stopped.ts';
 import { IGNORABLE_ALERT, IGNORED_ALERTS } from '../alerts.ts';
 
 export function registerContainers(app: Hono, { hub }: RouteDeps): void {
@@ -83,6 +87,15 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     const name = c.req.param('name');
     if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
     return c.json({ updates: updateHistory(name) });
+  });
+
+  // One container's last 30 days, for its own page: each day, and what happened.
+  app.get('/api/containers/:name/history', (c) => {
+    const name = c.req.param('name');
+    if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
+    const ctr = hub.containers().find((x) => x.name === name);
+    if (!ctr) return c.json({ error: 'No such container' }, 404);
+    return c.json(containerHistory(ctr, purposes(hub.snapshot().catalog).scheduled.has(name), Date.now(), meantSpans()[name], unwatched(ctr.host)));
   });
 
   app.get('/api/containers/:name/notes', async (c) => {

@@ -13,7 +13,9 @@ const STATE_TEXT: Record<DayState, string> = {
   up: 'no problems',
   warn: 'failed its health check',
   down: 'was down',
-  none: 'not watched yet',
+  off: 'stopped on purpose',
+  part: "not watched all day, no problems in the rest",
+  none: 'not watched',
 };
 
 const dayName = (t: number) => new Date(t).toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' });

@@ -422,8 +422,42 @@ export interface BackupsData extends Partly {
   files: BackupRun[];
 }
 
-/** One square in a health grid: a day's worst state, or none if not watched yet. */
-export type DayState = 'up' | 'warn' | 'down' | 'none';
+/**
+ * One square in a health grid: a day's worst state. `off` is stopped on
+ * purpose all day, `part` a day Patchboard didn't watch all of, `none` one it
+ * didn't watch at all.
+ */
+export type DayState = 'up' | 'warn' | 'down' | 'off' | 'part' | 'none';
+
+/** How a container was for a while. `unwatched`: Patchboard was off, couldn't reach Docker, or hadn't started watching. */
+export type HistoryState = 'up' | 'sick' | 'down' | 'looping' | 'meant' | 'unwatched';
+
+/** One thing that happened to a container: a state other than running, a restart, or a command sent from here. */
+export interface HistoryEntry {
+  at: number;
+  /** When it was over. Missing: it still is, or it took no time. */
+  to?: number;
+  what: Exclude<HistoryState, 'up'> | 'restarted' | 'asked';
+  /** Docker's status line as it began, `updated` for a restart onto a new image, or the command. */
+  detail?: string;
+  /** It was already so at `at`: it began before the first day, or while nobody watched. */
+  already?: true;
+  /** Stopped, or started again, from Patchboard. */
+  byHand?: true;
+  endedByHand?: true;
+}
+
+/** One container's last 30 days (server/uptime.ts). */
+export interface ContainerHistory {
+  /** Local midnight of each day, oldest first, and each day's state. */
+  days: number[];
+  states: DayState[];
+  /** When Patchboard started watching. */
+  since: number;
+  now: number;
+  /** Newest first. */
+  entries: HistoryEntry[];
+}
 
 export interface UptimeData {
   /** Local midnight of each day, oldest first. */

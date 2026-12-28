@@ -5,11 +5,12 @@
 import { CrashLog } from './crashes.ts';
 import { purposes } from '../shared/stopped.ts';
 import { ignoredNow, noteMeant } from './meant.ts';
+import { noteWatched } from './watched.ts';
 import { withIcon } from './appicon.ts';
 import { firstRunPending } from './firstrun.ts';
 import { boardList } from './boards.ts';
 import { readFileSync } from 'node:fs';
-import { emptyTrack, settle, type Track } from './transitions.ts';
+import { emptyTrack, LOOP_DETAIL, settle, type Track } from './transitions.ts';
 import type { Adapter } from './adapters/adapter.ts';
 import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, FeedMute, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
 import { carKey, type MinerData, minerKey, TIRES } from '../shared/types.ts';
@@ -192,7 +193,8 @@ export class Hub {
     }
     const H = 3_600_000;
     const housekeeping = () => {
-      prune(30 * 24 * H);
+      // The first of the 30 days is shown whole, and so is what came just before it.
+      prune(32 * 24 * H);
       pruneAudit();
       pruneSamples('ctr.', 2 * 24 * H);
       pruneSamples('svc.', 8 * 24 * H);
@@ -349,6 +351,7 @@ export class Hub {
           if (this.lastCatalog) this.emit({ type: 'catalog', catalog: getCatalog() });
           this.lastCatalog = cat;
         }
+        noteWatched(data as DockerData);
         this.trackContainers((data as DockerData).containers);
       }
     } catch (err) {
@@ -445,11 +448,11 @@ export class Hub {
   refreshAlerts(force = false): void {
     const now = Date.now();
     const { alerts: listed, held, retired, fine } = judge(this.sources, getCatalog(), pendingUpdates(), now, this.held);
-    // The first look since times are kept: what was up already was noticed before now.
-    const known = this.noticed ? undefined : new Set((config.demo ? listed : this.held.map((h) => h.alert)).map((a) => a.id));
+    // The first look since times are kept: what was up already was noticed before now. So was a demo's invented trouble.
+    const known = !config.demo && this.noticed ? undefined : new Set((config.demo ? listed : this.held.map((h) => h.alert)).map((a) => a.id));
     const { alerts: next, notices, changed: news } = notice(listed, this.noticed ?? {}, now, known);
+    if (news || !this.noticed) kvSet(NOTICED, notices);
     this.noticed = notices;
-    if (news || known) kvSet(NOTICED, notices);
     this.held = held;
     this.fine = new Set(fine);
     if (this.sources.docker?.ok) noteMeant(this.containers(), purposes(getCatalog(), ignoredNow(), kvGet<string[]>('parked') ?? []), now);
@@ -566,6 +569,17 @@ export function seedDemoHistory(): void {
   recordEvent('container.started', 'nextcloud', 'Up', t - 12 * D + 2 * H);
   recordEvent('container.unhealthy', 'frigate', 'Up (unhealthy)', t - 6 * D);
   recordEvent('container.recovered', 'frigate', undefined, t - 6 * D + 20 * 60_000);
+  // An hour of crashing, a day and a half switched off, and a night Patchboard itself was off.
+  recordEvent('container.stopped', 'frigate', LOOP_DETAIL, t - 13 * D);
+  recordEvent('container.started', 'frigate', 'Up', t - 13 * D + H);
+  recordEvent('container.action', 'tautulli', 'stop', t - 8 * D - 5000);
+  recordEvent('container.stopped', 'tautulli', 'Exited (0)', t - 8 * D);
+  recordEvent('container.action', 'tautulli', 'start', t - 6.5 * D - 5000);
+  recordEvent('container.started', 'tautulli', 'Up', t - 6.5 * D);
+  kvSet('meant-spans', { tautulli: [[t - 8 * D, t - 6.5 * D]] });
+  kvSet('watched', { '': { at: t, gaps: [[t - 20 * D, t - 20 * D + 9 * H]] } });
+  // Two minutes of waiting for it to come back, then an alert.
+  kvSet(NOTICED, { 'ctr-down-immich-server': { at: t - 2 * H + 2 * 60_000 } });
   kvSet('tracking-since', t - 24 * D);
   kvSet('image-updates', {
     // Found after the update it already had (1.5 hours ago), so the two agree.

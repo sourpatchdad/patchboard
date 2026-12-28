@@ -21,6 +21,7 @@ db.exec(`
     detail text
   );
   create index if not exists events_at on events(at);
+  create index if not exists events_subject on events(subject, at);
   create table if not exists kv (k text primary key, v text not null);
   create table if not exists audit (
     id integer primary key,
@@ -102,13 +103,15 @@ const recentEvents = db.prepare('select id, at, kind, subject, detail from event
 const lastEventFor = db.prepare('select at from events where subject = ? and kind = ? order by at desc limit 1');
 const STATE_KINDS = "('container.stopped', 'container.started', 'container.unhealthy', 'container.recovered')";
 // Ties at the same moment keep the order they were recorded in.
-const stateChangesFrom = db.prepare(`select at, kind, subject from events where at >= ? and kind in ${STATE_KINDS} order by at, id`);
+const stateChangesFrom = db.prepare(`select at, kind, subject, detail from events where at >= ? and kind in ${STATE_KINDS} order by at, id`);
 const lastStateChangeBefore = db.prepare(
-  `select at, kind, subject from (
-     select at, kind, subject, row_number() over (partition by subject order by at desc, id desc) as n
+  `select at, kind, subject, detail from (
+     select at, kind, subject, detail, row_number() over (partition by subject order by at desc, id desc) as n
      from events where at < ? and kind in ${STATE_KINDS}
    ) where n = 1`,
 );
+const eventsFor = db.prepare('select at, kind, subject, detail from events where subject = ? and at >= ? order by at, id');
+const lastStateFor = db.prepare(`select at, kind, subject, detail from events where subject = ? and at < ? and kind in ${STATE_KINDS} order by at desc, id desc limit 1`);
 const firstEvent = db.prepare('select min(at) as at from events');
 const pruneEvents = db.prepare('delete from events where at < ?');
 const getKv = db.prepare('select v from kv where k = ?');
@@ -134,8 +137,8 @@ export function listChanges(sinceMs: number, limit = 30): ChangeEvent[] {
   return rows.filter((e) => !twin(e)).slice(0, limit);
 }
 
-type StateChange = { at: number; kind: string; subject: string };
-const asChange = (r: Record<string, unknown>): StateChange => ({ at: Number(r.at), kind: String(r.kind), subject: String(r.subject) });
+type StateChange = { at: number; kind: string; subject: string; detail?: string };
+const asChange = (r: Record<string, unknown>): StateChange => ({ at: Number(r.at), kind: String(r.kind), subject: String(r.subject), ...(r.detail == null ? {} : { detail: String(r.detail) }) });
 
 /**
  * Containers' state changes for the uptime grids: every one from `at` on,
@@ -144,6 +147,12 @@ const asChange = (r: Record<string, unknown>): StateChange => ({ at: Number(r.at
  */
 export function stateChangesSince(at: number): { from: StateChange[]; lastBefore: StateChange[] } {
   return { from: stateChangesFrom.all(at).map(asChange), lastBefore: lastStateChangeBefore.all(at).map(asChange) };
+}
+
+/** Everything recorded about one container from `at` on, in order, and its last state change before that. */
+export function changesFor(subject: string, at: number): { from: StateChange[]; before?: StateChange } {
+  const prior = lastStateFor.get(subject, at);
+  return { from: eventsFor.all(subject, at).map(asChange), ...(prior ? { before: asChange(prior) } : {}) };
 }
 
 export function lastEventAt(subject: string, kind: ChangeEvent['kind']): number | undefined {

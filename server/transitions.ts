@@ -13,6 +13,9 @@ import { type Crash, follow, type Loop } from './crashes.ts';
 export const STOP_GRACE_MS = 2 * 60_000;
 export const HEALTH_GRACE_MS = 3 * 60_000;
 
+/** What the stop that opens a crash loop says, so its history can tell a loop from a stop. */
+export const LOOP_DETAIL = 'Keeps restarting';
+
 export type Seen = 'running' | 'stopped' | 'unhealthy';
 
 export interface Track {
@@ -69,7 +72,7 @@ export function settle(prev: Track, containers: Container[], now: number, crashe
     if (loop) loops[c.name] = loop;
     if (loop?.open !== undefined) {
       // One stop as it begins, and nothing for each restart after that.
-      if (began && (before !== 'stopped' || pending[c.name])) events.push({ kind: 'container.stopped', subject: c.name, detail: c.status, at: Math.max(loop.open, pending[c.name]?.at ?? 0) });
+      if (began && (before !== 'stopped' || pending[c.name])) events.push({ kind: 'container.stopped', subject: c.name, detail: LOOP_DETAIL, at: Math.max(loop.open, pending[c.name]?.at ?? 0) });
       states[c.name] = 'stopped';
       delete pending[c.name];
       delete sick[c.name];
