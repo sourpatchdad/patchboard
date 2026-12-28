@@ -10,7 +10,7 @@ import { SkyIcon } from '../components/SkyIcon.tsx';
 import { focusLost } from '../lib/focus.ts';
 import { Sheet } from '../components/Sheet.tsx';
 import { Roll } from '../components/Roll.tsx';
-import { type ContextType, type CSSProperties, Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useMemo, type ContextType, type CSSProperties, Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
