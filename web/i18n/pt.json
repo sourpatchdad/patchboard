@@ -376,7 +376,7 @@
  "{name} is failing its health check": "{name} está falhando na verificação de integridade",
  "{name} is not running": "{name} não está rodando",
  "{name} is offline": "{name} está offline",
- "{name} is restart-looping": "{name} está reiniciando em loop",
+ "{name} keeps restarting": "{name} não para de reiniciar",
  "{name} is running at {c}°C ({f}°F)": "{name} está a {c}°C ({f}°F)",
  "{name} is stopped": "{name} está parado",
  "{name} isn't answering": "{name} não responde",

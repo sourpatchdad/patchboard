@@ -376,7 +376,7 @@
  "{name} is failing its health check": "{name} no supera la comprobación de estado",
  "{name} is not running": "{name} no está en marcha",
  "{name} is offline": "{name} está sin conexión",
- "{name} is restart-looping": "{name} se reinicia en bucle",
+ "{name} keeps restarting": "{name} se reinicia una y otra vez",
  "{name} is running at {c}°C ({f}°F)": "{name} está a {c}°C ({f}°F)",
  "{name} is stopped": "{name} está detenido",
  "{name} isn't answering": "{name} no responde",

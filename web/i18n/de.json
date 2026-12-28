@@ -376,7 +376,7 @@
  "{name} is failing its health check": "Healthcheck für {name} fehlgeschlagen",
  "{name} is not running": "{name} läuft nicht",
  "{name} is offline": "{name} ist offline",
- "{name} is restart-looping": "{name} hängt in einer Neustartschleife",
+ "{name} keeps restarting": "{name} startet immer wieder neu",
  "{name} is running at {c}°C ({f}°F)": "{name} hat {c}°C ({f}°F)",
  "{name} is stopped": "{name} ist gestoppt",
  "{name} isn't answering": "{name} antwortet nicht",

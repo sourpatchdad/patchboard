@@ -49,7 +49,7 @@ import { config } from './config.ts';
 import { daysUntil, driveLimits, NAS_SOURCES } from '../shared/types.ts';
 import { INTEGRATIONS } from '../shared/integrations.ts';
 import { kvGet, kvSet, lastEventAt } from './db.ts';
-import { settling, sickening, type Track } from './transitions.ts';
+import { looping, settling, sickening, type Track } from './transitions.ts';
 import { hookTurnedAway, openToInternetAt } from './security.ts';
 
 type Sources = Partial<Record<SourceId, SourceState>>;
@@ -198,12 +198,15 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   if (docker) {
     const runs = (n: string) => containers.find((x) => x.name === n)?.state === 'running';
     // Once it runs again a plain ignore ends, so a later crash is reported. "Always" stays.
-    drop('ignored', runs);
+    // One that keeps crashing runs now and then: that isn't running again.
+    const crashing = new Set(looping(kvGet<Track>('container-track')));
+    drop('ignored', (n) => runs(n) && !crashing.has(n));
     // So does a stop from Patchboard, however it was started. Not right after the press: it may still be stopping.
     drop('parked', (n) => runs(n) && now - (lastEventAt(n, 'container.action') ?? 0) > PARKED_MS);
   }
   /** Who is stopped on purpose, and why (shared/stopped.ts). */
-  const meantFor = purposes(catalog, ignoredNow(), kvGet<string[]>('parked') ?? []);
+  const track = kvGet<Track>('container-track');
+  const meantFor = purposes(catalog, ignoredNow(), kvGet<string[]>('parked') ?? [], looping(track));
   const named = (name: string) => meantFor.ignored.has(name) || meantFor.scheduled.has(name) || meantFor.parked.has(name);
   // Docker can't be asked, but someone here can still say a stop was meant.
   if (!docker) for (const { alert: a } of was) if (a.source === 'docker' && a.subject && named(a.subject)) retire(a.id);
@@ -238,8 +241,8 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   }
   const foldedAway = new Set([...folded.values()].flat());
 
+  const loops = (c: { name: string; state: string }) => c.state === 'restarting' || meantFor.looping.has(c.name);
   // A container stopped moments ago is probably being updated or restarted.
-  const track = kvGet<Track>('container-track');
   for (const c of containers) {
     const logs = `/c/${c.name}`;
     const down = `ctr-down-${c.name}`;
@@ -252,19 +255,19 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
     if (foldedAway.has(c.name)) {
       // What it depends on may be on its way back, with no alert of its own to speak for this one yet.
       const root = containers.find((x) => x.name === rootOf(c.name))!;
-      (track && root.state !== 'restarting' && settling(track, root.name, now) ? unread : retire)(down, sick);
+      (track && !loops(root) && settling(track, root.name, now) ? unread : retire)(down, sick);
       continue;
     }
     const how = standing(c, meantFor);
     const deliberate = how === 'parked';
     // A stop from Patchboard is known at once; only an unexplained stop waits out the grace.
-    if (!deliberate && c.state !== 'restarting' && track && settling(track, c.name, now)) {
+    if (!deliberate && !loops(c) && track && settling(track, c.name, now)) {
       unread(down, sick);
       continue;
     }
-    if (c.state === 'running') fine(down);
+    if (how === 'running') fine(down);
     else retire(down, sick);
-    if (c.state === 'running') (c.health === 'unhealthy' || c.health === 'starting' ? unread : fine)(sick);
+    if (how === 'running') (c.health === 'unhealthy' || c.health === 'starting' ? unread : fine)(sick);
     if (deliberate) {
       alerts.push({
         id: `ctr-parked-${c.name}`,
@@ -278,15 +281,16 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
       });
     } else if (how === 'down') {
       const dependents = folded.get(c.name);
+      const what = loops(c) ? loopDetail(track?.loops?.[c.name]?.crashes ?? [], c.image, now) : stoppedDetail(c.status, c.image);
       alerts.push({
         id: `ctr-down-${c.name}`,
         subject: c.name,
         level: 'critical',
-        ...(c.state === 'restarting' ? say('{name} is restart-looping', { name: c.name }) : say('{name} is not running', { name: c.name })),
+        ...(loops(c) ? say('{name} keeps restarting', { name: c.name }) : say('{name} is not running', { name: c.name })),
         detail: dependents
-          ? `${stoppedDetail(c.status, c.image)} Also down because of it: ${dependents.join(', ')}.`
-          : stoppedDetail(c.status, c.image),
-        since: track?.pending[c.name]?.at ?? lastEventAt(c.name, 'container.stopped'),
+          ? `${what} Also down because of it: ${dependents.join(', ')}.`
+          : what,
+        since: track?.loops?.[c.name]?.open ?? track?.pending[c.name]?.at ?? lastEventAt(c.name, 'container.stopped'),
         href: logs,
         source: 'docker',
       });
@@ -979,6 +983,12 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
  * "Exited (1) 2 hours ago" becomes "Exited with code 1. golift/unpackerr";
  * the alert already shows how long ago, so the status's own time is dropped.
  */
+/** "11 times in 5 minutes." Whole minutes, so the words change slowly. */
+function loopDetail(crashes: number[], image: string, now: number): string {
+  const min = Math.max(1, Math.ceil((now - (crashes[0] ?? now)) / 60_000));
+  return `${crashes.length > 1 ? `${crashes.length} times in ${min} ${min === 1 ? 'minute' : 'minutes'}` : 'It stops soon after each start'}. ${image}`;
+}
+
 export function stoppedDetail(status: string, image: string): string {
   const code = /Exited \((\d+)\)/.exec(status)?.[1];
   const what =

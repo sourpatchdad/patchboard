@@ -2,6 +2,7 @@
 // stopping it, and the Needs attention state around containers (the monitor
 // feed, mutes, ignored alerts).
 
+import type { Track } from '../transitions.ts';
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import { NAME, headOnly, openLine, untilClosed, who } from './util.ts';
@@ -191,7 +192,15 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     recordAudit(who(c), `container.${action}`, name);
     // Stopped on purpose here: Needs attention treats it as a note until it runs again.
     const parked = new Set(kvGet<string[]>('parked') ?? []);
-    if (action === 'stop') parked.add(name);
+    if (action === 'stop') {
+      parked.add(name);
+      // Stopping it ends a crash loop too: started again, it begins with a clean slate.
+      const track = kvGet<Track>('container-track');
+      if (track?.loops?.[name]) {
+        delete track.loops[name];
+        kvSet('container-track', track);
+      }
+    }
     else parked.delete(name);
     kvSet('parked', [...parked]);
     if (config.demo) demoContainerAction(name, action);

@@ -4,7 +4,7 @@
 // how long it has been up.
 
 import { isMeant } from '../../shared/stopped.ts';
-import { MEANT_TEXT, standingOf } from './services.ts';
+import { keepsRestarting, MEANT_TEXT, standingOf } from './services.ts';
 import type {
   SourceId,
   ArrData,
@@ -200,7 +200,7 @@ export function appStat(s: Service, snap: Snapshot, containers: Map<string, Cont
   }
 
   // 2. The container itself.
-  if (ctr && ctr.state !== 'running') {
+  if (ctr && (ctr.state !== 'running' || keepsRestarting(ctr))) {
     const how = standingOf(ctr);
     if (isMeant(how)) return { tone: 'idle', text: MEANT_TEXT[how], title: how === 'scheduled' ? `${s.name} finished its last run: ${ctr.status}` : `${s.name}: ${MEANT_TEXT[how].toLowerCase()}. ${ctr.status}` };
     const exited = /Exited \((\d+)\)/.exec(ctr.status)?.[1];
@@ -211,7 +211,7 @@ export function appStat(s: Service, snap: Snapshot, containers: Map<string, Cont
       .replace(/(\d+) (second|minute|hour|day|week|month)s?/i, (_m, n: string, u: string) => `${n}${u === 'month' ? 'mo' : u[0]}`);
     return {
       tone: 'crit',
-      text: ctr.state === 'restarting' ? 'Restart-looping' : `Stopped${since ? ` ${since}` : ''}`,
+      text: keepsRestarting(ctr) ? 'Keeps restarting' : `Stopped${since ? ` ${since}` : ''}`,
       title: `${s.name}: ${ctr.status}${exited ? ` (exit code ${exited})` : ''}`,
     };
   }

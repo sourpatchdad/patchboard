@@ -36,6 +36,9 @@
 - **A container you stopped on purpose is gray everywhere.** Every page says
   ignored, stopped by you or finished. The health strip and a monitor watching
   it stay quiet. The API adds `meant`, and `problems_only` leaves these out.
+- **A crash loop is one alert that stays until it's over.** "photos keeps
+  restarting, 11 times in 5 minutes", with Stop and Logs. One message when it
+  begins, one after five minutes of running. Ignore holds through it.
 - **A container started outside Patchboard counts as running again.** After a stop
   from Patchboard, a later crash used to stay a quiet note.
 

@@ -46,7 +46,7 @@ import { Ago, Empty, Icon, Ident, Section } from '../components/ui.tsx';
 import { useHistory, useJson } from '../lib/api.ts';
 import { ago, agoLong, pct, plural, shortDate, size, speed } from '../lib/format.ts';
 import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
-import { checkFor, containerMap, ctrState, isExternal, serviceFor, stackKey, standingOf } from '../lib/services.ts';
+import { checkFor, containerMap, ctrState, isExternal, serviceFor, stackKey, keepsRestarting, standingOf } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
 
@@ -404,12 +404,13 @@ function stateSentence(ctr: DockerContainer, d: ContainerDetail | null, now: num
   const how = standingOf(ctr);
   const quiet = always ? ' Always ignored: no alert when it stops.' : how === 'ignored' ? ' Ignored until it runs again.' : '';
   const restarts = d && d.restartCount > 0 ? ` Restarted ${plural(d.restartCount, 'time')}.` : '';
+  if (keepsRestarting(ctr)) return `Keeps restarting.${restarts}${quiet}`;
   if (state === 'running') {
     const since = !d?.startedAt ? 'Running.' : now - d.startedAt < 60_000 ? 'Just started.' : `Running for ${agoLong(d.startedAt, now).replace(/ ago$/, '')}.`;
     const h = health === 'healthy' ? ' Healthy.' : health === 'unhealthy' ? ' Failing its health check.' : health === 'starting' ? ' Health check starting.' : '';
     return `${since}${h}${restarts}${quiet}`;
   }
-  if (state === 'restarting') return `Restart-looping.${restarts}${quiet}`;
+  if (state === 'restarting') return `Keeps restarting.${restarts}${quiet}`;
   if (state === 'paused') return `Paused.${quiet}`;
   const when = d?.finishedAt ? ` ${agoLong(d.finishedAt, now)}` : '';
   // 143 and 137 are Docker's own stop (SIGTERM) and kill (SIGKILL): a stop, not a crash.

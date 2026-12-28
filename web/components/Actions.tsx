@@ -84,6 +84,25 @@ export function StartButton({ name }: { name: string }) {
   );
 }
 
+/** Stop, beside one that keeps restarting: held, as on its page. */
+export function StopButton({ name }: { name: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setError(await sendOr(`/api/containers/${encodeURIComponent(name)}/action`, { body: { action: 'stop' }, act: true, ms: SLOW_MS }));
+    setBusy(false);
+  };
+  return (
+    <>
+      <HoldButton className="text-button alert-ignore" danger hint={`Hold to stop ${name}`} onConfirm={() => void send()}>
+        {busy ? `${VERB.stop[1]}...` : VERB.stop[0]}
+      </HoldButton>
+      {error && <span className="crit-text" role="alert">{error}</span>}
+    </>
+  );
+}
+
 /** Ignore, or take it back. */
 function useIgnore(url: string) {
   const [busy, setBusy] = useState(false);

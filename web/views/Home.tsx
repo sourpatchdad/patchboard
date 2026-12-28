@@ -1,10 +1,11 @@
 // Home: exceptions and changes, not inventory. Healthy things collapse into
 // one sentence; space goes to what is new, in progress, broken or coming up.
 
+import { LOOP_TITLE } from '../../shared/stopped.ts';
 import { sendOr } from '../lib/send.ts';
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useChartTip } from '../components/ChartTip.tsx';
-import { IgnoreAlert, IgnoreDevice, StartButton } from '../components/Actions.tsx';
+import { IgnoreAlert, IgnoreDevice, StartButton, StopButton } from '../components/Actions.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
@@ -496,6 +497,12 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
         {!readOnly && a.subject && a.source === 'unifi' && <IgnoreDevice name={a.subject} id={a.id} ignored={false} />}
         {/* A stopped container's fix is Start, so it sits in the sentence. One that keeps restarting needs its logs instead. */}
         {!readOnly && a.subject && a.id === `ctr-down-${a.subject}` && a.say?.key === '{name} is not running' && <StartButton name={a.subject} />}
+        {a.subject && a.say?.key === LOOP_TITLE && (
+          <>
+            {!readOnly && <StopButton name={a.subject} />}
+            <Link className="text-button alert-ignore" to={`/logs/${encodeURIComponent(a.subject)}`} aria-label={`${a.subject} logs`}>Logs</Link>
+          </>
+        )}
         {!readOnly && a.subject && a.id === `ctr-down-${a.subject}` && <IgnoreAlert name={a.subject} />}
       </li>
     );

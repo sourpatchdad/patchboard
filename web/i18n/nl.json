@@ -376,7 +376,7 @@
  "{name} is failing its health check": "{name} doorstaat de statuscontrole niet",
  "{name} is not running": "{name} draait niet",
  "{name} is offline": "{name} is offline",
- "{name} is restart-looping": "{name} blijft herstarten",
+ "{name} keeps restarting": "{name} blijft herstarten",
  "{name} is running at {c}°C ({f}°F)": "{name} heeft een temperatuur van {c}°C ({f}°F)",
  "{name} is stopped": "{name} is gestopt",
  "{name} isn't answering": "{name} antwoordt niet",

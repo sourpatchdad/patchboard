@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isMeant, type Purposes, purposes, type Standing, standing, tally, type Why } from '../../shared/stopped.ts';
+import { isMeant, loopingIn, type Purposes, purposes, type Standing, standing, tally, type Why } from '../../shared/stopped.ts';
 import type { ChecksData, Container, Service, ServiceCheck, Snapshot } from '../../shared/types.ts';
 
 export type JackState = 'up' | 'warn' | 'down' | 'idle' | 'none';
@@ -63,12 +63,14 @@ export function checkText(ck?: ServiceCheck): string {
 /** Which containers are stopped on purpose, and why. The store keeps it current. */
 let meant: Purposes = purposes(undefined);
 
-export function setMeant(snap: Pick<Snapshot, 'catalog' | 'ignored' | 'parked'>): void {
-  meant = purposes(snap.catalog, snap.ignored, snap.parked);
+export function setMeant(snap: Pick<Snapshot, 'catalog' | 'ignored' | 'parked' | 'alerts'>): void {
+  meant = purposes(snap.catalog, snap.ignored, snap.parked, loopingIn(snap.alerts));
 }
 
 /** Running, down, or stopped on purpose and why: the same answer Needs attention goes by. */
 export const standingOf = (c: Pick<Container, 'name' | 'state'>): Standing => standing(c, meant);
+/** Crashing again and again, whatever it is doing this second. */
+export const keepsRestarting = (c: Pick<Container, 'name' | 'state'>): boolean => standingOf(c) === 'down' && (c.state === 'restarting' || c.state === 'running' || meant.looping.has(c.name));
 export const fleet = (list: Container[]) => tally(list, meant);
 /** "12 of 13 running, 2 stopped on purpose". Those stopped on purpose aren't missing from the 13. */
 export function fleetText(list: Container[]): string {
@@ -84,6 +86,7 @@ export function jackState(s: Service, containers: Map<string, Container>, ck?: S
   if (!s.container) return failing ? 'warn' : ck?.ok ? 'up' : 'none';
   const c = containers.get(s.container);
   if (!c) return failing ? 'warn' : 'none';
+  if (keepsRestarting(c)) return 'down';
   if (c.state === 'running') return c.health === 'unhealthy' || failing ? 'warn' : 'up';
   return standingOf(c) === 'down' ? 'down' : 'idle';
 }
@@ -123,7 +126,7 @@ export function serviceFor(snap: Snapshot | null, container: string): Service | 
 
 /** A container's state as a jack would show it: gray when its stop was meant. */
 export function ctrState(c: Container): JackState {
-  if (c.state === 'running') return c.health === 'unhealthy' ? 'warn' : 'up';
+  if (c.state === 'running' && !keepsRestarting(c)) return c.health === 'unhealthy' ? 'warn' : 'up';
   return standingOf(c) === 'down' ? 'down' : 'idle';
 }
 
@@ -155,6 +158,7 @@ export function shortStatus(c: Container): string {
 export function statusLine(c: Container): string {
   const how = standingOf(c);
   if (isMeant(how)) return MEANT_TEXT[how];
+  if (keepsRestarting(c)) return 'Keeps restarting';
   return c.state === 'running' && c.health !== 'unhealthy' ? `Up ${shortStatus(c)}` : shortStatus(c);
 }
 

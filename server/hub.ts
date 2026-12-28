@@ -2,6 +2,7 @@
 // and pushed to every open browser over SSE. The browser never talks to an
 // integration directly, so no key ever leaves the server.
 
+import { CrashLog } from './crashes.ts';
 import { purposes } from '../shared/stopped.ts';
 import { ignoredNow, noteMeant } from './meant.ts';
 import { withIcon } from './appicon.ts';
@@ -82,6 +83,9 @@ const QUIET_MS = 60_000;
 const stoppedOnPurpose = () => ({ ignored: ignoredNow(), ignoredAlways: kvGet<string[]>('ignored-always') ?? [], parked: kvGet<string[]>('parked') ?? [] });
 
 export class Hub {
+  /** Containers that died by themselves, from Docker's events, and whether those are coming. */
+  private crashes = new CrashLog();
+  private hearing = false;
   private sources: Partial<Record<SourceId, SourceState>> = {};
   private alerts: Alert[] = [];
   /** What is up now, and when each was last confirmed. */
@@ -171,10 +175,14 @@ export class Hub {
     // the next 10-second poll. Bursts (a compose up) collapse into one poll.
     if (!config.demo) {
       let t: NodeJS.Timeout | undefined;
-      watchContainerEvents(() => {
-        clearTimeout(t);
-        t = setTimeout(() => void this.pollNow('docker'), 400);
-      });
+      watchContainerEvents(
+        (e) => {
+          this.crashes.hear(e);
+          clearTimeout(t);
+          t = setTimeout(() => void this.pollNow('docker'), 400);
+        },
+        (open) => (this.hearing = open),
+      );
     }
     const H = 3_600_000;
     const housekeeping = () => {
@@ -365,7 +373,14 @@ export class Hub {
     if (kvGet('tracking-since') === undefined) kvSet('tracking-since', Math.min(firstEventAt() ?? Date.now(), Date.now()));
     // Brief stops (an update, a restart) settle into one event; see transitions.ts.
     const prev = kvGet<Track>('container-track') ?? { ...emptyTrack(), states: kvGet<Track['states']>('container-states') ?? {} };
-    const { track, events } = settle(prev, containers, Date.now());
+    const { track, events } = settle(
+      prev,
+      containers,
+      Date.now(),
+      this.crashes.take(),
+      (c) => !c.host && this.hearing,
+      (name) => Date.now() - (lastEventAt(name, 'container.action') ?? 0) < 2 * 60_000,
+    );
     for (const e of events) {
       // Restarted or updated from Patchboard: the command already says so.
       // (Stops and starts are recorded: the health history needs them.

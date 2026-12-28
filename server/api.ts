@@ -3,7 +3,7 @@
 // same answers as MCP tools at /api/v1/mcp. Nothing here changes anything,
 // and nothing here reveals an integration's address or key.
 
-import { isMeant, purposes, standing, tally } from '../shared/stopped.ts';
+import { isMeant, loopingIn, purposes, standing, tally } from '../shared/stopped.ts';
 import { Hono } from 'hono';
 import { NUMBERS, type Widget, widgetInfo, widgetTitle } from '../shared/board.ts';
 import type { Reading } from '../shared/reading.ts';
@@ -26,7 +26,7 @@ function containersOf(snap: Snapshot): Container[] {
   return (snap.sources.docker?.data as { containers?: Container[] } | null)?.containers ?? [];
 }
 
-const meantIn = (snap: Snapshot) => purposes(snap.catalog, snap.ignored, snap.parked);
+const meantIn = (snap: Snapshot) => purposes(snap.catalog, snap.ignored, snap.parked, loopingIn(snap.alerts));
 
 function containerOut(snap: Snapshot, c: Container) {
   const s = (snap.sources.stats?.data as StatsData | null)?.containers[c.name];
@@ -99,7 +99,7 @@ function findContainers(snap: Snapshot, q: { query?: string; stack?: string; pro
   return containersOf(snap)
     .filter((c) => !t || c.name.includes(t) || c.image.toLowerCase().includes(t))
     .filter((c) => !q.stack || c.project === q.stack)
-    .filter((c) => !q.problems || (c.state !== 'running' && !isMeant(standing(c, meantIn(snap)))) || c.health === 'unhealthy')
+    .filter((c) => !q.problems || !['running', 'ignored', 'parked', 'scheduled'].includes(standing(c, meantIn(snap))) || c.health === 'unhealthy')
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((c) => containerOut(snap, c));
 }
