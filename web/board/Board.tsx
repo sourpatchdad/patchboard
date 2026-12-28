@@ -83,6 +83,8 @@ const GAP_PX = 24;
 const TIGHT = 4;
 /** The steps taken before any list is shortened. */
 const ROOM = 2;
+/** On an upright tablet a list keeps this many rows, and who is watching keeps its bars; the page scrolls instead. */
+const UPRIGHT_ROWS = 3;
 const NONE: Widget[] = [];
 
 // Boards seen on this device, so going back to one draws it at once and the
@@ -367,6 +369,9 @@ const NEARLY = 0.25;
  * the lists stay short and the page scrolls a little. Far past it (NEARLY) the
  * page scrolls whatever they do, so every list gets its full length back;
  * except on a wall board, which nobody scrolls, where the lists stay short.
+ * An upright tablet has the height for a few rows of everything: the space
+ * around things goes first, a list keeps UPRIGHT_ROWS, what's playing keeps
+ * its bars, and the page scrolls by whatever is left over.
  * Rows then come back one at a time where a column has room for them. Starts
  * over when the window's size changes or the board is saved.
  *
@@ -408,6 +413,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     if (!paused) onResize();
     return () => window.removeEventListener('resize', onResize);
   }, [paused]);
+  /** Taller than wide, and not a wall. */
+  const upright = !wall && window.innerHeight > window.innerWidth;
   /** The last cut, to check it bought room: the widget, its count before, its height before. */
   const lastCut = useRef<{ id: string; before?: number; height: number; expect: number } | null>(null);
   /** Widgets whose cuts bought nothing (a poster row, a list already shorter than its count). */
@@ -569,7 +576,9 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       const changes = (step: number) =>
         step === 2 ? !!el.querySelector('.ha-act') : step === 3 ? !!el.querySelector(".cell[data-type='downloads'] .dl-list:not(.dl-stuck) .dl-row") : step === 4 ? one && matchMedia('(min-width: 560px)').matches && !!el.querySelector('.now-block, .dl-group') : true;
       const tighten = (upTo: number) => {
-        if (!wall || !over.length) return 0;
+        if (!(wall || upright) || !over.length) return 0;
+        // Off a wall there is one step: less room around things. Nothing on a card changes.
+        if (upright) upTo = 1;
         let step = tight + 1;
         while (step <= upTo && !changes(step)) step++;
         if (step > upTo) return 0;
@@ -608,7 +617,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
             // some leaves the row as tall as before, so they go together or not at all.
             const days = [...x.c.querySelectorAll('.ww-days > li')].map((d) => d.getBoundingClientRect().top);
             const row = x.w!.type === 'weather' && days.length > 1 && !canTrimHeight(days);
-            return { ...x, w: x.w!, now, items, perRow, fold, row, min: x.w!.type === 'now' || x.w!.type === 'weather' ? 0 : (lim?.[1] ?? Infinity) };
+            return { ...x, w: x.w!, now, items, perRow, fold, row, min: x.w!.type === 'weather' ? 0 : x.w!.type === 'now' ? (upright ? UPRIGHT_ROWS : 0) : Math.max(lim?.[1] ?? Infinity, upright ? UPRIGHT_ROWS : 0) };
           })
           .filter((x) => x.fold > 0 || x.items > x.min)
           // One row held back would cost the line that says so: a list loses two or none.
@@ -671,7 +680,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       // Nothing more can go. Cuts go list by list, so one can end shorter than its column needs:
       // rows come back, one at a time, wherever there is room under the card.
       const lowest = Math.max(0, ...cells.map((x) => x.r.bottom));
-      const hopeless = over.length > 0 && lowest - screen > innerHeight * NEARLY;
+      const hopeless = !upright && over.length > 0 && lowest - screen > innerHeight * NEARLY;
       if (!wall && !arranging && !hopeless && cells.length) {
         const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
         reach.current ??= Math.max(screen, ...cells.map((x) => x.r.bottom)) + window.scrollY;
@@ -730,7 +739,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
     };
-  }, [on, el, widgets, trim, posters, bare, tight, gaveUp, arranging, wall, one, paused]);
+  }, [on, el, widgets, trim, posters, bare, tight, gaveUp, arranging, wall, upright, one, paused]);
   // Right now folds to its titles and Weather to today, each with its own way in; a wall has nobody to press.
   const left: Record<string, number> = {};
   for (const w of widgets) if (!wall && w.type !== 'now' && w.type !== 'weather' && trim[w.id] !== undefined) left[w.id] = Math.max(0, (full.current[w.id] ?? 0) - trim[w.id]);
@@ -1112,7 +1121,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               upward from the bottom, so nothing under your finger moves. */}
           {draft.fit && short > 4 && (
             <p className="drawer-note board-short">
-              {short < 120 ? t('A little too tall to fit, even with lists at their shortest,') : t('Too tall to fit, even with lists at their shortest,')} {draft.wall ? t('so the lowest cards run below the screen.') : short < innerHeight * NEARLY ? t('so the page scrolls a little.') : t('so lists stay full length and the page scrolls.')} {tiles ? t('Apps as icons, or moving a widget to another board, would make room.') : t('Moving a widget to another board would make room.')}
+              {short < 120 ? t('A little too tall to fit, even with lists at their shortest,') : t('Too tall to fit, even with lists at their shortest,')} {draft.wall ? t('so the lowest cards run below the screen.') : short < innerHeight * NEARLY || innerHeight > innerWidth ? t('so the page scrolls a little.') : t('so lists stay full length and the page scrolls.')} {tiles ? t('Apps as icons, or moving a widget to another board, would make room.') : t('Moving a widget to another board would make room.')}
             </p>
           )}
           {error && <p className="crit-text board-error" role="alert">{error}</p>}
@@ -1288,7 +1297,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
         </div>
       )}
 
-      <div className="board" ref={setBoardEl} data-board={id} data-cols={cols} data-fit={(!!shown.fit && (cols > 1 || !!shown.wall)) || undefined} data-tight={tight || undefined} data-open={opened.length > 0 || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      <div className="board" ref={setBoardEl} data-board={id} data-cols={cols} data-fit={(!!shown.fit && (cols > 1 || !!shown.wall)) || undefined} data-tight={(!!shown.wall && tight) || undefined} data-snug={(!shown.wall && tight > 0) || undefined} data-open={opened.length > 0 || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {visibleWidgets.map((w) => {
           const peers = w.column && !footPhone ? visibleWidgets.filter((other) => other.column === w.column) : visibleWidgets;
           return (<Cell

@@ -3,8 +3,12 @@
 // it must restore the board exactly. Fit itself must settle: no list may keep
 // growing and shrinking. On the demo's Home and on a fuller one.
 //
+// An upright tablet keeps three rows of every list and a bar for everything
+// that's playing, and gives up space, never the size of text or a control.
+// With Fit off nothing is shortened.
+//
 //   npm run build && node scripts/check-lists.mjs
-//   --screen=desktop           upright, small, side or desktop
+//   --screen=desktop           upright, small, middle, large, side or desktop
 
 import { chromium } from 'playwright-core';
 import { knownFlags, pick } from './pick.ts';
@@ -12,7 +16,7 @@ import { startServer } from './start-server.ts';
 
 const args = process.argv.slice(2);
 knownFlags(args, [], ['--screen']);
-const SCREENS = { upright: [820, 1180, true], small: [768, 1024, true], side: [1180, 820, true], desktop: [1440, 900, false] };
+const SCREENS = { upright: [820, 1180, true], small: [768, 1024, true], middle: [834, 1194, true], large: [1024, 1366, true], side: [1180, 820, true], desktop: [1440, 900, false] };
 const BOARDS = { home: [], fuller: ['books', 'inbox'] };
 const ONE_MS = 75_000;
 /** A list may be cut, given back and cut once more; past that it is going round. */
@@ -56,6 +60,16 @@ const settled = async (page) => {
   }, undefined, { timeout: 20_000, polling: 100 });
 };
 
+/** In the page: how big text and controls are drawn, by kind, and what is playing. */
+const drawn = () => {
+  const size = {};
+  for (const e of document.querySelectorAll('.home :is(h2, li, a, button, p, .status-line, .jack, .jack-label)')) {
+    if (!e.getClientRects().length || e.closest('.cell-more')) continue;
+    size[`${e.tagName} ${e.className}`.trim()] = parseFloat(getComputedStyle(e).fontSize);
+  }
+  return { size, rows: document.querySelectorAll('.cell[data-type="now"] .stream.playback').length };
+};
+
 async function check(browser, base, board, screen) {
   const [width, height, touch] = SCREENS[screen];
   const tag = `${board} ${screen}`;
@@ -81,6 +95,28 @@ async function check(browser, base, board, screen) {
     }
     is(`${tag}: a list went back and forth`, Object.values(turned).every((n) => n <= TURNS), JSON.stringify(turned));
     is(`${tag}: Fit was slow to settle`, seen.at(-1)[0] < SETTLED_MS, `${seen.at(-1)[0]} ms`);
+
+    if (height > width) {
+      const lists = await page.evaluate(() => [...document.querySelectorAll('.cell:has(.cell-more)')].map((c) => [c.id, [...c.querySelectorAll('.cell-body li')].filter((li) => li.getClientRects().length).length]));
+      is(`${tag}: a list went under three rows`, lists.every(([, n]) => n >= 3), JSON.stringify(lists));
+      const fitted = await page.evaluate(drawn);
+      const loose = await context.newPage();
+      loose.setDefaultTimeout(10_000);
+      await loose.route('**/api/boards/home', async (r) => {
+        const got = await (await r.fetch()).json();
+        await r.fulfill({ json: { ...got, board: { ...got.board, fit: undefined } } });
+      });
+      await loose.goto(base);
+      await loose.locator('.board > .cell').first().waitFor();
+      await loose.waitForTimeout(1500);
+      is(`${tag}: Fit is off and a list is short`, !(await loose.locator('.cell-more').count()));
+      is(`${tag}: Fit is off and space is tightened`, !(await loose.locator('.board[data-snug]').count()));
+      const whole = await loose.evaluate(drawn);
+      const smaller = Object.keys(fitted.size).filter((k) => whole.size[k] && fitted.size[k] < whole.size[k]);
+      is(`${tag}: Fit made text smaller`, !smaller.length, smaller.join(', '));
+      is(`${tag}: Fit hid something that's playing`, whole.rows > 0 && fitted.rows >= Math.min(3, whole.rows), `${whole.rows} rows, then ${fitted.rows}`);
+      await loose.close();
+    }
 
     const press = (l) => (touch ? l.tap() : l.click());
     const ids = await page.evaluate(() => [...document.querySelectorAll('.cell:has(.cell-more)')].map((c) => c.id));

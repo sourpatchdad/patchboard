@@ -54,6 +54,8 @@
 - **A container started outside Patchboard counts as running again.** After a stop
   from Patchboard, a later crash used to stay a quiet note.
 
+- **A download's speed no longer nudges the board.** On some widths its line wrapped
+  and unwrapped as the number changed, and every card under it moved.
 - **The keyboard no longer gets lost.** After Remove, Undo, Approve, Add to Home,
   or All widgets in Add widget, focus went to the top of the page. It now
   goes to what comes next.
@@ -70,6 +72,9 @@
   the page, and a box appears only for trouble.
 - **App icons stand by themselves, larger and whole.** Trouble shows beside an app's
   name instead of on top of its icon.
+- **An upright tablet keeps more on screen.** Fit takes up empty space first,
+  keeps three rows in every list and the bars for what's playing, then lets the
+  page scroll a little.
 - **A list Fit shortened says how many it holds back.** Show 5 more opens it in
   place, and nothing beside it moves. Rows come back where there is room, and a
   board that nearly fits keeps its lists short.

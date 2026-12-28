@@ -1270,6 +1270,11 @@ a.jack:focus-visible {
   gap: var(--s12);
 }
 
+.now-block .now-head h3 {
+  /* A 1 as wide as a 7: a speed must not wrap its line, and move the board, as it changes. */
+  font-variant-numeric: tabular-nums;
+}
+
 .now-action {
   margin-left: auto;
 }
@@ -17557,6 +17562,37 @@ html.wall-swipe body {
 
 .home:has(.board[data-tight]) .wall-status {
   margin-bottom: var(--s8);
+}
+
+/* A fitted board on an upright tablet, before any list loses a row: less room around
+   the cards, between groups of apps and in the header. No text and nothing to press
+   gets smaller. */
+.board[data-snug] {
+  --row-gap: 14px;
+}
+
+.board[data-snug] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+  padding-block: var(--s12) var(--s8);
+}
+
+.board[data-snug] .cell .patchrow {
+  row-gap: var(--s8);
+  padding-block: var(--s12);
+}
+
+/* A group's second row stays as near to its first as the next group does. */
+.board[data-snug] .cell .patchrow.icons-only:has(> .bay ~ .bay) .bay-jacks {
+  row-gap: var(--s8);
+}
+
+.board[data-snug] .cell .section-head {
+  padding-bottom: 0;
+}
+
+.home:has(> .board-wrap > .board[data-snug]) > .home-header {
+  margin-top: calc(-1 * var(--s16));
+  row-gap: var(--s8);
+  padding-bottom: var(--s4);
 }
 
 /* An upright wall's Weather card without its hourly row, the first thing

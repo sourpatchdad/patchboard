@@ -416,6 +416,8 @@ start from a layout.
   Recently added keeps posters in one row; Right now drops its download
   rows first and folds to a line per service last. If that fails, lists stay full, the page scrolls, and
   Arrange board says by how much. Fit reruns on width or header changes.
+  An upright tablet closes up empty space first, keeps three rows in each
+  list and every playback bar, and scrolls by what's left.
 - **New board**, at any board's foot, starts empty or from a layout; tabs
   switch boards.
 - Six wall layouts: clock and weather, markets, house, cameras, media, and
