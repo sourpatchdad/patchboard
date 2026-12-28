@@ -51,6 +51,7 @@ import { INTEGRATIONS } from '../shared/integrations.ts';
 import { kvGet, kvSet, lastEventAt } from './db.ts';
 import { looping, settling, sickening, type Track } from './transitions.ts';
 import { hookTurnedAway, openToInternetAt } from './security.ts';
+import { currentPosture } from './posture.ts';
 
 type Sources = Partial<Record<SourceId, SourceState>>;
 
@@ -925,6 +926,7 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   if (config.auth.mode === 'none' && !config.demo && open && now - open < 24 * 3_600_000) {
     alerts.push({
       id: 'open-to-internet',
+      admin: true,
       level: 'critical',
       ...say('Patchboard is open to the internet with no sign-in'),
       detail: 'Someone reached it from a public address. Turn on a password in Settings, Connections, Sign-in and keys, or put it behind your proxy\'s sign-in.',
@@ -939,6 +941,7 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   if (turned && config.auth.mode !== 'none' && now - turned.at < 7 * 24 * 3_600_000) {
     alerts.push({
       id: 'hook-turned-away',
+      admin: true,
       level: 'warn',
       ...say('Patchboard turned away a webhook from {name}', { name: turned.hook === 'diun' ? 'Diun' : turned.hook }),
       detail: turned.token === 'missing' ? 'It came without a token. Copy the address in Settings, Connections, Sign-in and keys into its webhook settings.' : 'Its token is wrong. Copy the address in Settings, Connections, Sign-in and keys into its webhook settings again.',
@@ -952,9 +955,35 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   if (config.auth.mode === 'oidc' && !config.auth.oidc.allowed.length && !config.auth.oidc.allowAnyone) {
     alerts.push({
       id: 'oidc-open',
+      admin: true,
       level: 'warn',
       ...say('Anyone your sign-in provider knows can open Patchboard'),
       detail: 'Set OIDC_ALLOWED to the people or groups who may, or OIDC_ALLOW_ANYONE=1 if your provider already decides.',
+      href: '/settings?tab=connections&part=access',
+      source: 'patchboard',
+    });
+  }
+
+  // Two that Settings, Security also says. Quiet lines: nothing is broken, so no message goes out.
+  const p = currentPosture(!!sources.docker?.ok);
+  if (p.proxyUnnamed) {
+    alerts.push({
+      id: 'proxy-unnamed',
+      admin: true,
+      level: 'info',
+      ...say("Patchboard doesn't know the proxy in front of it"),
+      detail: "Failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address.",
+      href: '/settings?tab=connections&part=access',
+      source: 'patchboard',
+    });
+  }
+  if (p.keyNotUsed) {
+    alerts.push({
+      id: 'key-not-used',
+      admin: true,
+      level: 'info',
+      ...say("PATCHBOARD_SECRET_KEY isn't in use"),
+      detail: "It doesn't open your saved secrets, so Patchboard still uses secret.key. Check it for a typo, or set CHANGE_SECRET_KEY=1 for one start.",
       href: '/settings?tab=connections&part=access',
       source: 'patchboard',
     });

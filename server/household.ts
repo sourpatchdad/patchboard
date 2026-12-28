@@ -216,7 +216,7 @@ export function joinHousehold(c: Context, token: string): string | null {
 // What a household device may read: the live picture, boards and what's on
 // them, pictures, and the reading and calendar pages. Anything not listed is
 // refused, so a route added later stays closed until it's added here.
-const READS = new Set([
+export const READS = new Set([
   '/api/session',
   '/api/snapshot',
   '/api/events',

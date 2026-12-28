@@ -120,8 +120,9 @@ Rules every route follows:
 - **Errors never include a URL.** Some apps carry keys in the query string.
   `getJson` and `request` in `server/http.ts` already strip them.
 - **A household device** reaches only what `householdGuard` in
-  `server/household.ts` allows. Data from a source in `HOUSEHOLD_HIDDEN`
-  (`routes/live.ts`) never reaches one.
+  `server/household.ts` allows. The snapshot, live updates and
+  panel pictures pass through `server/viewers.ts`, which leaves out the inbox and
+  every alert marked `admin`.
 - **An answer that stays open** (a stream, a camera) takes a line from
   `openLine` in `routes/util.ts` and ends when its signal fires: access can
   end while it is open, and behind a sign-in proxy it lasts an hour at most.

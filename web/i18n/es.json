@@ -1815,5 +1815,7 @@
  "Move {name}": "Mover {name}",
  "Up and down arrows move it.": "Las flechas arriba y abajo lo mueven.",
  "Width of {name}": "Ancho de {name}",
- "Drop this screen's own arrangement and follow the board's again.": "Descarta la disposición propia de esta pantalla y vuelve a seguir la del tablero."
+ "Drop this screen's own arrangement and follow the board's again.": "Descarta la disposición propia de esta pantalla y vuelve a seguir la del tablero.",
+ "Patchboard doesn't know the proxy in front of it": "Patchboard no conoce el proxy que tiene delante",
+ "PATCHBOARD_SECRET_KEY isn't in use": "PATCHBOARD_SECRET_KEY no está en uso"
 }

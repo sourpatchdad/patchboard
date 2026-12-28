@@ -1815,5 +1815,7 @@
  "Move {name}": "{name} verplaatsen",
  "Up and down arrows move it.": "Pijl omhoog en omlaag verplaatst het.",
  "Width of {name}": "Breedte van {name}",
- "Drop this screen's own arrangement and follow the board's again.": "Laat de eigen indeling van dit scherm los en volg weer die van het bord."
+ "Drop this screen's own arrangement and follow the board's again.": "Laat de eigen indeling van dit scherm los en volg weer die van het bord.",
+ "Patchboard doesn't know the proxy in front of it": "Patchboard kent de proxy ervoor niet",
+ "PATCHBOARD_SECRET_KEY isn't in use": "PATCHBOARD_SECRET_KEY wordt niet gebruikt"
 }
