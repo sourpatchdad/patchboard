@@ -10,7 +10,7 @@ import { emptyTrack, settle, type Track } from '../transitions.ts';
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
-beforeEach(() => ['ignored', 'ignored-always', 'parked', 'container-track'].forEach((k) => kvSet(k, null)));
+beforeEach(() => ['ignored', 'ignored-in-loop', 'ignored-always', 'parked', 'container-track'].forEach((k) => kvSet(k, null)));
 
 /** When two real containers started and died, in seconds, recorded from Docker with a restart policy of always. */
 const RECORDED: Record<string, { up: number[]; waits: number[]; end: number }> = {
@@ -129,6 +129,7 @@ test('Ignore holds through a loop, and ends once it runs properly', () => {
   for (const m of [1, 2, 3]) (s.hear(m * MIN, 'die', '1'), s.look(m * MIN + 400, running(0)));
   assert.equal(s.title, 'photos keeps restarting');
   kvSet('ignored', ['photos']);
+  kvSet('ignored-in-loop', ['photos']);
   for (const m of [4, 5, 6]) (s.hear(m * MIN, 'die', '1'), s.look(m * MIN + 400, running(0)));
   assert.equal(s.title, '');
   assert.deepEqual(kvGet('ignored'), ['photos']);
@@ -153,4 +154,104 @@ test('on another Docker host, an uptime that went backward is a crash', () => {
   for (let ms = 10_000; ms < 4 * MIN; ms += 10_000) s.look(ms, running((ms % 25_000) / 1000), false);
   assert.equal(s.opened.length, 1);
   assert.equal(s.closed.length, 0);
+});
+
+const crashAt = (s: Story, ms: number) => (s.hear(ms, 'die', '1'), s.look(ms + 400, running(0)));
+
+test('an Ignore on one that is down ends at the next start, even when that start crashes over and over', () => {
+  for (const heard of [true, false]) {
+    const s = new Story();
+    for (let ms = 0; ms < 5 * MIN; ms += 10_000) s.look(ms, box('exited', 'Exited (1) 1 minute ago'), heard);
+    kvSet('ignored', ['photos']);
+    s.look(5 * MIN, box('exited', 'Exited (1) 5 minutes ago'), heard);
+    assert.equal(s.title, '');
+    // Started, and the first look lands on its wait.
+    for (let ms = 6 * MIN; ms < 20 * MIN; ms += 10_000) {
+      const at = ms % 68_000;
+      if (heard && at < 10_000) s.hear(ms, 'die', '1');
+      s.look(ms, at < 60_000 ? box('restarting', 'Restarting (1) 5 seconds ago') : running((at - 60_000) / 1000), heard);
+    }
+    assert.deepEqual(kvGet('ignored'), []);
+    assert.equal(s.title, 'photos keeps restarting', `heard: ${heard}`);
+  }
+});
+
+test('ignored between two crashes, nothing says fixed', () => {
+  const s = new Story();
+  for (const m of [1, 2, 3]) crashAt(s, m * MIN);
+  for (let ms = 3 * MIN + 10_000; ms < 6 * MIN; ms += 20_000) crashAt(s, ms);
+  assert.ok(s.told.length);
+  kvSet('ignored', ['photos']);
+  kvSet('ignored-in-loop', ['photos']);
+  for (let ms = 6 * MIN; ms < 9 * MIN; ms += 20_000) (crashAt(s, ms), s.look(ms + 10_000, running(9)));
+  assert.ok(!s.told.some((t) => /fixed/i.test(t)), s.told.join());
+  assert.deepEqual(kvGet('ignored'), ['photos']);
+});
+
+test('five minutes means five minutes of running, whatever was missed meanwhile', () => {
+  const s = new Story();
+  for (const m of [1, 2, 3]) crashAt(s, m * MIN);
+  // Nobody looked for a while, and it crashed on: Docker says it has just started.
+  s.look(9 * MIN, running(3));
+  assert.deepEqual(s.closed, []);
+  for (let m = 10; m < 16; m++) s.look(m * MIN, running((m - 9) * 60));
+  assert.equal(s.closed.length, 1);
+});
+
+test('a signal to reload does not hide the next crash; one that stops it does', () => {
+  for (const [signal, opened] of [['1', 1], ['SIGUSR1', 1], ['15', 0], [undefined, 0]] as const) {
+    const s = new Story();
+    for (const m of [1, 2, 3]) {
+      s.log.hear({ action: 'start', name: 'photos' }, T0 + m * MIN - 5000);
+      s.log.hear({ action: 'kill', name: 'photos', signal }, T0 + m * MIN - 3000);
+      crashAt(s, m * MIN);
+    }
+    assert.equal(s.opened.length, opened, String(signal));
+  }
+});
+
+test('one that crashes every nine minutes is one alert too, and ends after twice that', () => {
+  const s = new Story();
+  const last = 6 * 60 * MIN;
+  for (let ms = 0; ms <= last; ms += MIN) {
+    if (ms % (9 * MIN) === 0 && ms) crashAt(s, ms);
+    else s.look(ms, running((ms % (9 * MIN)) / 1000));
+  }
+  assert.deepEqual([s.opened.length, s.closed.length, s.told.length], [1, 0, 1], s.told.join());
+  for (let ms = last + MIN; ms < last + 30 * MIN; ms += MIN) s.look(ms, running((ms - last) / 1000));
+  assert.equal(s.closed.length, 1);
+  assert.ok(s.closed[0] - last >= 17 * MIN && s.closed[0] - last <= 19 * MIN, String(s.closed[0] - last));
+});
+
+test('one crash caught waiting for its restart is no loop and sends nothing', () => {
+  const s = new Story();
+  s.hear(MIN, 'die', '1');
+  s.look(MIN + 400, box('restarting', 'Restarting (1) Less than a second ago'));
+  for (let ms = MIN + 2000; ms < 10 * MIN; ms += 10_000) s.look(ms, running((ms - MIN) / 1000));
+  assert.deepEqual([s.opened, s.told], [[], []]);
+  assert.ok(!s.history.includes('container.stopped'));
+});
+
+test('a loop that ends while its health check fails still counts as started', () => {
+  const s = new Story();
+  for (const m of [1, 2, 3]) crashAt(s, m * MIN);
+  for (let m = 4; m < 10; m++) s.look(m * MIN, { ...running((m - 3) * 60), health: 'unhealthy' } as Container);
+  assert.deepEqual(s.history.filter((k) => k !== 'container.unhealthy'), ['container.stopped', 'container.started']);
+});
+
+test('a clock set back an hour does not hold a loop open', () => {
+  const s = new Story();
+  for (const m of [61, 62, 63]) crashAt(s, m * MIN);
+  for (let m = 3; m < 10; m++) s.look(m * MIN, running((m - 2) * 60));
+  assert.equal(s.closed.length, 1);
+});
+
+test("ignoring one host's container leaves a monitor of the same name here alone", () => {
+  kvSet('ignored-always', ['plex@pi']);
+  const catalog = { groups: [{ name: 'Media', services: [{ name: 'Plex', container: 'plex@pi' }] }], dock: [] } as unknown as Catalog;
+  const two = (local: string) => [{ ...box(local, 'Up 3 hours'), name: 'plex' }, { ...box('exited', 'Exited (0) 1 hour ago'), name: 'plex@pi', host: 'pi' }];
+  const alerts = (containers: Container[]) =>
+    judge({ docker: { id: 'docker', label: 'Docker', ok: true, updatedAt: T0, data: { containers } }, uptimekuma: { id: 'uptimekuma', label: 'Uptime Kuma', ok: true, updatedAt: T0, data: { monitors: [{ id: 1, name: 'plex', status: 'down' }] } } } as unknown as Snapshot['sources'], catalog, {}, T0).alerts.map((a) => a.id);
+  assert.deepEqual(alerts(two('running')), ['kuma-1']);
+  assert.deepEqual(alerts(two('running').slice(1)), [], 'with only the ignored one, its monitor stays quiet');
 });

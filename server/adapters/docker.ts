@@ -337,7 +337,7 @@ export function containerAction(name: string, action: ContainerAction): Promise<
  * refresh within a second of a crash instead of on its next poll. onLine says
  * whether events are coming: a socket proxy can refuse them.
  */
-export function watchContainerEvents(onEvent: (e: { action: string; name: string; exitCode?: string }) => void, onLine: (open: boolean) => void = () => {}): void {
+export function watchContainerEvents(onEvent: (e: { action: string; name: string; exitCode?: string; signal?: string }) => void, onLine: (open: boolean) => void = () => {}): void {
   const filters = encodeURIComponent(JSON.stringify({ type: ['container'], event: ['start', 'stop', 'die', 'kill', 'restart', 'health_status', 'destroy', 'create', 'pause', 'unpause', 'oom'] }));
   let delay = 2000;
   const connect = () => {
@@ -354,8 +354,8 @@ export function watchContainerEvents(onEvent: (e: { action: string; name: string
           buf = buf.slice(i + 1);
           if (!line) continue;
           try {
-            const e = JSON.parse(line) as { Action?: string; Actor?: { Attributes?: { name?: string; exitCode?: string } } };
-            onEvent({ action: e.Action ?? '', name: e.Actor?.Attributes?.name ?? '', exitCode: e.Actor?.Attributes?.exitCode });
+            const e = JSON.parse(line) as { Action?: string; Actor?: { Attributes?: { name?: string; exitCode?: string; signal?: string } } };
+            onEvent({ action: e.Action ?? '', name: e.Actor?.Attributes?.name ?? '', exitCode: e.Actor?.Attributes?.exitCode, signal: e.Actor?.Attributes?.signal });
           } catch {
             // Partial or unexpected line; the next poll catches anything missed.
           }

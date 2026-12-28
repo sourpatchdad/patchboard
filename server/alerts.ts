@@ -1,7 +1,7 @@
 // "Needs attention" rules. Home lists only what needs a person, so these
 // rules decide what earns space on the page. Keep them few and specific.
 
-import { purposes, standing } from '../shared/stopped.ts';
+import { isMeant, purposes, standing } from '../shared/stopped.ts';
 import { ignoredNow } from './meant.ts';
 import { HOME_ID, type WidgetType } from '../shared/board.ts';
 import { getBoard, savedBoards } from './boards.ts';
@@ -133,7 +133,7 @@ function say(key: string, vars?: Record<string, string | number>): { title: stri
 const PARKED_MS = 5 * 60_000;
 
 /** Take names off a kept list, and write it only when that changed something. */
-function drop(key: 'ignored' | 'parked', gone: (name: string) => boolean): void {
+function drop(key: 'ignored' | 'ignored-in-loop' | 'parked', gone: (name: string) => boolean): void {
   const list = kvGet<string[]>(key) ?? [];
   const kept = list.filter((n) => !gone(n));
   if (kept.length !== list.length) kvSet(key, kept);
@@ -196,11 +196,15 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   const docker = data<DockerData>(sources, 'docker');
   const containers = docker?.containers ?? [];
   if (docker) {
-    const runs = (n: string) => containers.find((x) => x.name === n)?.state === 'running';
+    const stateOf = (n: string) => containers.find((x) => x.name === n)?.state;
+    const runs = (n: string) => stateOf(n) === 'running';
+    const tries = (n: string) => stateOf(n) === 'restarting';
     // Once it runs again a plain ignore ends, so a later crash is reported. "Always" stays.
-    // One that keeps crashing runs now and then: that isn't running again.
+    // Ignored while it kept crashing, that lasts until the crashing is over: it runs now and then all along.
     const crashing = new Set(looping(kvGet<Track>('container-track')));
-    drop('ignored', (n) => runs(n) && !crashing.has(n));
+    const inLoop = new Set(kvGet<string[]>('ignored-in-loop') ?? []);
+    drop('ignored', (n) => (runs(n) || tries(n)) && !(inLoop.has(n) && (crashing.has(n) || tries(n))));
+    drop('ignored-in-loop', (n) => !crashing.has(n) && !tries(n));
     // So does a stop from Patchboard, however it was started. Not right after the press: it may still be stopping.
     drop('parked', (n) => runs(n) && now - (lastEventAt(n, 'container.action') ?? 0) > PARKED_MS);
   }
@@ -255,17 +259,19 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
     if (foldedAway.has(c.name)) {
       // What it depends on may be on its way back, with no alert of its own to speak for this one yet.
       const root = containers.find((x) => x.name === rootOf(c.name))!;
-      (track && !loops(root) && settling(track, root.name, now) ? unread : retire)(down, sick);
+      (track && !meantFor.looping.has(root.name) && settling(track, root.name, now) ? unread : retire)(down, sick);
       continue;
     }
     const how = standing(c, meantFor);
     const deliberate = how === 'parked';
     // A stop from Patchboard is known at once; only an unexplained stop waits out the grace.
-    if (!deliberate && !loops(c) && track && settling(track, c.name, now)) {
+    if (!deliberate && !meantFor.looping.has(c.name) && track && settling(track, c.name, now)) {
       unread(down, sick);
       continue;
     }
-    if (how === 'running') fine(down);
+    // Ignored between two crashes, it runs for now: that's no recovery.
+    if (how === 'running' && meantFor.looping.has(c.name)) retire(down);
+    else if (how === 'running') fine(down);
     else retire(down, sick);
     if (how === 'running') (c.health === 'unhealthy' || c.health === 'starting' ? unread : fine)(sick);
     if (deliberate) {
@@ -389,6 +395,8 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
       .flatMap((n) => [n, ...catalog.groups.flatMap((g) => g.services.filter((s) => s.container === n).map((s) => s.name))])
       .map((n) => n.toLowerCase()),
   );
+  // An app on another host can share its name with a container that should be running here.
+  for (const c of containers) if (!isMeant(standing(c, meantFor))) off.delete(c.name.toLowerCase());
 
   // Monitors (Uptime Kuma, Gatus, Healthchecks.io): one that is down right
   // now. Pending (a retry window, a job running late) waits for the monitor

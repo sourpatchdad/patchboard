@@ -2,7 +2,7 @@
 // it for a few seconds; that isn't an outage. A stop is held for two minutes:
 // if the container is running again by then it becomes one "restarted" event
 // ("updated" when its image changed), and only a stop that lasts becomes
-// "stopped", dated from when it began. A crash loop is reported at once, and
+// "stopped", dated from when it began. A crash loop is reported without the wait, and
 // is one stop and one start however often it restarts (crashes.ts).
 // A failing health check is held the same way, for three minutes: a check
 // that fails once under load and passes again leaves no line at all.
@@ -100,13 +100,14 @@ export function settle(prev: Track, containers: Container[], now: number, crashe
       continue;
     }
     if (before === state) continue;
+    if (before === 'stopped') events.push({ kind: 'container.started', subject: c.name, detail: c.status, at: now });
     if (state === 'unhealthy') sick[c.name] = { at: now, status: c.status };
     else if (before === 'unhealthy') {
       // Passing again: a blip still being held leaves nothing; one already
       // reported gets its "recovered".
       if (sick[c.name]) delete sick[c.name];
       else events.push({ kind: 'container.recovered', subject: c.name, at: now });
-    } else events.push({ kind: 'container.started', subject: c.name, detail: c.status, at: now });
+    }
   }
 
   // Health checks still failing after the grace: report them, dated from when they began.

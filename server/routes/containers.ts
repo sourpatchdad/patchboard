@@ -2,7 +2,7 @@
 // stopping it, and the Needs attention state around containers (the monitor
 // feed, mutes, ignored alerts).
 
-import type { Track } from '../transitions.ts';
+import { looping, type Track } from '../transitions.ts';
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import { NAME, headOnly, openLine, untilClosed, who } from './util.ts';
@@ -138,6 +138,11 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
       else list.delete(name);
       kvSet(key, [...list]);
     }
+    // Pressed while it keeps crashing, it holds until that is over. Pressed on one that is simply down, it ends at the next start.
+    const mid = new Set(kvGet<string[]>('ignored-in-loop') ?? []);
+    if (ignore && !always && (looping(kvGet<Track>('container-track')).includes(name) || hub.containers().some((x) => x.name === name && x.state === 'restarting'))) mid.add(name);
+    else mid.delete(name);
+    kvSet('ignored-in-loop', [...mid]);
     recordAudit(who(c), ignore ? 'container.ignore' : 'container.unignore', name, ignore && always ? 'always' : undefined);
     hub.refreshAlerts(true);
     return c.json({ ok: true });
