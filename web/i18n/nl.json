@@ -1788,5 +1788,9 @@
  "No alert until it runs again": "Geen melding tot hij weer draait",
  "No alert whenever it is stopped": "Nooit een melding als hij gestopt is",
  "Ignored containers": "Genegeerde containers",
- "{n} stopped on purpose": "{n} bewust gestopt"
+ "{n} stopped on purpose": "{n} bewust gestopt",
+ "Reconnecting. This is from {time}.": "Opnieuw verbinden. Dit is van {time}.",
+ "Reconnecting. One thing needed you at {time}.": "Opnieuw verbinden. Om {time} vroeg één ding je aandacht.",
+ "Reconnecting. {n} things needed you at {time}.": "Opnieuw verbinden. Om {time} vroegen {n} dingen je aandacht.",
+ "Connected again.": "Weer verbonden."
 }

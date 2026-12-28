@@ -1,4 +1,5 @@
 import { useModal } from '../lib/modal.ts';
+import { StaleLine, StaleVoice } from './Stale.tsx';
 import { count } from '../lib/format.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -503,8 +504,13 @@ export function Shell() {
         ) : household && adminPage(location.pathname) ? (
           <Navigate to="/" replace />
         ) : (
-          <Outlet />
+          <>
+            {/* Home and the boards say it in their own status line. */}
+            {location.pathname !== '/' && !location.pathname.startsWith('/b/') && <StaleLine />}
+            <Outlet />
+          </>
         )}
+        <StaleVoice />
       </main>
 
       <button type="button" className="fab" aria-label="Jump to" onClick={() => setPalette(true)}>

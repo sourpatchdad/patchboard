@@ -1,6 +1,7 @@
 // Home: exceptions and changes, not inventory. Healthy things collapse into
 // one sentence; space goes to what is new, in progress, broken or coming up.
 
+import { StaleLine, useStaleText } from '../components/Stale.tsx';
 import { LOOP_TITLE } from '../../shared/stopped.ts';
 import { sendOr } from '../lib/send.ts';
 import { SkyIcon } from '../components/SkyIcon.tsx';
@@ -215,8 +216,11 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
   const running = [...containerMap(snap).values()].filter((c) => c.state === 'running').length;
   const dockerOk = !!snap!.sources.docker?.ok;
   const blind = blindSpot(snap!);
-  const status =
-    alerts.length === 0
+  // Out of touch, what's on screen is how things were: "All quiet" would be a guess.
+  const stale = useStaleText();
+  const status = stale
+    ? { tone: alerts.some((a) => a.level === 'critical') ? 'crit' : 'warn', text: stale }
+    : alerts.length === 0
       ? !dockerOk
         ? { tone: 'warn', text: t("Can't see Docker.") }
         : blind
@@ -234,7 +238,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
       </header>
     );
   }
-  if (homeStatusSize === 'hidden' && homeServer === 'hidden' && homeClockSize === 'hidden' && (!weather || weatherOnBoard || homeWeather === 'hidden')) return null;
+  if (homeStatusSize === 'hidden' && homeServer === 'hidden' && homeClockSize === 'hidden' && (!weather || weatherOnBoard || homeWeather === 'hidden')) return <StaleLine />;
 
   // Time and weather share one card, the way a phone's lock screen sets them:
   // the time and the temperature on one line at its two edges, the date and
@@ -307,6 +311,8 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
   );
 
   return (
+    <>
+    {homeStatusSize === 'hidden' && <StaleLine />}
     <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' ? ' is-quiet' : ''}`}>
       {homeStatusSize !== 'hidden' && <div className={`masthead-status tone-${status.tone}`}>
         <div className="status-copy">
@@ -339,6 +345,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
         <div className={todayClass}>{today}</div>
       ))}
     </header>
+    </>
   );
 }
 
@@ -595,7 +602,10 @@ export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
   const { snap } = useStore();
   const blind = snap ? blindSpot(snap) : null;
   const serious = needsYou(alerts).length;
-  const clear = serious === 0 && (
+  const stale = useStaleText(true);
+  const clear = serious === 0 && (stale ? (
+    <p className="stale-line">{stale}</p>
+  ) : (
     <div className="all-clear">
       <p>
         <strong>{blind ? t('Connection problem.') : t('Nothing needs you.')}</strong>
@@ -603,7 +613,7 @@ export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
         {blind ? blind : alerts.length ? tn(alerts.length, 'One note below, nothing urgent.', '{n} notes below, nothing urgent.') : t('Everything is running.')}
       </p>
     </div>
-  );
+  ));
   if (!alerts.length) return <Section title="Needs attention" className="attention">{clear}<IgnoredDevices /></Section>;
   return (
     <Section title="Needs attention" count={serious || undefined} className="attention">

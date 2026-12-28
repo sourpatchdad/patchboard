@@ -582,6 +582,12 @@ a.ident:hover,
   color: var(--head);
 }
 
+/* The server has been silent for a minute: from when this page is. */
+.stale-line {
+  color: var(--warn);
+  margin: 0 0 12px;
+}
+
 .page-lede {
   color: var(--ink-2);
   margin: 10px 0 24px;

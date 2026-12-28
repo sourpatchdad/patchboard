@@ -4,6 +4,7 @@
 // temperatures; and one feed of container events and the warning and error
 // lines from every container's log. Terminal-styled whatever the theme.
 
+import { useStaleText } from '../components/Stale.tsx';
 import { isMeant } from '../../shared/stopped.ts';
 import { fleet, fleetText, standingOf, statusLine } from '../lib/services.ts';
 import { readingTime, useChartTip } from '../components/ChartTip.tsx';
@@ -95,6 +96,8 @@ export function Monitor() {
   const mutes = snap?.feedMutes;
   const feed = useMemo(() => heard.filter((l) => !feedMuted(mutes, l.who, l.text)), [heard, mutes]);
 
+  const stale = useStaleText();
+
   // Sign-in and the connecting state live in the regular page frame.
   if (auth && !snap) return <Navigate to="/" replace />;
   if (!snap) return <div className="monitor monitor-wait">connecting</div>;
@@ -130,8 +133,8 @@ export function Monitor() {
         <span className="mon-dim">{nas?.version ? nas.version.replace(/^TrueNAS-/, 'truenas ').toLowerCase() : ''}</span>
         {sys && <span className="mon-dim">{tr('up')} {ticking(sys.uptimeSec + Math.max(0, (now - (sysState.state?.updatedAt ?? now)) / 1000))}</span>}
         {sys && <span className="mon-dim">{tr('load')} {sys.load.map((l) => l.toFixed(2)).join(' ')}</span>}
-        <span className={`mon-state ${trouble.some((a) => a.level === 'critical') ? 'is-crit' : trouble.length ? 'is-warn' : ''}`} role="status">
-          {trouble.length ? tn(trouble.length, '{n} needs you', '{n} need you') : tr('all quiet')}
+        <span className={`mon-state ${trouble.some((a) => a.level === 'critical') ? 'is-crit' : trouble.length || stale ? 'is-warn' : ''}`} role="status">
+          {stale ?? (trouble.length ? tn(trouble.length, '{n} needs you', '{n} need you') : tr('all quiet'))}
         </span>
         <time className="mon-clock">{time}</time>
       </header>

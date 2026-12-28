@@ -1788,5 +1788,9 @@
  "No alert until it runs again": "Aucune alerte jusqu'à ce qu'il redémarre",
  "No alert whenever it is stopped": "Aucune alerte quand il est arrêté",
  "Ignored containers": "Conteneurs ignorés",
- "{n} stopped on purpose": "{n} arrêtés volontairement"
+ "{n} stopped on purpose": "{n} arrêtés volontairement",
+ "Reconnecting. This is from {time}.": "Reconnexion en cours. Données de {time}.",
+ "Reconnecting. One thing needed you at {time}.": "Reconnexion en cours. À {time}, une chose demandait votre attention.",
+ "Reconnecting. {n} things needed you at {time}.": "Reconnexion en cours. À {time}, {n} choses demandaient votre attention.",
+ "Connected again.": "Connexion rétablie."
 }

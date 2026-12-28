@@ -1788,5 +1788,9 @@
  "No alert until it runs again": "Sin alertas hasta que vuelva a funcionar",
  "No alert whenever it is stopped": "Sin alertas siempre que esté detenido",
  "Ignored containers": "Contenedores ignorados",
- "{n} stopped on purpose": "{n} detenidos a propósito"
+ "{n} stopped on purpose": "{n} detenidos a propósito",
+ "Reconnecting. This is from {time}.": "Reconectando. Esto es de las {time}.",
+ "Reconnecting. One thing needed you at {time}.": "Reconectando. A las {time} había algo que atender.",
+ "Reconnecting. {n} things needed you at {time}.": "Reconectando. A las {time} había {n} cosas que atender.",
+ "Connected again.": "Conectado de nuevo."
 }

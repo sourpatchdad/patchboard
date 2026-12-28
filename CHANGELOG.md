@@ -36,6 +36,9 @@
 - **A container you stopped on purpose is gray everywhere.** Every page says
   ignored, stopped by you or finished. The health strip and a monitor watching
   it stay quiet. The API adds `meant`, and `problems_only` leaves these out.
+- **A page that lost the server says so.** After a minute without an answer, every
+  page says it's reconnecting and what time its readings are from, in place of
+  "All quiet". Known trouble stays on screen.
 - **A crash loop is one alert that stays until it's over.** "photos keeps
   restarting, 11 times in 5 minutes", with Stop and Logs. One message when it
   begins, one after five minutes of running. Ignore holds through it.

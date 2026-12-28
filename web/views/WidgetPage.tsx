@@ -3,6 +3,7 @@
 // Picked in Settings, Devices, from every widget on every board; it follows
 // the widget's own settings, so One number shows one number, large.
 
+import { StaleLine, StaleVoice } from '../components/Stale.tsx';
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { WidgetAlone } from '../board/Board.tsx';
@@ -40,6 +41,8 @@ export function WidgetPage() {
   return (
     <main className="widget-page">
       <WallPages />
+      <StaleLine />
+      <StaleVoice />
       <WidgetAlone boardId={board} widgetId={widget} />
     </main>
   );
