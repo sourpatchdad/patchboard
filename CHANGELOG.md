@@ -56,6 +56,8 @@
 
 ### Better
 
+- **Home opens faster the first time.** A browser now downloads only its own
+  language. The six translations together were half of the download.
 - **Always ignore a container.** Ignore still ends when it runs again; Always
   doesn't. It's on the alert and the container's page, and Settings, Alerts
   lists every container you ignored.

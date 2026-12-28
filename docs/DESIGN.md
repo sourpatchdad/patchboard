@@ -190,6 +190,8 @@ The English is the key: `t('Today')` shows "Today" until a catalog in
 `web/i18n` says otherwise, so nothing goes blank while a translation is under
 way. `tn(n, one, many)` picks the form by the language's own plural rule.
 Section titles and their links go through `t()` in one place, `Section`.
+A browser downloads only its own language, before the page draws. If the file
+doesn't come, the page opens in English and changes over when it does.
 A sentence with a link or code in it uses `tx()`, which fills each `{name}`
 with an element wherever the language puts it. English kept in a list and
 translated where it shows is marked `msg()`, so the catalog check finds it.
@@ -200,7 +202,7 @@ and sends each one's template and values beside it (`say()` in
 
 To add a language, copy `web/i18n/fr.json` to the new code, translate each
 value, keep every `{value}` its English has, and add the code to `LANGUAGES`
-and the file to `CATALOGS` in `web/lib/i18n.ts`. `npm run i18n:check`
+and the file to `FILES` in `web/lib/i18n.ts`. `npm run i18n:check`
 lists any string the catalog is missing, any it no longer needs, and any `{value}` changed; CI runs it.
 
 ## Themes

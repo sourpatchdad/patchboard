@@ -518,6 +518,17 @@ export function useAppearance(): Appearance {
   );
 }
 
+/** Calls `fn` after every change to the look. */
+export function onAppearance(fn: () => void): void {
+  listeners.add(fn);
+}
+
+/** Draw again with the same look: the words arrived. */
+export function redraw(): void {
+  current = { ...current };
+  for (const fn of listeners) fn();
+}
+
 export function getAppearance(): Appearance {
   return current;
 }

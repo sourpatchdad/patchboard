@@ -5,7 +5,8 @@ import { Shell } from './components/Shell.tsx';
 import { Root } from './components/WallDeck.tsx';
 import { SnapshotProvider } from './lib/store.tsx';
 import { Home } from './views/Home.tsx';
-import { initAppearance } from './lib/appearance.ts';
+import { initAppearance, onAppearance, redraw } from './lib/appearance.ts';
+import { loadLang } from './lib/i18n.ts';
 import { startPills } from './lib/pill.ts';
 import { NotFound } from './views/NotFound.tsx';
 import { RouteError, reloadForNewBuild } from './components/RouteError.tsx';
@@ -75,13 +76,27 @@ const router = createBrowserRouter([
 initAppearance();
 
 startPills();
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <SnapshotProvider>
-      <RouterProvider router={router} />
-    </SnapshotProvider>
-  </StrictMode>,
-);
+
+const draw = () =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <SnapshotProvider>
+        <RouterProvider router={router} />
+      </SnapshotProvider>
+    </StrictMode>,
+  );
+
+// The words first, then the page. If they don't come, the page opens in English and takes them when they do.
+let asking: ReturnType<typeof setTimeout> | undefined;
+const words = (): Promise<void> => {
+  clearTimeout(asking);
+  return loadLang().then(
+    (fresh) => void (fresh && redraw()),
+    () => void (asking = setTimeout(() => void words(), 15_000)),
+  );
+};
+void Promise.race([words(), new Promise((done) => setTimeout(done, 4000))]).then(draw);
+onAppearance(() => void words());
 
 // iOS ignores user-scalable=no for pinches; its own gesture events can still be refused.
 for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });

@@ -3,18 +3,47 @@
 // English rather than going blank. A catalog is a JSON file in web/i18n
 // mapping English to the language; {name} marks a value filled in.
 // Settings, Look picks the language for this device; until then it follows
-// the browser when Patchboard has that language.
+// the browser when Patchboard has that language. main.tsx loads the language
+// before it draws, so nothing may call t() while a file is still loading:
+// server/test/late-words.test.ts looks for it.
 
-import de from '../i18n/de.json' with { type: 'json' };
-import es from '../i18n/es.json' with { type: 'json' };
-import fr from '../i18n/fr.json' with { type: 'json' };
-import it from '../i18n/it.json' with { type: 'json' };
-import nl from '../i18n/nl.json' with { type: 'json' };
-import pt from '../i18n/pt.json' with { type: 'json' };
 import { createElement, Fragment, type ReactNode } from 'react';
 import { getAppearance } from './appearance.ts';
 
-const CATALOGS: Record<string, Record<string, string>> = { de, es, fr, it, nl, pt };
+type Words = Record<string, string>;
+/**
+ * One file a language, and a browser gets only its own: together they were
+ * half of what Home downloaded. Data and not code: a browser may remember that
+ * a piece of code failed to load, and the page reloads itself for one.
+ */
+const FILES: Record<string, string> = {
+  de: new URL('../i18n/de.json', import.meta.url).href,
+  es: new URL('../i18n/es.json', import.meta.url).href,
+  fr: new URL('../i18n/fr.json', import.meta.url).href,
+  it: new URL('../i18n/it.json', import.meta.url).href,
+  nl: new URL('../i18n/nl.json', import.meta.url).href,
+  pt: new URL('../i18n/pt.json', import.meta.url).href,
+};
+const CATALOGS: Record<string, Words> = {};
+/** The last catalog in use, kept on screen while the next one loads. */
+let last: Words = {};
+
+/** Get the words for this device's language. True when they are new, so the page has to be drawn again. */
+export async function loadLang(): Promise<boolean> {
+  const l = lang();
+  if (CATALOGS[l] || !FILES[l]) return false;
+  const got = await fetch(FILES[l]);
+  if (!got.ok) throw new Error(`${l} ${got.status}`);
+  CATALOGS[l] = (await got.json()) as Words;
+  return true;
+}
+
+function words(): Words {
+  const l = lang();
+  if (!FILES[l]) return {};
+  if (CATALOGS[l]) last = CATALOGS[l];
+  return last;
+}
 
 /** Languages offered in Settings, each in its own words. */
 export const LANGUAGES: [string, string][] = [
@@ -32,7 +61,7 @@ export function lang(): string {
   const chosen = getAppearance().lang;
   if (chosen) return chosen;
   const browser = (typeof navigator !== 'undefined' ? navigator.language : 'en').slice(0, 2).toLowerCase();
-  return CATALOGS[browser] ? browser : 'en';
+  return FILES[browser] ? browser : 'en';
 }
 
 /** Tell the browser and a screen reader which language the page is in. */
@@ -42,7 +71,7 @@ export function markLang(): void {
 
 /** The words in this device's language, with {name} filled in from `vars`. */
 export function t(english: string, vars?: Record<string, string | number>): string {
-  const said = CATALOGS[lang()]?.[english] ?? english;
+  const said = words()[english] ?? english;
   return vars ? said.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : said;
 }
 
@@ -52,7 +81,7 @@ export function t(english: string, vars?: Record<string, string | number>): stri
  * "Maint." there. The catalog's key is the English, a bar and the place.
  */
 export function tc(english: string, place: string): string {
-  return CATALOGS[lang()]?.[`${english}|${place}`] ?? t(english);
+  return words()[`${english}|${place}`] ?? t(english);
 }
 
 /**
@@ -61,7 +90,7 @@ export function tc(english: string, place: string): string {
  * language puts it.
  */
 export function tx(english: string, parts: Record<string, ReactNode>): ReactNode[] {
-  const said = CATALOGS[lang()]?.[english] ?? english;
+  const said = words()[english] ?? english;
   return said.split(/(\{\w+\})/).map((piece, i) => {
     const k = /^\{(\w+)\}$/.exec(piece)?.[1];
     return k && k in parts ? createElement(Fragment, { key: i }, parts[k]) : piece;
