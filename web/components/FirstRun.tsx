@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogAudit } from '../../shared/types.ts';
 import { setAppearance, useAppearance } from '../lib/appearance.ts';
-import { adoptAll, saveLayout } from '../lib/adopt.ts';
+import { adoptAll, readLayout, saveLayout } from '../lib/adopt.ts';
 import { LANGUAGES, lang, t as tr, tn } from '../lib/i18n.ts';
 import { useModal } from '../lib/modal.ts';
 import { locale, REGIONS } from '../lib/region.ts';
@@ -161,9 +161,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
       if (e) return fail('place', e);
     }
     if (chosen.length && !snap?.demo) {
-      const existing = await fetch('/api/app-order')
-        .then((r) => r.json())
-        .catch(() => null);
+      const existing = await readLayout().catch(() => 'failed' as const);
+      if (existing === 'failed') return fail('apps', tr("Can't reach Patchboard. Try again."));
       const e = await saveLayout(adoptAll(chosen, existing));
       if (e) return fail('apps', e);
     }

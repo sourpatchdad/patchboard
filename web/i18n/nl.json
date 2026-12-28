@@ -1750,5 +1750,6 @@
  "Not updated. {reason}": "Niet bijgewerkt. {reason}",
  "Can't load this board right now. Nothing on it has changed.": "Dit bord kan nu niet laden. Er is niets aan veranderd.",
  "Can't load the latest version of this board. You can change it once it loads.": "De nieuwste versie van dit bord kan niet laden. Je kunt het wijzigen zodra die geladen is.",
- "This board was saved on another device while you changed it. Discard your changes to see that version.": "Dit bord is op een ander apparaat opgeslagen terwijl je het wijzigde. Gooi je wijzigingen weg om die versie te zien."
+ "This board was saved on another device while you changed it. Discard your changes to see that version.": "Dit bord is op een ander apparaat opgeslagen terwijl je het wijzigde. Gooi je wijzigingen weg om die versie te zien.",
+ "Can't load your app settings right now. Nothing in them has changed.": "Je app-instellingen kunnen nu niet laden. Er is niets aan veranderd."
 }

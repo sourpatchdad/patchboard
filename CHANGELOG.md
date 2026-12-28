@@ -7,6 +7,9 @@
 - **A Home that didn't load no longer turns into the default.** Saving
   the default there replaced your own. Now any board that doesn't load says
   so and tries again, and you can't change it until it does.
+- **Edit apps no longer loses live numbers when a load fails.** Saving then
+  removed the live number from every app. Edit apps and an app's own sheet now
+  wait until your saved apps have loaded, and offer Try again.
 - **Security fixes for the web server Patchboard is built on.** If a
   sign-in proxy lets some paths through, check yours against the two rules
   in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).

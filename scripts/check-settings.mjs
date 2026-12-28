@@ -12,6 +12,9 @@
 // Try again fills it in once Patchboard answers. A refusal with a reason
 // shows the reason, and a failed save keeps the list. A proxy's 401 on the
 // first load asks to sign in again.
+//
+// Failed reads and saves: when the saved app layout can't be read, Edit apps
+// and an app's sheet don't open or save, and Try again carries on.
 
 import { chromium } from 'playwright-core';
 import { startServer } from './start-server.ts';
@@ -159,6 +162,143 @@ try {
     check('and keeps the list it showed', (await page.locator('.keys li').count()) === before);
     await context.close();
   }
+
+  // ---- A read that failed is never saved over what the server holds
+  const put = async (path, data) => {
+    const res = await fetch(base + path, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(data) });
+    if (!res.ok) throw new Error(`${path}: ${await res.text()}`);
+  };
+  const get = async (path) => (await fetch(base + path)).json();
+  const BAD = {
+    'cut off': (r) => r.abort('connectionreset'),
+    'a proxy page': (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Sign in</h1>' }),
+    'an error': (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Internal"}' }),
+    'an answer without it': (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+  };
+  /** A page whose reads of one address fail while `page.bad` names a way. */
+  const failing = async (path, how) => {
+    const f = await fresh();
+    f.page.bad = how;
+    f.page.asked = 0;
+    await f.page.route(`**${path}`, (r) => {
+      if (r.request().method() !== 'GET' || !f.page.bad) return r.continue();
+      f.page.asked++;
+      return BAD[f.page.bad](r);
+    });
+    return f;
+  };
+  const until = async (test, ms = 12_000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) if (await test()) return true;
+    return false;
+  };
+
+  // The app layout, with a live number set up on one app.
+  {
+    const { groups } = (await get('/api/snapshot')).catalog;
+    const live = { title: 'Plex', url: 'http://plex.example/x', headers: {}, interval: 60, fields: [{ label: 'Streams', path: 'a', format: 'number' }] };
+    await put('/api/app-order', { groups: groups.map((g) => g.name), apps: Object.fromEntries(groups.map((g) => [g.name, g.services.map((x) => x.name)])), stats: { Plex: live } });
+    const whole = JSON.stringify(await get('/api/app-order'));
+    const same = async () => JSON.stringify(await get('/api/app-order')) === whole;
+    const other = groups.flatMap((g) => g.services).find((x) => x.name !== 'Plex').name;
+    const cant = (page) => page.locator('.apps-page > .load-failed');
+    const shows = (at) => at.first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+    for (const how of Object.keys(BAD)) {
+      const { context, page, errors } = await failing('/api/app-order', how);
+      await page.goto(`${base}/apps`);
+      await page.getByRole('button', { name: 'Edit apps', exact: true }).first().click();
+      check(`Edit apps says the layout didn't load (${how})`, await shows(cant(page)));
+      check(`and doesn't open on a layout without live numbers (${how})`, (await page.locator('.arrange-bar').count()) === 0);
+      // If it opened anyway, saving is what loses them.
+      if (await page.locator('.arrange-bar').count()) await page.locator('.arrange-bar .board-save').click();
+      await page.waitForTimeout(400);
+      check(`the saved layout is untouched (${how})`, await same());
+      page.bad = '';
+      await page.locator('.load-failed button').click({ timeout: 3000 }).catch(() => {});
+      check(`Try again opens Edit apps (${how})`, await shows(page.locator('.arrange-bar')));
+      check(`and the message goes (${how})`, (await cant(page).count()) === 0);
+      await page.locator('.arrange-bar .board-save').click({ timeout: 3000 }).catch(() => {});
+      await page.locator('.arrange-bar').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+      check(`saving then keeps the live number (${how})`, !!(await get('/api/app-order')).stats?.Plex);
+      check(`no script errors (${how})`, !errors.length, errors.join());
+      await put('/api/app-order', JSON.parse(whole));
+      await context.close();
+    }
+    // Another device adds an app after the failure, and this page never hears of it: Try again and Save keep both.
+    {
+      const { context, page } = await failing('/api/app-order', 'cut off');
+      await page.route('**/api/events', (r) => r.abort());
+      await page.goto(`${base}/apps`);
+      await page.getByRole('button', { name: 'Edit apps', exact: true }).first().click();
+      await shows(cant(page));
+      const added = JSON.parse(whole);
+      const group = added.groups[0];
+      added.added = [...(added.added ?? []), { name: 'Added later', group, href: 'http://later.example' }];
+      added.apps[group].push('Added later');
+      added.stats['Added later'] = { ...live, title: 'Added later' };
+      added.phone = { groups: [...added.groups].reverse(), apps: {} };
+      await put('/api/app-order', added);
+      page.bad = '';
+      await page.locator('.load-failed button').click();
+      await shows(page.locator('.arrange-bar'));
+      await page.locator('.arrange-bar .board-save').click();
+      await page.locator('.arrange-bar').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+      const now = await get('/api/app-order');
+      check('an app another device added meanwhile keeps its live number', !!now.stats?.['Added later'] && !!now.stats?.Plex && now.apps[group].includes('Added later'), JSON.stringify(Object.keys(now.stats ?? {})));
+      check('and the phone order saved there stays', now.phone?.groups?.[0] === added.phone.groups[0], JSON.stringify(now.phone));
+      await put('/api/app-order', JSON.parse(whole));
+      await context.close();
+    }
+    // Pressed twice, and the first answer comes last: it doesn't open the editor over what was done since.
+    {
+      const { context, page } = await fresh();
+      let first = true;
+      await page.route('**/api/app-order', async (r) => {
+        if (first) {
+          first = false;
+          await new Promise((go) => setTimeout(go, 2500));
+        }
+        await r.continue();
+      });
+      await page.goto(`${base}/apps`);
+      const edit = page.getByRole('button', { name: 'Edit apps', exact: true }).first();
+      await edit.click();
+      await edit.click();
+      await page.locator('.arrange-bar').getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.waitForTimeout(3000);
+      check('a slow answer to an earlier press opens nothing', (await page.locator('.arrange-bar').count()) === 0);
+      await context.close();
+    }
+    // One app's sheet: opened from a link that couldn't read the layout, then a read that fails at Done.
+    const { context, page } = await failing('/api/app-order', 'cut off');
+    await page.goto(`${base}/apps?app=Plex`);
+    check("an app's sheet waits for the saved layout", (await shows(cant(page))) && (await page.locator('.widget-settings').count()) === 0);
+    page.bad = '';
+    await page.locator('.load-failed button').click({ timeout: 3000 }).catch(() => {});
+    check('and Try again opens it', await shows(page.locator('.widget-settings')));
+    await page.goto(`${base}/apps?app=${encodeURIComponent(other)}`);
+    await page.locator('.widget-settings').waitFor();
+    for (const how of Object.keys(BAD)) {
+      page.bad = how;
+      const before = page.asked;
+      // The words from the time before don't count.
+      await page.evaluate(() => document.querySelector('.widget-settings [role="alert"]')?.setAttribute('data-old', ''));
+      await page.locator('.widget-settings').getByRole('button', { name: 'Done', exact: true }).click({ timeout: 3000 }).catch(() => {});
+      await until(() => page.asked > before);
+      await page.waitForTimeout(500);
+      check(`Done says it couldn't read the layout (${how})`, await shows(page.locator('.widget-settings [role="alert"]:not([data-old])')));
+      check(`and nothing is saved (${how})`, await same());
+    }
+    // Another device's live number arrives while the sheet waits: Done lays this one app over it.
+    const more = JSON.parse(whole);
+    more.stats.Plex = { ...live, interval: 120 };
+    await put('/api/app-order', more);
+    page.bad = '';
+    await page.locator('.widget-settings').getByRole('button', { name: 'Done', exact: true }).click({ timeout: 3000 }).catch(() => {});
+    await page.locator('.widget-settings').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+    check("Done after that keeps the other device's newer live number", (await get('/api/app-order')).stats?.Plex?.interval === 120);
+    await context.close();
+    await fetch(`${base}/api/app-order`, { method: 'DELETE', headers: { 'X-Patchboard': 'action' } });
+  }
 } finally {
   await browser?.close();
   await server.stop();
@@ -167,4 +307,4 @@ if (failed) {
   console.error(`${failed} of ${failed + passed} Settings checks failed.`);
   process.exit(1);
 }
-console.log(`Settings holds up: ${passed} checks of navigation, failed loads in seven sections three ways, a refusal and a failed save.`);
+console.log(`Settings holds up: ${passed} checks of navigation, failed loads in seven sections three ways, a refusal, a failed save, and saves after a failed read.`);
