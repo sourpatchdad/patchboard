@@ -1877,7 +1877,10 @@ export interface Alert {
   /** Identifier the title starts with (a container or camera name), set in mono. */
   subject?: string;
   detail?: string;
+  /** Since when it has been wrong, as its app or Docker says. Many can't say. */
   since?: number;
+  /** When Patchboard first noticed it. Every alert the server sends has one; it lasts over a restart (server/noticed.ts). */
+  seen?: number;
   /** When it was last confirmed, set while its source or its reading can't be had. */
   stale?: number;
   href?: string;

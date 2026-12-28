@@ -14,6 +14,7 @@ import type { Adapter } from './adapters/adapter.ts';
 import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, FeedMute, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
 import { carKey, type MinerData, minerKey, TIRES } from '../shared/types.ts';
 import { type Held, IGNORED_ALERTS, judge } from './alerts.ts';
+import { notice, type Notice } from './noticed.ts';
 import { dockerCli } from './cli.ts';
 import { checkSelfImage, composeMounted, selfCheckStatus, whoAmI } from './updater.ts';
 import { anyNotifier, dropSent, notifyAlerts, send, sentIds } from './notify.ts';
@@ -38,6 +39,8 @@ export const FEED_MUTES = 'feed-mutes';
 
 /** kv: the warnings that are up, so a restart doesn't take a source's silence for a recovery. */
 const HELD_ALERTS = 'held-alerts';
+/** kv: when each alert was first noticed (noticed.ts). An older version leaves it alone. */
+export const NOTICED = 'alert-seen';
 /** How stale the saved confirmation times may get. */
 const HELD_SAVE_MS = 5 * 60_000;
 /** How long the first start after an older version takes to see what is still wrong: a check needs two misses, Autobrr three minutes. */
@@ -92,6 +95,8 @@ export class Hub {
   /** What is up now, and when each was last confirmed. */
   private held: Held[] = kvGet<Held[]>(HELD_ALERTS) ?? [];
   private heldSaved = { ids: '', at: 0 };
+  /** When each alert was first noticed. Null until the first look, on a server that never kept it. */
+  private noticed: Record<string, Notice> | null = kvGet<Record<string, Notice>>(NOTICED) ?? null;
   /** Coming from a version that kept no such list: what it sent has no source to ask until every one has answered. */
   private sorting = kvGet(HELD_ALERTS) == null;
   private readonly sortUntil = Date.now() + SORT_MS;
@@ -439,7 +444,12 @@ export class Hub {
   /** `force` sends the alerts even when unchanged, so an Ignore shows at once in every open tab. */
   refreshAlerts(force = false): void {
     const now = Date.now();
-    const { alerts: next, held, retired, fine } = judge(this.sources, getCatalog(), pendingUpdates(), now, this.held);
+    const { alerts: listed, held, retired, fine } = judge(this.sources, getCatalog(), pendingUpdates(), now, this.held);
+    // The first look since times are kept: what was up already was noticed before now.
+    const known = this.noticed ? undefined : new Set((config.demo ? listed : this.held.map((h) => h.alert)).map((a) => a.id));
+    const { alerts: next, notices, changed: news } = notice(listed, this.noticed ?? {}, now, known);
+    this.noticed = notices;
+    if (news || known) kvSet(NOTICED, notices);
     this.held = held;
     this.fine = new Set(fine);
     if (this.sources.docker?.ok) noteMeant(this.containers(), purposes(getCatalog(), ignoredNow(), kvGet<string[]>('parked') ?? []), now);

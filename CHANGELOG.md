@@ -71,6 +71,9 @@
 
 ### Better
 
+- **Patchboard remembers when it first noticed each problem.** The time lasts over a
+  restart, and starts again only once the problem has been gone for five minutes. The
+  API gives it as `noticed`.
 - **Needs attention names two more setup problems.** A proxy Patchboard doesn't
   know, and a PATCHBOARD_SECRET_KEY it can't use. Notes about the server's setup,
   and Tracearr's about people, stay off household devices.
