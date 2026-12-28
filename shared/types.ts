@@ -1882,7 +1882,7 @@ export interface Alert {
   stale?: number;
   href?: string;
   source: SourceId | 'patchboard';
-  /** How this server is guarded: for whoever runs it. A household device is never sent one (server/viewers.ts). */
+  /** How this server is guarded, or what someone did: for whoever runs it. A household device is never sent one (server/viewers.ts). */
   admin?: true;
 }
 

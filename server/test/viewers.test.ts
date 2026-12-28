@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { cleanVars, startServer } from '../../scripts/start-server.ts';
 import type { Alert, ServerEvent, Snapshot } from '../../shared/types.ts';
+import { judge } from '../alerts.ts';
 import { READS } from '../household.ts';
 import { householdEvent, householdSnapshot } from '../viewers.ts';
 
@@ -102,6 +103,14 @@ test('each kind of live update passes through the same filter as the snapshot', 
   assert.deepEqual((e({ type: 'alerts', alerts }) as { alerts: Alert[] }).alerts.map((a) => a.id), ['ctr-down-app']);
   assert.equal(e({ type: 'source', state: mail }), null);
   assert.ok(e({ type: 'source', state: docker }));
+  const tracearr = { id: 'tracearr', label: 'Tracearr', ok: true, updatedAt: 1, data: { webUrl: 'http://tracearr.example', servers: [], violations: [{ id: 'v1', rule: 'Shared account', user: 'someone', severity: 'high', server: 'Jellyfin', at: 1 }] } };
+  for (const sent of [e({ type: 'source', state: tracearr }), e({ type: 'sources', sources: { tracearr } }), householdSnapshot({ sources: { tracearr }, alerts: [] } as unknown as Snapshot)]) {
+    assert.match(JSON.stringify(sent), /"violations":\[\]/);
+    assert.doesNotMatch(JSON.stringify(sent), /someone/);
+  }
+  const demo = judge({ tracearr } as never, { groups: [] } as never).alerts;
+  assert.ok(demo.some((a) => a.subject === 'someone'), 'whoever runs the server is told');
+  assert.doesNotMatch(JSON.stringify(householdSnapshot({ sources: {}, alerts: demo } as unknown as Snapshot)), /someone/);
   assert.deepEqual(Object.keys((e({ type: 'sources', sources: { docker, fastmail: mail } }) as { sources: object }).sources), ['docker']);
   assert.equal(e({ type: 'household', id: 'other' }), null);
   assert.ok(e({ type: 'household', id: 'me' }));

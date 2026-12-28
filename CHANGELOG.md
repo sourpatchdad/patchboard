@@ -72,8 +72,8 @@
 ### Better
 
 - **Needs attention names two more setup problems.** A proxy Patchboard doesn't
-  know, and a PATCHBOARD_SECRET_KEY it can't use. Only whoever runs the server
-  sees notes about its setup; household devices don't.
+  know, and a PATCHBOARD_SECRET_KEY it can't use. Notes about the server's setup,
+  and Tracearr's about people, stay off household devices.
 - **Arranging a board follows your hand.** The card you hold stays under the pointer, an
   open slot shows where it lands, and the others glide aside. Escape puts it back.
 - **Arrange has undo and redo.** Every move, resize, edit and removal is one step, with

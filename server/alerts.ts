@@ -683,6 +683,8 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   for (const v of tr?.violations ?? []) {
     alerts.push({
       id: `tracearr-${v.id}`,
+      // It names a person.
+      admin: true,
       level: v.severity === 'high' ? 'warn' : 'info',
       subject: v.user,
       title: `${v.rule}: ${v.user}`,
