@@ -4371,6 +4371,19 @@ details[open] > summary::before,
   }
 }
 
+/* On touch the controls hold their own room, so no page has to move under More for it. */
+@media (min-width: 761px) and (max-width: 1180px) and (pointer: coarse) {
+  .topbar-end {
+    gap: 0;
+  }
+}
+
+@media (min-width: 761px) and (pointer: coarse) {
+  .topbar[data-tight] .topbar-end {
+    gap: 0;
+  }
+}
+
 /* Keep the dashboard name visible as the navigation tightens. */
 @media (min-width: 761px) and (max-width: 980px) {
   .topbar-end .demo-pill {
