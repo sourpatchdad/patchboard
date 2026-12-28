@@ -262,7 +262,7 @@ function CustomBuilder() {
   const ratio = contrast(t.ink3, t.bg);
   const pick = (key: 'bg' | 'ink' | 'accent', label: string) => (
     <label className="color-field" style={{ ['--swatch' as string]: a.custom[key] }}>
-      <input type="color" value={a.custom[key]} onChange={(e) => setAppearance({ theme: 'custom', custom: { ...a.custom, [key]: e.target.value } })} />
+      <input type="color" value={a.custom[key]} onChange={(e) => setAppearance({ theme: 'custom', custom: { [key]: e.target.value } })} />
       <span>{label}</span>
       <code>{a.custom[key]}</code>
     </label>

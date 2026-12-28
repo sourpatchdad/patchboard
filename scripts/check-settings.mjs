@@ -15,6 +15,8 @@
 //
 // Failed reads and saves: when the saved app layout can't be read, Edit apps
 // and an app's sheet don't open or save, and Try again carries on.
+// When the shared look can't be read, a change made in a new browser waits,
+// across page loads, and joins the look the server has once it is read.
 
 import { chromium } from 'playwright-core';
 import { startServer } from './start-server.ts';
@@ -298,6 +300,74 @@ try {
     check("Done after that keeps the other device's newer live number", (await get('/api/app-order')).stats?.Plex?.interval === 120);
     await context.close();
     await fetch(`${base}/api/app-order`, { method: 'DELETE', headers: { 'X-Patchboard': 'action' } });
+  }
+  // The look every new browser starts from.
+  {
+    const saved = { theme: 'forest', density: 'compact', font: 'system', homeServer: 'hidden' };
+    const stored = async () => (await get('/api/appearance')).appearance;
+    const kept = (a, but = {}) => Object.entries({ ...saved, ...but }).every(([k, v]) => a?.[k] === v);
+    const dark = (page) => page.getByRole('button', { name: 'Dark', exact: true }).first();
+    for (const how of Object.keys(BAD)) {
+      await put('/api/appearance', saved);
+      const { context, page, errors } = await failing('/api/appearance', how);
+      await page.goto(`${base}/settings?tab=look`);
+      await dark(page).click();
+      await page.waitForTimeout(1500);
+      check(`a change after a failed read leaves the saved look alone (${how})`, kept(await stored()), JSON.stringify(await stored()));
+      check(`and still shows here (${how})`, (await page.evaluate(() => document.documentElement.dataset.scheme)) === 'dark');
+      // Closed and opened again before the server answers: still not a look of its own.
+      await page.reload();
+      await page.getByRole('button', { name: 'Light', exact: true }).first().click();
+      await page.waitForTimeout(1500);
+      check(`nor after loading the page again (${how})`, kept(await stored()), JSON.stringify(await stored()));
+      // Someone saves another theme meanwhile. It counts, and so does the change made here.
+      await put('/api/appearance', { ...saved, theme: 'dusk' });
+      page.bad = '';
+      check(`the change joins the look the server has once it's read (${how})`, await until(async () => (await stored()).scheme === 'light', 30_000));
+      check(`which keeps the rest of it (${how})`, kept(await stored(), { theme: 'dusk' }), JSON.stringify(await stored()));
+      check(`and this browser takes it (${how})`, await until(() => page.evaluate(() => JSON.parse(localStorage.getItem('pb-appearance')).theme === 'dusk' && !localStorage.getItem('pb-appearance-waiting'))));
+      check(`no script errors (${how})`, !errors.length, errors.join());
+      await context.close();
+    }
+    // The color picker changes one color, and only that one.
+    {
+      const custom = { bg: '#ffffff', ink: '#222222', accent: '#cc0000' };
+      await put('/api/appearance', { ...saved, theme: 'custom', custom });
+      const { context, page } = await failing('/api/appearance', 'cut off');
+      await page.goto(`${base}/settings?tab=look`);
+      await page.getByRole('button', { name: 'Custom', exact: true }).first().click();
+      await page.locator('.custom-builder input[type="color"]').nth(2).fill('#00aaff');
+      page.bad = '';
+      await until(async () => (await stored()).custom?.accent === '#00aaff', 30_000);
+      const now = (await stored()).custom;
+      check('one custom color changed after a failed read leaves the others', now?.bg === custom.bg && now?.ink === custom.ink && now?.accent === '#00aaff', JSON.stringify(now));
+      await context.close();
+    }
+    // Nothing changed here: the look arrives late, and nothing is sent.
+    await put('/api/appearance', saved);
+    const late = await failing('/api/appearance', 'cut off');
+    let sent = 0;
+    late.page.on('request', (r) => r.method() === 'PUT' && r.url().endsWith('/api/appearance') && sent++);
+    await late.page.goto(`${base}/`);
+    await until(() => late.page.asked > 0);
+    late.page.bad = '';
+    check('a look that loads late is taken', await until(() => late.page.evaluate(() => JSON.parse(localStorage.getItem('pb-appearance') ?? '{}').theme === 'forest')));
+    await late.page.waitForTimeout(1000);
+    check('without sending anything back', sent === 0);
+    // A browser with a look of its own works as before: no read, and a change is shared.
+    const asked = late.page.asked;
+    await late.page.goto(`${base}/settings?tab=look`);
+    await dark(late.page).click();
+    check('a browser with its own look shares a change', await until(async () => (await stored()).scheme === 'dark'));
+    check('and keeps the rest', kept(await stored()) && late.page.asked === asked);
+    // One that can't be read is not a look of its own.
+    await late.page.evaluate(() => localStorage.setItem('pb-appearance', '{"theme":'));
+    late.page.bad = 'cut off';
+    await late.page.reload();
+    await late.page.getByRole('button', { name: 'Light', exact: true }).first().click();
+    await late.page.waitForTimeout(1500);
+    check("a damaged copy here isn't saved over the shared look", kept(await stored()), JSON.stringify(await stored()));
+    await late.context.close();
   }
 } finally {
   await browser?.close();

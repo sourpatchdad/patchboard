@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { einkOn, onEink } from './eink.ts';
 import type { BoardLook } from '../../shared/board.ts';
+import type { DeviceLook } from '../../shared/types.ts';
 import { contrast, MEDIA_COLORS, type CustomColors, DEFAULT_CUSTOM, FONTS, type FontSet, mix, THEMES, type Tokens, tokensFrom } from './themes.ts';
 
 export type Scheme = 'auto' | 'dark' | 'light';
@@ -104,20 +105,38 @@ export const ACCENTS: { id: string; name: string; dark: string; light: string }[
   { id: 'mono', name: 'None (white)', dark: '#f2f2f2', light: '#111111' },
 ];
 
-let hadSaved = false;
+/** A change to the look. Custom colors can be named one at a time: the others stay as they are. */
+export type Change = Omit<Partial<Appearance>, 'custom'> & { custom?: Partial<CustomColors> };
+/** One change over another, or over a look. */
+const over = <T extends Change>(a: T, b: Change): T => ({ ...a, ...b, ...(a.custom || b.custom ? { custom: { ...a.custom, ...b.custom } } : {}) });
+
+const WAITING_KEY = 'pb-appearance-waiting';
+/** How long until the shared look is asked for again: longer each time, for a page left on a sign-in screen. */
+const ASK_MS = 5_000;
+const ASK_MAX_MS = 60_000;
+
+/**
+ * Set while this browser has no look of its own and hasn't read the shared
+ * one: what was changed here meanwhile, and whether that is to be shared. The
+ * look on screen is then the defaults and must not be saved over the shared
+ * one. Kept across page loads, null once the shared look has been read.
+ */
+let waiting: { patch: Change; push: boolean } | null = null;
 
 /** A saved look over the defaults. The server card shows unless it was hidden. */
-function withDefaults(saved: Partial<Appearance>): Appearance {
+function withDefaults(saved: Change): Appearance {
   return { ...DEFAULTS, ...saved, homeServer: saved.homeServer === 'hidden' ? 'hidden' : 'card', custom: { ...DEFAULTS.custom, ...(saved.custom ?? {}) } };
 }
 
 function read(): Appearance {
   try {
     const raw = localStorage.getItem(KEY);
-    hadSaved = raw !== null;
-    const saved = JSON.parse(raw ?? '{}') as Partial<Appearance>;
-    return withDefaults(saved);
+    const held = localStorage.getItem(WAITING_KEY);
+    const look = withDefaults(JSON.parse(raw ?? '{}') as Partial<Appearance>);
+    if (raw === null || held !== null) waiting = { patch: {}, push: false, ...(JSON.parse(held ?? '{}') as object) };
+    return look;
   } catch {
+    waiting = { patch: {}, push: false };
     return DEFAULTS;
   }
 }
@@ -375,7 +394,7 @@ let pushTimer: ReturnType<typeof setTimeout> | undefined;
  * What kind of screen this is belongs to this device alone: an e-ink reader
  * set to e-ink must not turn every new browser into one.
  */
-function shared(a: Partial<Appearance>): Partial<Appearance> {
+function shared(a: Change): Change {
   const { eink: _eink, einkColor: _einkColor, ...rest } = a;
   return rest;
 }
@@ -384,21 +403,89 @@ function shared(a: Partial<Appearance>): Partial<Appearance> {
 function pushToServer(): void {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
+    // Not over a look nobody here has read: read it first, and the change is sent with it.
+    if (waiting) return void readShared();
     void fetch('/api/appearance', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify(shared(current)) }).catch(() => {});
   }, 800);
 }
 
-export function setAppearance(patch: Partial<Appearance>, o: { push?: boolean } = {}): void {
-  current = { ...current, ...patch };
-  hadSaved = true;
+export function setAppearance(patch: Change, o: { push?: boolean } = {}): void {
+  current = over(current, patch);
+  if (waiting) waiting = { patch: over(waiting.patch, patch), push: waiting.push || o.push !== false };
   if (o.push !== false) pushToServer();
+  keep();
+}
+
+/**
+ * A household device takes the look set for it in Settings, and never shares
+ * it. Before the shared look is read, all of it counts as changed here, so it
+ * wins where it matches the defaults too. True when the language changed.
+ */
+export function followLook(look: DeviceLook): boolean {
+  const changed = Object.fromEntries(Object.entries(look).filter(([k, v]) => current[k as keyof DeviceLook] !== v));
+  if (waiting || Object.keys(changed).length) setAppearance(waiting ? look : changed, { push: false });
+  return 'lang' in changed;
+}
+
+/** Keep the look in this browser and show it. */
+function keep(): void {
   try {
+    if (waiting) localStorage.setItem(WAITING_KEY, JSON.stringify(waiting));
+    else localStorage.removeItem(WAITING_KEY);
     localStorage.setItem(KEY, JSON.stringify(current));
   } catch {
     // Private mode: the choice lasts for this visit only.
   }
   apply(current);
   for (const fn of listeners) fn();
+}
+
+let askTimer: ReturnType<typeof setTimeout> | undefined;
+let askIn = ASK_MS;
+
+/**
+ * Read the look saved on the server and lay what was changed here over it.
+ * No answer, an error or a proxy's page is not "nothing saved": it asks again.
+ */
+async function readShared(): Promise<void> {
+  clearTimeout(askTimer);
+  try {
+    const res = await fetch('/api/appearance', { signal: AbortSignal.timeout(20_000) });
+    const body = (await res.json()) as { appearance?: Partial<Appearance> | null } | null;
+    const saved = body?.appearance;
+    if (!res.ok || saved === undefined || typeof saved !== 'object' || Array.isArray(saved)) throw new Error(`HTTP ${res.status}`);
+    if (!waiting) return;
+    let { patch, push } = waiting;
+    let base = saved && shared(saved);
+    try {
+      const held = localStorage.getItem(WAITING_KEY);
+      const own = localStorage.getItem(KEY);
+      if (held !== null) {
+        // What another tab here changed while it waited too.
+        const other = JSON.parse(held) as { patch: Change; push: boolean };
+        patch = over(other.patch, patch);
+        push ||= other.push;
+      } else if (own !== null) {
+        // Another tab here has read it: this browser has its own look now.
+        const look = JSON.parse(own) as Change | null;
+        if (look && typeof look === 'object') base = look;
+      }
+    } catch {
+      // Private mode, or a damaged copy: the shared look alone.
+    }
+    waiting = null;
+    // Nothing saved anywhere and nothing changed here: still the defaults, and still no look of its own.
+    if (!base && !Object.keys(patch).length) return;
+    // The look, not the screen type: an e-ink look saved before stays on its device.
+    current = withDefaults(over(base ?? {}, patch));
+    keep();
+    if (push) pushToServer();
+  } catch {
+    if (!waiting) return;
+    clearTimeout(askTimer);
+    askTimer = setTimeout(() => void readShared(), askIn);
+    askIn = Math.min(askIn * 2, ASK_MAX_MS);
+  }
 }
 
 export function resetAppearance(): void {
@@ -438,15 +525,8 @@ export function getAppearance(): Appearance {
 /** Called once at startup; the inline script already painted, this makes it exact. */
 export function initAppearance(): void {
   apply(current);
-  if (hadSaved) return;
   // Nothing saved here yet: start from the last look saved on any device.
-  void fetch('/api/appearance')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((j: { appearance?: Partial<Appearance> | null } | null) => {
-      // The look, not the screen type: an e-ink look saved before stays on its device.
-      if (j?.appearance && !hadSaved) setAppearance(withDefaults(shared(j.appearance)), { push: false });
-    })
-    .catch(() => {});
+  if (waiting) void readShared();
 }
 
 export { THEMES };

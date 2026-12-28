@@ -10,6 +10,9 @@
 - **Edit apps no longer loses live numbers when a load fails.** Saving then
   removed the live number from every app. Edit apps and an app's own sheet now
   wait until your saved apps have loaded, and offer Try again.
+- **A new browser no longer replaces your saved look with the default.** It
+  did if the look hadn't loaded when you changed something there. Now that
+  change waits until the look loads, then joins it.
 - **Security fixes for the web server Patchboard is built on.** If a
   sign-in proxy lets some paths through, check yours against the two rules
   in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
