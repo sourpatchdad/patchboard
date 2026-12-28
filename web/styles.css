@@ -14065,8 +14065,8 @@ html[data-eink] .cell-tools { border: 1px solid #000; }
 .is-arranging .cell:is(:hover, :focus-within)::after { border-color: var(--ink-3); }
 
 /* A card in hand: it follows the pointer, and its place on the board waits as an open slot. */
-.cell.is-dragging > .cell-inner { z-index: 30; pointer-events: none; will-change: transform; }
-.cell-inner.is-settling { z-index: 29; }
+.cell.is-dragging > .cell-inner { position: relative; z-index: 30; pointer-events: none; will-change: transform; }
+.cell-inner.is-settling { position: relative; z-index: 29; }
 html:not([data-eink]) .cell.is-dragging .cell-body { box-shadow: var(--float-shadow); }
 html[data-eink] .cell.is-dragging .cell-body { box-shadow: 0 0 0 2px var(--ink); }
 

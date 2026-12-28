@@ -77,6 +77,27 @@ const PARTS = {
     }
     is('the others glide', glid);
     await quiet(page);
+    // Halfway onto the card below, so the two overlap: what's drawn there is the one in hand.
+    const under = await page.evaluate((id) => {
+      const mine = document.querySelector(`#w-${id} > .cell-inner`);
+      const next = [...document.querySelectorAll('.board > .cell:not(.is-dragging)')].map((c) => c.getBoundingClientRect()).find((r) => r.top > 150 && r.top < innerHeight - 200);
+      return next && { x: next.left + 90, y: next.top + 30, z: getComputedStyle(mine).position };
+    }, id);
+    await page.mouse.move(under.x, under.y, { steps: 4 });
+    const [top, where] = await page.evaluate((id) => {
+      const mine = document.querySelector(`#w-${id} > .cell-inner`);
+      const r = mine.getBoundingClientRect();
+      document.body.classList.remove('is-lifting');
+      mine.style.pointerEvents = 'auto';
+      const seen = [];
+      for (let y = Math.max(r.top + 12, 90); y < Math.min(r.bottom - 30, innerHeight - 120); y += 12) seen.push(mine.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      mine.style.pointerEvents = '';
+      document.body.classList.add('is-lifting');
+      return [seen.length > 0 && seen.every(Boolean), getComputedStyle(mine).position];
+    }, id);
+    is('the card in hand is above the others and its slot', top && where !== 'static', where);
+    await page.mouse.move(now.x + now.w / 2, now.y + 30, { steps: 4 });
+    await quiet(page);
     await page.mouse.up();
     await quiet(page);
     const moved = await order(page);
