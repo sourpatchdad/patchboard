@@ -380,7 +380,7 @@ const NEARLY = 0.25;
  * device asked for, and every control and count stays; the room around them
  * gives way instead.
  */
-function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false, one = false, paused = false, onRoom?: () => void): { trim: Record<string, number>; left: Record<string, number>; posters: Record<string, number>; bare: Record<string, true>; tight: number; over: number } {
+function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false, one = false, paused = false, onRoom?: () => void, data?: unknown): { trim: Record<string, number>; left: Record<string, number>; posters: Record<string, number>; bare: Record<string, true>; tight: number; over: number } {
   /** How many rows each list had before Fit's first cut. */
   const full = useRef<Record<string, number>>({});
   /** Once nothing more can go: how far down the page the board reaches. Rows may come back above it, never past it. */
@@ -389,7 +389,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
   const gave = useRef(new Set<string>());
   const retaken = useRef(new Map<string, number>());
   /** The rows just given back, to take away again if they moved another card too far. */
-  const lastGive = useRef<{ id: string; before: number } | null>(null);
+  const lastGive = useRef<{ id: string; before: number; past: Map<string, number> } | null>(null);
   const roomed = useRef(onRoom);
   roomed.current = onRoom;
   const [trim, setTrim] = useState<Record<string, number>>({});
@@ -404,6 +404,10 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
   const [over, setOver] = useState(0);
   /** Trimmed as far as it goes and still too tall: stop, and show lists whole. */
   const [gaveUp, setGaveUp] = useState(false);
+  /** Rows each shortened list really holds back, counted. Not every widget hides one row for each step of its count, and lists change. */
+  const [held, setHeld] = useState<Record<string, number>>({});
+  /** Every list whole for the moment it takes to count them, between two frames. Never drawn. */
+  const [counting, setCounting] = useState(false);
   const [viewport, setViewport] = useState(() => `${window.innerWidth}:${window.innerHeight}`);
   useEffect(() => {
     // A browser's bar comes and goes as the page scrolls. With a list open that isn't new room:
@@ -431,6 +435,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     setTight(0);
     setOver(0);
     setGaveUp(false);
+    setHeld({});
     lastCut.current = null;
     noGain.current = new Set();
     reach.current = null;
@@ -512,7 +517,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
         if (el.getBoundingClientRect().bottom <= lowest + 4 * zoom + 1 && floor - kept > 0 && floor - kept <= 16 * zoom) floor = kept;
       }
       const screen = floor;
-      if (reach.current !== null) floor = Math.max(floor, reach.current - window.scrollY);
+      // A pixel or two is rounding, or a header a hair taller: not past the end.
+      if (reach.current !== null) floor = Math.max(floor, reach.current - window.scrollY + 2);
       // Weather has no count of its own to set, but its three days can go when a board is too tall.
       const shown = (x: Widget) => trim[x.id] ?? Number(x.config?.limit ?? widgetInfo(x.type).options.limit?.[0] ?? (x.type === 'weather' ? 3 : 0));
       // Restore cuts that bought no height. Fixed headings can make a useful
@@ -550,7 +556,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       const over = cells.filter((x) => x.r.bottom > floor && !asked(x.c)).sort((a, b) => b.r.bottom - a.r.bottom);
       const give = lastGive.current;
       lastGive.current = null;
-      if (give && over.length) {
+      // A card that ran past the end before the rows came back is not this list's doing.
+      if (give && over.some((x) => x.r.bottom + window.scrollY > (give.past.get(x.c.id) ?? -Infinity) + 2)) {
         // Longer, it pushed a card into another column, past the end. That list stays as it was.
         retaken.current.set(give.id, 9);
         gave.current.delete(give.id);
@@ -688,21 +695,21 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
         for (const x of cells) {
           const id = x.w?.id;
           if (!x.w || !id || x.w.type === 'now' || x.w.type === 'weather' || trim[id] === undefined || (retaken.current.get(id) ?? 0) > 2) continue;
-          const held = (full.current[id] ?? 0) - trim[id];
-          if (held < 1) continue;
+          const short = (full.current[id] ?? 0) - trim[id];
+          if (short < 1) continue;
           const rows = [...x.c.querySelectorAll('li')].map((li) => li.getBoundingClientRect().height).filter(Boolean);
           const row = Math.max(...rows, 24 * zoom);
           // The last two come back together, and take the line that spoke for them away.
-          const back = held <= 2 ? held : 1;
-          const line = held <= 2 ? (x.c.querySelector('.cell-more')?.getBoundingClientRect().height ?? 0) : 0;
+          const back = short <= 2 ? short : 1;
+          const line = short <= 2 ? (x.c.querySelector('.cell-more')?.getBoundingClientRect().height ?? 0) : 0;
           const below = cells.filter((y) => y.r.top >= x.r.top && y.r.left < x.r.right - 1 && y.r.right > x.r.left + 1);
           if (Math.max(...below.map((y) => y.r.bottom)) + row * back - line > end) continue;
           gave.current.add(id);
-          lastGive.current = { id, before: trim[id] };
+          lastGive.current = { id, before: trim[id], past: new Map(over.map((o) => [o.c.id, o.r.bottom + window.scrollY])) };
           acted.current = performance.now();
           setTrim((t) => {
             const next = { ...t };
-            if (back === held) delete next[id];
+            if (back === short) delete next[id];
             else next[id] = t[id] + back;
             return next;
           });
@@ -714,6 +721,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       // lists get their full length back once you're viewing again.
       if (hopeless && !arranging) setGaveUp(true);
       if (cells.length) el.dataset.settled = '';
+      recount.current();
     };
     let frame = 0;
     const queue = () => {
@@ -740,12 +748,32 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       cancelAnimationFrame(frame);
     };
   }, [on, el, widgets, trim, posters, bare, tight, gaveUp, arranging, wall, upright, one, paused]);
+  const recount = useRef(() => {});
+  recount.current = () => {
+    const ids = wall || arranging || paused || !on || gaveUp || !el ? [] : widgets.filter((w) => w.type !== 'now' && w.type !== 'weather' && trim[w.id] !== undefined).map((w) => w.id);
+    if (!ids.length) return;
+    const rows = () => ids.map((id) => el!.querySelectorAll(`#w-${CSS.escape(id)} .cell-body li`).length);
+    const cut = rows();
+    flushSync(() => setCounting(true));
+    const whole = rows();
+    flushSync(() => setCounting(false));
+    const next = Object.fromEntries(ids.map((id, i) => [id, Math.max(0, whole[i] - cut[i])]));
+    setHeld((h) => (JSON.stringify(h) === JSON.stringify(next) ? h : next));
+  };
+  // Fresh data can lengthen a list without moving anything, which Fit never notices. Looked at now and then.
+  const lastCount = useRef(0);
+  useEffect(() => {
+    if (performance.now() - lastCount.current < 10_000 || document.hidden || el?.dataset.settled === undefined) return;
+    lastCount.current = performance.now();
+    const timer = setTimeout(() => recount.current(), 0);
+    return () => clearTimeout(timer);
+  }, [data]);
   // Right now folds to its titles and Weather to today, each with its own way in; a wall has nobody to press.
   const left: Record<string, number> = {};
-  for (const w of widgets) if (!wall && w.type !== 'now' && w.type !== 'weather' && trim[w.id] !== undefined) left[w.id] = Math.max(0, (full.current[w.id] ?? 0) - trim[w.id]);
+  for (const w of widgets) if (!wall && w.type !== 'now' && w.type !== 'weather' && trim[w.id] !== undefined) left[w.id] = held[w.id] ?? Math.max(0, (full.current[w.id] ?? 0) - trim[w.id]);
   if (!on) return { trim: {}, left: {}, posters: {}, bare: {}, tight: 0, over: 0 };
   // Nobody scrolls a wall: lists stay at their shortest there, so as much of the board as can be is on screen.
-  return gaveUp && !wall ? { trim: {}, left: {}, posters: {}, bare: {}, tight: 0, over } : { trim, left, posters, bare, tight, over };
+  return gaveUp && !wall ? { trim: {}, left: {}, posters: {}, bare: {}, tight: 0, over } : { trim: counting ? {} : trim, left, posters, bare, tight, over };
 }
 
 /** The height of a card's "Show n more", which stands under its list and outside it. */
@@ -1025,7 +1053,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   const colWidth = boardW ? (boardW - GAP_PX * (cols - 1)) / cols : 380;
   /** Lists Fit shortened that someone opened. New room closes them, since the board is fitted afresh. */
   const [opened, setOpened] = useState<string[]>([]);
-  const { trim, left, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall, cols === 1, opened.length > 0, () => setOpened((o) => (o.length ? [] : o)));
+  const { trim, left, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall, cols === 1, opened.length > 0, () => setOpened((o) => (o.length ? [] : o)), snap);
   useEffect(() => setOpened([]), [id, editing]);
   /** Where the cards sat when the first list was opened. */
   const [sat, setSat] = useState<Record<string, Seat> | null>(null);
@@ -1311,6 +1339,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
             chosen={chosen}
             limit={opened.includes(w.id) ? undefined : trim[w.id]}
             left={left[w.id]}
+            open={opened.includes(w.id)}
             seat={seats?.[`w-${w.id}`]}
             onMore={() => {
               if (!opened.length && boardEl) setSat(seatsOf(boardEl, cols));
@@ -1546,6 +1575,8 @@ function Cell(props: {
   limit?: number;
   /** How many Fit held back, and what shows or hides them. */
   left?: number;
+  /** Those are showing. */
+  open: boolean;
   onMore: () => void;
   /** Where the card stays put while a list is open. */
   seat?: Seat;
@@ -1703,8 +1734,8 @@ function Cell(props: {
             {props.children}
           </WidgetCtx.Provider>
           {!!props.left && (
-            <Button kind="word" className="cell-more" aria-expanded={props.limit === undefined} aria-label={`${widgetTitle(w) || t(info.name)}: ${props.limit === undefined ? t('Show less') : t('Show {n} more', { n: props.left })}`} onClick={props.onMore}>
-              {props.limit === undefined ? t('Show less') : t('Show {n} more', { n: props.left })}
+            <Button kind="word" className="cell-more" aria-expanded={props.open} aria-label={`${widgetTitle(w) || t(info.name)}: ${props.open ? t('Show less') : t('Show {n} more', { n: props.left })}`} onClick={props.onMore}>
+              {props.open ? t('Show less') : t('Show {n} more', { n: props.left })}
             </Button>
           )}
         </div>

@@ -776,6 +776,16 @@ try {
     }
     await context.close();
   }
+  // A phone on its side: the hours, the sky and the date step aside, whatever its width.
+  for (const width of [667, 844]) {
+    const context = await browser.newContext({ viewport: { width, height: 375 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    const p = await context.newPage();
+    await p.goto(base);
+    await p.locator('.home-header .today .temp').first().waitFor();
+    const left = await p.locator('.home-header .today :is(.date, .clock, .today-range, .today-sky, .today-hours, .header-weather-chart, .header-forecast)').evaluateAll((l) => l.filter((e) => e.getClientRects().length).map((e) => e.className));
+    assert.deepEqual(left, [], `${width} on its side keeps only the temperature`);
+    await context.close();
+  }
   assert.deepEqual(errors, []);
   await checkStalePages();
   console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows, keyboard paths, typing into Clocks and a failed board load passed.');

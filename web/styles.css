@@ -924,6 +924,13 @@ h2.status-line {
   background: var(--ink-3);
 }
 
+/* High contrast takes backgrounds away and keeps borders: the light is one there. */
+@media (forced-colors: active) {
+  .jack-led {
+    border: 4px solid;
+  }
+}
+
 .jack[data-state='idle'] .icon-img {
   opacity: 0.38;
 }
@@ -22777,7 +22784,8 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
   .home-header .today:not(.no-clock, .no-weather) { flex: none; display: flex; align-items: baseline; gap: var(--s8); }
   .home-header .today .temp { order: 1; font-size: 22px; }
   .home-header .today .weather-text { order: 2; }
-  .home-header .today :is(.date, .today-range, .clock, .today-sky, .today-hours) { display: none; }
+  .home-header .today :is(.date, .today-range, .clock, .today-sky, .today-hours, .header-weather-chart, .header-forecast),
+  .home-header .today:not(.no-clock, .no-weather) :is(.today-sky, .today-hours) { display: none; }
   .board-tabs-row { margin-bottom: var(--s4); }
 }
 

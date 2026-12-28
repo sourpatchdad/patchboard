@@ -39,6 +39,14 @@ const cards = () => ({
 /** In the page, before anything loads: notes each change in how many rows the lists show. */
 function watch() {
   window.__rows = [];
+  // The page's own live line, so a check can send it news.
+  const Line = window.EventSource;
+  window.EventSource = class extends Line {
+    constructor(...a) {
+      super(...a);
+      if (String(a[0]).endsWith('/api/events')) window.__line = this;
+    }
+  };
   let last = '';
   const look = () => {
     const now = {};
@@ -128,6 +136,7 @@ async function check(browser, base, board, screen) {
         await button.scrollIntoViewIfNeeded();
         await page.waitForTimeout(150);
         const before = await page.evaluate(cards);
+        const says = Number((await button.textContent()).match(/\d+/)?.[0]);
         await press(button);
         let moved = 0;
         for (let i = 0; i < 8; i++) {
@@ -139,6 +148,7 @@ async function check(browser, base, board, screen) {
         is(`${at}: the page moved`, moved <= 1, `${moved}px`);
         is(`${at}: the card's top moved`, mine(open).top === mine(before).top, `${mine(before).top} to ${mine(open).top}`);
         is(`${at}: nothing more showed`, mine(open).rows > mine(before).rows, `${mine(before).rows} rows, then ${mine(open).rows}`);
+        is(`${at}: the button's number was wrong`, mine(open).rows - mine(before).rows === says, `it said ${says}, ${mine(open).rows - mine(before).rows} came`);
         // Only what the longer list reaches may move, and only down.
         const reached = new Set([id]);
         for (let more = true; more; ) {
@@ -160,8 +170,25 @@ async function check(browser, base, board, screen) {
         await settled(page);
         const after = await page.evaluate(cards);
         is(`${at}: closing didn't restore the board`, JSON.stringify(after.all) === JSON.stringify(before.all), before.all.map((c, i) => [c, after.all[i]]).filter(([a, b]) => JSON.stringify(a) !== JSON.stringify(b)).map(([a, b]) => `${a.id} top ${a.top} to ${b?.top}, height ${a.height} to ${b?.height}, rows ${a.rows} to ${b?.rows}`).join('; '));
-        is(`${at}: focus left the button`, await button.evaluate((b) => b === document.activeElement || !b.matches(':focus-visible')));
+        is(`${at}: focus left the button`, await button.evaluate((b) => b === document.activeElement));
       }
+    }
+    // Fewer changes than when Fit counted them: the number follows, and never promises rows that aren't there.
+    if (ids.includes('w-changes')) {
+      const label = page.locator('#w-changes .cell-more');
+      const was = await label.textContent();
+      const all = (await (await fetch(`${base}/api/snapshot`)).json()).changes;
+      await page.evaluate((changes) => window.__line.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'changes', changes }) })), all.slice(0, Math.ceil(all.length / 2)));
+      await page.waitForFunction((t) => document.querySelector('#w-changes .cell-more')?.textContent !== t, was, { timeout: 15_000 }).catch(() => {});
+      await settled(page);
+      const says = (await label.count()) ? Number((await label.textContent()).match(/\d+/)?.[0]) : 0;
+      const short = (await page.evaluate(cards)).all.find((c) => c.id === 'w-changes').rows;
+      if (says) await press(label);
+      await page.waitForTimeout(400);
+      const whole = (await page.evaluate(cards)).all.find((c) => c.id === 'w-changes').rows;
+      is(`${tag}: after fewer changes the number was wrong`, whole - short === says, `${was}, then ${says}; ${whole - short} came`);
+      if (says) await press(label);
+      await settled(page);
     }
     if (ids.length) {
       const rows = () => page.evaluate(() => [...document.querySelectorAll('.board > .cell')].map((c) => `${c.id} ${c.querySelectorAll('li').length}`).join(', '));
