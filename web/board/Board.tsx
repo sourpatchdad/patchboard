@@ -7,6 +7,7 @@
 // from then on the phone has its own order and wider screens keep theirs.
 
 import { SkyIcon } from '../components/SkyIcon.tsx';
+import { focusLost } from '../lib/focus.ts';
 import { useModal } from '../lib/modal.ts';
 import { Roll } from '../components/Roll.tsx';
 import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -1014,6 +1015,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
                     update((ws) => [...ws.slice(0, undo.at), undo.w, ...ws.slice(undo.at)]);
                     setSaid(t('{name} is back.', { name: widgetTitle(undo.w) || t(widgetInfo(undo.w.type).name) }));
                     setUndo(null);
+                    focusLost(() => document.getElementById(`w-${undo.w.id}`)?.querySelector('.cell-btn:not(:disabled)'), () => document.querySelector('.board-bar button:not(:disabled)'));
                   }}
                 >
                   {t('Undo')}
@@ -1198,7 +1200,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               setUndo({ w, at: draft?.widgets.findIndex((x) => x.id === w.id) ?? 0 });
               update((ws) => ws.filter((x) => x.id !== w.id));
               setSaid(t('{name} removed.', { name: widgetTitle(w) || t(widgetInfo(w.type).name) }));
-              setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn') : document.querySelector<HTMLButtonElement>('.board-bar button'))?.focus(), 30);
+              setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn:not(:disabled)') : document.querySelector<HTMLButtonElement>('.board-undo button'))?.focus(), 30);
             }}
             removable={w.type === 'attention' && !home}
             onConfigure={() => (w.type === 'json' ? setJsonEdit(w.id) : setSetting(w.id))}

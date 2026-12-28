@@ -72,6 +72,12 @@ export function WallPages() {
     };
     const down = (e: PointerEvent) => {
       touchedAt = Date.now();
+      // A second finger, or a page already made larger: they are zooming.
+      if (!e.isPrimary || (window.visualViewport?.scale ?? 1) > 1.01) {
+        start = null;
+        drag(0);
+        return;
+      }
       start = e.pointerType !== 'mouse' && e.clientX > EDGE_PX && e.clientX < innerWidth - EDGE_PX && !scrollsSideways(e.target as Element) ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
     };
     const move = (e: PointerEvent) => {

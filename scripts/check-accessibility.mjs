@@ -2,11 +2,15 @@
 // This complements, rather than replaces, a spoken screen-reader walkthrough.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { reachCases } from './reach-cases.mjs';
 import { startServer } from './start-server.ts';
 
 const server = await startServer({ vars: { DEMO: '1' } });
 const base = server.base;
 let browser;
+// These cases approve, arrange and choose, so they get a server of their own.
+let other;
+const second = async () => (other = await startServer({ vars: { DEMO: '1' } }));
 try {
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try { browser = await chromium.launch(options); break; } catch {}
@@ -124,10 +128,12 @@ try {
     assert.deepEqual(found, [], `${path} on a touch phone`);
   }
   await phone.close();
+  assert.deepEqual(await reachCases(browser, (await second()).base), [], 'focus, zoom, tabs, phone tabs and high contrast');
   assert.deepEqual(await setup(), before, 'accessibility checks preserve saved setup');
   assert.deepEqual(errors, [], 'no browser errors');
-  console.log('Accessible names, meter values, landmarks, 320/960px reflow, high-contrast graphics, narrow help, and phone tap targets and placeholders passed.');
+  console.log('Accessible names, meter values, landmarks, 320/960px reflow, high-contrast graphics, narrow help, phone tap targets and placeholders, focus, zoom and tabs passed.');
 } finally {
   await browser?.close();
   await server.stop();
+  await other?.stop();
 }

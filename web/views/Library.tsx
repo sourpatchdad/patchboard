@@ -166,7 +166,7 @@ function Items({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boole
         <input className="field" type="search" placeholder={shows ? tr('Filter shows') : tr('Filter films')} aria-label={shows ? tr('Filter shows') : tr('Filter films')} value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} />
         {data && <span className="lib-total">{shows ? tr('{n} shows', { n: all.length }) : tr('{n} films', { n: all.length })}</span>}
       </div>
-      {err && <p className="crit-text">{err}</p>}
+      {err && <p className="crit-text" role="alert">{err}</p>}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : shown.length === 0 ? (
@@ -245,7 +245,7 @@ function Wanted({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: bool
           )}
         </div>
       )}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <p className="crit-text" role="alert">{err}</p>}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
@@ -363,7 +363,7 @@ const EVENT: Record<HistoryEvent, string> = {
 
 function History({ app }: { app: ArrApp }) {
   const { data, err } = useList<HistoryItem[]>(`/api/library/${app}/history`);
-  if (err) return <p className="crit-text">{err}</p>;
+  if (err) return <p className="crit-text" role="alert">{err}</p>;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   if (!data.length) return <Empty>{tr('Nothing has happened yet.')}</Empty>;
   return (
@@ -441,7 +441,7 @@ function Subtitles({ kind, ro, onSaid, onErr }: { kind: SubtitleKind } & Say) {
           )}
         </div>
       )}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <p className="crit-text" role="alert">{err}</p>}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
@@ -514,7 +514,7 @@ function Indexers({ ro, onSaid, onErr }: Say) {
     }
   }
 
-  if (err) return <p className="crit-text">{err}</p>;
+  if (err) return <p className="crit-text" role="alert">{err}</p>;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   const failing = data.indexers.filter((i) => i.enabled && i.failingUntil).length;
   return (
@@ -578,7 +578,7 @@ function Queue({ app, ro, act }: { app: ArrApp; ro: boolean; act: Act }) {
   const { data, err, reload } = useList<ArrQueueItem[]>(`/api/library/${app}/queue`, QUEUE_EVERY_MS);
   return (
     <>
-      {err && <p className="crit-text">{err}</p>}
+      {err && <p className="crit-text" role="alert">{err}</p>}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.length === 0 ? (
@@ -654,7 +654,7 @@ function Add({ app, shows, onAdded }: { app: ArrApp; shows: boolean; onAdded: (t
           {busy ? tr('Finding') : tr('Find')}
         </button>
       </form>
-      {(err || optionsErr) && <p className="crit-text">{err || optionsErr}</p>}
+      {(err || optionsErr) && <p className="crit-text" role="alert">{err || optionsErr}</p>}
       {found &&
         (found.length === 0 ? (
           <Empty>{tr('Nothing by that name.')}</Empty>

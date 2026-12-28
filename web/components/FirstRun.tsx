@@ -58,7 +58,7 @@ export function PlacePicker({ place, onPlace }: { place: Place | null; onPlace: 
     <div className="fr-place">
       <input className="field" type="search" value={q} placeholder={tr('Town or city')} aria-label={tr('Where is it?')} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
       {found.length > 0 && (
-        <ul className="fr-places" role="listbox" aria-label={tr('Places')}>
+        <ul className="fr-places" aria-label={tr('Places')}>
           {found.map((p) => (
             <li key={`${p.lat},${p.lon}`}>
               <button type="button" onClick={() => (onPlace(p), setQ(''), setFound([]))}>
@@ -69,7 +69,7 @@ export function PlacePicker({ place, onPlace }: { place: Place | null; onPlace: 
           ))}
         </ul>
       )}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <p className="crit-text" role="alert">{err}</p>}
     </div>
   );
 }

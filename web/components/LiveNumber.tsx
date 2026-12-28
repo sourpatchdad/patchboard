@@ -276,7 +276,7 @@ export function LiveNumberFields({ app, d, onChange }: { app: { name: string; hr
             <Busy on={!!(busy)} word={'Testing...'}>Test</Busy>
           </button>
           {test?.text && <span className="ok-text">{test.text}</span>}
-          {test?.error && <span className="crit-text">{test.error}</span>}
+          {test?.error && <span className="crit-text" role="alert">{test.error}</span>}
         </div>
       )}
       {test?.sample && <pre className="jw-sample">{test.sample}</pre>}

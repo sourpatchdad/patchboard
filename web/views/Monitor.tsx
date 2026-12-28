@@ -123,7 +123,7 @@ export function Monitor() {
   const netOut = net ? net.tx : (txLine[txLine.length - 1]?.[1] ?? null);
 
   return (
-    <div className={`monitor tint-${tint}`}>
+    <main className={`monitor tint-${tint}`}>
       <h1 className="sr-only">{tr('Monitor')}</h1>
       <WallPages />
       <header className="mon-status">
@@ -308,7 +308,7 @@ export function Monitor() {
           </li>
         </ol>
       </section>
-    </div>
+    </main>
   );
 }
 

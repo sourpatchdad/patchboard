@@ -86,21 +86,21 @@ export function Settings() {
       <FinishSetup />
       <div className="seg settings-tabs" role="tablist" aria-label={tr('Settings')} onKeyDown={tabKeys}>
         {TABS.map(([v, label]) => (
-          <button key={v} type="button" role="tab" tabIndex={tab === v ? 0 : -1} aria-selected={tab === v} onClick={() => setTab(v)}>
+          <button key={v} type="button" role="tab" aria-controls="settings-panel" tabIndex={tab === v ? 0 : -1} aria-selected={tab === v} onClick={() => setTab(v)}>
             {tr(label)}
           </button>
         ))}
       </div>
       <p className="page-lede">{tr(TABS.find((t) => t[0] === tab)![2])}</p>
 
-      <div className="settings-grid">
+      <div className="settings-grid" id="settings-panel" role="tabpanel" aria-label={tr(TABS.find((t) => t[0] === tab)![1])}>
       {tab === 'look' && <LookTab />}
       {tab === 'home' && <HomeTab />}
       {tab === 'connections' && (
         <>
           <div className="seg settings-tabs settings-parts span-all" role="tablist" aria-label={tr('Connections')} onKeyDown={tabKeys}>
             {PARTS.map(([v, label]) => (
-              <button key={v} type="button" role="tab" tabIndex={part === v ? 0 : -1} aria-selected={part === v} onClick={() => setPart(v)}>
+              <button key={v} type="button" role="tab" aria-controls="settings-panel" tabIndex={part === v ? 0 : -1} aria-selected={part === v} onClick={() => setPart(v)}>
                 {tr(label)}
               </button>
             ))}

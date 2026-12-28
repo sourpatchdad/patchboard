@@ -163,7 +163,7 @@ function Status({ id, data, ro }: { id: Id; data: DnsData | null; ro: boolean })
       <span className={`dlp-client-state ${data.protecting ? '' : 'warn-text'}`}>
         {data.protecting ? tr('{pct}% of {n} queries blocked today', { pct: data.pct, n: n(data.queries) }) : data.resumesAt ? tr('Paused until {time}', { time: clock(data.resumesAt) }) : tr('Off, with no timer')}
       </span>
-      {err && <span className="crit-text">{err}</span>}
+      {err && <span className="crit-text" role="alert">{err}</span>}
       {!ro && (
         <span className="dlp-client-actions">
           {data.protecting ? (
@@ -215,7 +215,7 @@ function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocke
   return (
     <>
       {err ? (
-        <p className="crit-text">{err}</p>
+        <p className="crit-text" role="alert">{err}</p>
       ) : !data ? (
         <div className="dlp-loading" aria-busy="true" />
       ) : !data.queries.length ? (
@@ -280,7 +280,7 @@ function Lists({ lists, loadErr, ro, put }: { lists: DnsLists | null; loadErr: s
     setBusy(false);
   }
 
-  if (loadErr) return <p className="crit-text">{loadErr}</p>;
+  if (loadErr) return <p className="crit-text" role="alert">{loadErr}</p>;
   if (!lists) return <div className="dlp-loading" aria-busy="true" />;
   const section = (title: string, domains: string[]) => (
     <section className="blk-list">

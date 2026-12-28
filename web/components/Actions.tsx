@@ -79,7 +79,7 @@ export function StartButton({ name }: { name: string }) {
       <button type="button" className="text-button alert-ignore alert-start" aria-label={`${VERB.start[0]} ${name}`} aria-disabled={busy || undefined} onClick={() => !busy && void send()} aria-live="polite">
         {busy ? `${VERB.start[1]}...` : VERB.start[0]}
       </button>
-      {error && <span className="crit-text">{error}</span>}
+      {error && <span className="crit-text" role="alert">{error}</span>}
     </>
   );
 }

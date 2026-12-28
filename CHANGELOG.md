@@ -54,8 +54,20 @@
 - **A container started outside Patchboard counts as running again.** After a stop
   from Patchboard, a later crash used to stay a quiet note.
 
+- **The keyboard no longer gets lost.** After Remove, Undo, Approve, Add to Home,
+  or All widgets in Add widget, focus went to the top of the page. It now
+  goes to what comes next.
+- **High contrast shows where you are.** App icons had no focus ring, and a chosen
+  button, theme or color looked like the others.
+- **More errors are read aloud.** 23 error messages showed on screen without a word
+  to a screen reader.
+
 ### Better
 
+- **Pinch to zoom works on every page.** Two fingers make anything larger, on a phone,
+  tablet or wall. One finger still swipes.
+- **Phone tabs have arrows on a touch screen.** Changing the order no longer needs
+  a drag.
 - **Home opens faster the first time.** A browser now downloads only its own
   language. The six translations together were half of the download.
 - **Always ignore a container.** Ignore still ends when it runs again; Always

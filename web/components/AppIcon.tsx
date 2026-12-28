@@ -155,7 +155,7 @@ export function AppIconSection() {
               {tr('Use the P')}
             </button>
           )}
-          {err && <span className="crit-text">{err}</span>}
+          {err && <span className="crit-text" role="alert">{err}</span>}
         </div>
       )}
     </Section>

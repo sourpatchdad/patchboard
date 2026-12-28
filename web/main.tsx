@@ -98,9 +98,6 @@ const words = (): Promise<void> => {
 void Promise.race([words(), new Promise((done) => setTimeout(done, 4000))]).then(draw);
 onAppearance(() => void words());
 
-// iOS ignores user-scalable=no for pinches; its own gesture events can still be refused.
-for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
-
 // A file the page preloads is gone after an update: reload onto the new build.
 window.addEventListener('vite:preloadError', (e) => {
   if (reloadForNewBuild()) e.preventDefault();

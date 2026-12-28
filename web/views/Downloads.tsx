@@ -166,7 +166,7 @@ export function Downloads() {
               {c.data.paused ? tr('Paused') : c.data.downloading ? tr('{n} downloading', { n: c.data.downloading }) : tr('Idle')}
               {c.data.altSpeed ? `, ${tr('speed limited')}` : ''}
             </span>
-            {errors.get(c.id) && <span className="crit-text">{errors.get(c.id)}</span>}
+            {errors.get(c.id) && <span className="crit-text" role="alert">{errors.get(c.id)}</span>}
             {!ro && (
               <span className="dlp-client-actions">
                 {c.data.altSpeed !== undefined && <AltSpeed client={c} />}

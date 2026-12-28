@@ -103,7 +103,7 @@ export function Server() {
     <div className="server-hosts-bar">
       <div className="seg server-hosts" role="tablist" aria-label={t('Server')} onKeyDown={tabKeys}>
         {all.map((h) => (
-          <button key={h ?? ''} type="button" role="tab" aria-selected={host === h} tabIndex={host === h ? 0 : -1} onClick={() => go(h)}>
+          <button key={h ?? ''} type="button" role="tab" aria-controls="server-panel" aria-selected={host === h} tabIndex={host === h ? 0 : -1} onClick={() => go(h)}>
             {h ?? localName}
           </button>
         ))}
@@ -169,12 +169,12 @@ export function Server() {
         <>
           <div className="seg server-segs" role="tablist" aria-label={t('Server')} onKeyDown={tabKeys}>
             {SEGS.map((s) => (
-              <button key={s} type="button" role="tab" aria-selected={seg === s} tabIndex={seg === s ? 0 : -1} onClick={() => setSeg(s)}>
+              <button key={s} type="button" role="tab" aria-controls="server-panel" aria-selected={seg === s} tabIndex={seg === s ? 0 : -1} onClick={() => setSeg(s)}>
                 {segLabel(s)}
               </button>
             ))}
           </div>
-          <div className="detail-main" role="tabpanel" aria-label={segLabel(seg)}>
+          <div className="detail-main" id="server-panel" role="tabpanel" aria-label={segLabel(seg)}>
             {[...arrange(MAIN, page, true), ...arrange(SIDE, page, true)]
               .filter((id) => SEG_OF[id] === seg)
               .map((id) => (
@@ -183,7 +183,7 @@ export function Server() {
           </div>
         </>
       ) : (
-      <div className="detail-grid">
+      <div className="detail-grid" id="server-panel" role={picker ? 'tabpanel' : undefined} aria-label={picker ? host ?? localName : undefined}>
         <div className="detail-main">
           {/* At a glance the machines head the first column, not a row across all three.
               A wall device moves them to the strip along the foot of the screen. */}

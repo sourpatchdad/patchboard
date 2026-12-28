@@ -2,7 +2,8 @@
 // everything approved and on the way, and asking for something new.
 // Lists come straight from the app while the page is open.
 
-import { useCallback, useEffect, useState } from 'react';
+import { focusLost, pageHeading } from '../lib/focus.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConnectOne } from '../components/ConnectOne.tsx';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import type { AskItem, RequestList, SeerrData, SeerrRequest } from '../../shared/types.ts';
@@ -148,13 +149,31 @@ function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: stri
     if (total !== undefined) onTotal('waiting', total);
   }, [total, onTotal]);
   const [busy, setBusy] = useState<number | null>(null);
+  // The row leaves with its buttons: on to the one that takes its place, or the page's heading.
+  const list = useRef<HTMLUListElement>(null);
+  const left = useRef(-1);
+  useEffect(() => {
+    const at = left.current;
+    if (at < 0) return;
+    left.current = -1;
+    const row = (i: number) => list.current?.children[i]?.querySelector('button:not(:disabled)');
+    focusLost(() => row(at), () => row(at - 1), pageHeading);
+  }, [data]);
+  // The last one takes the whole list with it.
+  const acted = useRef(false);
+  useEffect(() => () => {
+    if (acted.current) focusLost(pageHeading);
+  }, []);
 
   async function act(r: SeerrRequest, action: 'approve' | 'decline') {
     setBusy(r.id);
+    const at = data?.items.indexOf(r) ?? -1;
     onSaid('');
     onErr('');
     try {
       await askServer(`/api/requests/${r.id}/${action}`);
+      left.current = at;
+      acted.current = true;
       onSaid(action === 'approve' ? tr('Approved {title}. It’s on the way.', { title: r.title }) : tr('Declined {title}.', { title: r.title }));
       reload();
     } catch (e) {
@@ -167,13 +186,13 @@ function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: stri
   return (
     <>
       {data && data.total > data.items.length && <Total list={data} label={tr('{n} waiting', { n: data.total })} />}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <p className="crit-text" role="alert">{err}</p>}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
         <Empty>{tr('Nothing waiting for approval.')}</Empty>
       ) : (
-        <ul className="lib-list">
+        <ul ref={list} className="lib-list">
           {data.items.map((r) => (
             <Row
               key={r.id}
@@ -211,7 +230,7 @@ function Coming({ onTotal }: { onTotal: OnTotal }) {
   return (
     <>
       {data && data.total > data.items.length && <Total list={data} label={tr('{n} on the way', { n: data.total })} />}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <p className="crit-text" role="alert">{err}</p>}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (

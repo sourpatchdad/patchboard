@@ -228,7 +228,7 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
     }
   }
 
-  if (err) return <p className="crit-text">{err}</p>;
+  if (err) return <p className="crit-text" role="alert">{err}</p>;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   return (
     <>

@@ -295,12 +295,12 @@ export function Feeds() {
         </header>
 
         {cats.length > 1 && (
-          <div ref={catsRef} className="feeds-cats" role="tablist" aria-label="Categories">
-            <button type="button" role="tab" aria-selected={category === 'All'} className="chip" onClick={() => setCategory('All')}>
+          <div ref={catsRef} className="feeds-cats" role="group" aria-label="Categories">
+            <button type="button" aria-pressed={category === 'All'} className="chip" onClick={() => setCategory('All')}>
               All
             </button>
             {cats.map((c) => (
-              <button key={c.id} type="button" role="tab" aria-selected={c.title === category} className="chip" onClick={() => setCategory(c.title)} disabled={!unreadIn(c) && c.title !== category}>
+              <button key={c.id} type="button" aria-pressed={c.title === category} className="chip" onClick={() => setCategory(c.title)} disabled={!unreadIn(c) && c.title !== category}>
                 {c.title} <span className="chip-count">{count(unreadIn(c))}</span>
               </button>
             ))}

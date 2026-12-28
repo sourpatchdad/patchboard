@@ -360,7 +360,13 @@ export function Shell() {
   useEffect(() => {
     if (!overOpen) return;
     const away = (e: PointerEvent) => !(e.target as Element).closest?.('.nav-over') && setOverOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOverOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // From a link in the list, back to what opened it.
+      const list = document.getElementById('nav-over-list');
+      if (list?.contains(document.activeElement)) document.querySelector<HTMLElement>('[aria-controls="nav-over-list"]')?.focus();
+      setOverOpen(false);
+    };
     document.addEventListener('pointerdown', away);
     document.addEventListener('keydown', esc);
     return () => {

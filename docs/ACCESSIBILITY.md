@@ -16,11 +16,14 @@ building, against a temporary demo database; it never uses your saved boards or 
   and a second press within five seconds confirms.
 - **Single-key shortcuts** (/, ?, g then a letter, j and k) can be turned
   off in Settings, Look, Keyboard, for speech input. Ctrl K always works.
-- **Arrange board** works without dragging: Move earlier, Move later, a
-  Column menu and width buttons. A move keeps focus on the widget and says
-  where it went.
+- **Arrange board** works without dragging: Move earlier, Move later and
+  width buttons on each card, and Column in its options. A move keeps focus on
+  the widget and says where it went.
 - **Overlays** hold focus, close with Escape and return focus to what
-  opened them. Focus moves into an opened article.
+  opened them. Focus moves into an opened article. When what you were on goes
+  away (a removed card, an approved request), focus goes to what takes its place.
+- **Pinch to zoom** works on every page. Density in Settings, Look makes
+  everything larger for good.
 
 ## Automated coverage
 
@@ -35,6 +38,10 @@ building, against a temporary demo database; it never uses your saved boards or 
   that fits a narrow viewport.
 - Usage meters expose their subject and percentage; charts expose their
   purpose, including the unavailable-history state.
+- Focus after closing Add widget at each step, Remove, Undo, Approve and Escape
+  in More; tabs with one Tab stop, arrow keys and a named panel; pinch zoom
+  allowed on every part of a page; arrows for Phone tabs on a touch screen; and,
+  in forced colors, a ring on every Tab stop and a chosen button that looks it.
 - Afterward, the check confirms the saved setup is unchanged.
 
 ## Contrast in every look

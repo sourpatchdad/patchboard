@@ -142,7 +142,7 @@ export function DownloadsWidget() {
           {done}
         </p>
       )}
-      {error && <p className="crit-text">{error}</p>}
+      {error && <p className="crit-text" role="alert">{error}</p>}
     </Section>
   );
 }

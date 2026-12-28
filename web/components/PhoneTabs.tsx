@@ -47,7 +47,7 @@ function PhoneTabsList({ snap }: { snap: Snapshot }) {
               ⠿
             </span>
             <span className="tab-name">{name(to)}</span>
-            {/* Dragging needs a pointer: the arrows are the keyboard's way, and a mouse's. */}
+            {/* The way without a drag, on every screen. */}
             <span className="arrange-btns">
               <button type="button" className="cell-btn" disabled={i === 0} onClick={() => step(to, -1)} aria-label={t('Move {name} up', { name: name(to) })}>
                 <Arrow to="up" />

@@ -532,8 +532,8 @@ three colors.
 - Every target fits a fingertip.
 - Installed, pull down to reload.
 - Tap a linkless alert to read why.
-- No pinch or double-tap zoom; Density in Settings, Look enlarges
-  everything.
+- Pinch to zoom anywhere; Density in Settings, Look makes everything larger
+  for good.
 
 **One widget as its own app.** Open one widget (Settings, Devices, or
 /w/home/<widget>) and Add to Home Screen. It installs under its own name

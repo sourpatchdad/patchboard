@@ -331,7 +331,7 @@ export function UpdatePanel({ job, error, onRollback, onDismiss }: { job: Update
             {tr('Dismiss')}
           </button>
         )}
-        {error && <span className="crit-text">{error}</span>}
+        {error && <span className="crit-text" role="alert">{error}</span>}
       </div>
     </Section>
   );

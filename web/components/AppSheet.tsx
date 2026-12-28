@@ -4,6 +4,7 @@
 // so nobody has to remember that Sonarr's tile, its key and its widgets live
 // in three different screens.
 
+import { focusLost } from '../lib/focus.ts';
 import { changeBoard } from '../lib/boards.ts';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -160,6 +161,7 @@ export function ShowsUpIn(subject: Subject) {
     setAdding(null);
     if ('error' in r) return setErr(r.error);
     setHome(r.board);
+    focusLost(() => document.getElementById(`app-feeds-${w}`));
   };
 
   return (
@@ -170,7 +172,7 @@ export function ShowsUpIn(subject: Subject) {
           <li key={w}>
             <span>{t(WIDGET_INFO[w].name)}</span>
             {onHome(w) ? (
-              <span className="app-feeds-state">{t('On Home')}</span>
+              <span className="app-feeds-state" id={`app-feeds-${w}`}>{t('On Home')}</span>
             ) : (
               on &&
               !snap.readOnly && (

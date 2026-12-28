@@ -446,7 +446,7 @@ export function EditApps({
             <button type="submit" className="button button-quiet" disabled={!link.name.trim() || !link.href.trim()}>
               Add link
             </button>
-            {linkErr && <span className="crit-text">{linkErr}</span>}
+            {linkErr && <span className="crit-text" role="alert">{linkErr}</span>}
           </form>
         </li>
       </EditSection>

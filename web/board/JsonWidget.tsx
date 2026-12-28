@@ -194,7 +194,7 @@ export function JsonEditor({ initial, onSave, onClose }: { initial: JsonWidgetCo
           <button type="button" className="button board-save" onClick={() => onSave(JSON.stringify(full()))}>
             Apply
           </button>
-          {error && <span className="crit-text">{error}</span>}
+          {error && <span className="crit-text" role="alert">{error}</span>}
         </div>
 
         {preview && (
@@ -207,7 +207,7 @@ export function JsonEditor({ initial, onSave, onClose }: { initial: JsonWidgetCo
                 </div>
               ))}
             </div>
-            {preview.error ? <p className="crit-text">{preview.error}</p> : <pre className="jw-sample">{preview.sample}</pre>}
+            {preview.error ? <p className="crit-text" role="alert">{preview.error}</p> : <pre className="jw-sample">{preview.sample}</pre>}
           </div>
         )}
       </div>
