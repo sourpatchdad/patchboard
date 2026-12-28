@@ -486,6 +486,34 @@ try {
     });
     return p;
   };
+  // A phone, pulled down with a finger. An installed iPhone app asks nothing before a reload, so neither does this page.
+  {
+    await action('/api/boards/home', kept);
+    const p = await opened({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true });
+    await p.addInitScript(() => addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), true));
+    await p.goto(base + '/?arrange=1');
+    await p.locator('.board-name').fill('Not saved yet');
+    const pull = () => p.evaluate(async () => {
+      window.scrollTo(0, 0);
+      const el = document.getElementById('main-content');
+      const at = (y) => [new Touch({ identifier: 1, target: el, clientX: 200, clientY: y })];
+      const fire = (type, y) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === 'touchend' ? [] : at(y), changedTouches: at(y) }));
+      window.samePage = true;
+      fire('touchstart', 100);
+      for (let y = 100; y <= 400; y += 50) fire('touchmove', y);
+      fire('touchend', 400);
+    });
+    await pull();
+    await p.waitForTimeout(1500);
+    assert.equal(await p.evaluate(() => window.samePage), true, 'pulling down with a draft open does not reload');
+    assert.equal(await p.locator('.board-name').inputValue(), 'Not saved yet');
+    await p.locator('.board-bar').getByRole('button', { name: 'Cancel' }).click();
+    await p.locator('.board-bar').waitFor({ state: 'detached' });
+    await Promise.all([p.waitForEvent('load'), pull()]);
+    await p.locator('.board .cell').first().waitFor();
+    assert.equal(await p.evaluate(() => window.samePage), undefined, 'with nothing unsaved it reloads');
+    await p.context().close();
+  }
   const failsAgain = async (p, why) => {
     const before = p.failed;
     for (let i = 0; i < 150 && p.failed === before; i++) await p.waitForTimeout(100);

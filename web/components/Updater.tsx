@@ -19,6 +19,7 @@ import { useNow, useStore } from '../lib/store.tsx';
 export const active = (j: UpdateJob | null | undefined): boolean => j?.status === 'running' || j?.status === 'queued';
 import { Section } from './ui.tsx';
 import { msg, t as tr, tx } from '../lib/i18n.ts';
+import { whenSaved } from '../lib/leave.ts';
 
 
 /** The newest job for this container, followed live while it runs. */
@@ -354,7 +355,7 @@ export function SelfUpdate({ name, waiting }: { name: string; waiting: boolean }
     return () => window.clearTimeout(t);
   }, [handedOff]);
   useEffect(() => {
-    if (from && version && version !== from) location.reload();
+    if (from && version && version !== from) return whenSaved(() => location.reload());
   }, [from, version]);
   if (handedOff)
     return (

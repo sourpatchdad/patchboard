@@ -17,6 +17,7 @@ import { AddAppPicker } from './AddAppPicker.tsx';
 import { orderOf, type PhoneOrder } from '../../shared/order.ts';
 import type { Bookmark, Catalog, DiscoveredService, Service } from '../../shared/types.ts';
 import { moved, useDragSort } from '../lib/dragsort.ts';
+import { useUnsaved } from '../lib/leave.ts';
 import { Icon, Arrow } from './ui.tsx';
 import { Busy } from './Busy.tsx';
 
@@ -616,6 +617,7 @@ export function AppForm({
   const ours = app.source === 'ui';
   const [v, setV] = useState<Service>(app);
   const [g, setG] = useState(group);
+  useUnsaved(v !== app || g !== group);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);

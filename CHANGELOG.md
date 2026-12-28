@@ -27,6 +27,8 @@
 - **Two people can change one board without losing either version.** If
   someone else saved meanwhile, Patchboard asks: save yours, use theirs, or keep
   yours as a new board. Edit apps asks too.
+- **Pulling down no longer throws away unsaved changes.** On a phone or tablet the
+  page now stays put while you arrange a board, edit apps or write a note.
 - **A change that fails always says why.** A cut line, a proxy's error page or a
   server that doesn't answer used to leave some buttons stuck. Now the reason
   shows, the button works again and what you typed stays.

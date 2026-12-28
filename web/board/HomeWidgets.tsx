@@ -21,6 +21,7 @@ import { storageLevel, useLimits, useSource, useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
 import { locale } from '../lib/region.ts';
+import { useUnsaved } from '../lib/leave.ts';
 
 const post = (url: string): Promise<unknown> => sendOrThrow(url, { act: true, ms: SLOW_MS });
 
@@ -591,6 +592,7 @@ export function NotesWidget({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
+  useUnsaved(editing && draft !== text);
   const { preview } = useWidget();
   // A preview with nothing written yet shows what a note looks like, not an empty one.
   const own = (text: string) => text || (preview ? SAMPLE_NOTE : '');

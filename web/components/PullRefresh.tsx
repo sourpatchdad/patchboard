@@ -4,6 +4,7 @@
 // go past the line and the page reloads, which also picks up a new version.
 
 import { useEffect, useState } from 'react';
+import { unsaved } from '../lib/leave.ts';
 
 /** Slide the page under the top bar; the ring sits in the gap. */
 function drag(px: number, settle = false): void {
@@ -41,7 +42,8 @@ export function PullRefresh() {
     let active = false;
     let dist = 0;
     const start = (e: TouchEvent) => {
-      if (window.scrollY > 0 || e.touches.length !== 1 || document.documentElement.classList.contains('is-locked') || insideScrolled(e.target)) return;
+      // Unsaved work: the page stays where it is, since a reload would lose it.
+      if (unsaved() || window.scrollY > 0 || e.touches.length !== 1 || document.documentElement.classList.contains('is-locked') || insideScrolled(e.target)) return;
       startY = e.touches[0].clientY;
       active = true;
       dist = 0;
