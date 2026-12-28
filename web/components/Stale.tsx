@@ -33,7 +33,7 @@ export function StaleVoice() {
   const text = useStaleText();
   const { asOf, wasOld } = useStore();
   return (
-    <p className="sr-only" role="status">
+    <p className="sr-only stale-voice" role="status">
       {text ?? (asOf === null && wasOld ? t('Connected again.') : '')}
     </p>
   );

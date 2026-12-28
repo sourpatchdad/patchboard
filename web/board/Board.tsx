@@ -1147,7 +1147,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
         </div>
       )}
 
-      <div className="board" ref={setBoardEl} data-cols={cols} data-fit={(!!shown.fit && (cols > 1 || !!shown.wall)) || undefined} data-tight={tight || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      <div className="board" ref={setBoardEl} data-board={id} data-cols={cols} data-fit={(!!shown.fit && (cols > 1 || !!shown.wall)) || undefined} data-tight={tight || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {visibleWidgets.map((w) => {
           const peers = w.column && !footPhone ? visibleWidgets.filter((other) => other.column === w.column) : visibleWidgets;
           return (<Cell

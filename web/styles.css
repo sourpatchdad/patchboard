@@ -588,6 +588,12 @@ a.ident:hover,
   margin: 0 0 12px;
 }
 
+/* At the top: below a board, even an unseen line makes a wall scroll. */
+.stale-voice {
+  top: 0;
+  margin: 0;
+}
+
 /* Above a page, on that page's own edges. */
 .main > .stale-line {
   max-width: 1320px;

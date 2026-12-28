@@ -261,7 +261,8 @@ function record() {
 // (Board.tsx marks it settled and, while the fill is still growing cards, filling).
 const settled = () => {
   const b = [...document.querySelectorAll('main .board[data-fit]')].find((x) => x.getClientRects().length && x.getBoundingClientRect().left > -innerWidth / 2 && x.getBoundingClientRect().left < innerWidth / 2);
-  return !!b && b.dataset.settled !== undefined && b.dataset.filling === undefined;
+  // The address changes before the board does: for a moment the last one is still up, settled long ago.
+  return !!b && b.dataset.board === location.pathname.split('/b/')[1] && b.dataset.settled !== undefined && b.dataset.filling === undefined;
 };
 const SETTLE_MS = 5000;
 

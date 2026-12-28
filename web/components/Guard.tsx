@@ -44,15 +44,25 @@ export class Guard extends Component<Props, { broke: { err: unknown } | null; on
   }
 
   componentWillUnmount() {
-    window.clearTimeout(this.timer);
+    this.stop();
   }
 
+  /** A minute from when it broke: the live updates in between don't start the minute over. */
   wait() {
-    window.clearTimeout(this.timer);
-    if (this.state.broke && this.props.auto) this.timer = window.setTimeout(this.again, AGAIN_MS);
+    const on = !!this.state.broke && this.props.auto;
+    if (on && !this.timer) this.timer = window.setTimeout(this.again, AGAIN_MS);
+    if (!on) this.stop();
   }
 
-  again = () => this.setState({ broke: null });
+  stop() {
+    window.clearTimeout(this.timer);
+    this.timer = 0;
+  }
+
+  again = () => {
+    this.stop();
+    this.setState({ broke: null });
+  };
 
   render() {
     const { broke } = this.state;
