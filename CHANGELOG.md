@@ -19,11 +19,9 @@
 - **A wall board no longer ends a few pixels too tall.** Which part
   of the layout measured first decided it. The board now tightens one more step
   instead.
-
 - **One broken widget no longer takes the whole page with it.** Its card says
   it hit an error and offers Try again. A wall screen tries again by itself
   every minute.
-
 - **Two people can change one board without losing either version.** If
   someone else saved meanwhile, Patchboard asks: save yours, use theirs, or keep
   yours as a new board. Edit apps asks too.
@@ -32,7 +30,6 @@
 - **A change that fails always says why.** A cut line, a proxy's error page or a
   server that doesn't answer used to leave some buttons stuck. Now the reason
   shows, the button works again and what you typed stays.
-
 - **A container you stopped on purpose is gray everywhere.** Every page says
   ignored, stopped by you or finished. The health strip and a monitor watching
   it stay quiet. The API adds `meant`, and `problems_only` leaves these out.
@@ -67,6 +64,11 @@
   of the file it leaves out.
 - **The demo shows one made-up household throughout.** Its server, car, miners
   and people now have the same names on every page.
+
+### Behind the scenes
+
+- **An older release can get a fix after the next is out.** It is built and checked
+  on a branch of its own and never touches the `dev` or `edge` images.
 
 ## 1.36.0-rc.3 (2026-12-25)
 

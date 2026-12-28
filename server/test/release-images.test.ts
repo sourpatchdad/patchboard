@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -151,7 +152,6 @@ test('the release workflow builds, checks and names in that order', () => {
     assert.ok(!/always|failure|cancelled/.test(jobs[id].if ?? ''), id);
   }
   assert.match(JSON.stringify(jobs.preflight.steps), /ci-passed\.ts/);
-  assert.match(JSON.stringify(jobs.preflight.steps), /git merge-base --is-ancestor \\"\$GITHUB_SHA\\" origin\/main \|\|/);
   assert.ok(jobs.check.steps!.some((s) => s.run === 'node scripts/check-image.ts "$IMAGE@$DIGEST" "$TARGET" "$VERSION"'), 'the image is started before it gets a name');
   assert.deepEqual(jobs.check.strategy!.matrix, { target: ['full', 'slim'], runner: ['ubuntu-latest', 'ubuntu-24.04-arm'] });
   const build = jobs.build.steps!.find((s) => s.uses?.startsWith('docker/build-push-action'))!.with!;
@@ -159,4 +159,21 @@ test('the release workflow builds, checks and names in that order', () => {
   assert.deepEqual(permissions, { contents: 'read' });
   assert.deepEqual(Object.entries(jobs).filter(([, j]) => j.permissions?.packages === 'write').map(([id]) => id), ['build', 'publish']);
   assert.notEqual(jobs.dockerhub.secrets, 'inherit', 'it gets the Docker Hub secrets and no others');
+});
+
+test('a release comes from main, or as a fix from its own release branch', { skip: process.platform === 'win32' && 'the step is bash, as on the runner' }, () => {
+  const { jobs } = parse(readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8')) as { jobs: Record<string, { steps: { name?: string; run?: string }[] }> };
+  const step = jobs.preflight.steps.find((s) => s.name === 'CI passed on this commit')!.run!;
+  // The step itself, with a git that knows which branches hold the commit, and the CI question written down.
+  const ask = (tag: string, on: string[]) => {
+    const pretend = `git() { case " ${on.map((b) => `origin/${b}`).join(' ')} " in *" $4 "*) return 0;; esac; return 1; }\nnode() { shift; echo "asked $*"; }\n`;
+    const r = spawnSync('bash', ['-e', '-c', pretend + step], { env: { PATH: process.env.PATH, TAG: tag, GITHUB_SHA: 'abc' }, encoding: 'utf8' });
+    return r.status === 0 ? r.stdout.trim() : `refused: ${r.stdout.trim()}`;
+  };
+  assert.equal(ask('v1.37.0', ['main']), 'asked abc main');
+  assert.equal(ask('v1.36.1', ['main', 'release/1.36']), 'asked abc main');
+  assert.equal(ask('v1.36.1', ['release/1.36']), 'asked abc release/1.36');
+  assert.equal(ask('v1.37.0-rc.1', ['dev']), 'asked abc main dev');
+  const refused: [string, string[]][] = [['v1.36.1', ['dev']], ['v1.36.1', ['release/1.37']], ['v1.37.0', ['release/1.37']], ['v1.36.1', []]];
+  for (const [tag, on] of refused) assert.match(ask(tag, on), /^refused: .* is not on main/, `${tag} on ${on}`);
 });

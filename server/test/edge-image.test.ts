@@ -97,13 +97,15 @@ test('an image waits for every check of its commit', () => {
   assert.ok(checks.steps![0].run!.includes(`jq -e 'length > 0 and all(.[]; .result == "success")' <<<`), checks.steps![0].run);
   assert.equal(edge.needs, 'checks');
   assert.doesNotMatch(edge.if!, /always|failure|cancelled/, 'nothing lets it run after a no');
-  assert.match(edge.if!, /github\.event_name == 'push'/);
+  assert.equal(edge.if, "${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}", 'a release branch is checked and never published as dev');
   assert.equal(edge.uses, './.github/workflows/edge.yml');
-  assert.deepEqual((ci.on.push as { branches: string[] }).branches, ['main', 'dev']);
+  assert.deepEqual((ci.on.push as { branches: string[] }).branches, ['main', 'dev', 'release/**']);
   assert.equal(ci.jobs.checks.steps!.some((s) => (s as { 'continue-on-error'?: boolean })['continue-on-error']), false);
 
   const image = workflow('edge.yml');
   assert.deepEqual(Object.keys(image.on), ['workflow_call'], 'nothing else starts it');
+  assert.equal((image as unknown as { env: { CHANNEL: string } }).env.CHANNEL, "${{ github.ref == 'refs/heads/main' && 'edge' || github.ref == 'refs/heads/dev' && 'dev' || '' }}");
+  assert.equal(image.jobs.due.steps![0].run, 'test -n "$CHANNEL"', 'any other branch stops here');
   assert.deepEqual(image.jobs.image.concurrency, { group: 'publish-${{ github.ref_name }}', queue: 'max', 'cancel-in-progress': false }, 'one at a time, and none dropped while it waits');
   assert.doesNotMatch(image.jobs.image.if ?? '', /always|failure|cancelled/);
   const build = image.jobs.image.steps!.find((s) => s.uses?.startsWith('docker/build-push-action'))!;
