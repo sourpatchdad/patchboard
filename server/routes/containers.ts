@@ -206,7 +206,11 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
         kvSet('container-track', track);
       }
     }
-    else parked.delete(name);
+    else {
+      parked.delete(name);
+      // Started again: a plain ignore is over now, not once it's seen running. It may die before anyone looks.
+      for (const key of ['ignored', 'ignored-in-loop']) kvSet(key, (kvGet<string[]>(key) ?? []).filter((n) => n !== name));
+    }
     kvSet('parked', [...parked]);
     if (config.demo) demoContainerAction(name, action);
     else {

@@ -255,3 +255,17 @@ test("ignoring one host's container leaves a monitor of the same name here alone
   assert.deepEqual(alerts(two('running')), ['kuma-1']);
   assert.deepEqual(alerts(two('running').slice(1)), [], 'with only the ignored one, its monitor stays quiet');
 });
+
+test('Start from Patchboard ends a plain ignore at once, and leaves Always alone', async () => {
+  const { Hono } = await import('hono');
+  const { registerContainers } = await import('../routes/containers.ts');
+  const app = new Hono();
+  registerContainers(app, { hub: { containers: () => [box('exited', 'Exited (1) 1 hour ago')], pollNow: async () => {}, refreshChanges() {}, refreshAlerts() {} } } as unknown as Parameters<typeof registerContainers>[1]);
+  const press = (action: string) => app.request('/api/containers/photos/action', { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+  kvSet('ignored', ['photos', 'other']);
+  kvSet('ignored-always', ['photos']);
+  await press('stop');
+  assert.deepEqual(kvGet('ignored'), ['photos', 'other']);
+  await press('start');
+  assert.deepEqual([kvGet('ignored'), kvGet('ignored-always')], [['other'], ['photos']]);
+});
