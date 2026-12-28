@@ -4,7 +4,7 @@
 // so nobody has to remember that Sonarr's tile, its key and its widgets live
 // in three different screens.
 
-import { send } from '../lib/send.ts';
+import { changeBoard } from '../lib/boards.ts';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HOME_ID, type Board, WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
@@ -149,14 +149,17 @@ export function ShowsUpIn(subject: Subject) {
     if (!home) return;
     setAdding(w);
     setErr('');
-    const ids = new Set(home.widgets.map((x) => x.id));
-    let id: string = w;
-    for (let n = 2; ids.has(id); n++) id = `${w}-${n}`;
-    const board = { ...home, widgets: [...home.widgets, { id, type: w, size: WIDGET_INFO[w].size }] };
-    const sent = await send<{ board?: Board }>(`/api/boards/${HOME_ID}`, { method: 'PUT', body: board });
+    // Onto Home as it is now, which may have changed since this sheet opened.
+    const r = await changeBoard(HOME_ID, (now) => {
+      if (!WIDGET_INFO[w].multiple && now.widgets.some((x) => x.type === w)) return null;
+      const ids = new Set(now.widgets.map((x) => x.id));
+      let id: string = w;
+      for (let n = 2; ids.has(id); n++) id = `${w}-${n}`;
+      return { ...now, widgets: [...now.widgets, { id, type: w, size: WIDGET_INFO[w].size }] };
+    });
     setAdding(null);
-    if (!sent.ok) return setErr(sent.error);
-    setHome(sent.data.board ?? board);
+    if ('error' in r) return setErr(r.error);
+    setHome(r.board);
   };
 
   return (

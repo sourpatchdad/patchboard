@@ -24,6 +24,9 @@
   it hit an error and offers Try again. A wall screen tries again by itself
   every minute.
 
+- **Two people can change one board without losing either version.** If
+  someone else saved while you were arranging, Patchboard asks: save yours, use
+  theirs, or keep yours as a new board.
 - **A change that fails always says why.** A cut line, a proxy's error page or a
   server that doesn't answer used to leave some buttons stuck. Now the reason
   shows, the button works again and what you typed stays.

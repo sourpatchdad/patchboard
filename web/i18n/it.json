@@ -1746,7 +1746,6 @@
  "Not updated. {reason}": "Non aggiornato. {reason}",
  "Can't load this board right now. Nothing on it has changed.": "Al momento non si riesce a caricare questa bacheca. Non è cambiato nulla.",
  "Can't load the latest version of this board. You can change it once it loads.": "Non si riesce a caricare l'ultima versione di questa bacheca. Potrai modificarla quando sarà caricata.",
- "This board was saved on another device while you changed it. Discard your changes to see that version.": "Questa bacheca è stata salvata su un altro dispositivo mentre la modificavi. Annulla le tue modifiche per vedere quella versione.",
  "Can't load your app settings right now. Nothing in them has changed.": "Al momento non si riesce a caricare le impostazioni delle tue app. Non è cambiato nulla.",
  "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Questo Patchboard non riesce a leggere questa bacheca. L'ha salvata una versione più recente, oppure la copia salvata è danneggiata. Non è cambiato nulla.",
  "This widget needs a newer Patchboard.": "Questo widget richiede un Patchboard più recente.",
@@ -1761,5 +1760,19 @@
  "No answer. It may have been saved.": "Nessuna risposta. Potrebbe essere stato salvato.",
  "Your sign-in ran out. Reload the page and sign in, then try again.": "La sessione è scaduta. Ricarica la pagina, accedi e riprova.",
  "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard non ha risposto come doveva ({status}). Riprova.",
- "No answer. It may still have worked.": "Nessuna risposta. Potrebbe aver funzionato lo stesso."
+ "No answer. It may still have worked.": "Nessuna risposta. Potrebbe aver funzionato lo stesso.",
+ "{name} was also changed on another device": "{name} è stata modificata anche su un altro dispositivo",
+ "{name} was deleted on another device": "{name} è stata eliminata su un altro dispositivo",
+ "Your changes are still here, and not saved yet. Pick what to keep.": "Le tue modifiche sono ancora qui, non salvate. Scegli cosa tenere.",
+ "Save mine over theirs": "Salva la mia al suo posto",
+ "Use theirs and discard mine": "Usa l'altra e scarta la mia",
+ "Discard mine": "Scarta la mia",
+ "Keep mine as a new board": "Tieni la mia come nuova bacheca",
+ "Go back to my changes": "Torna alle mie modifiche",
+ "{name}, my version": "{name}, la mia",
+ "Not saved yet: this board also changed on another device.": "Non ancora salvata: questa bacheca è cambiata anche su un altro dispositivo.",
+ "This board also changed on another device. Hold again to go ahead anyway.": "Questa bacheca è cambiata anche su un altro dispositivo. Tieni premuto di nuovo per procedere comunque.",
+ "It changed again on another device just now.": "È appena cambiata di nuovo su un altro dispositivo.",
+ "Someone deleted that board.": "Qualcuno ha eliminato quella bacheca.",
+ "That board keeps changing on another device. Try again.": "Quella bacheca continua a cambiare su un altro dispositivo. Riprova."
 }

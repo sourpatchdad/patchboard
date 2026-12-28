@@ -4,7 +4,7 @@
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import { kvGet, kvSet, recordAudit } from '../db.ts';
-import { boardList, getBoard, putBoard, removeBoard, UNREADABLE } from '../boards.ts';
+import { boardList, boardRev, getBoard, isSaved, putBoard, removeBoard, UNREADABLE } from '../boards.ts';
 import { householdOf } from '../household.ts';
 import { validateBoard, boardId } from '../../shared/board.ts';
 import { who } from './util.ts';
@@ -44,11 +44,20 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
   // The Home board. Stored on the server so every device shows the same one.
   app.get('/api/boards', (c) => c.json({ boards: boardList() }));
 
+  // `?base=` names the version a change began from. Someone else saved since:
+  // nothing is written, and the answer carries theirs. Without it a save
+  // writes as it always did, for scripts and tabs from before.
+  const clash = (id: string, base: string | undefined) => {
+    if (base === undefined || base === boardRev(id)) return null;
+    const theirs = getBoard(id);
+    return theirs ? { error: 'Changed on another device', clash: true, ...theirs, rev: boardRev(id) } : { error: 'Deleted on another device', clash: true, gone: true };
+  };
+
   app.get('/api/boards/:id', (c) => {
     const found = getBoard(c.req.param('id'));
     if (!found) return c.json({ error: 'No such board' }, 404);
     if (found.unreadable) return c.json({ error: UNREADABLE, unreadable: true }, 409);
-    if (!householdOf(c)) return c.json(found);
+    if (!householdOf(c)) return c.json({ ...found, rev: boardRev(c.req.param('id')) });
     // What this version doesn't know may hold a key, so a household device doesn't get it.
     const plain = validateBoard(found.board, false);
     return 'board' in plain ? c.json({ ...found, board: plain.board }) : c.json({ error: UNREADABLE, unreadable: true }, 409);
@@ -77,8 +86,11 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
     const v = validateBoard(await c.req.json().catch(() => null));
     if ('error' in v) return c.json({ error: v.error }, 400);
     const now = getBoard(id);
-    if (!now) return c.json({ error: 'No such board' }, 404);
+    const base = c.req.query('base');
+    if (!now) return base === undefined ? c.json({ error: 'No such board' }, 404) : c.json(clash(id, base), 409);
     if (now.unreadable) return c.json({ error: UNREADABLE, unreadable: true }, 409);
+    const other = clash(id, base);
+    if (other) return isSaved(id, v.board) ? c.json({ ...now, rev: boardRev(id) }) : c.json(other, 409);
     const put = putBoard(id, v.board);
     if ('error' in put) return c.json({ error: put.error }, 400);
     recordAudit(who(c), 'board.save', id, `${v.board.widgets.length} widgets`);
@@ -87,7 +99,7 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
     hub.emitBoards(id);
     // Newly pinned Home Assistant entities show up without waiting for the next poll.
     if (config.homeassistant || config.demo) void hub.pollNow('homeassistant');
-    return c.json({ board: put.board, custom: true });
+    return c.json({ board: put.board, custom: true, rev: boardRev(id) });
   });
 
   // Home goes back to the default; any other board is deleted. One that can't be
@@ -96,10 +108,13 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
     const id = c.req.param('id');
     if (getBoard(id)?.unreadable && c.req.query('unreadable') !== '1') return c.json({ error: UNREADABLE, unreadable: true }, 409);
+    const other = getBoard(id) ? clash(id, c.req.query('base')) : null;
+    if (other) return c.json(other, 409);
     if (!removeBoard(id)) return c.json({ error: 'No such board' }, 404);
     recordAudit(who(c), id === 'home' ? 'board.reset' : 'board.delete', id);
     hub.emitBoards(id);
-    return c.json(getBoard(id) ?? { deleted: true });
+    const now = getBoard(id);
+    return c.json(now ? { ...now, rev: boardRev(id) } : { deleted: true });
   });
 }
 

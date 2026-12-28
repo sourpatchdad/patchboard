@@ -197,3 +197,46 @@ test("a newer version's settings go to no household device, and a board that can
   assert.equal(kvGet('board') ?? null, null);
   kvSet('app-order', null);
 });
+
+test('a save names the version it began from, and one saved since is never replaced', async () => {
+  const { registerLayout } = await import('../routes/layout.ts');
+  const { kvGet, kvSet } = await import('../db.ts');
+  const app = new Hono();
+  registerLayout(app, { hub: { emitBoards() {}, pollNow: async () => {} } as unknown as Parameters<typeof registerLayout>[1]['hub'] });
+  const act = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  const named = (name: string) => JSON.stringify({ version: 1, name, widgets: [{ id: 'attention', type: 'attention', size: 'm' }] });
+  const put = (id: string, name: string, base?: string) => app.request(`/api/boards/${id}${base === undefined ? '' : `?base=${base}`}`, { method: 'PUT', headers: act, body: named(name) });
+  type Answer = { board: { name?: string }; rev: string; clash?: boolean; gone?: boolean };
+  const read = async (id: string) => (await (await app.request(`/api/boards/${id}`)).json()) as Answer;
+  const answer = async (r: Response | Promise<Response>) => (await (await r).json()) as Answer;
+
+  kvSet('board', null);
+  kvSet('boards', [{ id: 'media', board: JSON.parse(named('Media')) }]);
+  for (const id of ['home', 'media']) {
+    const { rev } = await read(id);
+    const first = await put(id, 'First', rev);
+    assert.equal(first.status, 200);
+    const now = await answer(first);
+    assert.notEqual(now.rev, rev);
+    const second = await put(id, 'Second', rev);
+    assert.equal(second.status, 409);
+    const theirs = await answer(second);
+    assert.equal(theirs.clash, true);
+    assert.equal(theirs.board.name, 'First');
+    assert.equal(theirs.rev, now.rev);
+    assert.equal((await read(id)).board.name, 'First', 'nothing was written');
+    assert.equal((await put(id, 'First', rev)).status, 200, 'the same save sent twice counts as saved');
+    assert.equal((await put(id, 'Second', theirs.rev)).status, 200, 'saving over theirs on purpose');
+    assert.equal((await put(id, 'Third')).status, 200, 'without a base it saves as before');
+    const stale = await app.request(`/api/boards/${id}?base=${rev}`, { method: 'DELETE', headers: act });
+    assert.equal(stale.status, 409);
+    assert.equal((await read(id)).board.name, 'Third');
+    assert.equal((await app.request(`/api/boards/${id}?base=${(await read(id)).rev}`, { method: 'DELETE', headers: act })).status, 200);
+  }
+  const gone = await put('media', 'Mine', 'abc');
+  assert.equal(gone.status, 409);
+  assert.equal((await answer(gone)).gone, true);
+  assert.equal((await put('media', 'Mine')).status, 404);
+  assert.deepEqual(kvGet('boards'), []);
+  kvSet('boards', null);
+});

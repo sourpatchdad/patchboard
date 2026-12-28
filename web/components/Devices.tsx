@@ -5,9 +5,10 @@
 // it. A household device can't open Settings, so this is the only place its
 // look changes once it's on a wall.
 
+import { LoadFailed } from './LoadFailed.tsx';
 import { getJson } from '../lib/get-json.ts';
 import { send } from '../lib/send.ts';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { DeviceLook, DeviceView } from '../../shared/types.ts';
 import { type BoardLook, NUMBERS, type Widget, type WidgetType, widgetInfo, widgetTitle } from '../../shared/board.ts';
@@ -248,11 +249,17 @@ function PageColors({ board, name }: { board: string; name: string }) {
   const [look, setLook] = useState<BoardLook | undefined>();
   const [err, setErr] = useState('');
   const stamp = snap?.boardSaved?.at;
-  useEffect(() => {
-    void fetch(`/api/boards/${encodeURIComponent(board)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b: { board?: { look?: BoardLook } } | null) => setLook(b?.board?.look));
-  }, [board, stamp]);
+  /** Colors that didn't load aren't shown, and none are saved over them. */
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const load = useCallback(async () => {
+    const r = await getJson<{ board?: { look?: BoardLook } }>(`/api/boards/${encodeURIComponent(board)}`);
+    if (!('data' in r) || !r.data.board) return setState('failed');
+    setLook(r.data.board.look);
+    setState('ready');
+  }, [board]);
+  useEffect(() => void load(), [load, stamp]);
+  if (state === 'loading') return null;
+  if (state === 'failed') return <LoadFailed text={tr("Couldn't load that board.")} retry={load} />;
   return (
     <div className="device-colors">
       <BoardColors

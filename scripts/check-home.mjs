@@ -565,13 +565,36 @@ try {
     await p.locator('.board-bar [role="alert"]').waitFor();
     assert.match(await names(), /^Elsewhere again,/, 'a draft of the old version is not saved over the new one');
     assert.equal(await p.locator('.board-name').inputValue(), 'From here', 'and what was typed stays');
-    // Once the new version has loaded, the draft is still older than it.
+    // Once the new version has loaded, the draft is still older than it: Save asks, and nothing is lost until someone picks.
     p.failing = '';
     await p.waitForResponse((r) => r.url().endsWith('/api/boards/home') && r.ok(), { timeout: 15_000 });
     await p.waitForTimeout(300);
-    await p.locator('.board-bar .board-save').click();
-    await p.locator('.board-bar [role="alert"]', { hasText: 'another device' }).waitFor();
-    assert.match(await names(), /^Elsewhere again,/, 'nor after the new version loads');
+    const ask = p.getByRole('alertdialog');
+    const saveIt = () => p.locator('.board-bar .board-save').click();
+    await saveIt();
+    await ask.waitFor();
+    assert(await ask.evaluate((el) => el.contains(document.activeElement)), 'the question takes focus');
+    assert.match(await names(), /^Elsewhere again,/, 'nothing is replaced before anyone picks');
+    await ask.getByRole('button', { name: 'Go back to my changes' }).click();
+    assert.equal(await p.locator('.board-name').inputValue(), 'From here', 'going back keeps the draft');
+    await saveIt();
+    await ask.getByRole('button', { name: 'Keep mine as a new board' }).click();
+    await p.waitForURL(/\/b\//);
+    assert.match(await names(), /^Elsewhere again,/, 'theirs stays as it was');
+    const copy = await (await p.request.get(`${base}/api/boards/${p.url().split('/b/')[1]}`)).json();
+    assert.equal(copy.board.name, 'From here, my version');
+    // The other two ways out.
+    for (const [pick, after] of [['Use theirs and discard mine', /^Theirs,/], ['Save mine over theirs', /^Mine,/]]) {
+      await p.goto(base + '/');
+      await p.getByRole('button', { name: 'Arrange board' }).click();
+      await p.locator('.board-name').fill('Mine');
+      await action('/api/boards/home', { ...kept, name: 'Theirs' });
+      await saveIt();
+      await ask.getByRole('button', { name: pick }).click();
+      await ask.waitFor({ state: 'detached' });
+      await p.locator('.board-bar').waitFor({ state: 'detached' });
+      assert.match(await names(), after, pick);
+    }
     await p.context().close();
   }
   // Nobody has saved a Home yet: the default still shows, ready to arrange.

@@ -36,6 +36,8 @@ import { ListeningWidget, WatchedWidget } from './Media.tsx';
 import { CamerasWidget } from './Cameras.tsx';
 import { BookmarksWidget, ClocksWidget, ReleasesWidget, RssWidget, SearchWidget } from './Outside.tsx';
 import { FrameWidget } from './FrameWidget.tsx';
+import { BoardClash } from './BoardClash.tsx';
+import { type Clash, type Loaded, putBoard } from '../lib/boards.ts';
 import { LinkdingWidget } from './LinkdingWidget.tsx';
 import { LeavingWidget } from './LeavingWidget.tsx';
 import { CountdownWidget, MarketsWidget, SkyWidget } from './Kiosk.tsx';
@@ -85,7 +87,7 @@ const NONE: Widget[] = [];
 // Boards seen on this device, so going back to one draws it at once and the
 // fetch only refreshes it. A wall tablet swiping between boards never shows
 // a blank frame.
-const boardCache = new Map<string, { board: BoardData; custom: boolean }>();
+const boardCache = new Map<string, Loaded>();
 
 /** What the page around a board needs to know of it: its widget types, '@wall' for a wall board, '@no-attention' for one without Needs attention. */
 export function widgetTypes(board: BoardData, homeStatusSize: string): string[] {
@@ -107,7 +109,7 @@ export async function warmBoard(id: string): Promise<void> {
   if (boardCache.has(id)) return;
   try {
     const res = await fetch(`/api/boards/${encodeURIComponent(id)}`);
-    if (res.ok) boardCache.set(id, (await res.json()) as { board: BoardData; custom: boolean });
+    if (res.ok) boardCache.set(id, (await res.json()) as Loaded);
   } catch {
     // It loads when opened instead.
   }
@@ -121,14 +123,14 @@ const LOAD_MS = 20_000;
 class Unreadable extends Error {}
 
 /** A board from the server, null where there is none. Anything else an address can answer with (an error, a proxy's page) throws. */
-async function loadBoard(id: string): Promise<{ board: BoardData; custom: boolean } | null> {
+async function loadBoard(id: string): Promise<Loaded | null> {
   const res = await fetch(`/api/boards/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(LOAD_MS) });
-  const body = (await res.json()) as { board?: BoardData; custom?: boolean; error?: string; unreadable?: boolean };
+  const body = (await res.json()) as { board?: BoardData; custom?: boolean; rev?: string; error?: string; unreadable?: boolean };
   // Patchboard says why in JSON. A 404 without that is a proxy's, and Home is never missing.
   if (res.status === 404 && body.error && id !== HOME_ID) return null;
   if (body.unreadable) throw new Unreadable('unreadable');
   if (!res.ok || !Array.isArray(body.board?.widgets)) throw new Error(String(res.status));
-  return { board: body.board, custom: !!body.custom };
+  return { board: body.board, custom: !!body.custom, rev: body.rev };
 }
 
 function useBoard(id: string) {
@@ -181,20 +183,25 @@ function useBoard(id: string) {
       clearTimeout(again);
     };
   }, [id, stamp]);
-  /** Save, or with null reset Home or delete another board. */
-  const save = async (b: BoardData | null): Promise<string | null> => {
+  /** The version on screen, for a change to say what it began from. */
+  const rev = () => boardCache.get(id)?.rev;
+  /** Save, or with null reset Home or delete another board. `base`: the version it began from. */
+  const save = async (b: BoardData | null, base?: string): Promise<string | Clash | null> => {
     if (!board || failed) return t("Can't load the latest version of this board. You can change it once it loads.");
-    const sent = await send<{ board?: BoardData; custom?: boolean; deleted?: boolean }>(`/api/boards/${encodeURIComponent(id)}`, { method: b ? 'PUT' : 'DELETE', body: b ?? undefined });
-    if (!sent.ok) return sent.error;
-    const body = sent.data;
-    if (body.board) {
-      boardCache.set(id, { board: body.board, custom: !!body.custom });
-      setBoard(body.board);
-      setCustom(!!body.custom);
-    } else boardCache.delete(id);
+    const put = await putBoard(id, b, base);
+    if ('error' in put) return put.error;
+    if ('clash' in put) return put.clash;
+    show(put.saved);
     return null;
   };
-  return { board, custom, missing, failed, unreadable, retry: () => ask.current(), save };
+  /** Put a version from the server on screen; null when the board is gone. */
+  const show = (now: Loaded | null) => {
+    if (!now) return void boardCache.delete(id);
+    boardCache.set(id, now);
+    setBoard(now.board);
+    setCustom(now.custom);
+  };
+  return { board, custom, missing, failed, unreadable, retry: () => ask.current(), save, rev, show };
 }
 
 /**
@@ -691,7 +698,7 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string): Recor
 export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
-  const { board, custom, missing, failed, unreadable, retry, save } = useBoard(id);
+  const { board, custom, missing, failed, unreadable, retry, save, rev, show } = useBoard(id);
   /** Nothing on a board can be changed while the last load of it failed. */
   const canEdit = !!board && !failed && !snap?.readOnly;
   const { homeApps, homeStatusSize } = useAppearance();
@@ -764,24 +771,47 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
     setNotice('');
   }, [id]);
   const editing = draft !== null;
-  // The board a draft began from, and whether a load failed since. A draft that sat through a
-  // failed load may be older than what loads next, so saving it would undo another device's save.
-  const began = useRef({ from: '', failed: false });
+  // The version a draft began from. The board may load again under it, so a save says which it was
+  // and the server refuses one that would undo another device's (BoardClash asks).
+  const began = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (editing) began.current = { from: JSON.stringify(board), failed };
+    if (editing) began.current = rev();
   }, [editing]);
-  useEffect(() => {
-    if (failed) began.current.failed = true;
-  }, [failed]);
+  const lateCopy = useRef<Set<string> | null>(null);
+  const [clash, setClash] = useState<(Clash & { mine: BoardData }) | null>(null);
   const [saving, setSaving] = useState(false);
   const saveDraft = async (b: BoardData): Promise<string | null> => {
     setSaving(true);
-    const err = await trySave(b);
+    const r = await save(b, began.current);
     setSaving(false);
-    return err;
+    if (!r || typeof r === 'string') return r;
+    setClash({ ...r, mine: b });
+    return t('Not saved yet: this board also changed on another device.');
   };
-  const trySave = async (b: BoardData): Promise<string | null> =>
-    !failed && began.current.failed && JSON.stringify(board) !== began.current.from ? t('This board was saved on another device while you changed it. Discard your changes to see that version.') : save(b);
+  /** Reset or delete: someone else's newer version takes a second hold. */
+  const remove = async (): Promise<string | null> => {
+    const r = await save(null, began.current);
+    if (!r || typeof r === 'string') return r;
+    if (!r.theirs) return null;
+    began.current = r.theirs.rev;
+    return t('This board also changed on another device. Hold again to go ahead anyway.');
+  };
+  /** Out of Arrange, or the sheet that was open over the board. */
+  const [goTo, setGoTo] = useState('');
+  useEffect(() => {
+    if (!goTo || draft) return;
+    // A moment later, once leaving no longer asks about unsaved changes.
+    const timer = setTimeout(() => navigate(goTo), 0);
+    return () => clearTimeout(timer);
+  }, [goTo, draft]);
+  const settled = (to = '') => {
+    setClash(null);
+    setError('');
+    setSetting(null);
+    setQuick(false);
+    if (quick || to) (setDraft(null), setNotice(''), setGoTo(to));
+    else doneArranging();
+  };
   // Undo belongs to one round of arranging.
   useEffect(() => {
     if (!editing) setUndo(null);
@@ -1087,7 +1117,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
                 danger
                 hint={t('Hold to reset')}
                 onConfirm={async () => {
-                  const err = await save(null);
+                  const err = await remove();
                   if (err) setError(err);
                   else setDraft(null);
                 }}
@@ -1100,7 +1130,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
                 danger
                 hint={t('Hold to delete')}
                 onConfirm={async () => {
-                  const err = await save(null);
+                  const err = await remove();
                   if (err) return setError(err);
                   setDraft(null);
                   navigate('/');
@@ -1212,6 +1242,33 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
 
       {headerOpen && <HeaderPanel onClose={() => setHeaderOpen(false)} />}
       {creating && <NewBoard onClose={() => setCreating(false)} />}
+
+      {clash && (
+        <BoardClash
+          name={clash.mine.name || t('Home')}
+          gone={!clash.theirs}
+          onClose={() => setClash(null)}
+          onMine={async () => {
+            const r = await save(clash.mine, clash.theirs?.rev);
+            if (typeof r === 'string') return r;
+            // Saved once more while this was open: ask again, about the newer one.
+            if (r) return setClash({ ...r, mine: clash.mine }), t('It changed again on another device just now.');
+            settled();
+            return null;
+          }}
+          onTheirs={() => {
+            show(clash.theirs);
+            settled(clash.theirs ? '' : '/');
+          }}
+          onBoth={async () => {
+            const made = await addBoard(t('{name}, my version', { name: (clash.mine.name || t('Home')).slice(0, 18) }), clash.mine, snap?.boards, lateCopy);
+            if ('error' in made) return made.error;
+            show(clash.theirs);
+            settled(`/b/${made.id}`);
+            return null;
+          }}
+        />
+      )}
 
       {adding && draft && (
         <WidgetGallery
@@ -1872,6 +1929,21 @@ function ContainerWidget({ name }: { name: string }) {
 }
 
 /** Name a new board and pick what it starts with; it opens once made. */
+/** Add a board. `late` remembers the boards there were before a try that had no answer, so trying again never makes a second one. */
+async function addBoard(name: string, board: BoardData, boards: BoardRef[] | undefined, late: { current: Set<string> | null }): Promise<{ id: string } | { error: string }> {
+  const before = late.current;
+  if (before) {
+    const now = (await fetch('/api/boards', { signal: AbortSignal.timeout(SEND_MS) }).then((r) => r.json()).catch(() => ({}))) as { boards?: BoardRef[] };
+    if (!now.boards) return { error: t("Can't reach Patchboard. Try again.") };
+    const made = now.boards.find((b) => b.name === cleanBoardName(name) && !before.has(b.id));
+    if (made) return { id: made.id };
+  }
+  const known = before ?? new Set((boards ?? []).map((b) => b.id));
+  const sent = await send<{ id: string }>('/api/boards', { body: { ...board, name } });
+  late.current = !sent.ok && sent.late ? known : null;
+  return sent.ok ? { id: sent.data.id } : { error: sent.error };
+}
+
 function NewBoard({ onClose }: { onClose: () => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
@@ -1889,23 +1961,11 @@ function NewBoard({ onClose }: { onClose: () => void }) {
     const st = choices.find((c) => c.id === pick) ?? choices[0];
     setBusy(true);
     setError('');
-    // The last try had no answer, so it may have worked: look before making a second one.
-    if (late.current) {
-      const before = late.current;
-      const { boards } = (await fetch('/api/boards', { signal: AbortSignal.timeout(SEND_MS) }).then((r) => r.json()).catch(() => ({}))) as { boards?: BoardRef[] };
-      if (!boards) return setBusy(false), setError(t("Can't reach Patchboard. Try again."));
-      const made = boards.find((b) => b.name === clean && !before.has(b.id));
-      if (made) return onClose(), navigate(`/b/${made.id}`);
-    }
-    const known = new Set((snap?.boards ?? []).map((b) => b.id));
-    const sent = await send<{ id: string }>('/api/boards', { body: { ...forThisServer(st.board, snap), name: clean } });
+    const made = await addBoard(clean, forThisServer(st.board, snap), snap?.boards, late);
     setBusy(false);
-    if (!sent.ok) {
-      late.current = sent.late ? known : null;
-      return setError(sent.error);
-    }
+    if ('error' in made) return setError(made.error);
     onClose();
-    navigate(`/b/${sent.data.id}`);
+    navigate(`/b/${made.id}`);
   };
   return (
     <div className="palette-backdrop" onClick={onClose}>

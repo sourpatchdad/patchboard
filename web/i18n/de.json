@@ -1746,7 +1746,6 @@
  "Not updated. {reason}": "Nicht aktualisiert. {reason}",
  "Can't load this board right now. Nothing on it has changed.": "Dieses Board lässt sich gerade nicht laden. An ihm hat sich nichts geändert.",
  "Can't load the latest version of this board. You can change it once it loads.": "Die neueste Version dieses Boards lässt sich nicht laden. Du kannst es ändern, sobald sie geladen ist.",
- "This board was saved on another device while you changed it. Discard your changes to see that version.": "Dieses Board wurde auf einem anderen Gerät gespeichert, während du es geändert hast. Verwirf deine Änderungen, um diese Version zu sehen.",
  "Can't load your app settings right now. Nothing in them has changed.": "Deine App-Einstellungen lassen sich gerade nicht laden. An ihnen hat sich nichts geändert.",
  "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Dieses Patchboard kann dieses Board nicht lesen. Eine neuere Version hat es gespeichert, oder die gespeicherte Kopie ist beschädigt. An ihm hat sich nichts geändert.",
  "This widget needs a newer Patchboard.": "Dieses Widget braucht ein neueres Patchboard.",
@@ -1761,5 +1760,19 @@
  "No answer. It may have been saved.": "Keine Antwort. Vielleicht wurde es gespeichert.",
  "Your sign-in ran out. Reload the page and sign in, then try again.": "Deine Anmeldung ist abgelaufen. Lade die Seite neu, melde dich an und versuch es noch mal.",
  "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard hat nicht richtig geantwortet ({status}). Versuch es noch mal.",
- "No answer. It may still have worked.": "Keine Antwort. Vielleicht hat es trotzdem geklappt."
+ "No answer. It may still have worked.": "Keine Antwort. Vielleicht hat es trotzdem geklappt.",
+ "{name} was also changed on another device": "{name} wurde auch auf einem anderen Gerät geändert",
+ "{name} was deleted on another device": "{name} wurde auf einem anderen Gerät gelöscht",
+ "Your changes are still here, and not saved yet. Pick what to keep.": "Deine Änderungen sind noch da, aber nicht gespeichert. Wähle, was bleibt.",
+ "Save mine over theirs": "Meine Version darüber speichern",
+ "Use theirs and discard mine": "Die andere nehmen und meine verwerfen",
+ "Discard mine": "Meine verwerfen",
+ "Keep mine as a new board": "Meine als neues Board behalten",
+ "Go back to my changes": "Zurück zu meinen Änderungen",
+ "{name}, my version": "{name}, meine",
+ "Not saved yet: this board also changed on another device.": "Noch nicht gespeichert: Dieses Board wurde auch auf einem anderen Gerät geändert.",
+ "This board also changed on another device. Hold again to go ahead anyway.": "Dieses Board wurde auch auf einem anderen Gerät geändert. Halte noch mal gedrückt, um trotzdem fortzufahren.",
+ "It changed again on another device just now.": "Es wurde gerade noch einmal auf einem anderen Gerät geändert.",
+ "Someone deleted that board.": "Jemand hat dieses Board gelöscht.",
+ "That board keeps changing on another device. Try again.": "Dieses Board ändert sich gerade ständig auf einem anderen Gerät. Versuch es noch mal."
 }

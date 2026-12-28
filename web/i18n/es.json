@@ -1746,7 +1746,6 @@
  "Not updated. {reason}": "No se actualizó. {reason}",
  "Can't load this board right now. Nothing on it has changed.": "Ahora no se puede cargar este tablero. No ha cambiado nada en él.",
  "Can't load the latest version of this board. You can change it once it loads.": "No se puede cargar la última versión de este tablero. Podrás cambiarlo cuando se cargue.",
- "This board was saved on another device while you changed it. Discard your changes to see that version.": "Este tablero se guardó en otro dispositivo mientras lo cambiabas. Descarta tus cambios para ver esa versión.",
  "Can't load your app settings right now. Nothing in them has changed.": "Ahora no se pueden cargar los ajustes de tus aplicaciones. No ha cambiado nada en ellos.",
  "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Este Patchboard no puede leer este tablero. Lo guardó una versión más reciente o la copia guardada está dañada. No ha cambiado nada en él.",
  "This widget needs a newer Patchboard.": "Este widget necesita un Patchboard más reciente.",
@@ -1761,5 +1760,19 @@
  "No answer. It may have been saved.": "Sin respuesta. Puede que se haya guardado.",
  "Your sign-in ran out. Reload the page and sign in, then try again.": "Tu sesión ha caducado. Recarga la página, inicia sesión e inténtalo de nuevo.",
  "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard no respondió como debía ({status}). Inténtalo de nuevo.",
- "No answer. It may still have worked.": "Sin respuesta. Puede que haya funcionado."
+ "No answer. It may still have worked.": "Sin respuesta. Puede que haya funcionado.",
+ "{name} was also changed on another device": "{name} también se cambió en otro dispositivo",
+ "{name} was deleted on another device": "{name} se eliminó en otro dispositivo",
+ "Your changes are still here, and not saved yet. Pick what to keep.": "Tus cambios siguen aquí, sin guardar. Elige qué conservar.",
+ "Save mine over theirs": "Guardar la mía encima",
+ "Use theirs and discard mine": "Usar la otra y descartar la mía",
+ "Discard mine": "Descartar la mía",
+ "Keep mine as a new board": "Conservar la mía como tablero nuevo",
+ "Go back to my changes": "Volver a mis cambios",
+ "{name}, my version": "{name}, la mía",
+ "Not saved yet: this board also changed on another device.": "Aún sin guardar: este tablero también cambió en otro dispositivo.",
+ "This board also changed on another device. Hold again to go ahead anyway.": "Este tablero también cambió en otro dispositivo. Mantén pulsado otra vez para seguir de todos modos.",
+ "It changed again on another device just now.": "Acaba de cambiar otra vez en otro dispositivo.",
+ "Someone deleted that board.": "Alguien eliminó ese tablero.",
+ "That board keeps changing on another device. Try again.": "Ese tablero no deja de cambiar en otro dispositivo. Inténtalo de nuevo."
 }

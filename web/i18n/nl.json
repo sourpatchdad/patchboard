@@ -1746,7 +1746,6 @@
  "Not updated. {reason}": "Niet bijgewerkt. {reason}",
  "Can't load this board right now. Nothing on it has changed.": "Dit bord kan nu niet laden. Er is niets aan veranderd.",
  "Can't load the latest version of this board. You can change it once it loads.": "De nieuwste versie van dit bord kan niet laden. Je kunt het wijzigen zodra die geladen is.",
- "This board was saved on another device while you changed it. Discard your changes to see that version.": "Dit bord is op een ander apparaat opgeslagen terwijl je het wijzigde. Gooi je wijzigingen weg om die versie te zien.",
  "Can't load your app settings right now. Nothing in them has changed.": "Je app-instellingen kunnen nu niet laden. Er is niets aan veranderd.",
  "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Deze Patchboard kan dit bord niet lezen. Een nieuwere versie heeft het opgeslagen, of de opgeslagen kopie is beschadigd. Er is niets aan veranderd.",
  "This widget needs a newer Patchboard.": "Deze widget heeft een nieuwere Patchboard nodig.",
@@ -1761,5 +1760,19 @@
  "No answer. It may have been saved.": "Geen antwoord. Misschien is het wel opgeslagen.",
  "Your sign-in ran out. Reload the page and sign in, then try again.": "Je aanmelding is verlopen. Laad de pagina opnieuw, meld je aan en probeer het nog eens.",
  "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard gaf geen goed antwoord ({status}). Probeer het nog eens.",
- "No answer. It may still have worked.": "Geen antwoord. Misschien is het toch gelukt."
+ "No answer. It may still have worked.": "Geen antwoord. Misschien is het toch gelukt.",
+ "{name} was also changed on another device": "{name} is ook op een ander apparaat gewijzigd",
+ "{name} was deleted on another device": "{name} is op een ander apparaat verwijderd",
+ "Your changes are still here, and not saved yet. Pick what to keep.": "Je wijzigingen staan er nog, maar zijn niet opgeslagen. Kies wat je bewaart.",
+ "Save mine over theirs": "Mijn versie eroverheen opslaan",
+ "Use theirs and discard mine": "De andere nemen en de mijne weggooien",
+ "Discard mine": "De mijne weggooien",
+ "Keep mine as a new board": "De mijne als nieuw bord bewaren",
+ "Go back to my changes": "Terug naar mijn wijzigingen",
+ "{name}, my version": "{name}, de mijne",
+ "Not saved yet: this board also changed on another device.": "Nog niet opgeslagen: dit bord is ook op een ander apparaat gewijzigd.",
+ "This board also changed on another device. Hold again to go ahead anyway.": "Dit bord is ook op een ander apparaat gewijzigd. Houd nog eens ingedrukt om toch door te gaan.",
+ "It changed again on another device just now.": "Het is net nog eens op een ander apparaat gewijzigd.",
+ "Someone deleted that board.": "Iemand heeft dat bord verwijderd.",
+ "That board keeps changing on another device. Try again.": "Dat bord blijft veranderen op een ander apparaat. Probeer het nog eens."
 }

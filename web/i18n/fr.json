@@ -1746,7 +1746,6 @@
  "Not updated. {reason}": "Pas de mise à jour. {reason}",
  "Can't load this board right now. Nothing on it has changed.": "Impossible de charger ce tableau pour l'instant. Rien n'y a changé.",
  "Can't load the latest version of this board. You can change it once it loads.": "Impossible de charger la dernière version de ce tableau. Vous pourrez le modifier une fois qu'elle sera chargée.",
- "This board was saved on another device while you changed it. Discard your changes to see that version.": "Ce tableau a été enregistré sur un autre appareil pendant que vous le modifiiez. Annulez vos modifications pour voir cette version.",
  "Can't load your app settings right now. Nothing in them has changed.": "Impossible de charger les réglages de vos applications pour l'instant. Rien n'y a changé.",
  "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Ce Patchboard ne peut pas lire ce tableau. Une version plus récente l'a enregistré, ou sa copie est endommagée. Rien n'y a changé.",
  "This widget needs a newer Patchboard.": "Ce widget nécessite un Patchboard plus récent.",
@@ -1761,5 +1760,19 @@
  "No answer. It may have been saved.": "Pas de réponse. C'est peut-être enregistré.",
  "Your sign-in ran out. Reload the page and sign in, then try again.": "Votre session a expiré. Rechargez la page, connectez-vous et réessayez.",
  "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard n'a pas répondu comme prévu ({status}). Réessayez.",
- "No answer. It may still have worked.": "Pas de réponse. Ça a peut-être marché quand même."
+ "No answer. It may still have worked.": "Pas de réponse. Ça a peut-être marché quand même.",
+ "{name} was also changed on another device": "{name} a aussi été modifié sur un autre appareil",
+ "{name} was deleted on another device": "{name} a été supprimé sur un autre appareil",
+ "Your changes are still here, and not saved yet. Pick what to keep.": "Vos modifications sont toujours là, pas encore enregistrées. Choisissez ce que vous gardez.",
+ "Save mine over theirs": "Enregistrer la mienne par-dessus",
+ "Use theirs and discard mine": "Prendre l'autre et abandonner la mienne",
+ "Discard mine": "Abandonner la mienne",
+ "Keep mine as a new board": "Garder la mienne comme nouveau tableau",
+ "Go back to my changes": "Revenir à mes modifications",
+ "{name}, my version": "{name}, la mienne",
+ "Not saved yet: this board also changed on another device.": "Pas encore enregistré : ce tableau a aussi changé sur un autre appareil.",
+ "This board also changed on another device. Hold again to go ahead anyway.": "Ce tableau a aussi changé sur un autre appareil. Maintenez encore pour continuer quand même.",
+ "It changed again on another device just now.": "Il vient encore de changer sur un autre appareil.",
+ "Someone deleted that board.": "Quelqu'un a supprimé ce tableau.",
+ "That board keeps changing on another device. Try again.": "Ce tableau change sans arrêt sur un autre appareil. Réessayez."
 }

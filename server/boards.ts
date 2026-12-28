@@ -2,6 +2,7 @@
 // older setup keeps working; the boards added after it live under `boards`,
 // in the order their tabs show.
 
+import { createHash } from 'node:crypto';
 import { type Board, type BoardRef, BOARD_ID, cleanBoardName, DEFAULT_BOARD, EMPTY_BOARD, HOME_ID, MAX_BOARDS, validateBoard, withAttention } from '../shared/board.ts';
 import { frameOrigins } from '../shared/fields.ts';
 import { kvGet, kvSet } from './db.ts';
@@ -72,6 +73,31 @@ export function getBoard(id: string): { board: Board; custom: boolean; unreadabl
   const found = extras().find((s) => s.id === id);
   if (found) return { board: found.board, custom: true };
   return unreadableIds().includes(id) ? { board: EMPTY_BOARD, custom: true, unreadable: true } : null;
+}
+
+/**
+ * Names the version of a board that is saved now. A save sends back the one
+ * it began from, and is refused when another was saved since. Null when there
+ * is no such board.
+ */
+export function boardRev(id: string): string | null {
+  const stored = id === HOME_ID ? (kvGet<unknown>('board') ?? 'default') : storedRow(id);
+  return stored === undefined ? null : createHash('sha256').update(JSON.stringify(stored)).digest('hex').slice(0, 16);
+}
+
+function storedRow(id: string): unknown {
+  try {
+    return rows().find((r) => addressOf(r) === id)?.board;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The same board as the saved one: a save sent again because its answer got lost. */
+export function isSaved(id: string, input: Board): boolean {
+  const stored = id === HOME_ID ? savedHome() : (extras().find((s) => s.id === id)?.board ?? null);
+  // As it would be stored, keys moved out, but moving none.
+  return !!stored && JSON.stringify(sealBoard(id, id === HOME_ID ? withAttention(input) : input, () => {})) === JSON.stringify(stored);
 }
 
 function unreadableIds(): string[] {
