@@ -23,10 +23,26 @@ export async function reachCases(browser, base) {
       wrong.push(`${name}: ${e.message.split('\n')[0]}`);
     } finally {
       clearTimeout(late);
-      await context.close();
+      await Promise.race([context.close(), new Promise((go) => setTimeout(go, 10_000))]).catch(() => {});
     }
   };
   const settle = (page) => page.waitForTimeout(150);
+  const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  /** A board no other case touches. */
+  const ownBoard = async () => {
+    const board = { version: 1, name: 'A case', columns: 3, widgets: ['now', 'changes', 'upcoming'].map((type) => ({ id: type, type, size: 'm' })) };
+    const r = await fetch(`${base}/api/boards`, { method: 'POST', headers: ACTION, body: JSON.stringify(board) });
+    if (!r.ok) throw new Error(`no board: ${r.status} ${await r.text()}`);
+    return { id: (await r.json()).id, board };
+  };
+  const removeOne = async (page) => {
+    await page.getByRole('button', { name: /^Remove / }).first().focus();
+    await page.keyboard.press('Enter');
+  };
+  const slowSaves = (page) => page.route('**/api/boards/*', async (r) => {
+    if (r.request().method() === 'PUT') await new Promise((go) => setTimeout(go, 1500));
+    await r.continue();
+  });
   /** Where the keyboard is, in words. */
   const at = (page) => page.evaluate(() => {
     const e = document.activeElement;
@@ -114,6 +130,44 @@ export async function reachCases(browser, base) {
       await ask.getByRole('button', { name: 'Leave without saving' }).click();
       await page.waitForURL('**/server');
       say((await ask.count()) === 0, 'the question stays after leaving');
+    }),
+    run('Leaving mid-save', {}, async (page, say) => {
+      const b = await ownBoard();
+      await page.goto(`${base}/b/${b.id}?arrange=1&back=${encodeURIComponent('/settings?tab=devices')}`);
+      await removeOne(page);
+      await slowSaves(page);
+      const ask = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+      await page.locator('.board-bar .board-save').click();
+      await page.getByRole('link', { name: 'Stacks', exact: true }).first().click();
+      await ask.waitFor();
+      // The save lands under the question: nothing is left to lose, so it goes and so do they.
+      await ask.waitFor({ state: 'detached' });
+      await page.waitForURL((u) => u.pathname !== `/b/${b.id}`);
+      say((await ask.count()) === 0, 'the question came along to the next page');
+    }),
+    run('Saving a board opened from Devices', {}, async (page, say) => {
+      const b = await ownBoard();
+      await page.goto(`${base}/b/${b.id}?arrange=1&back=${encodeURIComponent('/settings?tab=devices')}`);
+      await removeOne(page);
+      await page.locator('.board-bar .board-save').click();
+      await page.waitForURL('**/settings?tab=devices');
+      say((await page.getByRole('alertdialog').count()) === 0, 'a saved board still asks');
+    }),
+    run('Two versions', {}, async (page, say) => {
+      const b = await ownBoard();
+      await page.goto(`${base}/b/${b.id}?arrange=1`);
+      await removeOne(page);
+      const theirs = await fetch(`${base}/api/boards/${b.id}`, { method: 'PUT', headers: ACTION, body: JSON.stringify({ ...b.board, name: 'Theirs' }) });
+      if (!theirs.ok) throw new Error(`the other save failed: ${theirs.status}`);
+      await page.locator('.board-bar .board-save').click();
+      const clash = page.getByRole('alertdialog');
+      await clash.waitFor();
+      await slowSaves(page);
+      await clash.getByRole('button', { name: 'Save mine over theirs' }).click();
+      await page.keyboard.press('Escape');
+      await settle(page);
+      say((await clash.count()) === 1, 'Escape opens the draft again under a save');
+      await clash.waitFor({ state: 'detached' });
     }),
     run('Requests', {}, async (page, say) => {
       await page.goto(`${base}/requests`);

@@ -59,6 +59,8 @@
   goes to what comes next.
 - **High contrast shows where you are.** App icons had no focus ring, and a chosen
   button, theme or color looked like the others.
+- **A saved board no longer asks about unsaved changes.** It did when you opened
+  Arrange from Settings, Devices and then saved or discarded, and kept you on the board.
 - **More errors are read aloud.** 23 error messages showed on screen without a word
   to a screen reader.
 

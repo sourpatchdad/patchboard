@@ -46,6 +46,8 @@ try {
       context.setDefaultTimeout(15_000);
       await context.addInitScript((d) => localStorage.setItem('pb-appearance', JSON.stringify({ density: d })), density);
       const page = await context.newPage();
+      // Playwright's own limits don't cover what runs inside the page.
+      const late = setTimeout(() => (wrong.push(`${name}, ${density}: took more than 60 seconds`), void context.close().catch(() => {})), 60_000);
       for (const [width, height] of WIDTHS) {
         await page.setViewportSize({ width, height });
         await page.goto(server.base + path);
@@ -82,6 +84,7 @@ try {
           }
         }
       }
+      clearTimeout(late);
       await context.close();
     }));
     console.log(`${new Date().toLocaleTimeString('en-US')} ${name}`);

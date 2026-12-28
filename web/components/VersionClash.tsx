@@ -30,7 +30,8 @@ export function VersionClash({ title, gone = false, onMine, onTheirs, onBoth, on
     <Dialog
       title={title}
       about={t('Your changes are still here, and not saved yet. Pick what to keep.')}
-      onClose={onClose}
+      // Not while it saves: the draft would open again under a save that then takes it away.
+      onClose={() => void (busy || onClose())}
       answers={
         <>
           {!gone && <Button busy={busy} onClick={() => void go(onMine)}>{t('Save mine over theirs')}</Button>}

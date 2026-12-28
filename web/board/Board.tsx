@@ -752,7 +752,9 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   };
   // Once the draft is gone, so leaving doesn't ask about unsaved changes.
   useEffect(() => {
-    if (leaving && !draft) navigate(backTo);
+    if (!leaving || draft) return;
+    const timer = setTimeout(() => navigate(backTo), 0);
+    return () => clearTimeout(timer);
   }, [leaving, draft]);
   const [adding, setAdding] = useState(false);
   /** Add widget from the board's foot: the new widget is saved at once, without arranging. */

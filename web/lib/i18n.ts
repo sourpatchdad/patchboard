@@ -32,7 +32,8 @@ let last: Words = {};
 export async function loadLang(): Promise<boolean> {
   const l = lang();
   if (CATALOGS[l] || !FILES[l]) return false;
-  const got = await fetch(FILES[l]);
+  // A file that never comes counts as failed, so main.tsx asks again.
+  const got = await fetch(FILES[l], { signal: AbortSignal.timeout(20_000) });
   if (!got.ok) throw new Error(`${l} ${got.status}`);
   CATALOGS[l] = (await got.json()) as Words;
   return true;

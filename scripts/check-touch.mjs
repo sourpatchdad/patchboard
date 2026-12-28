@@ -89,13 +89,14 @@ try {
   const names = pick(args, '--only', [...Object.keys(PAGES), ...Object.keys(SHEETS), 'arrange'], 'page');
   const views = pick(args, '--screen', Object.keys(SCREENS), 'screen').flatMap((screen) => names.filter((n) => !HERE[n] || (screen !== 'tablet' && HERE[n].includes('phone'))).map((name) => ({ screen, name })));
   const total = views.length;
+  if (!total) throw new Error('That sheet opens on no touch screen, so there is nothing to check.');
   const look = async (page, { screen, name }) => {
     if (screen === 'small') await page.addInitScript(() => localStorage.setItem('pb-appearance', JSON.stringify({ density: 'compact' })));
-    await page.goto(server.base + (PAGES[name] ?? SHEETS[name]?.[0] ?? '/'));
+    await page.goto(server.base + (PAGES[name] ?? SHEETS[name]?.[0] ?? '/?arrange=1'));
     await page.locator('main h1, main h2, .board .cell').first().waitFor({ state: 'attached' });
     await page.waitForTimeout(1200);
     if (name in SHEETS) await openSheet(page, name);
-    if (name === 'arrange') await page.evaluate(() => dispatchEvent(new CustomEvent('patchboard:board', { detail: 'arrange' })));
+    if (name === 'arrange') await page.locator('.is-editing .board-bar').waitFor();
     if (!(name in PAGES)) await page.waitForTimeout(600);
     for (const f of await page.evaluate(short, [LEAST[screen], name in SHEETS])) {
       const key = `${screen} ${f.kind}`;
@@ -117,7 +118,7 @@ try {
         failed.push(`${view.name} on ${view.screen}: ${e.message.split('\n')[0]}`);
       }
       clearTimeout(late);
-      await context.close();
+      await Promise.race([context.close(), new Promise((go) => setTimeout(go, 10_000))]).catch(() => {});
       if (++seen % 20 === 0) console.log(`${new Date().toLocaleTimeString('en-US')} ${seen} of ${total}`);
     }
   }));

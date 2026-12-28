@@ -43,14 +43,16 @@ export function useLeaveGuard(dirty: boolean, about: string): void {
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    let here = true;
-    void ask({ title: t('Leave without saving?'), about, no: t('Keep editing'), yes: t('Leave without saving') }).then((yes) => {
-      if (!here) return;
+    // A save finished meanwhile: nothing to lose, so they go where they were going.
+    if (!dirty) return blocker.proceed();
+    const over = new AbortController();
+    void ask({ title: t('Leave without saving?'), about, no: t('Keep editing'), yes: t('Leave without saving') }, over.signal).then((yes) => {
+      if (over.signal.aborted) return;
       if (yes) blocker.proceed();
       else blocker.reset();
     });
-    return () => void (here = false);
-  }, [blocker.state]);
+    return () => over.abort();
+  }, [blocker.state, dirty]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();

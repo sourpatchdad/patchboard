@@ -14,8 +14,8 @@ let asked: { q: Question; answer: (yes: boolean) => void } | null = null;
 const watching = new Set<() => void>();
 const tell = () => watching.forEach((f) => f());
 
-/** Whether they said yes. A second question answers the first with no. */
-export function ask(q: Question): Promise<boolean> {
+/** Whether they said yes. A second question answers the first with no, and so does `over`, once there is nothing left to ask. */
+export function ask(q: Question, over?: AbortSignal): Promise<boolean> {
   asked?.answer(false);
   return new Promise((done) => {
     const mine = {
@@ -29,6 +29,7 @@ export function ask(q: Question): Promise<boolean> {
       },
     };
     asked = mine;
+    over?.addEventListener('abort', () => mine.answer(false), { once: true });
     tell();
   });
 }
