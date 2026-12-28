@@ -1761,5 +1761,8 @@
  "{n} boards can't be read by this Patchboard. They're kept as they are.": "{n} Boards kann dieses Patchboard nicht lesen. Sie bleiben, wie sie sind.",
  "This Patchboard doesn't know these parts of the file, so they're left out: {parts}": "Diese Teile der Datei kennt dieses Patchboard nicht, sie werden weggelassen: {parts}",
  "This widget hit an error.": "Bei diesem Widget ist ein Fehler aufgetreten.",
- "The header hit an error.": "In der Kopfzeile ist ein Fehler aufgetreten."
+ "The header hit an error.": "In der Kopfzeile ist ein Fehler aufgetreten.",
+ "No answer. It may have been saved.": "Keine Antwort. Vielleicht wurde es gespeichert.",
+ "Your sign-in ran out. Reload the page and sign in, then try again.": "Deine Anmeldung ist abgelaufen. Lade die Seite neu, melde dich an und versuch es noch mal.",
+ "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard hat nicht richtig geantwortet ({status}). Versuch es noch mal."
 }

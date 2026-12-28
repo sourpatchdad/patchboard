@@ -1761,5 +1761,8 @@
  "{n} boards can't be read by this Patchboard. They're kept as they are.": "Deze Patchboard kan {n} borden niet lezen. Ze blijven zoals ze zijn.",
  "This Patchboard doesn't know these parts of the file, so they're left out: {parts}": "Deze Patchboard kent deze delen van het bestand niet, dus ze worden weggelaten: {parts}",
  "This widget hit an error.": "Er ging iets mis in deze widget.",
- "The header hit an error.": "Er ging iets mis in de kop."
+ "The header hit an error.": "Er ging iets mis in de kop.",
+ "No answer. It may have been saved.": "Geen antwoord. Misschien is het wel opgeslagen.",
+ "Your sign-in ran out. Reload the page and sign in, then try again.": "Je aanmelding is verlopen. Laad de pagina opnieuw, meld je aan en probeer het nog eens.",
+ "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard gaf geen goed antwoord ({status}). Probeer het nog eens."
 }

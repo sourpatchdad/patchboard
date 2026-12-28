@@ -13,7 +13,7 @@ import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, u
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
-import { type Board as BoardData, cleanBoardName, DEFAULT_COLUMNS, EMPTY_BOARD, HOME_ID, MIN_COLUMN_PX, noteKey, NUMBERS, phoneOrder, spanOf, STARTERS, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle, knownWidget } from '../../shared/board.ts';
+import { type Board as BoardData, type BoardRef, cleanBoardName, DEFAULT_COLUMNS, EMPTY_BOARD, HOME_ID, MIN_COLUMN_PX, noteKey, NUMBERS, phoneOrder, spanOf, STARTERS, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle, knownWidget } from '../../shared/board.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useLongPress } from '../lib/longpress.ts';
 import { NumberView } from './OneNumber.tsx';
@@ -40,6 +40,7 @@ import { LinkdingWidget } from './LinkdingWidget.tsx';
 import { LeavingWidget } from './LeavingWidget.tsx';
 import { CountdownWidget, MarketsWidget, SkyWidget } from './Kiosk.tsx';
 import { t, tc } from '../lib/i18n.ts';
+import { send, SEND_MS, sendOr } from '../lib/send.ts';
 import { canTrimHeight } from './fit.ts';
 import { useDragSort } from '../lib/dragsort.ts';
 import type { NutData, StatsData, SystemData, TruenasData, UptimeData, WeatherData } from '../../shared/types.ts';
@@ -64,7 +65,6 @@ import { HomeAssistantWidget, WakeWidget, UptimeWidget, DnsWidget, SpeedWidget, 
 import { locale } from '../lib/region.ts';
 import { Busy } from '../components/Busy.tsx';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 const GAP_PX = 24;
 /**
  * The steps a wall board takes to fit a short screen, each only while it is
@@ -184,9 +184,9 @@ function useBoard(id: string) {
   /** Save, or with null reset Home or delete another board. */
   const save = async (b: BoardData | null): Promise<string | null> => {
     if (!board || failed) return t("Can't load the latest version of this board. You can change it once it loads.");
-    const res = await fetch(`/api/boards/${encodeURIComponent(id)}`, { method: b ? 'PUT' : 'DELETE', headers: ACTION, body: b ? JSON.stringify(b) : undefined });
-    const body = (await res.json()) as { board?: BoardData; custom?: boolean; error?: string; deleted?: boolean };
-    if (!res.ok) return body.error ?? `HTTP ${res.status}`;
+    const sent = await send<{ board?: BoardData; custom?: boolean; deleted?: boolean }>(`/api/boards/${encodeURIComponent(id)}`, { method: b ? 'PUT' : 'DELETE', body: b ?? undefined });
+    if (!sent.ok) return sent.error;
+    const body = sent.data;
     if (body.board) {
       boardCache.set(id, { board: body.board, custom: !!body.custom });
       setBoard(body.board);
@@ -773,7 +773,14 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   useEffect(() => {
     if (failed) began.current.failed = true;
   }, [failed]);
-  const saveDraft = async (b: BoardData): Promise<string | null> =>
+  const [saving, setSaving] = useState(false);
+  const saveDraft = async (b: BoardData): Promise<string | null> => {
+    setSaving(true);
+    const err = await trySave(b);
+    setSaving(false);
+    return err;
+  };
+  const trySave = async (b: BoardData): Promise<string | null> =>
     !failed && began.current.failed && JSON.stringify(board) !== began.current.from ? t('This board was saved on another device while you changed it. Discard your changes to see that version.') : save(b);
   // Undo belongs to one round of arranging.
   useEffect(() => {
@@ -988,7 +995,9 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
             <button
               type="button"
               className="button board-save"
+              disabled={saving}
               onClick={async () => {
+                setError('');
                 const err = await saveDraft({ ...draft, widgets: pinColumns(draft.widgets), name: draft.name?.trim() || undefined });
                 if (err) setError(err);
                 // Saved: back to where arranging started.
@@ -1229,12 +1238,17 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
             } else if (quickAdd) {
               setQuickAdd(false);
               const d = draftRef.current;
-              if (d)
-                void saveDraft(withNew({ ...d, widgets: pinColumns(d.widgets) }, w)).then((err) => {
+              if (d) {
+                const next = withNew({ ...d, widgets: pinColumns(d.widgets) }, w);
+                // On the board at once. A save that fails leaves it there, in Arrange, with why and Save beside it.
+                setDraft(next);
+                setError('');
+                void saveDraft(next).then((err) => {
                   if (err) return setError(err);
                   setDraft(null);
                   setTimeout(() => document.getElementById(`w-${w.id}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 120);
                 });
+              }
             } else {
               setDraft((d) => (d ? withNew(d, w) : d));
               // Show where it landed, with its controls ready.
@@ -1260,15 +1274,21 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
           onWidget={(next) => update((ws) => ws.map((x) => (x.id === setting ? next : x)))}
           onCancel={(was) => {
             setSetting(null);
-            if (quick) return (setQuick(false), setDraft(null));
+            if (quick) return (setQuick(false), setDraft(null), setError(''));
             update((ws) => ws.map((x) => (x.id === was.id ? was : x)));
           }}
-          onDone={() => {
-            setSetting(null);
-            if (!quick) return;
-            setQuick(false);
+          error={quick ? error : ''}
+          busy={saving}
+          onDone={async () => {
             const d = draftRef.current;
-            if (d) void saveDraft({ ...d, widgets: pinColumns(d.widgets) }).then((err) => (err ? setError(err) : setDraft(null)));
+            if (!quick || !d) return setSetting(null);
+            // The sheet stays, with what was changed in it, until the save lands.
+            setError('');
+            const err = await saveDraft({ ...d, widgets: pinColumns(d.widgets) });
+            if (err) return setError(err);
+            setSetting(null);
+            setQuick(false);
+            setDraft(null);
           }}
         />
       )}
@@ -1283,7 +1303,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               while (draft.widgets.some((x) => x.id === `api-${n}`)) n++;
               setDraft((d) => (d ? withNew(d, { id: `api-${n}`, type: 'json', size: 's', config: { json } }) : d));
             } else {
-              update((ws) => ws.map((x) => (x.id === jsonEdit ? { ...x, config: { json } } : x)));
+              update((ws) => ws.map((x) => (x.id === jsonEdit ? { ...x, config: { ...x.config, json } } : x)));
             }
             setJsonEdit(null);
           }}
@@ -1478,10 +1498,10 @@ const renderWidget: RenderWidget = (w, board, now) => (
 );
 
 /** A widget on the board, edited beside its preview. Cancel puts back what it was when opened. */
-function EditSheet({ w, quick, boardName, columns, colWidth, onScreen, fitShows, onWidget, onCancel, onDone }: { w: Widget; quick: boolean; boardName: string; columns: number; colWidth: number; onScreen: number; fitShows?: number; onWidget: (w: Widget) => void; onCancel: (was: Widget) => void; onDone: () => void }) {
+function EditSheet({ w, quick, boardName, columns, colWidth, onScreen, fitShows, onWidget, onCancel, onDone, error, busy }: { error: string; busy: boolean; w: Widget; quick: boolean; boardName: string; columns: number; colWidth: number; onScreen: number; fitShows?: number; onWidget: (w: Widget) => void; onCancel: (was: Widget) => void; onDone: () => void }) {
   const [was] = useState(w);
   const samples = useSheetSamples(w.type);
-  return <WidgetSheet w={w} mode={quick ? 'quick' : 'edit'} boardName={boardName} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={renderWidget} fitShows={fitShows} onWidget={onWidget} onPrimary={onDone} onCancel={() => onCancel(was)} />;
+  return <WidgetSheet w={w} mode={quick ? 'quick' : 'edit'} boardName={boardName} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={renderWidget} fitShows={fitShows} onWidget={onWidget} onPrimary={onDone} onCancel={() => onCancel(was)} error={error} busy={busy} />;
 }
 
 // A phone shows the first few rows of a list widget, the way a native app's
@@ -1515,8 +1535,8 @@ function BoardFailed({ retry, unreadable, remove }: { retry: () => Promise<void>
   const [error, setError] = useState('');
   // The one way to be rid of a board this version can't read, and only from here.
   const drop = async () => {
-    const res = await fetch(`/api/boards/${encodeURIComponent(remove!)}?unreadable=1`, { method: 'DELETE', headers: ACTION }).catch(() => null);
-    if (!res?.ok) return setError(t("Can't reach Patchboard."));
+    const failed = await sendOr(`/api/boards/${encodeURIComponent(remove!)}?unreadable=1`, { method: 'DELETE' });
+    if (failed) return setError(failed);
     if (remove === HOME_ID) await retry();
     else nav('/');
   };
@@ -1858,6 +1878,8 @@ function NewBoard({ onClose }: { onClose: () => void }) {
   const modal = useModal<HTMLFormElement>(onClose);
   const [name, setName] = useState('');
   const [pick, setPick] = useState('empty');
+  /** The boards there were before a try that had no answer. */
+  const late = useRef<Set<string> | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const choices = [{ id: 'empty', name: t('Empty'), about: t('Nothing yet. Add the widgets you want.'), board: EMPTY_BOARD }, ...STARTERS.map((st) => ({ ...st, name: t(st.name), about: t(st.about) }))];
@@ -1866,12 +1888,24 @@ function NewBoard({ onClose }: { onClose: () => void }) {
     if (!clean) return setError('Give it a name.');
     const st = choices.find((c) => c.id === pick) ?? choices[0];
     setBusy(true);
-    const res = await fetch('/api/boards', { method: 'POST', headers: ACTION, body: JSON.stringify({ ...forThisServer(st.board, snap), name: clean }) });
-    const body = (await res.json()) as { id?: string; error?: string };
+    setError('');
+    // The last try had no answer, so it may have worked: look before making a second one.
+    if (late.current) {
+      const before = late.current;
+      const { boards } = (await fetch('/api/boards', { signal: AbortSignal.timeout(SEND_MS) }).then((r) => r.json()).catch(() => ({}))) as { boards?: BoardRef[] };
+      if (!boards) return setBusy(false), setError(t("Can't reach Patchboard. Try again."));
+      const made = boards.find((b) => b.name === clean && !before.has(b.id));
+      if (made) return onClose(), navigate(`/b/${made.id}`);
+    }
+    const known = new Set((snap?.boards ?? []).map((b) => b.id));
+    const sent = await send<{ id: string }>('/api/boards', { body: { ...forThisServer(st.board, snap), name: clean } });
     setBusy(false);
-    if (!res.ok || !body.id) return setError(body.error ?? `HTTP ${res.status}`);
+    if (!sent.ok) {
+      late.current = sent.late ? known : null;
+      return setError(sent.error);
+    }
     onClose();
-    navigate(`/b/${body.id}`);
+    navigate(`/b/${sent.data.id}`);
   };
   return (
     <div className="palette-backdrop" onClick={onClose}>

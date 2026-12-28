@@ -4,6 +4,7 @@
 // so nobody has to remember that Sonarr's tile, its key and its widgets live
 // in three different screens.
 
+import { send } from '../lib/send.ts';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HOME_ID, type Board, WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
@@ -18,7 +19,6 @@ import { IntegrationForm, type SetupResult } from './IntegrationSetup.tsx';
 import { Brief } from './ui.tsx';
 import { Busy } from './Busy.tsx';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 export const PAGE_NAMES: Record<string, string> = {
   '/downloads': 'Downloads',
@@ -153,11 +153,10 @@ export function ShowsUpIn(subject: Subject) {
     let id: string = w;
     for (let n = 2; ids.has(id); n++) id = `${w}-${n}`;
     const board = { ...home, widgets: [...home.widgets, { id, type: w, size: WIDGET_INFO[w].size }] };
-    const res = await fetch(`/api/boards/${HOME_ID}`, { method: 'PUT', headers: ACTION, body: JSON.stringify(board) });
-    const body = (await res.json().catch(() => ({}))) as { board?: Board; error?: string };
+    const sent = await send<{ board?: Board }>(`/api/boards/${HOME_ID}`, { method: 'PUT', body: board });
     setAdding(null);
-    if (!res.ok) return setErr(body.error ?? `HTTP ${res.status}`);
-    setHome(body.board ?? board);
+    if (!sent.ok) return setErr(sent.error);
+    setHome(sent.data.board ?? board);
   };
 
   return (

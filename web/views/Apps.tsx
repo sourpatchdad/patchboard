@@ -14,7 +14,7 @@ import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
 import { AppTiles, TILE_SORTS, type TileSort } from '../components/AppTiles.tsx';
 import { Icon, Section } from '../components/ui.tsx';
 import { LoadFailed } from '../components/LoadFailed.tsx';
-import { readApps } from '../lib/adopt.ts';
+import { readApps, saveLayout } from '../lib/adopt.ts';
 import { useJson } from '../lib/api.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
@@ -83,8 +83,8 @@ export function Apps() {
     const next = applyAppEdit(draftFrom(got.catalog, got.stats), sheet, app, group, stat);
     const problem = draftProblem(next);
     if (problem) return setSheetErr(problem);
-    const res = await fetch('/api/app-order', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(layoutOf(next, got.catalog.renamed, got.catalog.phoneOrder)) });
-    if (!res.ok) return setSheetErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+    const err = await saveLayout(layoutOf(next, got.catalog.renamed, got.catalog.phoneOrder));
+    if (err) return setSheetErr(err);
     setSheet(null);
   };
   const [openForm, setOpenForm] = useState<{ app: Service; group: string; isNew: boolean; connect?: boolean } | null>(null);
@@ -190,16 +190,9 @@ export function Apps() {
       if (problem) return setError(problem);
     }
     setSaving(true);
-    const res = await fetch('/api/app-order', {
-      method: reset ? 'DELETE' : 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-      body: reset || !draft ? undefined : JSON.stringify(layoutToSave(draft, matchWide)),
-    });
+    const err = await saveLayout(reset || !draft ? null : layoutToSave(draft, matchWide));
     setSaving(false);
-    if (!res.ok) {
-      setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-      return;
-    }
+    if (err) return setError(err);
     setDraft(null);
     setOpenForm(null);
     setSort('catalog');

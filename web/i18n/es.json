@@ -1761,5 +1761,8 @@
  "{n} boards can't be read by this Patchboard. They're kept as they are.": "Este Patchboard no puede leer {n} tableros. Se guardan tal como están.",
  "This Patchboard doesn't know these parts of the file, so they're left out: {parts}": "Este Patchboard no conoce estas partes del archivo, así que se omiten: {parts}",
  "This widget hit an error.": "Este widget ha tenido un error.",
- "The header hit an error.": "La cabecera ha tenido un error."
+ "The header hit an error.": "La cabecera ha tenido un error.",
+ "No answer. It may have been saved.": "Sin respuesta. Puede que se haya guardado.",
+ "Your sign-in ran out. Reload the page and sign in, then try again.": "Tu sesión ha caducado. Recarga la página, inicia sesión e inténtalo de nuevo.",
+ "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard no respondió como debía ({status}). Inténtalo de nuevo."
 }

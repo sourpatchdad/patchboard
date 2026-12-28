@@ -229,7 +229,7 @@ export function WidgetSheet({
   onWidget,
   onPrimary,
   onCancel,
-  onBack,
+  error, busy, onBack,
 }: {
   w: Widget;
   mode: 'add' | 'edit' | 'quick';
@@ -245,6 +245,9 @@ export function WidgetSheet({
   onPrimary: () => void;
   onCancel: () => void;
   onBack?: () => void;
+  /** Why the save failed. The sheet stays open with it. */
+  error?: string;
+  busy?: boolean;
 }) {
   const { snap } = useStore();
   const modal = useModal<HTMLDivElement>(onCancel);
@@ -288,8 +291,9 @@ export function WidgetSheet({
           </div>
         </div>
         <footer className="ws-foot">
+          {error && <p className="crit-text" role="alert">{error}</p>}
           {waiting && <ConnectOne sources={sources} className="button board-save" label={t('Connect')} />}
-          <button type="button" className={waiting ? 'button button-quiet' : 'button board-save'} disabled={(mode === 'add' && !ready) || needsPick} onClick={primary}>
+          <button type="button" className={waiting ? 'button button-quiet' : 'button board-save'} disabled={(mode === 'add' && !ready) || needsPick || busy} onClick={primary}>
             {mode === 'add' ? t('Add to {board}', { board: boardName }) : mode === 'quick' ? t('Save') : t('Done')}
           </button>
         </footer>

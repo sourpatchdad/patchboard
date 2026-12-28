@@ -4,6 +4,7 @@
 
 import type { AddedApp, AppOrder } from '../../shared/order.ts';
 import type { Catalog, DiscoveredService, Snapshot } from '../../shared/types.ts';
+import { sendOr } from './send.ts';
 
 const pretty = (project?: string) =>
   project
@@ -62,7 +63,5 @@ export async function readApps(): Promise<{ catalog: Catalog; stats: NonNullable
   return { catalog: body.catalog, stats: layout?.stats ?? {} };
 }
 
-export async function saveLayout(layout: AppOrder): Promise<string | null> {
-  const res = await fetch('/api/app-order', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(layout) });
-  return res.ok ? null : (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-}
+/** Save the layout, or with null start over. Why it failed, or null. */
+export const saveLayout = (layout: AppOrder | null): Promise<string | null> => sendOr('/api/app-order', layout ? { method: 'PUT', body: layout } : { method: 'DELETE' });

@@ -584,6 +584,56 @@ try {
     assert.equal(await asleep(p).count(), 0, 'a Home nobody has saved is not a failed load');
     await p.context().close();
   }
+  // A widget from a newer Patchboard: a plain card that moves, with its settings kept.
+  {
+    const config = { orbit: { deep: [1, 'two'] }, title: { en: 'Later' } };
+    const later = { id: 'later-1', type: 'fromthefuture', size: 'm', glow: true, config };
+    await action('/api/boards/home', { version: 1, columns: 3, widgets: [later, { id: 'clocks', type: 'clocks', size: 'm' }, { id: 'storage', type: 'storage', size: 'm' }] });
+    for (const width of [402, 1440]) {
+      const p = await opened();
+      await p.setViewportSize({ width, height: 900 });
+      await p.goto(base + '/');
+      const card = p.locator('.cell[data-type="fromthefuture"]');
+      await card.getByText('This widget needs a newer Patchboard.').waitFor();
+      assert(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `the plain card fits at ${width}`);
+      if (width === 1440) {
+        await p.getByRole('button', { name: 'Arrange board' }).click();
+        await card.getByRole('button', { name: 'Move later' }).click();
+        await p.locator('.board-bar .board-save').click();
+        await p.locator('.board-bar').waitFor({ state: 'detached' });
+        const kept = (await board()).board.widgets.find((w) => w.id === 'later-1');
+        assert.deepEqual(kept.config, config, 'its settings survive a save');
+        assert.equal(kept.glow, true);
+      }
+      await p.context().close();
+    }
+  }
+  // One widget that can't draw what it was sent: its card says so, the rest works, and Try again brings it back.
+  {
+    await action('/api/boards/home', { version: 1, columns: 3, widgets: [{ id: 'power', type: 'power', size: 'm' }, { id: 'clocks', type: 'clocks', size: 'm' }, { id: 'storage', type: 'storage', size: 'm' }] });
+    for (const width of [402, 1440]) {
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      const p = await context.newPage();
+      let bad = true;
+      await p.route('**/api/events', (route) => route.abort());
+      await p.route('**/api/snapshot', async (route) => {
+        const response = await route.fetch();
+        const snapshot = await response.json();
+        if (bad) snapshot.sources.nut = { ...snapshot.sources.nut, data: { ups: [{ name: 'ups', get runtimeSec() { return null; } }, null] } };
+        await route.fulfill({ response, json: snapshot });
+      });
+      await p.goto(base + '/');
+      const card = p.locator('.cell[data-type="power"]');
+      await card.getByText('This widget hit an error.').waitFor();
+      assert.equal(await p.locator('.cell[data-type="clocks"]').count(), 1, 'the other cards stay');
+      assert.equal(await p.locator('.cell[data-type="storage"]').count(), 1);
+      bad = false;
+      await p.waitForTimeout(500);
+      await card.getByRole('button', { name: 'Try again' }).waitFor();
+      await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await context.close();
+    }
+  }
   assert.deepEqual(errors, []);
   console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows, keyboard paths, typing into Clocks and a failed board load passed.');
 } finally {

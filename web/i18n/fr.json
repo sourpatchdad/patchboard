@@ -1761,5 +1761,8 @@
  "{n} boards can't be read by this Patchboard. They're kept as they are.": "Ce Patchboard ne peut pas lire {n} tableaux. Ils sont gardés tels quels.",
  "This Patchboard doesn't know these parts of the file, so they're left out: {parts}": "Ce Patchboard ne connaît pas ces parties du fichier, elles sont laissées de côté : {parts}",
  "This widget hit an error.": "Ce widget a rencontré une erreur.",
- "The header hit an error.": "L'en-tête a rencontré une erreur."
+ "The header hit an error.": "L'en-tête a rencontré une erreur.",
+ "No answer. It may have been saved.": "Pas de réponse. C'est peut-être enregistré.",
+ "Your sign-in ran out. Reload the page and sign in, then try again.": "Votre session a expiré. Rechargez la page, connectez-vous et réessayez.",
+ "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard n'a pas répondu comme prévu ({status}). Réessayez."
 }
