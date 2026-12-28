@@ -22639,8 +22639,8 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
 
   .mon-status,
   .mon-feed {
-    padding-block: 16px;
-    margin-block: -16px -9px;
+    padding-block: var(--s16);
+    margin-block: calc(var(--s16) * -1) calc(var(--s8) * -1);
   }
 
   .mon-mute {
@@ -22649,8 +22649,8 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
 
   /* The host sits at the top of the screen, so its room is below it. */
   .mon-status {
-    padding-bottom: 24px;
-    margin-bottom: -17px;
+    padding-bottom: var(--s24);
+    margin-bottom: calc(var(--s16) * -1);
   }
 
   .mon-status .mon-host::after {
@@ -22663,11 +22663,11 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
   }
 
   .jw-fields + .text-button {
-    margin-top: 18px;
+    margin-top: var(--s20);
   }
 
   .app-version {
-    row-gap: 30px;
+    row-gap: calc(var(--s16) * 2);
   }
 }
 
