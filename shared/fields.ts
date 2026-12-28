@@ -182,14 +182,14 @@ export function searchUrl(cfg: Record<string, string> | undefined, words: string
 }
 
 /**
- * Markets: one per line, with an optional label. Coins (BTC, bitcoin) come
- * from CoinGecko, a pair of currencies (EUR/USD) from the European Central
- * Bank, and anything else (AAPL, ^GSPC, VTI) from Yahoo Finance.
+ * Markets: one per line, with an optional label. Coins (BTC, bitcoin,
+ * CAKE-COIN) come from CoinGecko, a pair of currencies (EUR/USD) from the
+ * European Central Bank, and anything else (AAPL, ^GSPC, VTI) from Yahoo Finance.
  */
 export const symbolsField: WidgetField = {
   key: 'symbols',
   label: 'What to follow',
-  hint: 'One per line: a coin (BTC), a stock or fund (AAPL, VTI), an index (^GSPC) or two currencies (EUR/USD). Write S&P 500=^GSPC to name it.',
+  hint: 'One per line: a top 100 coin (BTC), a stock or fund (AAPL, VTI), an index (^GSPC) or two currencies (EUR/USD). If a stock has the same ticker as a coin, add -COIN for the coin: CAKE-COIN. Write S&P 500=^GSPC to name it.',
   placeholder: 'Bitcoin=BTC',
   multiline: true,
   check: (raw) => {

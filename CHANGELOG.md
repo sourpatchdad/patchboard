@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Better
+
+- **Markets knows the top 100 coins by ticker.** Type `HYPE` or `SHIB`. When
+  a stock or fund has the same ticker, that still shows the stock: `CAKE` is
+  Cheesecake Factory, and `CAKE-COIN` is the coin.
+
 ### Fixed
 
 - **A Home that didn't load no longer turns into the default.** Saving

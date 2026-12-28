@@ -303,7 +303,11 @@ Audiobookshelf and Navidrome.
 - **RSS feeds:** any RSS or Atom feed. **Releases:** new versions of GitHub
   projects you name.
 - **Markets:** coins, stocks, funds, indexes and currencies with the day's
-  line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`.
+  line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`. The top 100 coins on
+  CoinGecko work by ticker. When a stock or fund has the same one, the ticker
+  is the stock, and `-COIN` gets the coin: `CAKE` is Cheesecake Factory,
+  `CAKE-COIN` is PancakeSwap. Two coins go by CoinGecko's name instead,
+  `figure-heloc` and `bianrensheng`.
 - **Sun and moon:** sunrise, sunset, day length trend, tonight's moon.
   **Countdown:** days to your dates.
 - **Web page:** any page in a frame, such as a Grafana panel or an app with
