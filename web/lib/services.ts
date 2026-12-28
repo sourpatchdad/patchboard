@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isMeant, type Purposes, purposes, type Standing, standing, tally, type Why } from '../../shared/stopped.ts';
 import type { ChecksData, Container, Service, ServiceCheck, Snapshot } from '../../shared/types.ts';
 
 export type JackState = 'up' | 'warn' | 'down' | 'idle' | 'none';
@@ -59,17 +60,24 @@ export function checkText(ck?: ServiceCheck): string {
   return ck.ok ? `answers in ${ck.ms} ms` : `not answering (${ck.error ?? 'no answer'})`;
 }
 
-/**
- * Containers stopped on purpose from Patchboard (Needs attention's quiet
- * notes): every light shows them idle, not down. The store keeps it current.
- */
-let parked = new Set<string>();
-/** Stopped from Patchboard, as opposed to a job that runs on a schedule. */
-export const isParked = (name?: string) => !!name && parked.has(name);
+/** Which containers are stopped on purpose, and why. The store keeps it current. */
+let meant: Purposes = purposes(undefined);
 
-export function setParked(alerts: { id: string; subject?: string }[]): void {
-  parked = new Set(alerts.filter((a) => a.id.startsWith('ctr-parked-') && a.subject).map((a) => a.subject!));
+export function setMeant(snap: Pick<Snapshot, 'catalog' | 'ignored' | 'parked'>): void {
+  meant = purposes(snap.catalog, snap.ignored, snap.parked);
 }
+
+/** Running, down, or stopped on purpose and why: the same answer Needs attention goes by. */
+export const standingOf = (c: Pick<Container, 'name' | 'state'>): Standing => standing(c, meant);
+export const fleet = (list: Container[]) => tally(list, meant);
+/** "12 of 13 running, 2 stopped on purpose". Those stopped on purpose aren't missing from the 13. */
+export function fleetText(list: Container[]): string {
+  const { running, of, meant: off } = fleet(list);
+  return `${running === of ? `${running} running` : `${running} of ${of} running`}${off ? `, ${off} stopped on purpose` : ''}`;
+}
+
+/** One word for each kind of stop that was meant. */
+export const MEANT_TEXT: Record<Why, string> = { ignored: 'Ignored', parked: 'Stopped by you', scheduled: 'Finished' };
 
 export function jackState(s: Service, containers: Map<string, Container>, ck?: ServiceCheck): JackState {
   const failing = !!ck && !ck.ok && ck.fails >= 2;
@@ -77,8 +85,7 @@ export function jackState(s: Service, containers: Map<string, Container>, ck?: S
   const c = containers.get(s.container);
   if (!c) return failing ? 'warn' : 'none';
   if (c.state === 'running') return c.health === 'unhealthy' || failing ? 'warn' : 'up';
-  if (c.state === 'restarting') return 'down';
-  return s.expectStopped || parked.has(c.name) ? 'idle' : 'down';
+  return standingOf(c) === 'down' ? 'down' : 'idle';
 }
 
 export const jackStateText: Record<JackState, string> = {
@@ -88,6 +95,18 @@ export const jackStateText: Record<JackState, string> = {
   idle: 'finished (runs on a schedule)',
   none: 'no container tracked',
 };
+
+/** Docker's word for its state, or why it was stopped. */
+export function stateWord(c: Container): string {
+  const how = standingOf(c);
+  return isMeant(how) ? MEANT_TEXT[how].toLowerCase() : c.state;
+}
+
+/** Why a light is gray. */
+export function idleText(c: Container): string {
+  const how = standingOf(c);
+  return how === 'scheduled' ? jackStateText.idle : isMeant(how) ? MEANT_TEXT[how].toLowerCase() : 'not started yet';
+}
 
 /** What fits on a jack's tape: an explicit label, else the name if short, else its first word. */
 export function tapeLabel(s: Service): string {
@@ -102,12 +121,10 @@ export function serviceFor(snap: Snapshot | null, container: string): Service | 
   return snap?.catalog.groups.flatMap((g) => g.services).find((s) => s.container === container);
 }
 
-/** A container's state as a jack would show it, honoring expectStopped. */
-export function ctrState(c: Container, svc?: Service): JackState {
+/** A container's state as a jack would show it: gray when its stop was meant. */
+export function ctrState(c: Container): JackState {
   if (c.state === 'running') return c.health === 'unhealthy' ? 'warn' : 'up';
-  if (c.state === 'restarting') return 'down';
-  if (c.state === 'created') return 'idle';
-  return svc?.expectStopped || parked.has(c.name) ? 'idle' : 'down';
+  return standingOf(c) === 'down' ? 'down' : 'idle';
 }
 
 /** "Up 6 days (healthy)" -> "6 days"; problems keep Docker's full wording. */
@@ -135,8 +152,9 @@ export function shortStatus(c: Container): string {
 }
 
 /** One wording for a container's state in every list: Stacks, Logs, a board card. */
-export function statusLine(c: Container, svc?: Service): string {
-  if (c.state !== 'running' && svc?.expectStopped) return 'Scheduled job, finished';
+export function statusLine(c: Container): string {
+  const how = standingOf(c);
+  if (isMeant(how)) return MEANT_TEXT[how];
   return c.state === 'running' && c.health !== 'unhealthy' ? `Up ${shortStatus(c)}` : shortStatus(c);
 }
 

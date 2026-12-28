@@ -1778,5 +1778,15 @@
  "Your apps were also changed on another device": "Deine Apps wurden auch auf einem anderen Gerät geändert",
  "Not saved yet: your apps also changed on another device.": "Noch nicht gespeichert: Deine Apps wurden auch auf einem anderen Gerät geändert.",
  "Your apps also changed on another device. Hold again to go ahead anyway.": "Deine Apps wurden auch auf einem anderen Gerät geändert. Halte noch mal gedrückt, um trotzdem fortzufahren.",
- "Your apps keep changing on another device. Try again.": "Deine Apps ändern sich gerade ständig auf einem anderen Gerät. Versuch es noch mal."
+ "Your apps keep changing on another device. Try again.": "Deine Apps ändern sich gerade ständig auf einem anderen Gerät. Versuch es noch mal.",
+ "Ignore": "Ignorieren",
+ "Ignore {name}": "{name} ignorieren",
+ "Until it runs again": "Bis er wieder läuft",
+ "Always ignore": "Immer ignorieren",
+ "Stop ignoring": "Nicht mehr ignorieren",
+ "Stop ignoring {name}": "{name} nicht mehr ignorieren",
+ "No alert until it runs again": "Kein Alarm, bis er wieder läuft",
+ "No alert whenever it is stopped": "Nie ein Alarm, wenn er gestoppt ist",
+ "Ignored containers": "Ignorierte Container",
+ "{n} stopped on purpose": "{n} absichtlich gestoppt"
 }

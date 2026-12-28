@@ -7732,6 +7732,44 @@ a.vw:hover {
   padding-top: 2px;
 }
 
+/* Asked for how long: the answers take their own line, under the alert. */
+.alert:has(.ignore-how),
+.head-alert:has(.ignore-how) {
+  flex-wrap: wrap;
+}
+
+.ignore-ask:has(.ignore-how) {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.ignore-how {
+  display: flex;
+  gap: 16px;
+}
+
+.settings-ignored {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-ignored li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.settings-ignored .text-button {
+  margin-left: auto;
+}
+
 /* Offline devices ignored by hand, under the alerts: quiet, each with its way back. */
 .alert-ignored {
   margin: 8px 0 0;

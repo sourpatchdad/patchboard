@@ -1,6 +1,8 @@
 // "Needs attention" rules. Home lists only what needs a person, so these
 // rules decide what earns space on the page. Keep them few and specific.
 
+import { purposes, standing } from '../shared/stopped.ts';
+import { ignoredNow } from './meant.ts';
 import { HOME_ID, type WidgetType } from '../shared/board.ts';
 import { getBoard, savedBoards } from './boards.ts';
 import { PSI, softTires } from '../shared/car.ts';
@@ -127,6 +129,16 @@ function say(key: string, vars?: Record<string, string | number>): { title: stri
   return { title, say: vars ? { key, vars } : { key } };
 }
 
+/** How long after a stop from Patchboard a container may still be seen running. */
+const PARKED_MS = 5 * 60_000;
+
+/** Take names off a kept list, and write it only when that changed something. */
+function drop(key: 'ignored' | 'parked', gone: (name: string) => boolean): void {
+  const list = kvGet<string[]>(key) ?? [];
+  const kept = list.filter((n) => !gone(n));
+  if (kept.length !== list.length) kvSet(key, kept);
+}
+
 /** Where the ids of alerts ignored by hand are kept. Only offline UniFi devices can be, so far. */
 export const IGNORED_ALERTS = 'ignored-alerts';
 /** The alert ids that take an Ignore. */
@@ -180,37 +192,32 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
       alerts.push({ ...h.alert, stale: h.at });
     }
   };
-  const expectStopped = new Set(
-    catalog.groups.flatMap((g) => g.services.filter((s) => s.expectStopped && s.container).map((s) => s.container!)),
-  );
-  /** Stopped on purpose from Patchboard, and not started since. */
-  const parked = new Set(kvGet<string[]>('parked') ?? []);
 
   const docker = data<DockerData>(sources, 'docker');
   const containers = docker?.containers ?? [];
-  // Ignored by hand (switched off for good, say): no alert while it is stopped.
-  // Once it runs again the ignore ends, so a later crash is reported.
-  const ignored = kvGet<string[]>('ignored') ?? [];
   if (docker) {
-    const kept = ignored.filter((n) => containers.find((x) => x.name === n)?.state !== 'running');
-    if (kept.length !== ignored.length) kvSet('ignored', kept);
-    for (const n of kept) expectStopped.add(n);
-  } else {
-    // Docker can't be asked, but someone here can still say a stop was meant.
-    for (const n of ignored) expectStopped.add(n);
-    for (const { alert: a } of was) if (a.source === 'docker' && a.subject && (expectStopped.has(a.subject) || parked.has(a.subject))) retire(a.id);
+    const runs = (n: string) => containers.find((x) => x.name === n)?.state === 'running';
+    // Once it runs again a plain ignore ends, so a later crash is reported. "Always" stays.
+    drop('ignored', runs);
+    // So does a stop from Patchboard, however it was started. Not right after the press: it may still be stopping.
+    drop('parked', (n) => runs(n) && now - (lastEventAt(n, 'container.action') ?? 0) > PARKED_MS);
   }
+  /** Who is stopped on purpose, and why (shared/stopped.ts). */
+  const meantFor = purposes(catalog, ignoredNow(), kvGet<string[]>('parked') ?? []);
+  const named = (name: string) => meantFor.ignored.has(name) || meantFor.scheduled.has(name) || meantFor.parked.has(name);
+  // Docker can't be asked, but someone here can still say a stop was meant.
+  if (!docker) for (const { alert: a } of was) if (a.source === 'docker' && a.subject && named(a.subject)) retire(a.id);
   // Another Docker host that stopped answering: its containers are unknown, not down.
   for (const h of docker?.hosts ?? []) {
     if (!h.ok) alerts.push({ id: `dockerhost-${h.name}`, level: 'critical', subject: h.name, ...say('Docker host {name} is down', { name: h.name }), detail: h.error, href: '/settings?tab=connections&setup=dockerhosts', source: 'docker' });
     else fine(`dockerhost-${h.name}`);
-    if (!h.ok) for (const { alert: a } of was) if (a.source === 'docker' && a.subject?.endsWith(`@${h.name}`)) (expectStopped.has(a.subject) || parked.has(a.subject) ? retire : unread)(a.id);
+    if (!h.ok) for (const { alert: a } of was) if (a.source === 'docker' && a.subject?.endsWith(`@${h.name}`)) (named(a.subject) ? retire : unread)(a.id);
   }
   // Stopped on purpose (scheduled, or from Patchboard) is not down: it never
   // absorbs a dependent's alert, so a real crash beside it still shows.
   const isDown = (name: string) => {
     const c = containers.find((x) => x.name === name);
-    return !!c && c.state !== 'running' && c.state !== 'created' && !expectStopped.has(c.name) && !parked.has(c.name);
+    return !!c && standing(c, meantFor) === 'down';
   };
   // Root-cause folding: a container whose dependency is also down isn't its
   // own alert; it's listed under the dependency, which is what to fix first.
@@ -248,7 +255,8 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
       (track && root.state !== 'restarting' && settling(track, root.name, now) ? unread : retire)(down, sick);
       continue;
     }
-    const deliberate = c.state !== 'running' && c.state !== 'created' && !expectStopped.has(c.name) && parked.has(c.name);
+    const how = standing(c, meantFor);
+    const deliberate = how === 'parked';
     // A stop from Patchboard is known at once; only an unexplained stop waits out the grace.
     if (!deliberate && c.state !== 'restarting' && track && settling(track, c.name, now)) {
       unread(down, sick);
@@ -268,7 +276,7 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
         href: logs,
         source: 'docker',
       });
-    } else if (c.state !== 'running' && c.state !== 'created' && !expectStopped.has(c.name)) {
+    } else if (how === 'down') {
       const dependents = folded.get(c.name);
       alerts.push({
         id: `ctr-down-${c.name}`,
@@ -363,11 +371,20 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
 
   /** Meant to be stopped, as far as anyone knows while Docker can't be asked: not seen running since, give or take the minute a stop can take. */
   const meant = (name: string) => {
-    if (docker || !(parked.has(name) || expectStopped.has(name))) return false;
+    if (docker || !named(name)) return false;
     const last = sources.docker as SourceState<DockerData> | undefined;
     const running = last?.data?.containers.find((c) => c.name === name)?.state === 'running';
-    return !running || (parked.has(name) && (last!.updatedAt ?? 0) < (lastEventAt(name, 'container.action') ?? 0) + 60_000);
+    return !running || (meantFor.parked.has(name) && (last!.updatedAt ?? 0) < (lastEventAt(name, 'container.action') ?? 0) + 60_000);
   };
+
+  // Off on purpose, by container and by app name, so a monitor watching it stays quiet too.
+  // Not a scheduled job: its monitor is what says the job didn't run.
+  const off = new Set(
+    [...new Set([...meantFor.ignored, ...meantFor.parked])]
+      .filter((n) => (docker ? containers.some((c) => c.name === n && ['ignored', 'parked'].includes(standing(c, meantFor))) : meant(n)))
+      .flatMap((n) => [n, ...catalog.groups.flatMap((g) => g.services.filter((s) => s.container === n).map((s) => s.name))])
+      .map((n) => n.toLowerCase()),
+  );
 
   // Monitors (Uptime Kuma, Gatus, Healthchecks.io): one that is down right
   // now. Pending (a retry window, a job running late) waits for the monitor
@@ -382,7 +399,7 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
       }
       // A stopped container with the same name already says why; one alert is enough.
       // So does stopping it from Patchboard, also while Docker can't be asked.
-      if (alerts.some((a) => a.subject?.toLowerCase() === m.name.toLowerCase()) || [...parked].some((n) => n.toLowerCase() === m.name.toLowerCase() && meant(n))) {
+      if (alerts.some((a) => a.subject?.toLowerCase() === m.name.toLowerCase()) || off.has(m.name.toLowerCase())) {
         retire(id);
         continue;
       }

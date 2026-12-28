@@ -3,6 +3,8 @@
 // number (streams, queue, unread), and failing that, how fast it answers or
 // how long it has been up.
 
+import { isMeant } from '../../shared/stopped.ts';
+import { MEANT_TEXT, standingOf } from './services.ts';
 import type {
   SourceId,
   ArrData,
@@ -199,7 +201,8 @@ export function appStat(s: Service, snap: Snapshot, containers: Map<string, Cont
 
   // 2. The container itself.
   if (ctr && ctr.state !== 'running') {
-    if (s.expectStopped) return { tone: 'idle', text: 'Scheduled job', title: `${s.name} finished its last run: ${ctr.status}` };
+    const how = standingOf(ctr);
+    if (isMeant(how)) return { tone: 'idle', text: MEANT_TEXT[how], title: how === 'scheduled' ? `${s.name} finished its last run: ${ctr.status}` : `${s.name}: ${MEANT_TEXT[how].toLowerCase()}. ${ctr.status}` };
     const exited = /Exited \((\d+)\)/.exec(ctr.status)?.[1];
     // "Exited (1) 2 hours ago" -> "2h ago", short enough for a phone tile.
     const since = ctr.status

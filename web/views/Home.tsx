@@ -4,7 +4,7 @@
 import { sendOr } from '../lib/send.ts';
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useChartTip } from '../components/ChartTip.tsx';
-import { IgnoreButton, StartButton } from '../components/Actions.tsx';
+import { IgnoreAlert, IgnoreDevice, StartButton } from '../components/Actions.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
@@ -45,7 +45,7 @@ import {
   speed,
   weatherText,
 } from '../lib/format.ts';
-import { containerMap, ctrState, isExternal, serviceFor } from '../lib/services.ts';
+import { containerMap, ctrState, isExternal } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
@@ -493,9 +493,10 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
         ) : (
           <span tabIndex={-1}>{body}</span>
         )}
-        {!readOnly && a.subject && a.source === 'unifi' && <IgnoreButton name={a.subject} alert={a.id} ignored={false} compact />}
+        {!readOnly && a.subject && a.source === 'unifi' && <IgnoreDevice name={a.subject} id={a.id} ignored={false} />}
         {/* A stopped container's fix is Start, so it sits in the sentence. One that keeps restarting needs its logs instead. */}
         {!readOnly && a.subject && a.id === `ctr-down-${a.subject}` && a.say?.key === '{name} is not running' && <StartButton name={a.subject} />}
+        {!readOnly && a.subject && a.id === `ctr-down-${a.subject}` && <IgnoreAlert name={a.subject} />}
       </li>
     );
   };
@@ -575,7 +576,7 @@ function IgnoredDevices() {
         const name = unifi?.devices.find((d) => `unifi-${d.id}` === id)?.name ?? id.slice(6);
         return (
           <span key={id}>
-            {name} <IgnoreButton name={name} alert={id} ignored compact label={t('Report again')} />
+            {name} <IgnoreDevice name={name} id={id} ignored />
           </span>
         );
       })}
@@ -624,8 +625,8 @@ export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
                 <div>{body}</div>
               )}
               {/* A stopped container you switched off on purpose: one click and it stays quiet until it runs again. */}
-              {!snap?.readOnly && a.subject && /^ctr-(down|parked)-/.test(a.id) && <IgnoreButton name={a.subject} ignored={false} compact />}
-              {!snap?.readOnly && a.subject && a.source === 'unifi' && <IgnoreButton name={a.subject} alert={a.id} ignored={false} compact />}
+              {!snap?.readOnly && a.subject && /^ctr-(down|parked)-/.test(a.id) && <IgnoreAlert key={a.id} name={a.subject} />}
+              {!snap?.readOnly && a.subject && a.source === 'unifi' && <IgnoreDevice name={a.subject} id={a.id} ignored={false} />}
             </li>
           );
         })}
@@ -1076,7 +1077,7 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
   // not a job that runs on a schedule, not stopped on purpose from here.
   const over = (name: string) => {
     const ctr = containerMap(snap).get(name);
-    return !ctr || ctrState(ctr, serviceFor(snap, name)) !== 'down';
+    return !ctr || ctrState(ctr) !== 'down';
   };
   const open = (c: ChangeEvent) => c.kind === 'container.stopped' && !over(c.subject);
   // A short list keeps every stop that is still unexplained, then Autobrr's

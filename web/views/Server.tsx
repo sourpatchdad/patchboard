@@ -2,6 +2,9 @@
 // say. Pool health and capacity come from the TrueNAS API; CPU and memory
 // from the host; history from Patchboard's own samples.
 
+import type { Container } from '../../shared/types.ts';
+import { isMeant } from '../../shared/stopped.ts';
+import { ctrState, fleetText, standingOf, statusLine } from '../lib/services.ts';
 import { Roll } from '../components/Roll.tsx';
 import { Fragment, useEffect, useState } from 'react';
 import { arrange } from '../../shared/pages.ts';
@@ -556,20 +559,22 @@ function HostBeszel({ host }: { host: string }) {
 
 const STATE_ORDER: Record<string, number> = { restarting: 0, dead: 0, exited: 1, created: 2, paused: 2, running: 3 };
 
+const LED_OF = { up: 'ok', warn: 'warn', down: 'crit', idle: 'idle', none: 'idle' } as const;
+
 function HostContainers({ host, containers, error }: { host: string; containers: import('../../shared/types.ts').Container[]; error?: string }) {
-  const running = containers.filter((c) => c.state === 'running').length;
+  const order = (c: Container) => (isMeant(standingOf(c)) ? 2 : (STATE_ORDER[c.state] ?? 1));
   const sorted = [...containers].sort(
-    (a, b) => (STATE_ORDER[a.state] ?? 1) - (STATE_ORDER[b.state] ?? 1) || Number(b.health === 'unhealthy') - Number(a.health === 'unhealthy') || a.name.localeCompare(b.name),
+    (a, b) => order(a) - order(b) || Number(b.health === 'unhealthy') - Number(a.health === 'unhealthy') || a.name.localeCompare(b.name),
   );
   return (
-    <Section title="Containers" count={`${running} of ${containers.length} running`} action={{ label: 'All stacks', to: '/stacks' }} id="containers">
+    <Section title="Containers" count={fleetText(containers)} action={{ label: 'All stacks', to: '/stacks' }} id="containers">
       {error && <p className="crit-text">Can't reach {host}: {error}.</p>}
       {containers.length ? (
         <ul className="host-ctrs">
           {sorted.map((c) => {
-            const led = c.state !== 'running' ? 'crit' : c.health === 'unhealthy' ? 'warn' : 'ok';
+            const led = LED_OF[ctrState(c)];
             // One line each: "Up 3 days (healthy)" reads as "3 days", trouble keeps Docker's words.
-            const short = c.state === 'running' && c.health !== 'unhealthy' ? c.status.replace(/^Up\s+/, '').replace(/\s*\((healthy|health: starting)\)$/, '') : c.status;
+            const short = c.state === 'running' && c.health !== 'unhealthy' ? c.status.replace(/^Up\s+/, '').replace(/\s*\((healthy|health: starting)\)$/, '') : isMeant(standingOf(c)) ? statusLine(c) : c.status;
             return (
               <li key={c.id} title={c.status}>
                 <Led state={led} label={c.state} />

@@ -11,7 +11,7 @@ import { useJson } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { pct, plural, size } from '../lib/format.ts';
 import { containerIcon, iconAsks } from '../../shared/container-icon.ts';
-import { containerMap, ctrState, stackKey, useKnownIcons, type JackState, serviceFor, statusLine } from '../lib/services.ts';
+import { containerMap, ctrState, fleet, fleetText, serviceFor, stackKey, statusLine, type JackState, useKnownIcons } from '../lib/services.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
@@ -76,7 +76,7 @@ export function Stacks() {
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   const s = stats?.containers ?? {};
-  const worst = (list: Container[]) => Math.min(...list.map((c) => rank[ctrState(c, serviceFor(snap, c.name))]));
+  const worst = (list: Container[]) => Math.min(...list.map((c) => rank[ctrState(c)]));
   const cpuOf = (list: Container[]) => list.reduce((n, c) => n + (s[c.name]?.cpu ?? 0), 0);
   const memOf = (list: Container[]) => list.reduce((n, c) => n + (s[c.name]?.memBytes ?? 0), 0);
   const ordered = [...groups].sort(([a, la], [b, lb]) => {
@@ -92,7 +92,7 @@ export function Stacks() {
     list.sort((x, y) => {
       if (sort === 'cpu') return (s[y.name]?.cpu ?? -1) - (s[x.name]?.cpu ?? -1);
       if (sort === 'memory') return (s[y.name]?.memBytes ?? -1) - (s[x.name]?.memBytes ?? -1);
-      if (sort === 'problems') return rank[ctrState(x, serviceFor(snap, x.name))] - rank[ctrState(y, serviceFor(snap, y.name))] || x.name.localeCompare(y.name);
+      if (sort === 'problems') return rank[ctrState(x)] - rank[ctrState(y)] || x.name.localeCompare(y.name);
       return x.name.localeCompare(y.name);
     });
   }
@@ -102,9 +102,9 @@ export function Stacks() {
   const hiddenCount = [...hiddenStacks].filter((h) => all.some((c) => stackOf(c) === h)).length;
   const totalCpu = shownCtrs.reduce((n, c) => n + (s[c.name]?.cpu ?? 0), 0);
   const totalMem = shownCtrs.reduce((n, c) => n + (s[c.name]?.memBytes ?? 0), 0);
-  const running = shownCtrs.filter((c) => c.state === 'running').length;
+  const { running, of, meant } = fleet(shownCtrs);
   const updateCount = shownCtrs.filter(hasUpdate).length;
-  const quietOf = (list: Container[]) => list.every((c) => ['up', 'idle', 'none'].includes(ctrState(c, serviceFor(snap, c.name)))) && !list.some(hasUpdate);
+  const quietOf = (list: Container[]) => list.every((c) => ['up', 'idle', 'none'].includes(ctrState(c))) && !list.some(hasUpdate);
   const openOf = (project: string, list: Container[]) => flipped.get(project) ?? !(phone && quietOf(list));
   // One tap folds every stack, or opens every one once all are folded.
   const anyOpen = ordered.some(([p, l]) => openOf(p, l));
@@ -164,7 +164,7 @@ export function Stacks() {
         <p className="update-notice">The {decodeURIComponent(hash.slice(1))} stack is hidden on this page. Customize shows it again.</p>
       )}
       <p className="page-lede">
-        {running} of {shownCtrs.length} running in {plural(groups.size, 'stack')}
+        {`${running} of ${of} running in ${plural(groups.size, 'stack')}${meant ? `, ${meant} stopped on purpose` : ''}`}
         {stats ? `, ${pct(totalCpu)} CPU, ${size(totalMem)} memory.` : '.'}
         {hiddenCount > 0 && ` ${plural(hiddenCount, 'stack')} hidden.`}
       </p>
@@ -182,13 +182,11 @@ export function Stacks() {
         const mem = list.reduce((n, c) => n + (s[c.name]?.memBytes ?? 0), 0);
         const quiet = quietOf(list);
         const isOpen = openOf(project, list);
-        // Says what runs: a stopped or finished container isn't counted as running.
-        const running = list.filter((c) => c.state === 'running').length;
         return (
           <section className={`stack ${quiet ? 'is-quiet' : ''} ${isOpen ? 'is-open' : 'is-shut'}`} key={project} id={`stack-${project}`}>
             <header className="stack-head">
               <h2>{project}</h2>
-              <span className="section-count">{running === list.length ? `${list.length} running` : `${running} of ${list.length} running`}</span>
+              <span className="section-count">{fleetText(list)}</span>
               {stats && list.some((c) => s[c.name]) && (
                 <span className="stack-load">
                   <span>{pct(cpu)}</span>
@@ -212,7 +210,7 @@ export function Stacks() {
             <ul className="stack-rows" id={`stack-rows-${project}`}>
               {list.map((c) => {
                 const svc = serviceFor(snap, c.name);
-                const st = ctrState(c, svc);
+                const st = ctrState(c);
                 const load = s[c.name];
                 // Updating from the row, where the update is the reason the row is here.
                 // In an Update all run, its place in the run; a cancelled one gets its own button back.
@@ -228,7 +226,7 @@ export function Stacks() {
                         {hasUpdate(c) && !act && <span className="tag tag-update" title={c.staleImage ? 'A newer copy is downloaded; Update switches to it' : 'A newer image is out'}>update</span>}
                       </span>
                       <HealthStrip states={uptime?.containers[c.name]} days={uptime?.days ?? []} label={`${c.name}, last 14 days`} />
-                      <span className="srow-status">{statusLine(c, svc)}</span>
+                      <span className="srow-status">{statusLine(c)}</span>
                       <span className="srow-num">{load ? pct(load.cpu) : ''}</span>
                       <span className="srow-num">{load ? size(load.memBytes) : ''}</span>
                     </Link>

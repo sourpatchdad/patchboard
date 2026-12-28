@@ -5,10 +5,9 @@ import { useAppearance } from '../lib/appearance.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Empty } from '../components/ui.tsx';
-import { containerMap } from '../lib/services.ts';
 import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
 import { useStore } from '../lib/store.tsx';
-import { ctrState, type JackState, serviceFor, statusLine } from '../lib/services.ts';
+import { containerMap, ctrState, type JackState, serviceFor, statusLine } from '../lib/services.ts';
 import { useUrlChoice } from '../lib/url.ts';
 
 type ListSort = 'problems' | 'name' | 'recent';
@@ -44,7 +43,7 @@ export function Logs() {
 
   const dozzle = snap?.links.dozzle;
   const lf = listFilter.trim().toLowerCase();
-  const stateOf = (c: (typeof containers)[number]) => (snap ? ctrState(c, serviceFor(snap, c.name)) : 'none');
+  const stateOf = (c: (typeof containers)[number]) => (snap ? ctrState(c) : 'none');
   // A problem is what Needs attention calls one (an app not answering, a
   // camera offline), not only what Docker reports.
   // An alert names its app ("Paperless") or its source ("frigate" for a camera).
@@ -60,9 +59,8 @@ export function Logs() {
       }
   }
   const reason = (c: (typeof containers)[number]) => why.get(c.name.toLowerCase()) ?? why.get((serviceFor(snap, c.name)?.name ?? '').toLowerCase());
-  // Stopped on purpose from Patchboard: neutral, as Needs attention has it.
-  const parked = new Set((snap?.alerts ?? []).filter((x) => x.id.startsWith('ctr-parked-')).map((x) => x.subject));
-  // Also right after a stop, before Needs attention has settled on it.
+  // Right after a stop from here, before the server says so.
+  const parked = new Set<string>();
   for (const c of containers) {
     const last = (snap?.changes ?? []).find((e) => e.kind === 'container.action' && e.subject === c.name);
     if (c.state !== 'running' && last?.detail === 'stop') parked.add(c.name);
@@ -131,7 +129,7 @@ export function Logs() {
               })()}>
                 <span className="ctr-led" aria-hidden />
                 <span className="ctr-name">{c.name}</span>
-                <span className="ctr-status" title={c.status}>{c.state === 'running' && reason(c) ? reason(c) : statusLine(c, serviceFor(snap, c.name))}</span>
+                <span className="ctr-status" title={c.status}>{c.state === 'running' && reason(c) ? reason(c) : statusLine(c)}</span>
               </Link>
             </li>
           ))}

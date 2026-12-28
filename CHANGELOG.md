@@ -33,8 +33,17 @@
   server that doesn't answer used to leave some buttons stuck. Now the reason
   shows, the button works again and what you typed stays.
 
+- **A container you stopped on purpose is gray everywhere.** Every page says
+  ignored, stopped by you or finished. The health strip and a monitor watching
+  it stay quiet. The API adds `meant`, and `problems_only` leaves these out.
+- **A container started outside Patchboard counts as running again.** After a stop
+  from Patchboard, a later crash used to stay a quiet note.
+
 ### Better
 
+- **Always ignore a container.** Ignore still ends when it runs again; Always
+  doesn't. It's on the alert and the container's page, and Settings, Alerts
+  lists every container you ignored.
 - **Going back a version keeps what a newer one saved.** Widgets it
   doesn't know stay on the board as a plain card, with their settings. A
   board it can't read keeps its tab and isn't changed.

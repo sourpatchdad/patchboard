@@ -24,6 +24,7 @@ import { SavedSecrets } from './settings/SavedSecrets.tsx';
 import { CatalogCheck } from './settings/CatalogCheck.tsx';
 import { SetupFile } from './settings/SetupFile.tsx';
 import { Digest } from './settings/Digest.tsx';
+import { Ignored } from './settings/Ignored.tsx';
 import { Thresholds } from './settings/Thresholds.tsx';
 import { Activity } from './settings/Activity.tsx';
 
@@ -131,6 +132,7 @@ export function Settings() {
             <Digest />
           </div>
           <Thresholds />
+          <Ignored />
         </>
       )}
       {tab === 'activity' && <Activity />}

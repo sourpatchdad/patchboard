@@ -19,7 +19,7 @@ import type { FastmailData, LinkdingBookmark, MinifluxData } from '../../shared/
 import { setAppearance, THEMES } from '../lib/appearance.ts';
 import { useStore } from '../lib/store.tsx';
 import { alertAge, alertTitle, needsYou } from '../lib/attention.ts';
-import { containerMap, isExternal } from '../lib/services.ts';
+import { containerMap, isExternal, standingOf, stateWord } from '../lib/services.ts';
 import { Icon, Led } from './ui.tsx';
 
 interface Item {
@@ -179,7 +179,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
         out.push({
           id: `s-${s.name}`,
           label: s.name,
-          hint: c && c.state !== 'running' ? `${g.name}, ${c.state}` : g.name,
+          hint: c && c.state !== 'running' ? `${g.name}, ${stateWord(c)}` : g.name,
           icon: s.icon,
           terms: c ? `${c.name} container logs details` : undefined,
           run: external || (household && s.href) ? openUrl(s.href!) : go(c ? `/c/${encodeURIComponent(c.name)}` : '/apps'),
@@ -191,12 +191,12 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       out.push({ id: `b-${b.name}`, label: b.name, hint: 'Bookmark', icon: b.icon, run: openUrl(b.href) });
     }
     for (const c of ctrs.values()) {
-      const hint = c.state === 'running' ? `Container${c.project ? ` in ${c.project}` : ''}` : `Container, ${c.state}`;
+      const hint = c.state === 'running' ? `Container${c.project ? ` in ${c.project}` : ''}` : `Container, ${stateWord(c)}`;
       if (!claimed.has(c.name) && !household) out.push({ id: `c-${c.name}`, label: c.name, hint, terms: 'container logs details', run: go(`/c/${encodeURIComponent(c.name)}`), subs: pages(c.name, false) });
       // Actions by name: "restart sonarr". Stop and restart ask first, as the
       // hold buttons do; the container page then follows it through.
       if (!snap.readOnly && c.name !== (snap.self?.container ?? 'patchboard')) {
-        const trouble = c.state !== 'running' || c.health === 'unhealthy';
+        const trouble = standingOf(c) === 'down' || c.health === 'unhealthy';
         for (const a of c.state === 'running' ? (['restart', 'stop'] as const) : (['start'] as const)) {
           const verb = a.charAt(0).toUpperCase() + a.slice(1);
           out.push({

@@ -9,7 +9,7 @@ import { numberText, useAppNumbers } from '../lib/appstats.ts';
 import { useStore } from '../lib/store.tsx';
 import { usePhone } from '../lib/phone.ts';
 import { phoneCatalog } from '../../shared/order.ts';
-import { checkFor, checkText, containerMap, isExternal, jackState, isParked, jackStateText, tapeLabel } from '../lib/services.ts';
+import { checkFor, checkText, containerMap, isExternal, idleText, jackState, jackStateText, tapeLabel } from '../lib/services.ts';
 import { Roving } from './Roving.tsx';
 import { Icon } from './ui.tsx';
 import { alertLevelFor } from '../lib/attention.ts';
@@ -45,7 +45,7 @@ export function PatchRow({ names: wantNames = false, groups }: { names?: boolean
               const raised = alertLevelFor(snap.alerts, s);
               const base = jackState(s, containers, ck);
               const state = base === 'up' && raised ? (raised === 'crit' ? 'down' : 'warn') : base;
-              const words = state === 'idle' && isParked(s.container) ? 'stopped by hand' : jackStateText[state];
+              const words = state === 'idle' ? idleText(containers.get(s.container!)!) : jackStateText[state];
               const live = numberText(nums[s.name])?.text;
               const label = `${s.name}${live ? `: ${live}` : ''}, ${ck && !ck.ok ? checkText(ck) : words}${ck?.ok ? `, ${checkText(ck)}` : ''}`;
               const inner = (

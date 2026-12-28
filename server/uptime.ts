@@ -5,6 +5,7 @@
 
 import type { Container, DayState, UptimeData } from '../shared/types.ts';
 import { kvGet, stateChangesSince } from './db.ts';
+import type { Span } from './meant.ts';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -32,7 +33,7 @@ function localMidnight(t: number): number {
   return d.getTime();
 }
 
-export function uptimeDays(containers: Container[], days: number, expectStopped: Set<string>, now = Date.now()): UptimeData {
+export function uptimeDays(containers: Container[], days: number, expectStopped: ReadonlySet<string>, now = Date.now(), meant: Record<string, Span[]> = {}): UptimeData {
   const today = localMidnight(now);
   const starts: number[] = [];
   for (let i = days - 1; i >= 0; i--) {
@@ -85,6 +86,7 @@ export function uptimeDays(containers: Container[], days: number, expectStopped:
     }
     spans.push([from, now, state]);
 
+    const off = meant[c.name] ?? [];
     out[c.name] = starts.map((start) => {
       const end = start + DAY;
       const lo = Math.max(start, since);
@@ -95,7 +97,8 @@ export function uptimeDays(containers: Container[], days: number, expectStopped:
       for (const [a, b, s] of spans) {
         const overlap = Math.min(b, hi) - Math.max(a, lo);
         if (overlap <= 0) continue;
-        if (s === 'stopped') stopped += overlap;
+        // Time it was stopped on purpose isn't time it was down.
+        if (s === 'stopped') stopped += overlap - off.reduce((n, [x, y = now]) => n + Math.max(0, Math.min(b, hi, y) - Math.max(a, lo, x)), 0);
         if (s === 'unhealthy') unhealthy += overlap;
       }
       if (expectStopped.has(c.name)) return 'up';

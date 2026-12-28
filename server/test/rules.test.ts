@@ -271,15 +271,20 @@ test('board: the default is valid, and a board may leave Needs attention off', (
   if ('board' in v) assert.deepEqual(v.board.widgets.map((w) => w.type), ['feeds']);
 });
 
-test('board: rejects unknown types, duplicates, bad container names; fixes bad sizes', () => {
-  assert.ok('error' in validateBoard({ widgets: [{ id: 'x', type: 'nope', size: 'm' }] }));
+test('board: keeps a type from a newer version, rejects malformed ones, duplicates and bad container names; fixes bad sizes', () => {
+  assert.ok('board' in validateBoard({ widgets: [{ id: 'x', type: 'nope', size: 'm' }] }));
+  assert.ok('error' in validateBoard({ widgets: [{ id: 'x', type: '../etc', size: 'm' }] }));
+  assert.ok('error' in validateBoard({ widgets: [{ id: 'x', type: 'constructor', size: 'm' }] }));
   assert.ok('error' in validateBoard({ widgets: [{ id: 'a', type: 'feeds', size: 'm' }, { id: 'b', type: 'feeds', size: 'm' }] }));
   assert.ok('error' in validateBoard({ widgets: [{ id: 'c', type: 'container', size: 's', config: { container: '../etc' } }] }));
-  const v = validateBoard({ widgets: [{ id: 'apps', type: 'apps', size: 's' }, { id: 'c1', type: 'container', size: 's', config: { container: 'plex', extra: 'dropped' } }] });
+  const two = { widgets: [{ id: 'apps', type: 'apps', size: 's' }, { id: 'c1', type: 'container', size: 's', config: { container: 'plex', extra: 'newer' } }] };
+  const v = validateBoard(two);
   assert.ok('board' in v);
   if ('board' in v) {
     assert.equal(v.board.widgets.find((w) => w.id === 'apps')?.size, 'xl');
-    assert.deepEqual(v.board.widgets.find((w) => w.id === 'c1')?.config, { container: 'plex' });
+    assert.deepEqual(v.board.widgets.find((w) => w.id === 'c1')?.config, { container: 'plex', extra: 'newer' });
+    const plain = validateBoard(two, false);
+    assert.deepEqual('board' in plain && plain.board.widgets.find((w) => w.id === 'c1')?.config, { container: 'plex' });
   }
 });
 

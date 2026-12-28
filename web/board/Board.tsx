@@ -59,7 +59,7 @@ import { useLanding } from '../lib/landing.ts';
 import { deg, pct, size, uptime, weatherText } from '../lib/format.ts';
 import { WeatherDisplay } from './WeatherDisplay.tsx';
 import { WeatherSheet } from './WeatherSheet.tsx';
-import { checkFor, containerMap, serviceFor, statusLine } from '../lib/services.ts';
+import { checkFor, containerMap, ctrState, serviceFor, statusLine } from '../lib/services.ts';
 import { storageLevel, useLimits, useNow, useSource, useStore } from '../lib/store.tsx';
 import { JsonEditor, JsonWidgetView, parseConfig } from './JsonWidget.tsx';
 import { Attention, Changes, FeedsBrief, Inbox, NextUp, NowPlaying, RecentlyAdded, UpcomingBrief } from '../views/Home.tsx';
@@ -1899,11 +1899,11 @@ function ContainerWidget({ name }: { name: string }) {
   const s = stats?.containers[name];
   const running = c?.state === 'running';
   return (
-    <section className={`section cw ${!c ? '' : running ? '' : 'is-down'}`}>
+    <section className={`section cw ${c && ctrState(c) === 'down' ? 'is-down' : ''}`}>
       <Link to={`/c/${name}`} className="cw-head">
         {svc?.icon && <Icon name={svc.name} icon={svc.icon} size={22} />}
         <span className="cw-name">{svc?.name ?? name}</span>
-        <span className="cw-state">{!c ? 'Not found' : statusLine(c, svc)}</span>
+        <span className="cw-state">{!c ? 'Not found' : statusLine(c)}</span>
       </Link>
       {!running ? (
         <p className="cw-nums">{c ? 'Not running, so no CPU or memory to show.' : 'No container by this name. Remove this widget or pick another.'}</p>

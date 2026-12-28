@@ -54,7 +54,8 @@ a monitor that is no longer there.
 
 **Ignore** sits beside a container you stopped on purpose, and on its page.
 The container stays out of Needs attention until it runs again, so a later
-crash shows. An offline UniFi device has Ignore too: it stays quiet until it
+crash shows. **Always** keeps it out every time it stops. Settings, Alerts
+lists every container you ignored, with **Stop ignoring**. An offline UniFi device has Ignore too: it stays quiet until it
 is online again. A line under the list names what you ignored, with
 **Report again**.
 

@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
-import { setParked } from './services.ts';
+import { setMeant } from './services.ts';
 import { useAppearance } from './appearance.ts';
 import { EINK_MS, einkOn, setEink, useEink } from './eink.ts';
 import { readSession, startLive } from './live.ts';
@@ -26,7 +26,7 @@ function apply(prev: Snapshot, e: ServerEvent): Snapshot {
     case 'sources':
       return { ...prev, sources: e.sources };
     case 'alerts':
-      return { ...prev, alerts: e.alerts, ...(e.ignored ? { ignored: e.ignored } : {}), ...(e.ignoredAlerts ? { ignoredAlerts: e.ignoredAlerts } : {}) };
+      return { ...prev, alerts: e.alerts, ...(e.ignored ? { ignored: e.ignored, ignoredAlways: e.ignoredAlways, parked: e.parked } : {}), ...(e.ignoredAlerts ? { ignoredAlerts: e.ignoredAlerts } : {}) };
     case 'changes':
       return { ...prev, changes: e.changes };
     case 'updates':
@@ -97,7 +97,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
         if (s.demoStarted && demoStarted && s.demoStarted !== demoStarted) return location.reload();
         demoStarted = s.demoStarted ?? demoStarted;
         if (!closed) {
-          setParked(s.alerts);
+          setMeant(s);
           setSnap(s);
           setFailed(false);
           setProxySignIn(false);
@@ -114,7 +114,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     const take = (events: ServerEvent[]) =>
       setSnap((prev) => {
         const next = prev ? events.reduce(apply, prev) : prev;
-        if (next) setParked(next.alerts);
+        if (next) setMeant(next);
         return next;
       });
     // An e-ink screen flashes on every redraw: what changes is gathered and

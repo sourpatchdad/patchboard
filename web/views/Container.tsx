@@ -36,17 +36,17 @@ import type {
   UptimeData,
   UpdateRecord,
 } from '../../shared/types.ts';
-import { daysUntil } from '../../shared/types.ts';
+import { type Container as DockerContainer, daysUntil } from '../../shared/types.ts';
 import { HealthStrip } from '../components/Squares.tsx';
 import { copyText } from '../lib/copy.ts';
-import { type Action, ContainerActions, IgnoreButton, VERB } from '../components/Actions.tsx';
+import { type Action, ContainerActions, IgnoreButtons, VERB } from '../components/Actions.tsx';
 import { active, UpdateButton, UpdateNotice, UpdatePanel, UpdateUndo, useUpdateJob } from '../components/Updater.tsx';
 import { Spark } from '../components/Spark.tsx';
 import { Ago, Empty, Icon, Ident, Section } from '../components/ui.tsx';
 import { useHistory, useJson } from '../lib/api.ts';
 import { ago, agoLong, pct, plural, shortDate, size, speed } from '../lib/format.ts';
 import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
-import { checkFor, containerMap, ctrState, isExternal, serviceFor, stackKey } from '../lib/services.ts';
+import { checkFor, containerMap, ctrState, isExternal, serviceFor, stackKey, standingOf } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
 
@@ -115,7 +115,7 @@ export function ContainerPage() {
     );
   }
 
-  const state = ctrState(ctr, svc);
+  const state = ctrState(ctr);
   const jobRunning = active(upd.job);
   const problem = state === 'down' || state === 'warn';
   const d = detail.data;
@@ -242,7 +242,7 @@ export function ContainerPage() {
               ? pending.stuck
                 ? `${VERB[pending.action][0]} sent, and Docker still reports it ${ctr.state === 'running' ? 'running' : 'stopped'} after 30 seconds.`
                 : `${VERB[pending.action][1]}...`
-              : stateSentence(ctr.state, ctr.health, d, now, svc?.expectStopped)}
+              : stateSentence(ctr, d, now, (snap.ignoredAlways ?? []).includes(name))}
           </span>
           {number && <span className={`detail-number tone-${number.tone}`}>{number.text}</span>}
         </p>
@@ -259,9 +259,9 @@ export function ContainerPage() {
                 // The button you pressed is about to be swapped for another: hold focus on the state line.
                 document.getElementById('ctr-state')?.focus();
               }} locked={jobRunning || (!!pending && !pending.stuck)} />;
-            const ignore = !snap.readOnly && !running && !svc?.expectStopped && <IgnoreButton key="ignore" name={name} ignored={(snap.ignored ?? []).includes(name)} />;
+            const ignore = !snap.readOnly && !svc?.expectStopped && <IgnoreButtons key="ignore" name={name} ignored={(snap.ignored ?? []).includes(name)} stopped={!running} />;
             // In reading and tab order too: a stopped container leads with Start.
-            return running ? [update, actions] : [actions, ignore, update];
+            return running ? [update, actions, ignore] : [actions, ignore, update];
           })()}
         </div>
       </div>
@@ -399,19 +399,23 @@ function Crumbs({ project, host }: { project?: string; host?: string }) {
   );
 }
 
-function stateSentence(state: string, health: string | null, d: ContainerDetail | null, now: number, expectStopped?: boolean): string {
+function stateSentence(ctr: DockerContainer, d: ContainerDetail | null, now: number, always: boolean): string {
+  const { state, health } = ctr;
+  const how = standingOf(ctr);
+  const quiet = always ? ' Always ignored: no alert when it stops.' : how === 'ignored' ? ' Ignored until it runs again.' : '';
   const restarts = d && d.restartCount > 0 ? ` Restarted ${plural(d.restartCount, 'time')}.` : '';
   if (state === 'running') {
     const since = !d?.startedAt ? 'Running.' : now - d.startedAt < 60_000 ? 'Just started.' : `Running for ${agoLong(d.startedAt, now).replace(/ ago$/, '')}.`;
     const h = health === 'healthy' ? ' Healthy.' : health === 'unhealthy' ? ' Failing its health check.' : health === 'starting' ? ' Health check starting.' : '';
-    return `${since}${h}${restarts}`;
+    return `${since}${h}${restarts}${quiet}`;
   }
-  if (state === 'restarting') return `Restart-looping.${restarts}`;
-  if (state === 'paused') return 'Paused.';
+  if (state === 'restarting') return `Restart-looping.${restarts}${quiet}`;
+  if (state === 'paused') return `Paused.${quiet}`;
   const when = d?.finishedAt ? ` ${agoLong(d.finishedAt, now)}` : '';
   // 143 and 137 are Docker's own stop (SIGTERM) and kill (SIGKILL): a stop, not a crash.
   const code = d?.exitCode == null ? '' : d.exitCode === 0 || d.exitCode === 143 ? ', cleanly' : d.exitCode === 137 ? ', killed when it didn\'t stop in time' : ` with exit code ${d.exitCode}`;
-  return `${expectStopped ? 'Finished' : 'Stopped'}${when}${code}.${expectStopped ? ' It runs on a schedule.' : ''}${restarts}`;
+  const did = how === 'scheduled' ? 'Finished' : how === 'parked' ? 'Stopped by you' : 'Stopped';
+  return `${did}${when}${code}.${how === 'scheduled' ? ' It runs on a schedule.' : ''}${restarts}${quiet}`;
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
@@ -617,7 +621,7 @@ function History({ name, now }: { name: string; now: number }) {
   const events = snap?.changes.filter((c) => c.subject === name) ?? [];
   // As on Home: a stop is red only while it's unexplained (not a scheduled job, not over).
   const ctr = containerMap(snap).get(name);
-  const over = !ctr || ctrState(ctr, serviceFor(snap, name)) !== 'down';
+  const over = !ctr || ctrState(ctr) !== 'down';
   if (!events.length) return <Empty>No state changes in the last 48 hours.</Empty>;
   return (
     <ul className="changes">

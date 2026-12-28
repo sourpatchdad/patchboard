@@ -120,19 +120,24 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
   });
 
   // Ignore a stopped container, or stop ignoring it: Needs attention leaves it
-  // out until it runs again (server/alerts.ts). Same action header as below.
+  // out until it runs again, or with `always` every time it stops
+  // (server/alerts.ts). Same action header as below.
   app.post('/api/containers/:name/ignore', async (c) => {
     const name = c.req.param('name');
     if (!NAME.test(name)) return c.json({ error: 'Bad container name' }, 400);
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
     if (config.readOnly) return c.json({ error: 'Read-only' }, 403);
-    const { ignore } = await c.req.json<{ ignore?: boolean }>().catch(() => ({ ignore: undefined }));
+    const { ignore, always } = await c.req.json<{ ignore?: unknown; always?: unknown }>().catch(() => ({ ignore: undefined, always: undefined }));
     if (typeof ignore !== 'boolean') return c.json({ error: 'Say ignore: true or false' }, 400);
-    const list = new Set(kvGet<string[]>('ignored') ?? []);
-    if (ignore) list.add(name);
-    else list.delete(name);
-    kvSet('ignored', [...list]);
-    recordAudit(who(c), ignore ? 'container.ignore' : 'container.unignore', name);
+    if (always !== undefined && typeof always !== 'boolean') return c.json({ error: 'Say always: true or false' }, 400);
+    // On one list at most. An older Patchboard reads only the first, so there the container alerts again.
+    for (const [key, on] of [['ignored', ignore && !always], ['ignored-always', ignore && !!always]] as const) {
+      const list = new Set(kvGet<string[]>(key) ?? []);
+      if (on) list.add(name);
+      else list.delete(name);
+      kvSet(key, [...list]);
+    }
+    recordAudit(who(c), ignore ? 'container.ignore' : 'container.unignore', name, ignore && always ? 'always' : undefined);
     hub.refreshAlerts(true);
     return c.json({ ok: true });
   });

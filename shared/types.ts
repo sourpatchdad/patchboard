@@ -1964,8 +1964,12 @@ export interface Snapshot {
   held?: string[];
   /** READ_ONLY=1, or a household device: the UI hides every control that changes something. */
   readOnly: boolean;
-  /** Stopped containers left out of Needs attention until they run again. */
+  /** Containers left out of Needs attention while they are stopped. */
   ignored?: string[];
+  /** The ones among them that stay ignored after they run again. */
+  ignoredAlways?: string[];
+  /** Stopped from Patchboard, and not started since. */
+  parked?: string[];
   /** Ids of alerts left out the same way: offline UniFi devices, until each is online again. */
   ignoredAlerts?: string[];
   /** What the Monitor feed leaves out, on every screen: a container, or one message from it. */
@@ -2004,7 +2008,7 @@ export interface FeedMute {
 export type ServerEvent =
   | { type: 'source'; state: SourceState }
   | { type: 'sources'; sources: Snapshot['sources'] }
-  | { type: 'alerts'; alerts: Alert[]; ignored?: string[]; ignoredAlerts?: string[] }
+  | { type: 'alerts'; alerts: Alert[]; ignored?: string[]; ignoredAlways?: string[]; parked?: string[]; ignoredAlerts?: string[] }
   | { type: 'changes'; changes: ChangeEvent[] }
   | { type: 'updates'; updates: Record<string, ImageUpdate>; held?: string[] }
   | { type: 'catalog'; catalog: Catalog }

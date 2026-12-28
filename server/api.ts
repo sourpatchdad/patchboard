@@ -3,6 +3,7 @@
 // same answers as MCP tools at /api/v1/mcp. Nothing here changes anything,
 // and nothing here reveals an integration's address or key.
 
+import { isMeant, purposes, standing, tally } from '../shared/stopped.ts';
 import { Hono } from 'hono';
 import { NUMBERS, type Widget, widgetInfo, widgetTitle } from '../shared/board.ts';
 import type { Reading } from '../shared/reading.ts';
@@ -25,14 +26,18 @@ function containersOf(snap: Snapshot): Container[] {
   return (snap.sources.docker?.data as { containers?: Container[] } | null)?.containers ?? [];
 }
 
+const meantIn = (snap: Snapshot) => purposes(snap.catalog, snap.ignored, snap.parked);
+
 function containerOut(snap: Snapshot, c: Container) {
   const s = (snap.sources.stats?.data as StatsData | null)?.containers[c.name];
+  const how = standing(c, meantIn(snap));
   return {
     name: c.name,
     stack: c.project ?? null,
     state: c.state,
     health: c.health,
     status: c.status,
+    ...(isMeant(how) ? { meant: how } : {}),
     image: c.image,
     updateAvailable: !!snap.updates[c.name] || !!c.staleImage,
     ...(s ? { cpuPct: Math.round(s.cpu * 10) / 10, memoryBytes: s.memBytes } : {}),
@@ -48,7 +53,7 @@ export function status(snap: Snapshot) {
     status: level,
     summary: alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'thing needs' : 'things need'} you.` : `All quiet. ${running} containers running.`,
     problems: alerts.map(alertOut),
-    containers: { running, total: ctrs.length },
+    containers: { running, total: ctrs.length, meant: tally(ctrs, meantIn(snap)).meant },
     version: snap.self?.version,
     at: iso(snap.generatedAt),
   };
@@ -94,7 +99,7 @@ function findContainers(snap: Snapshot, q: { query?: string; stack?: string; pro
   return containersOf(snap)
     .filter((c) => !t || c.name.includes(t) || c.image.toLowerCase().includes(t))
     .filter((c) => !q.stack || c.project === q.stack)
-    .filter((c) => !q.problems || c.state !== 'running' || c.health === 'unhealthy')
+    .filter((c) => !q.problems || (c.state !== 'running' && !isMeant(standing(c, meantIn(snap)))) || c.health === 'unhealthy')
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((c) => containerOut(snap, c));
 }
@@ -110,7 +115,7 @@ const TOOLS = [
       properties: {
         query: { type: 'string', description: 'Part of a container or image name' },
         stack: { type: 'string', description: 'A compose project name' },
-        problems_only: { type: 'boolean', description: 'Only containers that are stopped or unhealthy' },
+        problems_only: { type: 'boolean', description: 'Only containers that are stopped or unhealthy, leaving out those stopped on purpose' },
       },
     },
   },

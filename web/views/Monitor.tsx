@@ -4,6 +4,8 @@
 // temperatures; and one feed of container events and the warning and error
 // lines from every container's log. Terminal-styled whatever the theme.
 
+import { isMeant } from '../../shared/stopped.ts';
+import { fleet, fleetText, standingOf, statusLine } from '../lib/services.ts';
 import { readingTime, useChartTip } from '../components/ChartTip.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
@@ -98,7 +100,7 @@ export function Monitor() {
   if (!snap) return <div className="monitor monitor-wait">connecting</div>;
 
   const containers = (snap.sources.docker?.data as { containers: Container[] } | null)?.containers ?? [];
-  const running = containers.filter((c) => c.state === 'running').length;
+  const { running, of, meant } = fleet(containers);
   const trouble = needsYou(snap.alerts);
   const stats = (snap.sources.stats?.data as StatsData | null)?.containers ?? {};
   // As many as the column has room for; the rest stay off screen.
@@ -247,7 +249,7 @@ export function Monitor() {
         <div className="mon-block">
           <p className="mon-label">
             {tr('fleet')} <span className="mon-num">{running}</span>
-            <span className="mon-dim">/{containers.length} {tr('running')}</span>
+            <span className="mon-dim" title={meant ? tr('{n} stopped on purpose', { n: meant }) : undefined}>/{of} {tr('running')}</span>
           </p>
           <Fleet containers={containers} updates={snap.updates} />
         </div>
@@ -437,10 +439,12 @@ function LiveChart({ lines, max, label, thin, format }: { lines: { points: Serie
 function Fleet({ containers, updates }: { containers: Container[]; updates: Record<string, unknown> }) {
   const sorted = [...containers].sort((a, b) => (a.project ?? '~').localeCompare(b.project ?? '~') || a.name.localeCompare(b.name));
   return (
-    <div className="mon-fleet" role="img" aria-label={`${containers.length} containers: ${containers.filter((c) => c.state === 'running').length} running`}>
+    <div className="mon-fleet" role="img" aria-label={`${containers.length} containers: ${fleetText(containers)}`}>
       {sorted.map((c) => {
-        const state = c.health === 'unhealthy' || c.state === 'restarting' || c.state === 'dead' ? 'is-crit' : c.state === 'running' ? 'is-up' : 'is-off';
-        return <i key={c.name} className={`${state} ${updates[c.name] ? 'has-update' : ''}`} title={`${c.name}: ${c.health ?? c.state}${updates[c.name] ? ', update waiting' : ''}`} />;
+        const how = standingOf(c);
+        // Gray only when nobody needs to look: running and fine, or stopped on purpose.
+        const state = c.health === 'unhealthy' || how === 'down' ? 'is-crit' : how === 'running' ? 'is-up' : 'is-off';
+        return <i key={c.name} className={`${state} ${updates[c.name] ? 'has-update' : ''}`} title={`${c.name}: ${isMeant(how) ? statusLine(c).toLowerCase() : (c.health ?? c.state)}${updates[c.name] ? ', update waiting' : ''}`} />;
       })}
     </div>
   );

@@ -37,9 +37,12 @@ test('status leads with what needs you; containers carry their load and updates'
   const s = status(snap);
   assert.equal(s.status, 'critical');
   assert.equal(s.problems[0].title, 'sonarr is not running');
-  assert.deepEqual(s.containers, { running: 1, total: 2 });
+  assert.deepEqual(s.containers, { running: 1, total: 2, meant: 0 });
   const list = (await (await api.request('/containers?problems=1')).json()) as { name: string }[];
   assert.deepEqual(list.map((c) => c.name), ['sonarr']);
+  // Stopped on purpose isn't a problem, and says why.
+  const quiet = { ...snap, ignored: ['sonarr'] } as typeof snap;
+  assert.deepEqual(status(quiet).containers, { running: 1, total: 2, meant: 1 });
   const plex = (await (await api.request('/containers/plex')).json()) as Record<string, unknown>;
   assert.equal(plex.cpuPct, 12.3);
   assert.equal(plex.updateAvailable, true);

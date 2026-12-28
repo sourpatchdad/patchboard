@@ -2,6 +2,8 @@
 // and pushed to every open browser over SSE. The browser never talks to an
 // integration directly, so no key ever leaves the server.
 
+import { purposes } from '../shared/stopped.ts';
+import { ignoredNow, noteMeant } from './meant.ts';
 import { withIcon } from './appicon.ts';
 import { firstRunPending } from './firstrun.ts';
 import { boardList } from './boards.ts';
@@ -75,6 +77,9 @@ void whoAmI().then((n) => (selfContainer = n));
 
 /** The longest an unchanged source goes without being sent again. */
 const QUIET_MS = 60_000;
+
+/** Which containers are stopped on purpose, for every open page. */
+const stoppedOnPurpose = () => ({ ignored: ignoredNow(), ignoredAlways: kvGet<string[]>('ignored-always') ?? [], parked: kvGet<string[]>('parked') ?? [] });
 
 export class Hub {
   private sources: Partial<Record<SourceId, SourceState>> = {};
@@ -420,10 +425,11 @@ export class Hub {
     const { alerts: next, held, retired, fine } = judge(this.sources, getCatalog(), pendingUpdates(), now, this.held);
     this.held = held;
     this.fine = new Set(fine);
+    if (this.sources.docker?.ok) noteMeant(this.containers(), purposes(getCatalog(), ignoredNow(), kvGet<string[]>('parked') ?? []), now);
     if (retired.length) dropSent(retired);
     if (force || JSON.stringify(next) !== JSON.stringify(this.alerts)) {
       this.alerts = next;
-      this.emit({ type: 'alerts', alerts: next, ignored: kvGet<string[]>('ignored') ?? [], ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [] });
+      this.emit({ type: 'alerts', alerts: next, ...stoppedOnPurpose(), ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [] });
     }
     this.tell();
     // Not until the older version's are sorted out, or a restart halfway would lose track of them.
@@ -458,7 +464,7 @@ export class Hub {
       updates: pendingUpdates(),
       held: [...heldContainers()],
       readOnly: config.readOnly,
-      ignored: kvGet<string[]>('ignored') ?? [],
+      ...stoppedOnPurpose(),
       ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [],
       feedMutes: kvGet<FeedMute[]>(FEED_MUTES) ?? [],
       poolHistory: kvGet<string>(POOL_HISTORY) ?? null,
