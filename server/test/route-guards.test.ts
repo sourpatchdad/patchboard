@@ -527,7 +527,8 @@ test('sign-in, the household device limits, the action header and the host check
     assert.equal((await fetch(`${base}/api/setup`, { headers: bearer })).status, 401);
     assert.equal((await fetch(`${base}/api/secrets`, { headers: bearer })).status, 401);
 
-    const joined = await fetch(base + (await (await fetch(`${base}/api/household`, { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', cookie: admin }, body: JSON.stringify({ name: 'Guard check' }) })).json()).path, { redirect: 'manual' });
+    // Typed or scanned, as on a new tablet: a browser that doesn't say so is asked again first (join.test.ts).
+    const joined = await fetch(base + (await (await fetch(`${base}/api/household`, { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', cookie: admin }, body: JSON.stringify({ name: 'Guard check' }) })).json()).path, { redirect: 'manual', headers: { 'Sec-Fetch-Site': 'none' } });
     const device = (joined.headers.get('set-cookie') ?? '').split(';')[0];
     assert.match(device, /^pb_household=/);
     await check(routes(() => true), 403, /^This is a household device/, HOUSEHOLD, (r) => hit(r, device));

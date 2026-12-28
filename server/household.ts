@@ -172,7 +172,6 @@ export function householdOf(c: Context): ({ id: string; name: string } & DeviceV
   return hit;
 }
 
-/** Opening a household link: the browser keeps the token as an HttpOnly cookie. */
 /**
  * The device a panel token belongs to. A panel's address ends up in other
  * services and in proxy logs, so it has a token of its own that opens the
@@ -191,6 +190,13 @@ export function deviceByPanelToken(token: string): { id: string; name: string } 
   return { id, name: d.name };
 }
 
+/** Whether a link's token belongs to a device now. */
+export const isJoinToken = (token: string): boolean => {
+  const hash = sha(token);
+  return Object.values(devices()).some((d) => d.hash === hash);
+};
+
+/** Opening a household link: the browser keeps the token as an HttpOnly cookie. */
 export function joinHousehold(c: Context, token: string): string | null {
   const hash = sha(token);
   const entry = Object.entries(devices()).find(([, d]) => d.hash === hash);

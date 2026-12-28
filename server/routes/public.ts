@@ -1,7 +1,8 @@
 // What answers without signing in: the health check, opening a household
 // link, and the picture for an e-paper panel, which carries its own token.
 
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
 import type { RouteDeps } from './deps.ts';
 import type { Hub } from '../hub.ts';
 import { type Widget, NUMBERS, widgetInfo, widgetTitle } from '../../shared/board.ts';
@@ -11,7 +12,7 @@ import { demoQuotes, quotes } from '../markets.ts';
 import { series } from '../db.ts';
 import { PANEL_FORMAT, png, bmp, drawNumberPanel, drawPanel } from '../panel.ts';
 import { hasSession, logout } from '../security.ts';
-import { joinHousehold, deviceByPanelToken } from '../household.ts';
+import { isJoinToken, joinHousehold, deviceByPanelToken } from '../household.ts';
 import { getBoard } from '../boards.ts';
 
 /** A widget's number for a panel: shared/reading.ts with English words, or the first price for Markets. */
@@ -39,10 +40,25 @@ export function registerPublic(app: Hono, { hub }: RouteDeps): void {
   // anyone holding a link could send it to you and turn your browser into a
   // household device, signed out. The answer comes back as a POST from this
   // page only.
-  const joinPage = (body: string) =>
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Patchboard</title><body style="font:16px system-ui;margin:2rem;max-width:32rem">${body}</body>`;
+  const joinPage = (body: string, head = '') =>
+    `<!doctype html><meta charset="utf-8">${head}<meta name="viewport" content="width=device-width"><title>Patchboard</title><body style="font:16px system-ui;margin:2rem;max-width:32rem">${body}</body>`;
+  // A browser holds the sign-in back when the link was followed from another
+  // site, so a signed-in one would look like a fresh tablet and join unasked.
+  // Unless the browser says the link was typed, scanned or followed here, a
+  // small page asks for it again from Patchboard itself, and that request
+  // carries the sign-in. The mark it leaves is Strict too, so another site
+  // can't pass its own link off as the second read.
+  const ASKED = 'pb_join';
+  const fromHere = (c: Context) => ['none', 'same-origin'].includes(c.req.header('sec-fetch-site') ?? '') || !!getCookie(c, ASKED);
   app.get('/join/:token', (c) => {
     c.header('Cache-Control', 'no-store');
+    if (isJoinToken(c.req.param('token')) && !hasSession(c) && !fromHere(c)) {
+      const link = `/join/${c.req.param('token').replace(/[^\w-]/g, '')}`;
+      // Asked again and still no mark: this browser keeps no cookies, and a household device needs one.
+      if (c.req.query('again')) return c.html(joinPage(`<h1 style="font-size:1.4rem">This link needs cookies</h1><p>Patchboard remembers a household device with a cookie, and this browser didn't keep one. Allow cookies for this address, then <a href="${link}">open the link again</a>.</p>`));
+      setCookie(c, ASKED, '1', { httpOnly: true, sameSite: 'Strict', secure: c.req.url.startsWith('https:') || c.req.header('x-forwarded-proto') === 'https', path: '/join', maxAge: 60 });
+      return c.html(joinPage(`<p><a href="${link}?again=1">Open Patchboard</a></p>`, `<meta http-equiv="refresh" content="0;url=${link}?again=1">`));
+    }
     if (hasSession(c)) {
       // Under no-referrer a browser sends this page's own form with "Origin:
       // null", which the check below refuses as it should. Another site still

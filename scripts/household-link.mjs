@@ -89,6 +89,13 @@ export async function checkHouseholdLink() {
       assert.equal(await get(tablet, '/api/household'), 200, 'keeping the browser as it is keeps it signed in');
       assert(!(await context.cookies()).some((c) => c.name === 'pb_household'), 'and gives it no household cookie');
 
+      // A link followed from another site comes without the sign-in at first. The question still shows.
+      trap = `<!doctype html><a href="${base}${made.path}">Look at this</a>`;
+      await tablet.goto(`http://127.0.0.1:${elsewhere.address().port}/`);
+      await tablet.getByRole('link').click();
+      await question.waitFor();
+      assert(!(await context.cookies()).some((c) => c.name === 'pb_household'), 'a link on another site joins nothing by itself');
+
       // Another site can't answer for it: not with its own name, and not with none.
       for (const policy of ['origin', 'no-referrer']) {
         trap = `<!doctype html><meta name="referrer" content="${policy}"><form method="post" action="${base}${made.path}"><button>Win a prize</button></form>`;
