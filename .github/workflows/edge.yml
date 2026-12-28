@@ -20,7 +20,8 @@ permissions:
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
-  CHANNEL: ${{ github.ref_name == 'main' && 'edge' || 'dev' }}
+  # Any other branch has no channel, and the first step refuses it.
+  CHANNEL: ${{ github.ref == 'refs/heads/main' && 'edge' || github.ref == 'refs/heads/dev' && 'dev' || '' }}
 
 jobs:
   # Asked first, so a commit with nothing to publish builds nothing.
@@ -33,6 +34,8 @@ jobs:
     outputs:
       publish: ${{ steps.due.outputs.publish }}
     steps:
+      - name: Only main and dev have an image of their own
+        run: test -n "$CHANNEL"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

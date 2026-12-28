@@ -27,6 +27,11 @@
   [@dhyabi2](https://github.com/dhyabi2) for their first Patchboard
   contribution in [#48](https://github.com/sourpatchdad/patchboard/pull/48).
 
+### Behind the scenes
+
+- **An older release can get a fix after the next is out.** It is built and checked
+  on a branch of its own and never touches the `dev` or `edge` images.
+
 ### Community contributions
 
 Welcome to our newest contributor.
@@ -36,6 +41,11 @@ Welcome to our newest contributor.
   (XNO) price in Markets. Their fix prompted us to add the top 100 coins.
 
 Thanks for helping make Patchboard better.
+
+### Behind the scenes
+
+- **An older release can get a fix after the next is out.** It is built and checked
+  on a branch of its own and never touches the `dev` or `edge` images.
 
 ## 1.36.0-rc.3 (2026-12-25)
 

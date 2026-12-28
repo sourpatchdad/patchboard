@@ -6,6 +6,7 @@
 |---|---|---|
 | `dev` | Where work lands. Features and fixes go here first. | `dev`, and `dev-<sha>` per commit |
 | `main` | The beta: what the next release will be, running on the maintainer's own server before it ships. | `edge`, and `edge-<sha>` per commit |
+| `release/1.2` | Made only when 1.2 needs a fix after `main` has moved on to 1.3. It starts at the newest 1.2 tag. | None of its own |
 | `v1.2.0` | A tag on `main`: one released version, never moved or deleted. | `1.2.0`, `1.2`, `1`, `latest`, and the same with `-slim` (`latest-slim`) |
 | `v1.2.0-rc.1` | A pre-release tag, for a change that needs testing on real installs first. | `1.2.0-rc.1` and `1.2.0-rc.1-slim` only |
 | GitHub Release | The page for a tag, with that version's CHANGELOG section. The release workflow writes it. | |
@@ -50,8 +51,8 @@ a tag that can't be pulled. Docker Hub has releases only, and nothing there is p
 - `1.2.0`: exactly that build, for rollbacks and reproducible setups.
 - `1.2.0-rc.1`: a pre-release, for trying 1.2.0 before it is out. No other
   tag ever points at one.
-- `edge`: the beta. Every change on `main`, run for about a week on a real
-  server before it's tagged. It updates often, and a change can land here
+- `edge`: the beta. Every change on `main`, run on a real server for two
+  days to two weeks before it's tagged. It updates often, and a change can land here
   before it's polished.
 - `dev`: work in progress. It can break.
 
@@ -63,10 +64,21 @@ have no slim build.
 
 ## Releases come in batches
 
-Changes land on `main` and run as `edge` for about a week. A release then
-tags what has been running, every five to seven days, with the week's
-changes grouped in one set of notes. Every release reaches `latest` after
-running on a real server.
+Changes land on `main` and run as `edge`. A release then tags what has been
+running, with its changes grouped in one set of notes. Every release reaches
+`latest` after running on a real server, for as long as its riskiest change
+asks:
+
+| What changed | Time on `edge` |
+|---|---|
+| Documents, the site, styles and translations | 2 days |
+| Pages, widgets and integrations | 4 days |
+| Anything that saves, sign-in, devices, the server, containers and updates | 7 days |
+| A new major version | 14 days |
+
+When it isn't clear which applies, it is the longer one. A fix made while a
+release is on `edge` starts the time over at the fix's own row, and never ends
+it sooner than it would have ended.
 
 Each `edge` and `dev` image carries the commit it was built from, so its
 version reads `1.13.0+edge.4f2c1a9` and Settings shows "1.13.0, edge
@@ -270,6 +282,18 @@ tags people follow.
    other image behind `latest` is a newer one, so its Update button, or an
    automatic updater, would put the old version on the new version's data.
 3. Fix it on `dev` and ship a patch release the usual way.
+
+## A fix after the next version is on main
+
+While `main` still holds the release, a fix goes to `main` and is tagged there.
+Once `main` has moved on to 1.3, a fix for 1.2:
+
+1. Start `release/1.2` at the newest 1.2 tag, and commit the fix, the version
+   and its CHANGELOG section there. CI runs on it and publishes no image.
+2. When CI has passed, tag it `v1.2.1`. The release workflow takes a fix from
+   its own release branch and nothing else from there: 1.3.0 comes from `main`.
+   `latest`, `1` and `1.2` move only when nothing newer has them.
+3. Merge the branch into `dev`, so 1.3 has the fix too.
 
 ## Before a release candidate goes out
 
