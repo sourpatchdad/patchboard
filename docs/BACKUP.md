@@ -32,7 +32,9 @@ or keeping a copy of it. It is not a way back from a lost disk.
 
 Restoring a setup file shows what it brings before anything changes, and
 names what this server lacks: saved secrets its widgets use and icons
-uploaded to the other server. Anything set in the environment (the
+uploaded to the other server. It also counts widgets and boards from a newer
+Patchboard, which are kept, and names any part of the file this version
+doesn't know, which is left out. Anything set in the environment (the
 Compose file, an env file) is in neither; it stays wherever you keep the
 Compose file.
 

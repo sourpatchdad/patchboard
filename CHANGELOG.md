@@ -20,11 +20,18 @@
   of the layout measured first decided it. The board now tightens one more step
   instead.
 
+- **One broken widget no longer takes the whole page with it.** Its card says
+  it hit an error and offers Try again. A wall screen tries again by itself
+  every minute.
+
 ### Better
 
 - **Going back a version keeps what a newer one saved.** Widgets it
   doesn't know stay on the board as a plain card, with their settings. A
   board it can't read keeps its tab and isn't changed.
+- **A setup file says what this version can't use.** The preview counts
+  widgets and boards from a newer Patchboard, which are kept, and names any part
+  of the file it leaves out.
 - **The demo shows one made-up household throughout.** Its server, car, miners
   and people now have the same names on every page.
 

@@ -1754,5 +1754,12 @@
  "Can't load your app settings right now. Nothing in them has changed.": "Je app-instellingen kunnen nu niet laden. Er is niets aan veranderd.",
  "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Deze Patchboard kan dit bord niet lezen. Een nieuwere versie heeft het opgeslagen, of de opgeslagen kopie is beschadigd. Er is niets aan veranderd.",
  "This widget needs a newer Patchboard.": "Deze widget heeft een nieuwere Patchboard nodig.",
- "Unknown widget": "Onbekende widget"
+ "Unknown widget": "Onbekende widget",
+ "1 widget needs a newer Patchboard. It stays on its board with its settings.": "1 widget heeft een nieuwere Patchboard nodig. Hij blijft met zijn instellingen op zijn bord.",
+ "{n} widgets need a newer Patchboard. They stay on their boards with their settings.": "{n} widgets hebben een nieuwere Patchboard nodig. Ze blijven met hun instellingen op hun borden.",
+ "1 board can't be read by this Patchboard. It's kept as it is.": "Deze Patchboard kan 1 bord niet lezen. Het blijft zoals het is.",
+ "{n} boards can't be read by this Patchboard. They're kept as they are.": "Deze Patchboard kan {n} borden niet lezen. Ze blijven zoals ze zijn.",
+ "This Patchboard doesn't know these parts of the file, so they're left out: {parts}": "Deze Patchboard kent deze delen van het bestand niet, dus ze worden weggelaten: {parts}",
+ "This widget hit an error.": "Er ging iets mis in deze widget.",
+ "The header hit an error.": "Er ging iets mis in de kop."
 }

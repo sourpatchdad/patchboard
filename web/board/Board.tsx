@@ -21,6 +21,8 @@ import { CarWidget } from './CarWidget.tsx';
 import { PrinterWidget } from './PrinterWidget.tsx';
 import { DocumentsWidget, GitWidget, ManagersWidget, MinersWidget, MonitoringWidget, NextcloudWidget } from './AppWidgets.tsx';
 import { ChoresWidget, ListWidget, PeopleWidget, RoomsWidget, ShadesWidget, ThermostatWidget } from './HaWidgets.tsx';
+import { einkOn } from '../lib/eink.ts';
+import { Guard } from '../components/Guard.tsx';
 import { HoldButton } from '../components/Hold.tsx';
 import { LoadFailed } from '../components/LoadFailed.tsx';
 import { BoardColors } from '../components/BoardColors.tsx';
@@ -1550,7 +1552,20 @@ export function WidgetAlone({ boardId, widgetId }: { boardId: string; widgetId: 
   );
 }
 
-function WidgetBody({ w, board, now, saved, editing, downloadsOnBoard }: { w: Widget; board: string; now: number; saved: boolean; editing?: boolean; downloadsOnBoard?: boolean }) {
+type BodyProps = { w: Widget; board: string; now: number; saved: boolean; editing?: boolean; downloadsOnBoard?: boolean };
+
+/** One widget's content. An error in it stays in its own card. */
+function WidgetBody(props: BodyProps) {
+  const { snap } = useStore();
+  const { w } = props;
+  return (
+    <Guard on={JSON.stringify([w.type, w.config])} text={t('This widget hit an error.')} auto={!!snap?.household || einkOn() || document.documentElement.hasAttribute('data-wall')} instead={(body) => <Section title={widgetInfo(w.type).name}>{body}</Section>}>
+      <WidgetContent {...props} />
+    </Guard>
+  );
+}
+
+function WidgetContent({ w, board, now, saved, editing, downloadsOnBoard }: BodyProps) {
   const { snap } = useStore();
   const { homeApps, homeStatusSize } = useAppearance();
   if (!snap) return null;

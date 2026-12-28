@@ -144,3 +144,39 @@ test('setup file names carry the time, so two from one day differ', () => {
   assert.equal(a, 'patchboard-setup-2026-12-21-0905');
   assert.equal(b, 'patchboard-setup-2026-12-21-2114');
 });
+
+test('a setup file carries what this version does not know, and says so', () => {
+  const home = { version: 1, widgets: [{ id: 'attention', type: 'attention', size: 'm' }, { id: 'new-1', type: 'fromthefuture', size: 'm', config: { deep: [1] } }] };
+  const extra = { version: 1, name: 'Garage', later: true, widgets: [{ id: 'new-1', type: 'fromthefuture', size: 'm' }] };
+  const odd = { version: 9, name: 'Attic', rows: [] };
+  kvSet('board', home);
+  kvSet('boards', [{ id: 'garage', board: extra }, { id: 'attic', board: odd }]);
+  const file = JSON.stringify({ ...exportSetup(), macros: [1], 'bad <b>': 2 });
+  kvSet('board', null);
+  kvSet('boards', null);
+  const r = readSetup(file, { demo: false });
+  assert.ok('plan' in r, JSON.stringify(r));
+  const p = previewSetup(r.plan, none);
+  assert.equal(p.unknownWidgets, 2);
+  assert.equal(p.unreadBoards, 1);
+  assert.deepEqual(p.unknownParts, ['macros', 'bad b']);
+  applySetup(r.plan);
+  assert.deepEqual(kvGet('board'), home);
+  assert.deepEqual(kvGet('boards'), [{ id: 'garage', board: extra }, { id: 'attic', board: odd }]);
+
+  // Home that can't be read travels too, and doesn't come back as the default.
+  kvSet('board', odd);
+  const again = readSetup(JSON.stringify(exportSetup()), { demo: false });
+  assert.ok('plan' in again, JSON.stringify(again));
+  kvSet('board', null);
+  applySetup(again.plan);
+  assert.deepEqual(kvGet('board'), odd);
+
+  // A board this version can read after all joins the others.
+  const readable = readSetup(JSON.stringify({ patchboard: 'setup', unreadBoards: [{ id: 'attic', board: extra }] }), { demo: false });
+  assert.ok('plan' in readable);
+  assert.deepEqual(readable.plan.boards, [{ id: 'attic', board: extra }]);
+  assert.ok('error' in readSetup(JSON.stringify({ patchboard: 'setup', boards: [{ id: 'attic', board: extra }], unreadBoards: [{ id: 'attic', board: odd }] }), { demo: false }));
+  kvSet('board', null);
+  kvSet('boards', null);
+});

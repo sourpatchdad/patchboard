@@ -1754,5 +1754,12 @@
  "Can't load your app settings right now. Nothing in them has changed.": "Al momento non si riesce a caricare le impostazioni delle tue app. Non è cambiato nulla.",
  "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Questo Patchboard non riesce a leggere questa bacheca. L'ha salvata una versione più recente, oppure la copia salvata è danneggiata. Non è cambiato nulla.",
  "This widget needs a newer Patchboard.": "Questo widget richiede un Patchboard più recente.",
- "Unknown widget": "Widget sconosciuto"
+ "Unknown widget": "Widget sconosciuto",
+ "1 widget needs a newer Patchboard. It stays on its board with its settings.": "1 widget richiede un Patchboard più recente. Resta nella sua bacheca con le sue impostazioni.",
+ "{n} widgets need a newer Patchboard. They stay on their boards with their settings.": "{n} widget richiedono un Patchboard più recente. Restano nelle loro bacheche con le loro impostazioni.",
+ "1 board can't be read by this Patchboard. It's kept as it is.": "Questo Patchboard non riesce a leggere 1 bacheca. Viene conservata com'è.",
+ "{n} boards can't be read by this Patchboard. They're kept as they are.": "Questo Patchboard non riesce a leggere {n} bacheche. Vengono conservate come sono.",
+ "This Patchboard doesn't know these parts of the file, so they're left out: {parts}": "Questo Patchboard non conosce queste parti del file, quindi restano fuori: {parts}",
+ "This widget hit an error.": "Questo widget ha riscontrato un errore.",
+ "The header hit an error.": "L'intestazione ha riscontrato un errore."
 }

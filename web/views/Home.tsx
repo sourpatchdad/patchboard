@@ -50,6 +50,7 @@ import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import { alertAge, alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
 import { FirstRun } from '../components/FirstRun.tsx';
+import { Guard } from '../components/Guard.tsx';
 import { locale } from '../lib/region.ts';
 import { t, tc, tn, tx } from '../lib/i18n.ts';
 
@@ -78,7 +79,9 @@ export function Home() {
       <h1 className="sr-only" data-bar={board === HOME_ID ? 'Home' : (snap.boards?.find((b) => b.id === board)?.name ?? 'board')}>
         {snap.brand?.name || 'Patchboard'}, {board === HOME_ID ? 'Home' : (snap.boards?.find((b) => b.id === board)?.name ?? 'board')}
       </h1>
-      <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} tight={wall && tight > 0} />
+      <Guard on={board} auto text={t('The header hit an error.')} instead={(body) => <header className="masthead">{body}</header>}>
+        <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} tight={wall && tight > 0} />
+      </Guard>
       {board === HOME_ID && <FirstRunSheet />}
       {!wall && <BoardTabs />}
       <Board key={board} id={board} now={now} onWidgets={setWidgets} onTight={setTight} />

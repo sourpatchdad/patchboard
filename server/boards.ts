@@ -185,6 +185,16 @@ export function removeBoard(id: string): boolean {
   return true;
 }
 
+/** Every saved board this version can't read, Home's included, as stored: a setup file carries them apart. */
+export function unreadableBoards(): { id: string; board: unknown }[] {
+  const home = homeUnreadable() ? [{ id: HOME_ID, board: kvGet<unknown>('board') }] : [];
+  let all: Row[] = [];
+  try {
+    all = rows();
+  } catch {}
+  return [...home, ...all.flatMap((r) => (addressOf(r) && !valid(r.board) ? [{ id: addressOf(r)!, board: r.board ?? null }] : []))];
+}
+
 /** The boards after Home, for a setup export. */
 export function exportExtras(): Stored[] {
   return extras();
@@ -204,8 +214,10 @@ export function importExtras(raw: unknown): { boards: Stored[] } | { error: stri
   return { boards: out };
 }
 
-export function saveExtras(boards: Stored[]): void {
-  kvSet('boards', boards.length ? boards.map((s) => ({ id: s.id, board: sealBoard(s.id, s.board) })) : null);
+/** `kept`: boards this version can't read, stored as they came. */
+export function saveExtras(boards: Stored[], kept: { id: string; board: unknown }[] = []): void {
+  const all = [...boards.map((s) => ({ id: s.id, board: sealBoard(s.id, s.board) as unknown })), ...kept];
+  kvSet('boards', all.length ? all : null);
 }
 
 /** Home from a setup file, or back to the default with null. */

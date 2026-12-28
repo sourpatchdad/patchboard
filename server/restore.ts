@@ -5,11 +5,11 @@
 
 import { parse as parseYaml } from 'yaml';
 import { cleanBrand } from '../shared/brand.ts';
-import { type Board, validateBoard } from '../shared/board.ts';
+import { type Board, BOARD_ID, HOME_ID, knownWidget, MAX_BOARDS, validateBoard } from '../shared/board.ts';
 import { type AppOrder, validateOrder } from '../shared/order.ts';
 import { SECRET_REF } from '../shared/jsonwidget.ts';
 import { type Pages, validatePages } from '../shared/pages.ts';
-import { exportExtras, importExtras, saveExtras, saveHome } from './boards.ts';
+import { exportExtras, importExtras, saveExtras, saveHome, unreadableBoards } from './boards.ts';
 import { kvGet, kvSet, transaction } from './db.ts';
 import { sealOrder } from './sealwidgets.ts';
 import { checkThresholds, loadSavedSettings, savedThresholds, saveValues } from './setup.ts';
@@ -36,14 +36,37 @@ function cleanNotes(raw: unknown): { notes: Notes } | { error: string } {
   return { notes: out };
 }
 
+/** The parts of a setup file this version reads. */
+const PARTS = new Set(['patchboard', 'version', 'exportedAt', 'board', 'boards', 'unreadBoards', 'apps', 'pages', 'brand', 'notes', 'thresholds']);
+
+type Unread = { id: string; board: unknown }[];
+
+/** Boards the file's own server couldn't read. This one may: those that check out join the rest. */
+function sortUnread(raw: unknown, taken: Set<string>): { read: { id: string; board: Board }[]; unread: Unread } | { error: string } {
+  if (raw == null) return { read: [], unread: [] };
+  if (!Array.isArray(raw)) return { error: 'Expected a list' };
+  const read: { id: string; board: Board }[] = [];
+  const unread: Unread = [];
+  for (const r of raw as Partial<Unread[number]>[]) {
+    if (typeof r?.id !== 'string' || !BOARD_ID.test(r.id) || taken.has(r.id)) return { error: `Bad board address ${String(r?.id).slice(0, 40)}` };
+    taken.add(r.id);
+    const v = validateBoard(r.board);
+    if ('board' in v) read.push({ id: r.id, board: v.board });
+    else unread.push({ id: r.id, board: r.board ?? null });
+  }
+  return { read, unread };
+}
+
 /** The whole setup, as the file carries it. */
 export function exportSetup() {
+  const unread = unreadableBoards();
   return {
     patchboard: 'setup',
     version: SETUP_VERSION,
     exportedAt: new Date().toISOString(),
-    board: kvGet('board') ?? null,
+    board: unread.some((b) => b.id === HOME_ID) ? null : (kvGet('board') ?? null),
     boards: exportExtras(),
+    ...(unread.length ? { unreadBoards: unread } : {}),
     apps: kvGet('app-order') ?? null,
     pages: kvGet('pages') ?? {},
     brand: kvGet('brand') ?? {},
@@ -56,6 +79,10 @@ export function exportSetup() {
 export interface SetupPlan {
   board: Board | null;
   boards: ReturnType<typeof exportExtras>;
+  /** Boards this version can't read either. They're stored as they came. */
+  unread: Unread;
+  /** Parts of the file this version doesn't know, by name. */
+  unknownParts: string[];
   apps: AppOrder | null;
   pages: Pages;
   brand: Exclude<ReturnType<typeof cleanBrand>, { error: string }>;
@@ -80,6 +107,10 @@ export function checkSetup(parsed: unknown, { demo }: { demo: boolean }): { plan
   if (board && 'error' in board) return { error: `Board: ${board.error}` };
   const boards = importExtras(raw.boards);
   if ('error' in boards) return { error: `Boards: ${boards.error}` };
+  const more = sortUnread((raw as { unreadBoards?: unknown }).unreadBoards, new Set([...(board ? [HOME_ID] : []), ...boards.boards.map((b) => b.id)]));
+  if ('error' in more) return { error: `Boards: ${more.error}` };
+  const extra = [...boards.boards, ...more.read.filter((b) => b.id !== HOME_ID)];
+  if (extra.length + more.unread.filter((b) => b.id !== HOME_ID).length >= MAX_BOARDS) return { error: `Boards: Expected up to ${MAX_BOARDS - 1} boards` };
   const apps = raw.apps ? validateOrder(raw.apps) : null;
   if (apps && 'error' in apps) return { error: `Apps: ${apps.error}` };
   const pages = raw.pages ? validatePages(raw.pages) : null;
@@ -93,8 +124,10 @@ export function checkSetup(parsed: unknown, { demo }: { demo: boolean }): { plan
   if (thresholds && 'error' in thresholds) return { error: `Alerts: ${thresholds.error}` };
   return {
     plan: {
-      board: board ? board.board : null,
-      boards: boards.boards,
+      board: board ? board.board : (more.read.find((b) => b.id === HOME_ID)?.board ?? null),
+      boards: extra,
+      unread: more.unread,
+      unknownParts: Object.keys(raw).filter((k) => !PARTS.has(k)).map((k) => k.replace(/[^\w. -]/g, '').slice(0, 40)).filter(Boolean).slice(0, 10),
       apps: apps ? apps.order : null,
       pages: pages ? pages.pages : {},
       brand,
@@ -149,6 +182,12 @@ export interface SetupPreview {
   missingSecrets: number;
   /** Icons uploaded to the other server that this one doesn't have. */
   missingIcons: number;
+  /** Widgets from a newer Patchboard. They're kept, and show as a plain card. */
+  unknownWidgets?: number;
+  /** Boards this version can't read. They're kept as they are. */
+  unreadBoards?: number;
+  /** Parts of the file this version doesn't know, by name. They're left out. */
+  unknownParts?: string[];
 }
 
 export function previewSetup(plan: SetupPlan, has: { secret: (name: string) => boolean; icon: (file: string) => boolean }): SetupPreview {
@@ -157,6 +196,7 @@ export function previewSetup(plan: SetupPlan, has: { secret: (name: string) => b
   const text = JSON.stringify([plan.board, plan.boards, plan.apps]);
   const secrets = new Set([...text.matchAll(new RegExp(SECRET_REF.source, 'g'))].map((m) => m[2]));
   const icons = new Set([...text.matchAll(/\/api\/icons\/([a-f0-9]{16}\.(?:png|jpg|webp|svg|gif|ico))/g)].map((m) => m[1]));
+  const unknown = boards.reduce((n, b) => n + b.widgets.filter((w) => !knownWidget(w.type)).length, 0);
   return {
     exportedAt: plan.exportedAt,
     name: plan.brand.name ?? '',
@@ -170,6 +210,9 @@ export function previewSetup(plan: SetupPlan, has: { secret: (name: string) => b
     thresholds: plan.thresholds && Object.keys(plan.thresholds).length ? Object.values(plan.thresholds).filter((v) => v != null).length : null,
     missingSecrets: [...secrets].filter((n) => !has.secret(n)).length,
     missingIcons: [...icons].filter((f) => !has.icon(f)).length,
+    ...(unknown ? { unknownWidgets: unknown } : {}),
+    ...(plan.unread.length ? { unreadBoards: plan.unread.length } : {}),
+    ...(plan.unknownParts.length ? { unknownParts: plan.unknownParts } : {}),
   };
 }
 
@@ -184,9 +227,11 @@ export const RESTORE_STAGES = ['board', 'boards', 'apps', 'pages', 'brand', 'not
 export function applySetup(plan: SetupPlan, after: (stage: (typeof RESTORE_STAGES)[number]) => void = () => {}): void {
   try {
     transaction(() => {
-      saveHome(plan.board);
+      const home = plan.unread.find((b) => b.id === HOME_ID);
+      if (home) kvSet('board', home.board);
+      else saveHome(plan.board);
       after('board');
-      saveExtras(plan.boards);
+      saveExtras(plan.boards, plan.unread.filter((b) => b.id !== HOME_ID));
       after('boards');
       kvSet('app-order', plan.apps ? sealOrder(plan.apps) : null);
       after('apps');
