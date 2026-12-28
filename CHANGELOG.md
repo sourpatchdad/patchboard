@@ -39,6 +39,8 @@
 - **Panels and the API say when Docker is out of reach.** They give the time it was
   last seen, in place of "All quiet", and so does the weekly summary. The API's
   status adds `blind` while that lasts.
+- **Black and white app icons show on every theme.** One that would vanish against its
+  background is drawn in the opposite shade. Colored icons stay as they are.
 - **A signed-in browser always asks before becoming a household device.** It asks
   wherever the household link was opened from. A new tablet still joins at once.
 - **A page that lost the server says so.** After a minute without an answer, every

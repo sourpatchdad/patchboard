@@ -22457,3 +22457,24 @@ a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
 .setup-preview-focus:focus {
   outline: none;
 }
+
+/* ---------- Icons that would vanish ----------
+   Only artwork whose own ink matches the card is changed (lib/ink.ts), and
+   only its light and dark: no tile and no plate behind it. */
+html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dark'] {
+  filter: invert(1) !important;
+}
+
+html[data-scheme='light']:not([data-eink]) .icon-img[data-ink='light'],
+html[data-eink][data-eink-color] .icon-img[data-ink='light'] {
+  filter: invert(1) !important;
+}
+
+html[data-eink]:not([data-eink-color]) .icon-img[data-ink='light'] {
+  filter: invert(1) url(#eink-ink) !important;
+}
+
+/* Its mark shows but its outline is lost: a hairline that follows the shape. */
+html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
+  filter: drop-shadow(0 0 0.5px rgb(232 229 220 / 0.9)) drop-shadow(0 0 0.5px rgb(232 229 220 / 0.55));
+}

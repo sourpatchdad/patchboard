@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { inkFor, readInk } from '../lib/ink.ts';
 import { WidgetCtx } from '../board/widget-context.ts';
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -119,6 +120,7 @@ export function Empty({ children }: { children: ReactNode }) {
 /** Service icon with a monogram fallback when the CDN has nothing. */
 export function Icon({ name, icon, size = 22 }: { name: string; icon?: string; size?: number }) {
   const [broken, setBroken] = useState(false);
+  const [, read] = useState('');
   // No icon set: ask for one by the name itself; the server knows thousands, by alias too.
   const byName = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const src = iconUrl(icon ?? (byName.length > 1 ? `${byName}.png` : undefined));
@@ -137,6 +139,9 @@ export function Icon({ name, icon, size = 22 }: { name: string; icon?: string; s
       width={size}
       height={size}
       loading="lazy"
+      // Black or white artwork that would vanish on the card is drawn in the other shade (lib/ink.ts).
+      data-ink={inkFor(src)}
+      onLoad={(e) => read(`${src} ${readInk(e.currentTarget, src)}`)}
       onError={() => setBroken(true)}
     />
   );
