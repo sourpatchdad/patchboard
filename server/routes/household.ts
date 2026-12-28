@@ -3,7 +3,7 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { householdDevices, addHouseholdDevice, newPanelToken, newJoinToken, cleanLook, setHouseholdView, removeHouseholdDevice } from '../household.ts';
+import { householdDevices, householdNames, setHouseholdNames, addHouseholdDevice, newPanelToken, newJoinToken, cleanLook, setHouseholdView, removeHouseholdDevice } from '../household.ts';
 import { recordAudit } from '../db.ts';
 import { who } from './util.ts';
 import { getBoard } from '../boards.ts';
@@ -12,6 +12,19 @@ import { MAX_PAGES } from '../../shared/wall.ts';
 export function registerHousehold(app: Hono, { hub }: RouteDeps): void {
   // Household devices: a link per device, made and removed here.
   app.get('/api/household', (c) => c.json(householdDevices()));
+  // What every household device may be told. Off: the server leaves out who
+  // watches, listens and asks before anything is sent.
+  app.get('/api/household-settings', (c) => c.json({ names: householdNames() }));
+  app.put('/api/household-settings', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const { names } = (await c.req.json().catch(() => ({}))) as { names?: unknown };
+    if (typeof names !== 'boolean') return c.json({ error: 'Send names as true or false' }, 400);
+    setHouseholdNames(names);
+    recordAudit(who(c), 'household.names', 'household', names ? 'shown' : 'hidden');
+    hub.resend();
+    return c.json({ names });
+  });
+
   app.post('/api/household', async (c) => {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
     const body = (await c.req.json().catch(() => ({}))) as { name?: unknown };

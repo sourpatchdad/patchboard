@@ -1817,5 +1817,8 @@
  "Width of {name}": "Breite von {name}",
  "Drop this screen's own arrangement and follow the board's again.": "Die eigene Anordnung dieses Bildschirms verwerfen und wieder der des Boards folgen.",
  "Patchboard doesn't know the proxy in front of it": "Patchboard kennt den Proxy davor nicht",
- "PATCHBOARD_SECRET_KEY isn't in use": "PATCHBOARD_SECRET_KEY wird nicht verwendet"
+ "PATCHBOARD_SECRET_KEY isn't in use": "PATCHBOARD_SECRET_KEY wird nicht verwendet",
+ "Devices show who is watching, listening and asking": "Geräte zeigen, wer schaut, hört und etwas anfragt",
+ "changed what household devices are told": "änderte, was gemeinsame Geräte erfahren",
+ "{n} of {of} devices connected": "{n} von {of} Geräten verbunden"
 }

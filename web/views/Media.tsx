@@ -115,7 +115,7 @@ function Watching({ streams, many, ro, onSaid, onErr }: { streams: { s: Stream; 
             {s.subtitle && <span className="lib-year"> {s.subtitle}</span>}
           </span>
           <div className="dlp-meta">
-            <span>{s.user}</span>
+            {s.user && <span>{s.user}</span>}
             {s.device && <span>{s.device}</span>}
             {many && <span>{server.label}</span>}
             <span>{s.transcode ? tr('Transcoding') : tr('Direct play')}</span>

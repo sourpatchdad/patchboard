@@ -77,6 +77,10 @@ export function householdDevices(): HouseholdDevice[] {
     .sort((a, b) => b.created - a.created);
 }
 
+/** Whether household devices are shown who watches, listens and asks, and whose device is whose. Off until someone turns it on. */
+export const householdNames = (): boolean => kvGet<boolean>('household-names') === true;
+export const setHouseholdNames = (on: boolean): void => kvSet('household-names', on);
+
 /** A new panel token for a device, replacing the last one. It comes back once. */
 export function newPanelToken(id: string): string | null {
   const all = devices();

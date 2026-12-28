@@ -709,6 +709,8 @@ export function NetworkWidget({ now }: { now: number }) {
   const off = unifi.data?.devices.filter((d) => !d.online) ?? [];
   const soon = (d: TailnetData['devices'][number]) => d.keyExpires != null && d.keyExpires - now < 7 * 86_400_000;
   const machines = [...(ts.data?.devices ?? [])].sort((a, b) => Number(soon(b)) - Number(soon(a)) || Number(b.online) - Number(a.online));
+  // A household device is told how many are online, not whose they are.
+  const named = machines.filter((d) => d.name);
   return (
     <Section title="Network" source={state} className="net">
       {unifi.data && (
@@ -743,7 +745,7 @@ export function NetworkWidget({ now }: { now: number }) {
             Tailscale <span>{ts.data.devices.filter((d) => d.online).length} of {ts.data.devices.length} online</span>
           </h3>
           <ul className="drive-list">
-            {machines.slice(0, limit).map((d) => {
+            {named.slice(0, limit).map((d) => {
               const days = d.keyExpires != null ? Math.round((d.keyExpires - now) / 86_400_000) : null;
               const expired = days != null && days < 0;
               return (
@@ -757,7 +759,7 @@ export function NetworkWidget({ now }: { now: number }) {
               );
             })}
           </ul>
-          {machines.length > limit && <p className="speed-seen">{machines.length - limit} more machines.</p>}
+          {named.length > limit && <p className="speed-seen">{named.length - limit} more machines.</p>}
         </div>
       )}
     </Section>
@@ -1042,7 +1044,9 @@ export function SyncWidget({ now }: { now: number }) {
   const limits = useLimits();
   if (!state || !data) return null;
   const folders = [...data.folders].sort((a, b) => SYNC_RANK[a.state] - SYNC_RANK[b.state] || a.label.localeCompare(b.label));
-  const quiet = (d: SyncDevice) => isQuiet(d, now, limits);
+  // Without names there is a count and no list: a household device isn't told whose device is whose.
+  const nameless = data.devices.some((d) => !d.name);
+  const quiet = (d: SyncDevice) => !nameless && isQuiet(d, now, limits);
   const devices = [...data.devices].sort((a, b) => Number(quiet(b)) - Number(quiet(a)) || Number(b.connected) - Number(a.connected) || a.name.localeCompare(b.name));
   const bad = folders.filter((f) => f.state === 'error' || f.state === 'failing').length + devices.filter(quiet).length;
   const syncing = folders.filter((f) => f.state === 'syncing').length;
@@ -1066,7 +1070,8 @@ export function SyncWidget({ now }: { now: number }) {
           </li>
         ))}
       </ul>
-      {devices.length > 0 && (
+      {nameless && <p className="speed-seen">{tr('{n} of {of} devices connected', { n: devices.filter((d) => d.connected).length, of: devices.length })}</p>}
+      {devices.length > 0 && !nameless && (
         <ul className="drive-list sync-list sync-devices" aria-label="Devices">
           {devices.slice(0, limit).map((d) => (
             <li key={d.id} className={quiet(d) ? 'drive-warn' : d.connected ? undefined : 'is-paused'}>

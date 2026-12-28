@@ -41,8 +41,7 @@ export function WatchedWidget({ now }: { now: number }) {
                   {p.episodes && <span className="play-sub">{tn(p.episodes, '{n} episode', '{n} episodes')}</span>}
                 </span>
                 <span className="play-meta">
-                  {p.user}, {agoLong(p.at, now)}
-                  {servers.length > 1 ? `, ${p.server.label}` : ''}
+                  {[p.user, agoLong(p.at, now), servers.length > 1 && p.server.label].filter(Boolean).join(', ')}
                 </span>
               </>
             );

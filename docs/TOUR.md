@@ -84,6 +84,8 @@ it, or open `/monitor`.
   device that opens the Monitor. Change that, its color, night dimming
   hours, theme, density, units or language, and it follows within a
   second. A tap lifts dimming for two minutes.
+- **Names stay off:** a household device shows what is playing and asked for,
+  not by whom. A switch under the list of devices shows names on all of them.
 - **More pages:** add wall boards, Server or Weather. Swipe or use a TV
   remote's left and right; dots show your place. It can rotate every 30
   seconds to 10 minutes, pausing three minutes after a touch.

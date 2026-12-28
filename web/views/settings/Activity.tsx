@@ -37,6 +37,7 @@ const ACTION_TEXT: Record<string, string> = {
   'household.add': msg('made a household link'),
   'household.remove': msg('removed a household device'),
   'household.join': msg('opened its household link'),
+  'household.names': msg('changed what household devices are told'),
   'household.view': msg('changed what a household device shows'),
   'auth.failed': msg('failed to sign in'),
   'auth.hosts': msg('changed the addresses Patchboard answers on'),

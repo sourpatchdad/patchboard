@@ -71,6 +71,9 @@
 
 ### Better
 
+- **Household devices show what's playing, not who's watching.** Tablets
+  and family phones leave out who watches, listens and asks for titles, and whose
+  phone is whose. To show them again: Settings, Devices.
 - **Needs attention names two more setup problems.** A proxy Patchboard doesn't
   know, and a PATCHBOARD_SECRET_KEY it can't use. Notes about the server's setup,
   and Tracearr's about people, stay off household devices.

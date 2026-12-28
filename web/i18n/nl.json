@@ -1817,5 +1817,8 @@
  "Width of {name}": "Breedte van {name}",
  "Drop this screen's own arrangement and follow the board's again.": "Laat de eigen indeling van dit scherm los en volg weer die van het bord.",
  "Patchboard doesn't know the proxy in front of it": "Patchboard kent de proxy ervoor niet",
- "PATCHBOARD_SECRET_KEY isn't in use": "PATCHBOARD_SECRET_KEY wordt niet gebruikt"
+ "PATCHBOARD_SECRET_KEY isn't in use": "PATCHBOARD_SECRET_KEY wordt niet gebruikt",
+ "Devices show who is watching, listening and asking": "Apparaten tonen wie kijkt, luistert en aanvraagt",
+ "changed what household devices are told": "wijzigde wat thuisapparaten te zien krijgen",
+ "{n} of {of} devices connected": "{n} van {of} apparaten verbonden"
 }

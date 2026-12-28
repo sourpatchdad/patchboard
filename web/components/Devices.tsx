@@ -97,6 +97,8 @@ export function Devices() {
   const placeName = (p: string) => tr(places.find(([v]) => v === p)?.[1] ?? p);
   const [list, setList] = useState<Listed[] | null>(null);
   const [auth, setAuth] = useState('none');
+  /** Whether every device may be told who; null until it's known. */
+  const [names, setNames] = useState<boolean | null>(null);
   const [params, setParams] = useSearchParams();
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
@@ -112,6 +114,7 @@ export function Devices() {
   };
   useEffect(() => {
     void load();
+    void getJson<{ names: boolean }>('/api/household-settings').then((r) => 'data' in r && setNames(r.data.names));
     void fetch('/api/session')
       .then((r) => r.json())
       .then((s: { auth?: string }) => setAuth(s.auth ?? 'none'));
@@ -130,6 +133,14 @@ export function Devices() {
     if (!sent.ok) return setErr(sent.error);
     // The answer is the whole view: a field it leaves out is unset.
     setList((l) => l && l.map((d) => (d.id === id ? { id, name: patch.name ?? d.name, created: d.created, seen: d.seen, ...sent.data } : d)));
+  };
+  const saveNames = async (on: boolean) => {
+    setErr('');
+    setNames(on);
+    const sent = await send('/api/household-settings', { method: 'PUT', body: { names: on } });
+    if (sent.ok) return;
+    setNames(!on);
+    setErr(sent.error);
   };
   const add = async () => {
     setAddErr('');
@@ -205,6 +216,12 @@ export function Devices() {
                 </span>
               ))}
             </p>
+          )}
+          {list.length > 0 && names !== null && (
+            <label className="check device-names">
+              <input type="checkbox" checked={names} disabled={readOnly} onChange={(e) => void saveNames(e.target.checked)} />
+              {tr('Devices show who is watching, listening and asking')}
+            </label>
           )}
           {auth === 'forward' && list.length > 0 && (
             <p className="settings-note">{tr('Sign a lost device out at your proxy too: its sign-in there is separate.')}</p>

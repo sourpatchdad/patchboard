@@ -6,10 +6,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { cleanVars, startServer } from '../../scripts/start-server.ts';
-import type { Alert, ServerEvent, Snapshot } from '../../shared/types.ts';
+import { NUMBERS, WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
+import { readingOf } from '../../shared/reading.ts';
+import { PANEL_FORMAT } from '../panel.ts';
+import type { Alert, ServerEvent, Snapshot, SourceState } from '../../shared/types.ts';
 import { judge } from '../alerts.ts';
 import { READS } from '../household.ts';
-import { householdEvent, householdSnapshot } from '../viewers.ts';
+import { demoAdapters, demoCatalog } from '../demo.ts';
+import { forgetNames, householdEvent, householdSnapshot, meetNames, nameless } from '../viewers.ts';
 
 // How this server is guarded is for whoever runs it. A real server raises
 // those warnings here, and every answer and live update a household device
@@ -116,4 +120,163 @@ test('each kind of live update passes through the same filter as the snapshot', 
   assert.ok(e({ type: 'household', id: 'me' }));
   const snap = householdSnapshot({ sources: { docker, fastmail: mail }, alerts } as unknown as Snapshot);
   assert.deepEqual([Object.keys(snap.sources), snap.alerts.map((a) => a.id)], [['docker'], ['ctr-down-app']]);
+});
+
+// Nobody's name goes to a household device until Settings says it may. These
+// names are in nothing but the made-up people below, so one anywhere in an
+// answer got there from them.
+
+const PERSON = 'Zebulon Quist';
+const LOGIN = 'zebquist';
+const PHONE = 'Zebulon iPhone 88';
+const NAMED = /zebulon|zebquist/i;
+const named = (text: string) => text.match(/.{0,80}(?:zebulon|zebquist).{0,20}/gi) ?? [];
+
+/** Jellyfin and Emby with someone watching, a last play, and nobody called what the settings say. */
+function mediaServer(): Promise<{ url: string; close: () => void }> {
+  const film = { Id: 'f1', Name: 'A Quiet Harbor', Type: 'Movie', RunTimeTicks: 6e10, UserData: { LastPlayedDate: new Date().toISOString() }, DateCreated: new Date().toISOString() };
+  const s = http.createServer((req, res) => {
+    const path = new URL(req.url!, 'http://x').pathname;
+    const body = path === '/Sessions' ? [{ Id: 's-1', DeviceName: PHONE, UserName: PERSON, NowPlayingItem: film, PlayState: { PositionTicks: 1e10 } }]
+      : path === '/Users' ? [{ Id: 'u1', Name: PERSON, Policy: { IsAdministrator: true } }]
+      : path.endsWith('/Counts') ? { MovieCount: 1 }
+      : path.includes('Items') || path.includes('NextUp') ? { Items: [film] } : null;
+    res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' }).end(JSON.stringify(body ?? {}));
+  });
+  return new Promise((ready) => s.listen(0, '127.0.0.1', () => ready({ url: `http://127.0.0.1:${(s.address() as { port: number }).port}`, close: () => (s.closeAllConnections(), s.close()) })));
+}
+
+test('who is watching is in no answer, live update or picture a household device gets, until the setting shows it', { timeout: 120_000 }, async () => {
+  const media = await mediaServer();
+  const own = mkdtempSync(join(tmpdir(), 'pb-names-'));
+  const web = join(own, 'web');
+  mkdirSync(web);
+  writeFileSync(join(web, 'index.html'), '<!doctype html><title>Patchboard</title>');
+  // Emby is set up for a person who isn't there, so its error names them.
+  const s = await startServer({ dir: own, only: cleanVars(), vars: { PATCHBOARD_PASSWORD: PASSWORD, STATIC_DIR: web, JELLYFIN_URL: media.url, JELLYFIN_KEY: 'made-up', EMBY_URL: media.url, EMBY_KEY: 'made-up', EMBY_USER: LOGIN } });
+  const lines: { close: () => void }[] = [];
+  try {
+    const call = (method: string, path: string, cookie = '', body?: unknown) =>
+      fetch(s.base + path, { method, redirect: 'manual', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const admin = ((await call('POST', '/api/login', '', { password: PASSWORD })).headers.get('set-cookie') ?? '').split(';')[0];
+    const made = await (await call('POST', '/api/household', admin, { name: 'Kitchen tablet' })).json();
+    const device = ((await fetch(s.base + made.path, { redirect: 'manual', headers: { 'Sec-Fetch-Site': 'none' } })).headers.get('set-cookie') ?? '').split(';')[0];
+    const theirs = await line(s.base, device);
+    lines.push(theirs);
+
+    // Whoever runs the server sees both people, once the first answers are in.
+    let mine = '';
+    for (let i = 0; i < 200 && !(mine.includes(PERSON) && mine.includes(LOGIN) && mine.includes(PHONE)); i++) {
+      if (i) await new Promise((r) => setTimeout(r, 100));
+      mine = await (await call('GET', '/api/snapshot', admin)).text();
+    }
+    for (const n of [PERSON, LOGIN, PHONE]) assert.ok(mine.includes(n), `the administrator's snapshot has ${n}`);
+
+    const everyRead = async () => {
+      const boards: { id: string }[] = JSON.parse(await (await call('GET', '/api/snapshot', admin)).text()).boards;
+      const out: [string, string][] = [];
+      const reads = [...READS].filter((p) => p !== '/api/events' && p !== '/api/monitor/feed' && p !== '/api/self/releases');
+      for (const b of boards) {
+        reads.push(`/api/boards/${b.id}`);
+        const { board } = await (await call('GET', `/api/boards/${b.id}`, admin)).json();
+        for (const w of board.widgets as { id: string }[]) for (const kind of ['widgets', 'rss', 'releases', 'bookmarks', 'markets', 'chores']) reads.push(`/api/${kind}/${b.id}/${w.id}`);
+      }
+      for (const p of reads) out.push([p, await (await call('GET', p, device)).text()]);
+      return out;
+    };
+    for (const [path, body] of await everyRead()) assert.deepEqual(named(body), [], path);
+    const snap = JSON.parse(await (await call('GET', '/api/snapshot', device)).text()) as Snapshot;
+    const jellyfin = snap.sources.jellyfin!.data as { streams: { title: string; user: string }[] };
+    assert.deepEqual(jellyfin.streams.map((x) => [x.title, x.user]), [['A Quiet Harbor', '']], 'what is playing stays');
+    assert.ok(snap.sources.emby!.error, 'that Emby has a problem stays');
+    assert.equal((await call('GET', made.panel)).status, 200);
+
+    // Only someone who runs the server changes it, and an open device follows both ways.
+    assert.equal((await call('GET', '/api/household-settings', device)).status, 403);
+    assert.equal((await call('PUT', '/api/household-settings', device, { names: true })).status, 403);
+    assert.equal((await call('PUT', '/api/household-settings', admin, { names: 'yes' })).status, 400);
+    await call('PUT', '/api/household-settings', admin, { names: false });
+    for (let i = 0; i < 50 && !theirs.text().includes('A Quiet Harbor'); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(named(theirs.text()), [], 'the live line, all along');
+    assert.match(theirs.text(), /A Quiet Harbor/, 'the live line did send something');
+    assert.deepEqual(await (await call('PUT', '/api/household-settings', admin, { names: true })).json(), { names: true });
+    assert.match(await (await call('GET', '/api/snapshot', device)).text(), NAMED);
+    for (let i = 0; i < 50 && !NAMED.test(theirs.text()); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.match(theirs.text(), NAMED, 'an open device is told at once');
+    await call('PUT', '/api/household-settings', admin, { names: false });
+    const later = await line(s.base, device);
+    lines.push(later);
+    await call('PUT', '/api/household-settings', admin, { names: false });
+    for (let i = 0; i < 50 && !later.text().includes('A Quiet Harbor'); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.match(later.text(), /A Quiet Harbor/);
+    assert.deepEqual(named(later.text()), []);
+    const audit = await (await call('GET', '/api/audit', admin)).text();
+    assert.match(audit, /household\.names/);
+  } finally {
+    for (const l of lines) l.close();
+    await s.stop();
+    media.close();
+    rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+/** Fields that say who, wherever an adapter puts one. A new adapter with one of these fails here until server/viewers.ts knows it. */
+const WHO = new Set(['user', 'by', 'device', 'username', 'displayName', 'email']);
+function plant(value: unknown, source: string, key = '', parent = ''): unknown {
+  if (Array.isArray(value)) return value.map((v) => plant(v, source, '', key));
+  if (value && typeof value === 'object') {
+    const out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plant(v, source, k, parent || key)]));
+    if (source === 'frigate' && parent === 'events') out.name = PERSON;
+    if ((source === 'tailscale' || source === 'syncthing') && parent === 'devices') out.name = PHONE;
+    return out;
+  }
+  return typeof value === 'string' && WHO.has(key) ? (key === 'device' ? PHONE : PERSON) : value;
+}
+
+test('every integration loses its names on the way to a household device, and its panel numbers with them', async () => {
+  forgetNames();
+  const sources: Record<string, SourceState> = {};
+  const planted: string[] = [];
+  for (const a of demoAdapters()) {
+    const data = plant(await a.fetch(), a.id);
+    if (NAMED.test(JSON.stringify(data))) planted.push(a.id);
+    sources[a.id] = { id: a.id, label: a.label, ok: true, updatedAt: Date.now(), data } as SourceState;
+  }
+  for (const id of ['tautulli', 'jellyfin', 'audiobookshelf', 'navidrome', 'overseerr', 'readmeabook', 'frigate', 'tailscale', 'syncthing']) assert.ok(planted.includes(id), `${id} had somebody in it`);
+  // An error can name them too, and so can an alert made from it.
+  sources.emby = { id: 'emby', label: 'Emby', ok: false, failures: 9, failingSince: 1, updatedAt: null, error: `No user named ${PERSON}` } as unknown as SourceState;
+  const alerts = [...judge(sources as never, demoCatalog).alerts, { id: 'src-emby', level: 'info', title: "Can't reach Emby", detail: `No user named ${PERSON}`, source: 'emby' } as Alert];
+  assert.match(JSON.stringify(alerts), NAMED);
+  const snap = { sources, alerts, catalog: demoCatalog, feedMutes: [{ who: 'jellyfin', shape: `login failed for ${PERSON.toLowerCase()}`, sample: `Login failed for ${PERSON}`, at: 1 }] } as unknown as Snapshot;
+
+  const sent = householdSnapshot(snap);
+  assert.deepEqual(named(JSON.stringify(sent)), [], 'the snapshot');
+  assert.match(JSON.stringify(householdSnapshot(snap, true)), NAMED, 'with the setting on');
+  const events: ServerEvent[] = [
+    { type: 'sources', sources: snap.sources },
+    ...Object.values(sources).map((state) => ({ type: 'source', state }) as ServerEvent),
+    { type: 'alerts', alerts },
+    { type: 'feedMutes', mutes: snap.feedMutes! },
+  ];
+  for (const e of events) assert.deepEqual(named(JSON.stringify(householdEvent(e, 'me'))), [], `${e.type} ${e.type === 'source' ? e.state.id : ''}`);
+  for (const type of Object.keys(WIDGET_INFO).filter((t) => NUMBERS[t as WidgetType]) as WidgetType[]) {
+    const r = readingOf({ id: 'one', type, size: 's' } as never, { sources: sent.sources, alerts: sent.alerts, unit: 'f', now: Date.now(), history: {}, f: PANEL_FORMAT } as never);
+    assert.deepEqual(named(JSON.stringify(r ?? null)), [], `${type} as one number`);
+  }
+  forgetNames();
+});
+
+test('a log line loses the person it is about and keeps the rest', () => {
+  forgetNames();
+  meetNames({ id: 'docker', label: 'Docker', ok: true, updatedAt: 1, data: { containers: [{ name: 'jellyfin' }] } } as never);
+  // Somebody whose account is called what the app is called is not told apart from the app.
+  meetNames({ id: 'jellyfin', label: 'Jellyfin', ok: true, updatedAt: 1, data: { streams: [{ user: 'jellyfin' }, { user: PERSON }] } } as never);
+  assert.equal(nameless(`jellyfin: playback error for ${PERSON}, retrying`, true), 'jellyfin: playback error for ••••, retrying');
+  assert.equal(nameless('Login failed for user marlow: bad password', true), 'Login failed for user ••••: bad password');
+  assert.equal(nameless("Error: user 'marlow' is locked", true), "Error: user '••••' is locked");
+  assert.equal(nameless('level=error user=marlow msg="denied"', true), 'level=error user=•••• msg="denied"');
+  assert.equal(nameless('{"username":"marlow","error":"denied"}', true), '{"username":"••••","error":"denied"}');
+  assert.equal(nameless('error sending to marlow@example.com', true), 'error sending to ••••');
+  assert.equal(nameless('user authentication failed after 3 tries', true), 'user authentication failed after 3 tries', 'words about users stay');
+  forgetNames();
 });

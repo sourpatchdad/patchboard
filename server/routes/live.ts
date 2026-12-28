@@ -3,20 +3,27 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { householdOf } from '../household.ts';
-import { householdEvent, householdSnapshot } from '../viewers.ts';
+import { householdNames, householdOf } from '../household.ts';
+import { householdEvent, householdSnapshot, meetNames } from '../viewers.ts';
 import { config } from '../config.ts';
 import { streamSSE } from 'hono/streaming';
 import { headOnly, openLine, untilClosed } from './util.ts';
 
 export function registerLive(app: Hono, { hub }: RouteDeps): void {
+  // Who is watching or asking is noted as it arrives, so the words that carry
+  // a name can go to a household device without it.
+  hub.subscribe((e) => {
+    if (e.type === 'source') meetNames(e.state);
+    if (e.type === 'sources') for (const s of Object.values(e.sources)) meetNames(s);
+  });
+
   // A household device gets the same picture with every control turned off,
   // except the lights and scenes it may still switch.
   app.get('/api/snapshot', (c) => {
     const device = householdOf(c);
     const snap = hub.snapshot();
     return c.json(
-      device ? { ...householdSnapshot(snap), readOnly: true, household: { ...device, lights: !config.readOnly } } : snap,
+      device ? { ...householdSnapshot(snap, householdNames()), readOnly: true, household: { ...device, lights: !config.readOnly } } : snap,
     );
   });
 
@@ -29,7 +36,7 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
       // A household device's own view changes reach that device and no one else.
       const device = householdOf(c);
       const unsubscribe = hub.subscribe((e) => {
-        const sent = device ? householdEvent(e, device.id) : e.type === 'household' ? null : e;
+        const sent = device ? householdEvent(e, device.id, householdNames()) : e.type === 'household' ? null : e;
         if (sent) void stream.writeSSE({ data: JSON.stringify(sent) });
       });
       // A ping every 25 s keeps proxies from closing an idle line, and lets
