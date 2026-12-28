@@ -36,7 +36,7 @@ import { ListeningWidget, WatchedWidget } from './Media.tsx';
 import { CamerasWidget } from './Cameras.tsx';
 import { BookmarksWidget, ClocksWidget, ReleasesWidget, RssWidget, SearchWidget } from './Outside.tsx';
 import { FrameWidget } from './FrameWidget.tsx';
-import { BoardClash } from './BoardClash.tsx';
+import { VersionClash } from '../components/VersionClash.tsx';
 import { type Clash, type Loaded, putBoard } from '../lib/boards.ts';
 import { LinkdingWidget } from './LinkdingWidget.tsx';
 import { LeavingWidget } from './LeavingWidget.tsx';
@@ -772,7 +772,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   }, [id]);
   const editing = draft !== null;
   // The version a draft began from. The board may load again under it, so a save says which it was
-  // and the server refuses one that would undo another device's (BoardClash asks).
+  // and the server refuses one that would undo another device's (VersionClash asks).
   const began = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (editing) began.current = rev();
@@ -1244,8 +1244,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
       {creating && <NewBoard onClose={() => setCreating(false)} />}
 
       {clash && (
-        <BoardClash
-          name={clash.mine.name || t('Home')}
+        <VersionClash
+          title={clash.theirs ? t('{name} was also changed on another device', { name: clash.mine.name || t('Home') }) : t('{name} was deleted on another device', { name: clash.mine.name || t('Home') })}
           gone={!clash.theirs}
           onClose={() => setClash(null)}
           onMine={async () => {

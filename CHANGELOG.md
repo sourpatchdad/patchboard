@@ -25,8 +25,8 @@
   every minute.
 
 - **Two people can change one board without losing either version.** If
-  someone else saved while you were arranging, Patchboard asks: save yours, use
-  theirs, or keep yours as a new board.
+  someone else saved meanwhile, Patchboard asks: save yours, use theirs, or keep
+  yours as a new board. Edit apps asks too.
 - **A change that fails always says why.** A cut line, a proxy's error page or a
   server that doesn't answer used to leave some buttons stuck. Now the reason
   shows, the button works again and what you typed stays.

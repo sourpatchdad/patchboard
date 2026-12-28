@@ -1582,27 +1582,27 @@ a.jack:focus-visible {
 }
 
 /* Two versions of one board: what happened, then each way out, all alike. */
-.board-clash {
+.version-clash {
   display: grid;
   gap: 12px;
   width: min(440px, calc(calc(100vw / var(--zoom)) - 32px));
   padding: 20px;
 }
 
-.board-clash :is(h2, p) {
+.version-clash :is(h2, p) {
   margin: 0;
 }
 
-.board-clash h2 {
+.version-clash h2 {
   font-size: 17px;
   overflow-wrap: anywhere;
 }
 
-.board-clash > .text-button {
+.version-clash > .text-button {
   justify-self: start;
 }
 
-.board-clash-picks {
+.version-clash-picks {
   display: grid;
   gap: 8px;
 }

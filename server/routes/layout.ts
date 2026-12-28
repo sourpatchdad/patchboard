@@ -1,10 +1,10 @@
 // How things are arranged and named, shared by every device: the saved look,
 // boards, app order, pages, notes, alert thresholds and the brand name.
 
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import { kvGet, kvSet, recordAudit } from '../db.ts';
-import { boardList, boardRev, getBoard, isSaved, putBoard, removeBoard, UNREADABLE } from '../boards.ts';
+import { boardList, boardRev, getBoard, isSaved, putBoard, removeBoard, revOf, UNREADABLE } from '../boards.ts';
 import { householdOf } from '../household.ts';
 import { validateBoard, boardId } from '../../shared/board.ts';
 import { who } from './util.ts';
@@ -119,6 +119,10 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
 }
 
 export function registerLayoutSettings(app: Hono, { hub }: RouteDeps): void {
+  /** Names the app layout saved now. `?base=` names the one a change began from, as for a board. */
+  const orderRev = () => revOf(kvGet<AppOrder>('app-order') ?? null);
+  const changedSince = (c: Context) => c.req.query('base') !== undefined && c.req.query('base') !== orderRev();
+
   // The order apps appear in, when rearranged in the UI. Applied to the catalog
   // on the server so every view and every device agrees.
   app.put('/api/app-order', async (c) => {
@@ -131,6 +135,11 @@ export function registerLayoutSettings(app: Hono, { hub }: RouteDeps): void {
     const order = carryUnknown(v.order, saved);
     const whole = validateOrder(order);
     if ('error' in whole) return c.json({ error: whole.error }, 400);
+    if (changedSince(c)) {
+      // The same save sent again because its answer got lost, or someone else's in between.
+      if (saved && JSON.stringify(sealOrder(order, () => {})) === JSON.stringify(saved)) return c.json({ ok: true });
+      return c.json({ error: 'Changed on another device', clash: true, rev: orderRev() }, 409);
+    }
     kvSet('app-order', sealOrder(order));
     setCatalogOrder(v.order);
     hub.emitCatalog();
@@ -138,9 +147,11 @@ export function registerLayoutSettings(app: Hono, { hub }: RouteDeps): void {
     return c.json({ ok: true });
   });
 
+  // Its version goes in a header, since the answer is the layout itself.
   app.get('/api/app-order', (c) => {
     const saved = kvGet<AppOrder>('app-order') ?? null;
-    if (!saved || !householdOf(c)) return c.json(saved);
+    if (!householdOf(c)) return c.json(saved, 200, { 'X-Patchboard-Rev': orderRev(), 'Cache-Control': 'no-store' });
+    if (!saved) return c.json(null);
     // As for a board: a household device gets only what this version knows.
     const plain = validateOrder(saved, false);
     return c.json('order' in plain ? plain.order : null);
@@ -148,6 +159,7 @@ export function registerLayoutSettings(app: Hono, { hub }: RouteDeps): void {
 
   app.delete('/api/app-order', (c) => {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    if (changedSince(c)) return c.json({ error: 'Changed on another device', clash: true, rev: orderRev() }, 409);
     kvSet('app-order', null);
     setCatalogOrder(null);
     hub.emitCatalog();

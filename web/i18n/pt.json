@@ -1774,5 +1774,9 @@
  "This board also changed on another device. Hold again to go ahead anyway.": "Este painel também mudou em outro dispositivo. Segure de novo para continuar mesmo assim.",
  "It changed again on another device just now.": "Ele acabou de mudar de novo em outro dispositivo.",
  "Someone deleted that board.": "Alguém excluiu esse painel.",
- "That board keeps changing on another device. Try again.": "Esse painel continua mudando em outro dispositivo. Tente de novo."
+ "That board keeps changing on another device. Try again.": "Esse painel continua mudando em outro dispositivo. Tente de novo.",
+ "Your apps were also changed on another device": "Seus apps também foram alterados em outro dispositivo",
+ "Not saved yet: your apps also changed on another device.": "Ainda não salvo: seus apps também mudaram em outro dispositivo.",
+ "Your apps also changed on another device. Hold again to go ahead anyway.": "Seus apps também mudaram em outro dispositivo. Segure de novo para continuar mesmo assim.",
+ "Your apps keep changing on another device. Try again.": "Seus apps continuam mudando em outro dispositivo. Tente de novo."
 }

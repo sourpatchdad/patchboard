@@ -10,11 +10,12 @@ import { AlsoConnected, ServiceSheet } from '../components/ServiceSheet.tsx';
 import type { Catalog, CatalogAudit, Service } from '../../shared/types.ts';
 import { AppForm, applyAppEdit, type Draft, draftFrom, draftProblem, EditApps, layoutOf } from '../components/AppEditor.tsx';
 import { AddAppPicker } from '../components/AddAppPicker.tsx';
+import { VersionClash } from '../components/VersionClash.tsx';
 import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
 import { AppTiles, TILE_SORTS, type TileSort } from '../components/AppTiles.tsx';
 import { Icon, Section } from '../components/ui.tsx';
 import { LoadFailed } from '../components/LoadFailed.tsx';
-import { readApps, saveLayout } from '../lib/adopt.ts';
+import { changeLayout, readApps, saveLayout } from '../lib/adopt.ts';
 import { useJson } from '../lib/api.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
@@ -41,6 +42,9 @@ export function Apps() {
   useLongPress(pageEl, '.tiles .tile', holdToEdit, !draft && !!snap && !snap.readOnly);
   /** The apps as the server had them when editing began. Saving goes by these, not by a list on screen that may be older. */
   const [from, setFrom] = useState<Catalog | null>(null);
+  /** The saved version the draft began from, and the save that met a newer one. */
+  const baseRev = useRef<string | undefined>(undefined);
+  const [clash, setClash] = useState<{ rev: string; matchWide: boolean } | null>(null);
   /** The draft as editing began, to tell whether anything changed. */
   const [began, setBegan] = useState('');
   useLeaveGuard(!!draft && JSON.stringify(draft) !== began, 'Leave without saving your changes to the apps?');
@@ -78,12 +82,13 @@ export function Apps() {
   const saveSheet = async (app: Service, group: string, stat: JsonWidgetConfig | null) => {
     if (!snap || !sheet) return;
     setSheetErr('');
-    const got = await readApps().catch(() => null);
-    if (!got) return setSheetErr(cantLoad);
-    const next = applyAppEdit(draftFrom(got.catalog, got.stats), sheet, app, group, stat);
-    const problem = draftProblem(next);
-    if (problem) return setSheetErr(problem);
-    const err = await saveLayout(layoutOf(next, got.catalog.renamed, got.catalog.phoneOrder));
+    const err = await changeLayout(async () => {
+      const got = await readApps().catch(() => null);
+      if (!got) return { error: cantLoad };
+      const next = applyAppEdit(draftFrom(got.catalog, got.stats), sheet, app, group, stat);
+      const problem = draftProblem(next);
+      return problem ? { error: problem } : { layout: layoutOf(next, got.catalog.renamed, got.catalog.phoneOrder), rev: got.rev };
+    });
     if (err) return setSheetErr(err);
     setSheet(null);
   };
@@ -101,6 +106,7 @@ export function Apps() {
     const start = draftFrom(phone ? phoneCatalog(got.catalog) : got.catalog, got.stats);
     setBegan(JSON.stringify(start));
     setFrom(got.catalog);
+    baseRev.current = got.rev;
     // A form waiting to open shows the app as it is now.
     setOpenForm((f) => {
       if (!f || f.isNew) return f;
@@ -183,16 +189,28 @@ export function Apps() {
     const kept = keepWideOrder(d.groups, was);
     return layoutOf({ ...d, groups: kept.groups }, was.renamed, matchWide ? undefined : kept.phone);
   };
-  const save = async (reset: boolean, matchWide = false) => {
+  const save = async (reset: boolean, matchWide = false): Promise<string | null> => {
     setError('');
     if (!reset && draft) {
       const problem = draftProblem(draft);
-      if (problem) return setError(problem);
+      if (problem) return setError(problem), problem;
     }
     setSaving(true);
-    const err = await saveLayout(reset || !draft ? null : layoutToSave(draft, matchWide));
+    const r = await saveLayout(reset || !draft ? null : layoutToSave(draft, matchWide), baseRev.current);
     setSaving(false);
-    if (err) return setError(err);
+    let err = r;
+    if (r && typeof r === 'object') {
+      // Starting over takes a second hold. A draft asks which version to keep.
+      if (reset) baseRev.current = r.clash;
+      else setClash({ rev: r.clash, matchWide });
+      err = reset ? t('Your apps also changed on another device. Hold again to go ahead anyway.') : t('Not saved yet: your apps also changed on another device.');
+    }
+    if (typeof err === 'string') return setError(err), err;
+    stopEditing();
+    return null;
+  };
+  const stopEditing = () => {
+    setClash(null);
     setDraft(null);
     setOpenForm(null);
     setSort('catalog');
@@ -258,6 +276,20 @@ export function Apps() {
         </div>
       )}
       {again && !draft && <LoadFailed text={cantLoad} retry={() => (again === 'edit' ? startEditing() : openSheet(again.app, again.group, again.isNew, again.connect))} />}
+      {clash && (
+        <VersionClash
+          title={t('Your apps were also changed on another device')}
+          onMine={() => {
+            baseRev.current = clash.rev;
+            return save(false, clash.matchWide);
+          }}
+          onTheirs={() => {
+            setError('');
+            stopEditing();
+          }}
+          onClose={() => setClash(null)}
+        />
+      )}
       {draft ? (
         <EditApps
           draft={draft}

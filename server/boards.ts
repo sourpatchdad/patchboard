@@ -82,8 +82,10 @@ export function getBoard(id: string): { board: Board; custom: boolean; unreadabl
  */
 export function boardRev(id: string): string | null {
   const stored = id === HOME_ID ? (kvGet<unknown>('board') ?? 'default') : storedRow(id);
-  return stored === undefined ? null : createHash('sha256').update(JSON.stringify(stored)).digest('hex').slice(0, 16);
+  return stored === undefined ? null : revOf(stored);
 }
+
+export const revOf = (stored: unknown): string => createHash('sha256').update(JSON.stringify(stored)).digest('hex').slice(0, 16);
 
 function storedRow(id: string): unknown {
   try {

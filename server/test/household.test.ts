@@ -240,3 +240,27 @@ test('a save names the version it began from, and one saved since is never repla
   assert.deepEqual(kvGet('boards'), []);
   kvSet('boards', null);
 });
+
+test('the app layout is never saved over a newer one, and is unchanged when that is refused', async () => {
+  const { registerLayoutSettings } = await import('../routes/layout.ts');
+  const { kvGet, kvSet } = await import('../db.ts');
+  const app = new Hono();
+  registerLayoutSettings(app, { hub: { emitCatalog() {} } as unknown as Parameters<typeof registerLayoutSettings>[1]['hub'] });
+  const act = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  const rev = async () => (await app.request('/api/app-order')).headers.get('x-patchboard-rev')!;
+  const put = (group: string, base?: string) => app.request(`/api/app-order${base === undefined ? '' : `?base=${base}`}`, { method: 'PUT', headers: act, body: JSON.stringify({ groups: [group], apps: {} }) });
+  kvSet('app-order', null);
+  const began = await rev();
+  assert.equal((await put('First', began)).status, 200);
+  const second = await put('Second', began);
+  assert.equal(second.status, 409);
+  const now = ((await second.json()) as { rev: string }).rev;
+  assert.equal(now, await rev());
+  assert.deepEqual(kvGet('app-order'), { groups: ['First'], apps: {} });
+  assert.equal((await put('First', began)).status, 200, 'the same save sent twice counts as saved');
+  assert.equal((await app.request(`/api/app-order?base=${began}`, { method: 'DELETE', headers: act })).status, 409);
+  assert.equal((await put('Second', now)).status, 200);
+  assert.equal((await put('Third')).status, 200, 'without a base it saves as before');
+  assert.equal((await app.request(`/api/app-order?base=${await rev()}`, { method: 'DELETE', headers: act })).status, 200);
+  assert.equal(kvGet('app-order') ?? null, null);
+});

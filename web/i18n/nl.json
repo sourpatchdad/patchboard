@@ -1774,5 +1774,9 @@
  "This board also changed on another device. Hold again to go ahead anyway.": "Dit bord is ook op een ander apparaat gewijzigd. Houd nog eens ingedrukt om toch door te gaan.",
  "It changed again on another device just now.": "Het is net nog eens op een ander apparaat gewijzigd.",
  "Someone deleted that board.": "Iemand heeft dat bord verwijderd.",
- "That board keeps changing on another device. Try again.": "Dat bord blijft veranderen op een ander apparaat. Probeer het nog eens."
+ "That board keeps changing on another device. Try again.": "Dat bord blijft veranderen op een ander apparaat. Probeer het nog eens.",
+ "Your apps were also changed on another device": "Je apps zijn ook op een ander apparaat gewijzigd",
+ "Not saved yet: your apps also changed on another device.": "Nog niet opgeslagen: je apps zijn ook op een ander apparaat gewijzigd.",
+ "Your apps also changed on another device. Hold again to go ahead anyway.": "Je apps zijn ook op een ander apparaat gewijzigd. Houd nog eens ingedrukt om toch door te gaan.",
+ "Your apps keep changing on another device. Try again.": "Je apps blijven veranderen op een ander apparaat. Probeer het nog eens."
 }

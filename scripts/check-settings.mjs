@@ -250,6 +250,29 @@ try {
       await put('/api/app-order', JSON.parse(whole));
       await context.close();
     }
+    // Another device saves while Edit apps is open: Save asks which to keep, and nothing is replaced before that.
+    for (const [pick, mine] of [['Use theirs and discard mine', false], ['Save mine over theirs', true]]) {
+      const { context, page } = await fresh();
+      await page.goto(`${base}/apps`);
+      await page.getByRole('button', { name: 'Edit apps', exact: true }).first().click();
+      await page.locator('.arrange-bar').waitFor();
+      const theirs = JSON.parse(whole);
+      theirs.groups.reverse();
+      await put('/api/app-order', theirs);
+      const saved = JSON.stringify(await get('/api/app-order'));
+      await page.locator('.arrange-bar .board-save').click();
+      const ask = page.getByRole('alertdialog');
+      check(`Save asks when another device saved meanwhile (${pick})`, await shows(ask));
+      check(`and nothing is replaced yet (${pick})`, JSON.stringify(await get('/api/app-order')) === saved);
+      await ask.getByRole('button', { name: 'Go back to my changes' }).click();
+      check(`going back keeps the draft (${pick})`, (await page.locator('.arrange-bar').count()) === 1);
+      await page.locator('.arrange-bar .board-save').click();
+      await ask.getByRole('button', { name: pick }).click();
+      await page.locator('.arrange-bar').waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+      check(`${pick} does that`, (JSON.stringify(await get('/api/app-order')) === saved) !== mine);
+      await put('/api/app-order', JSON.parse(whole));
+      await context.close();
+    }
     // Pressed twice, and the first answer comes last: it doesn't open the editor over what was done since.
     {
       const { context, page } = await fresh();

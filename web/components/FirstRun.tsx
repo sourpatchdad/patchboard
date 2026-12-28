@@ -7,7 +7,7 @@ import { sendOr, SLOW_MS } from '../lib/send.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogAudit } from '../../shared/types.ts';
 import { setAppearance, useAppearance } from '../lib/appearance.ts';
-import { adoptAll, readLayout, saveLayout } from '../lib/adopt.ts';
+import { adoptAll, changeLayout, readLayout } from '../lib/adopt.ts';
 import { LANGUAGES, lang, t as tr, tn } from '../lib/i18n.ts';
 import { useModal } from '../lib/modal.ts';
 import { locale, REGIONS } from '../lib/region.ts';
@@ -157,9 +157,10 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
       if (e) return fail('place', e);
     }
     if (chosen.length && !snap?.demo) {
-      const existing = await readLayout().catch(() => 'failed' as const);
-      if (existing === 'failed') return fail('apps', tr("Can't reach Patchboard. Try again."));
-      const e = await saveLayout(adoptAll(chosen, existing));
+      const e = await changeLayout(async () => {
+        const now = await readLayout().catch(() => null);
+        return now ? { layout: adoptAll(chosen, now.layout), rev: now.rev } : { error: tr("Can't reach Patchboard. Try again.") };
+      });
       if (e) return fail('apps', e);
     }
     const done = await complete();

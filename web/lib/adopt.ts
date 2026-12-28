@@ -4,7 +4,8 @@
 
 import type { AddedApp, AppOrder } from '../../shared/order.ts';
 import type { Catalog, DiscoveredService, Snapshot } from '../../shared/types.ts';
-import { sendOr } from './send.ts';
+import { t } from './i18n.ts';
+import { send } from './send.ts';
 
 const pretty = (project?: string) =>
   project
@@ -37,16 +38,21 @@ export function adoptAll(found: DiscoveredService[], existing: AppOrder | null):
   return { ...(existing ?? {}), groups, apps, added };
 }
 
+/** The layout as saved, null when nobody has saved one, and `rev`, which names that version of it. */
+export interface SavedLayout {
+  layout: AppOrder | null;
+  rev?: string;
+}
+
 /**
- * The layout as saved, null when nobody has saved one. Anything else (no
- * answer, an error, a proxy's page) throws, so it is never taken for an empty
- * layout and saved over the real one.
+ * The saved layout. Anything else (no answer, an error, a proxy's page)
+ * throws, so it is never taken for an empty layout and saved over the real one.
  */
-export async function readLayout(): Promise<AppOrder | null> {
+export async function readLayout(): Promise<SavedLayout> {
   const res = await fetch('/api/app-order', { signal: AbortSignal.timeout(20_000) });
   const body = (await res.json()) as AppOrder | null;
   if (!res.ok || (body !== null && !Array.isArray(body.groups))) throw new Error(`HTTP ${res.status}`);
-  return body;
+  return { layout: body, rev: res.headers.get('x-patchboard-rev') ?? undefined };
 }
 
 /**
@@ -55,13 +61,33 @@ export async function readLayout(): Promise<AppOrder | null> {
  * number of any app its list doesn't have, and after an outage the list on
  * screen can be older than the layout. Throws like readLayout.
  */
-export async function readApps(): Promise<{ catalog: Catalog; stats: NonNullable<AppOrder['stats']> }> {
-  const layout = await readLayout();
+export async function readApps(): Promise<{ catalog: Catalog; stats: NonNullable<AppOrder['stats']>; rev?: string }> {
+  // The layout first: a save landing between the two asks once too often, never too seldom.
+  const { layout, rev } = await readLayout();
   const res = await fetch('/api/snapshot', { signal: AbortSignal.timeout(20_000) });
   const body = (await res.json()) as Partial<Snapshot> | null;
   if (!res.ok || !Array.isArray(body?.catalog?.groups)) throw new Error(`HTTP ${res.status}`);
-  return { catalog: body.catalog, stats: layout?.stats ?? {} };
+  return { catalog: body.catalog, stats: layout?.stats ?? {}, rev };
 }
 
-/** Save the layout, or with null start over. Why it failed, or null. */
-export const saveLayout = (layout: AppOrder | null): Promise<string | null> => sendOr('/api/app-order', layout ? { method: 'PUT', body: layout } : { method: 'DELETE' });
+/**
+ * Save the layout, or with null start over. `base`: the version it began
+ * from. Why it failed, null once saved, or `clash` with the version someone
+ * else saved since: nothing was written.
+ */
+export async function saveLayout(layout: AppOrder | null, base?: string): Promise<string | null | { clash: string }> {
+  const sent = await send(`/api/app-order${base ? `?base=${encodeURIComponent(base)}` : ''}`, layout ? { method: 'PUT', body: layout } : { method: 'DELETE' });
+  if (sent.ok) return null;
+  return sent.status === 409 && typeof sent.body?.rev === 'string' ? { clash: sent.body.rev } : sent.error;
+}
+
+/** One small change to the layout as it is now, made again on top of someone else's when they saved in between. */
+export async function changeLayout(change: () => Promise<{ layout: AppOrder; rev?: string } | { error: string }>): Promise<string | null> {
+  for (let left = 3; left > 0; left--) {
+    const next = await change();
+    if ('error' in next) return next.error;
+    const r = await saveLayout(next.layout, next.rev);
+    if (r === null || typeof r === 'string') return r;
+  }
+  return t('Your apps keep changing on another device. Try again.');
+}
