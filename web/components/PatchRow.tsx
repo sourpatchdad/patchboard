@@ -1,6 +1,6 @@
 // The patch row: every service as a jack on a patch bay, grouped into bays
-// with a scribble-strip label under each jack. The LED shows container state;
-// clicking a jack opens the service.
+// with a scribble-strip label under each jack. The LED before the label shows
+// container state; clicking a jack opens the service.
 
 import { useId, useRef } from 'react';
 import { useEdgeFade } from '../lib/edge-fade.ts';
@@ -51,10 +51,10 @@ export function PatchRow({ names: wantNames = false, groups }: { names?: boolean
               const inner = (
                 <>
                   <span className="jack-socket">
-                    <Icon name={s.name} icon={s.icon} size={22} />
-                    <span className="jack-led" />
+                    <Icon name={s.name} icon={s.icon} size={30} />
                   </span>
-                  <span className="jack-label">{tapeLabel(s)}</span>
+                  {/* Trouble is said beside the name, never on top of the icon. */}
+                  <span className="jack-label"><span className="jack-led" />{tapeLabel(s)}</span>
                 </>
               );
               if (s.href && isExternal(s.href)) {

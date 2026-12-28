@@ -66,6 +66,20 @@
 
 ### Better
 
+- **Home is simpler to look at.** Cards have no outlines, the header stands on
+  the page, and a box appears only for trouble.
+- **App icons stand by themselves, larger and whole.** Trouble shows beside an app's
+  name instead of on top of its icon.
+- **A list Fit shortened says how many it holds back.** Show 5 more opens it in
+  place, and nothing beside it moves. Rows come back where there is room, and a
+  board that nearly fits keeps its lists short.
+- **Playback bars wear quieter colors.** Each service keeps one of its own, and none
+  looks like a warning any more. Settings, Look can turn them all gray.
+- **The top bar says when the connection is lost, on every screen.** Live is how it
+  should be, so that word is gone. Phones and tablets, which never showed it,
+  now say Reconnecting or Offline.
+- **A phone on its side shows the board.** The header there keeps what needs you and the
+  temperature, and the rest steps aside. Turn the phone upright and it is all back.
 - **Every control takes a whole fingertip on a touch screen.** Small words, dots
   and buttons look the same and answer in the space round them. Compact no
   longer shrinks that space. A few rows and fields grew by some pixels.

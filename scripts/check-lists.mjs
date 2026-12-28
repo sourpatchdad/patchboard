@@ -1,0 +1,186 @@
+// What Fit holds back, and gives back. Opening a shortened list must leave the
+// page, that card's top and every card beside it where they were, and closing
+// it must restore the board exactly. Fit itself must settle: no list may keep
+// growing and shrinking. On the demo's Home and on a fuller one.
+//
+//   npm run build && node scripts/check-lists.mjs
+//   --screen=desktop           upright, small, side or desktop
+
+import { chromium } from 'playwright-core';
+import { knownFlags, pick } from './pick.ts';
+import { startServer } from './start-server.ts';
+
+const args = process.argv.slice(2);
+knownFlags(args, [], ['--screen']);
+const SCREENS = { upright: [820, 1180, true], small: [768, 1024, true], side: [1180, 820, true], desktop: [1440, 900, false] };
+const BOARDS = { home: [], fuller: ['books', 'inbox'] };
+const ONE_MS = 75_000;
+/** A list may be cut, given back and cut once more; past that it is going round. */
+const TURNS = 2;
+const SETTLED_MS = 6_000;
+
+const bad = [];
+let passed = 0;
+const is = (what, ok, was = '') => (ok ? passed++ : bad.push(`${what}${was ? `: ${was}` : ''}`));
+
+/** In the page: every card's place on the page, and how many rows it shows. */
+const cards = () => ({
+  y: Math.round(scrollY),
+  all: [...document.querySelectorAll('.board > .cell')].map((c) => {
+    const r = c.getBoundingClientRect();
+    return { id: c.id, left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top + scrollY), height: Math.round(r.height), rows: c.querySelectorAll('li').length };
+  }),
+});
+
+/** In the page, before anything loads: notes each change in how many rows the lists show. */
+function watch() {
+  window.__rows = [];
+  let last = '';
+  const look = () => {
+    const now = {};
+    for (const c of document.querySelectorAll('.board > .cell')) now[c.id] = c.querySelectorAll('li').length;
+    const text = JSON.stringify(now);
+    if (text !== last && text !== '{}') window.__rows.push([Math.round(performance.now()), JSON.parse((last = text))]);
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+/** Waits until Fit says it has nothing left to do and stays that way. */
+const settled = async (page) => {
+  await page.evaluate(() => void (window.__was = ''));
+  await page.waitForFunction(() => {
+    const now = `${document.querySelector('.board')?.dataset.settled !== undefined} ${[...document.querySelectorAll('.board > .cell')].map((c) => `${c.id}${Math.round(c.getBoundingClientRect().height)}`)}`;
+    if (now !== window.__was || !now.startsWith('true')) (window.__was = now), (window.__at = performance.now());
+    return performance.now() - window.__at > 700;
+  }, undefined, { timeout: 20_000, polling: 100 });
+};
+
+async function check(browser, base, board, screen) {
+  const [width, height, touch] = SCREENS[screen];
+  const tag = `${board} ${screen}`;
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    page.on('pageerror', (e) => bad.push(`${tag}: ${e.message}`));
+    await page.addInitScript(watch);
+    await page.goto(base);
+    await settled(page);
+
+    const seen = await page.evaluate(() => window.__rows);
+    const turned = {};
+    const going = {};
+    for (let i = 1; i < seen.length; i++) {
+      for (const [id, rows] of Object.entries(seen[i][1])) {
+        const way = Math.sign(rows - (seen[i - 1][1][id] ?? rows));
+        if (!way) continue;
+        if (going[id] && going[id] !== way) turned[id] = (turned[id] ?? 0) + 1;
+        going[id] = way;
+      }
+    }
+    is(`${tag}: a list went back and forth`, Object.values(turned).every((n) => n <= TURNS), JSON.stringify(turned));
+    is(`${tag}: Fit was slow to settle`, seen.at(-1)[0] < SETTLED_MS, `${seen.at(-1)[0]} ms`);
+
+    const press = (l) => (touch ? l.tap() : l.click());
+    const ids = await page.evaluate(() => [...document.querySelectorAll('.cell:has(.cell-more)')].map((c) => c.id));
+    for (const id of ids) {
+      for (const from of ['top', 'end']) {
+        const at = `${tag}, ${id} from the ${from}`;
+        const button = page.locator(`#${id} .cell-more`);
+        await page.evaluate((f) => scrollTo(0, f === 'end' ? 1e6 : 0), from);
+        await button.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(150);
+        const before = await page.evaluate(cards);
+        await press(button);
+        let moved = 0;
+        for (let i = 0; i < 8; i++) {
+          moved = Math.max(moved, Math.abs((await page.evaluate(() => Math.round(scrollY))) - before.y));
+          await page.waitForTimeout(60);
+        }
+        const open = await page.evaluate(cards);
+        const mine = (s) => s.all.find((c) => c.id === id);
+        is(`${at}: the page moved`, moved <= 1, `${moved}px`);
+        is(`${at}: the card's top moved`, mine(open).top === mine(before).top, `${mine(before).top} to ${mine(open).top}`);
+        is(`${at}: nothing more showed`, mine(open).rows > mine(before).rows, `${mine(before).rows} rows, then ${mine(open).rows}`);
+        // Only what the longer list reaches may move, and only down.
+        const reached = new Set([id]);
+        for (let more = true; more; ) {
+          more = false;
+          for (const c of before.all) {
+            if (reached.has(c.id) || !before.all.some((o) => reached.has(o.id) && c.top > o.top && c.left < o.right && c.right > o.left)) continue;
+            reached.add(c.id);
+            more = true;
+          }
+        }
+        for (const c of before.all) {
+          if (c.id === id) continue;
+          const now = open.all.find((o) => o.id === c.id);
+          is(`${at}: ${c.id} changed`, ['left', 'right', 'height', 'rows'].every((k) => now[k] === c[k]), JSON.stringify([c, now]));
+          is(`${at}: ${c.id} moved`, reached.has(c.id) ? now.top >= c.top : now.top === c.top, `${c.top} to ${now.top}`);
+        }
+        await button.scrollIntoViewIfNeeded();
+        await press(button);
+        await settled(page);
+        const after = await page.evaluate(cards);
+        is(`${at}: closing didn't restore the board`, JSON.stringify(after.all) === JSON.stringify(before.all), before.all.map((c, i) => [c, after.all[i]]).filter(([a, b]) => JSON.stringify(a) !== JSON.stringify(b)).map(([a, b]) => `${a.id} top ${a.top} to ${b?.top}, height ${a.height} to ${b?.height}, rows ${a.rows} to ${b?.rows}`).join('; '));
+        is(`${at}: focus left the button`, await button.evaluate((b) => b === document.activeElement || !b.matches(':focus-visible')));
+      }
+    }
+    if (ids.length) {
+      const rows = () => page.evaluate(() => [...document.querySelectorAll('.board > .cell')].map((c) => `${c.id} ${c.querySelectorAll('li').length}`).join(', '));
+      const button = page.locator(`#${ids[0]} .cell-more`);
+      await button.scrollIntoViewIfNeeded();
+      await press(button);
+      await page.waitForTimeout(300);
+      const open = await rows();
+      // A browser's own bar comes and goes as the page scrolls.
+      await page.setViewportSize({ width, height: height - 70 });
+      await page.waitForTimeout(700);
+      is(`${tag}: a shorter window changed an open list`, (await rows()) === open, `${open} | ${await rows()}`);
+      await page.setViewportSize({ width: width - 60, height });
+      await settled(page);
+      is(`${tag}: a narrower window left a list open`, !(await page.locator('.cell-more[aria-expanded="true"]').count()));
+    }
+    return ids.length;
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+const server = await startServer({ vars: { DEMO: '1' } });
+let browser;
+let lists = 0;
+try {
+  for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
+    try { browser = await chromium.launch(options); break; } catch {}
+  }
+  if (!browser) throw new Error('Install Chrome/Chromium or set CHROMIUM_PATH');
+  const api = `${server.base}/api/boards/home`;
+  const { board: home } = await (await fetch(api)).json();
+  for (const [board, extra] of Object.entries(BOARDS)) {
+    if (extra.length) {
+      const put = await fetch(api, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify({ ...home, widgets: [...home.widgets, ...extra.map((type) => ({ id: type, type, size: 'm' }))] }) });
+      if (!put.ok) throw new Error(`The fuller board didn't save: ${put.status}`);
+    }
+    await Promise.all(pick(args, '--screen', Object.keys(SCREENS), 'screen').map(async (screen) => {
+      let late;
+      try {
+        const n = await Promise.race([check(browser, server.base, board, screen), new Promise((_, no) => (late = setTimeout(() => no(new Error(`took more than ${ONE_MS / 1000} seconds`)), ONE_MS)))]);
+        lists += n;
+        console.log(`  ${board} ${screen}: ${n} shortened`);
+      } catch (e) {
+        bad.push(`${board} ${screen}: ${e.message.split('\n')[0]}`);
+      } finally {
+        clearTimeout(late);
+      }
+    }));
+  }
+  if (!lists) bad.push('No list was shortened, so nothing was checked');
+} finally {
+  await browser?.close().catch(() => {});
+  await server.stop();
+}
+for (const b of bad) console.log(`FAIL ${b}`);
+console.log(bad.length ? `${bad.length} failed, ${passed} passed` : `Fit's lists open and close in place: ${lists} lists, ${passed} checks.`);
+process.exitCode = bad.length ? 1 : 0;

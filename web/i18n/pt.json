@@ -120,7 +120,6 @@
  "Layer {n} of {total}": "Camada {n} de {total}",
  "Links": "Links",
  "Listening": "Ouvindo",
- "Live": "Ao vivo",
  "load": "carga",
  "Logs": "Logs",
  "Markets": "Mercados",
@@ -1800,5 +1799,10 @@
  "Keep editing": "Continuar editando",
  "Leave without saving": "Sair sem salvar",
  "Your changes to this board aren't saved.": "Suas alterações neste painel não foram salvas.",
- "Your changes to the apps aren't saved.": "Suas alterações nos apps não foram salvas."
+ "Your changes to the apps aren't saved.": "Suas alterações nos apps não foram salvas.",
+ "Muted color": "Cor suave",
+ "Playback bars": "Barras de reprodução",
+ "Reconnecting": "Reconectando…",
+ "Show less": "Mostrar menos",
+ "so the page scrolls a little.": "então a página rola um pouco."
 }

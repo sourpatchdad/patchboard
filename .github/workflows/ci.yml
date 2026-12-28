@@ -58,6 +58,7 @@ jobs:
       - run: node scripts/check-settings.mjs
       - run: node scripts/check-accessibility.mjs
       - run: node scripts/check-touch.mjs
+      - run: node scripts/check-lists.mjs
       - run: node scripts/check-contrast.mjs
       - run: node scripts/check-zoom.mjs
       - run: node scripts/check-text-zoom.mjs

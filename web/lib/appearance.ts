@@ -28,6 +28,8 @@ export interface Appearance {
   accentHex: string;
   custom: CustomColors;
   icons: IconMode;
+  /** Playback bars: a muted color for each service, or gray. */
+  play: 'color' | 'gray';
   homeApps: HomeApps;
   appIcon: AppIcon;
   font: 'theme' | FontSet;
@@ -76,6 +78,7 @@ export const DEFAULTS: Appearance = {
   accentHex: '#5fd0c5',
   custom: DEFAULT_CUSTOM,
   icons: 'color',
+  play: 'color',
   homeApps: 'tiles',
   appIcon: 'dark',
   font: 'theme',
@@ -193,7 +196,7 @@ function varsFor(a: Appearance, scheme: 'dark' | 'light'): Record<string, string
     '--display-tracking': fonts.tracking,
     '--clock-weight': String(fonts.clock),
   };
-  for (const [name, colors] of Object.entries(MEDIA_COLORS)) v[`--media-${name}`] = colors[scheme];
+  for (const [name, colors] of Object.entries(MEDIA_COLORS)) v[`--media-${name}`] = a.play === 'gray' ? t.ink2 : colors[scheme];
   return v;
 }
 
@@ -247,6 +250,7 @@ function apply(base: Appearance): void {
   r.dataset.scheme = scheme;
   r.dataset.icons = a.icons;
   r.dataset.density = a.density;
+  r.dataset.play = a.play;
   r.dataset.name = a.showName ? 'on' : 'off';
   // "None (white)" takes the color off links, so they keep an underline instead.
   if (a.accent === 'mono') r.dataset.accent = 'mono';

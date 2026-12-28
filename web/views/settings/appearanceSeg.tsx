@@ -3,7 +3,7 @@ import { msg, t as tr } from '../../lib/i18n.ts';
 import { Segmented } from '../../components/Segmented.tsx';
 
 /** What a screen reader calls each row of choices. */
-export const groupLabels: Partial<Record<keyof Appearance, string>> = { homeStatusSize: msg('Status size'), homeClockSize: msg('Clock size'), homeWeather: msg('Weather view'), homeApps: msg('App appearance'), clock24: msg('Time format'), temp: msg('Temperature units'), scheme: msg('Color mode'), icons: msg('Service icons'), appIcon: msg('App icon'), font: msg('Typeface'), density: msg('Density') };
+export const groupLabels: Partial<Record<keyof Appearance, string>> = { homeStatusSize: msg('Status size'), homeClockSize: msg('Clock size'), homeWeather: msg('Weather view'), homeApps: msg('App appearance'), clock24: msg('Time format'), temp: msg('Temperature units'), scheme: msg('Color mode'), icons: msg('Service icons'), play: msg('Playback bars'), appIcon: msg('App icon'), font: msg('Typeface'), density: msg('Density') };
 
 /**
  * A row of buttons for one appearance choice, the current one pressed. A

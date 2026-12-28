@@ -128,6 +128,15 @@ export function LookTab() {
         </div>
       </Section>
 
+      <Section title="Playback bars">
+        <div className="choice-row">
+          {seg('play', [
+            ['gray', msg('Grayscale')],
+            ['color', msg('Muted color')],
+          ])}
+        </div>
+      </Section>
+
       <AppIconSection />
       </div>
       <div className="look-col">

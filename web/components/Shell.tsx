@@ -61,7 +61,7 @@ const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
 export function Shell() {
-  const { snap, live, failed, proxySignIn, auth } = useStore();
+  const { snap, live, dropped, failed, proxySignIn, auth } = useStore();
   // The page's language follows this device's choice.
   useEffect(() => markLang());
   const [palette, setPalette] = useState(false);
@@ -316,7 +316,7 @@ export function Shell() {
     fit();
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
-  }, [navWords]);
+  }, [navWords, live, dropped, failed]);
   // A phone's page title starts large in the page and, once it scrolls under
   // the bar, carries on small in the bar's middle, the way a native app's does.
   const [barTitle, setBarTitle] = useState('');
@@ -457,9 +457,8 @@ export function Shell() {
             )
           )}
           <UpdatePill />
-          <span className={`live ${live ? 'live-on' : ''}`} title={live ? 'Receiving live updates' : 'Reconnecting'}>
-            {live ? t('Live') : failed ? t('Offline') : t('Connecting')}
-          </span>
+          {/* Live is how it should be, so only losing the line is said. */}
+          {!live && (dropped || failed) && <span className="live">{failed ? t('Offline') : t('Reconnecting')}</span>}
           <button type="button" className="topbar-icon topbar-search" aria-label="Jump to" onClick={() => setPalette(true)}>
             <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <circle cx="11" cy="11" r="6.5" />

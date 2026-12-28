@@ -50,8 +50,8 @@ building, against a temporary demo database; it never uses your saved boards or 
 sheet and while arranging: on a phone, on a phone at Compact density, and on a
 tablet. It presses outward from the middle until something else answers, and
 fails when a finger gets less than 43 pixels either way, or 40 at Compact. A
-link inside a sentence is let off. Home's header, and stream names on a tablet,
-aren't measured yet.
+link inside a sentence is let off. Stream names on a tablet aren't
+measured yet.
 
 ## Contrast in every look
 

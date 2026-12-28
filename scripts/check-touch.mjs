@@ -31,8 +31,8 @@ function short([least, sheet]) {
   const out = [];
   for (const e of root.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=slider]')) {
     if (e.disabled || e.closest('[inert], [aria-hidden=true]')) continue;
-    // Laid out again in 1.39: Home's header, and names under a heading on a wide screen, two to a finger's height.
-    if (e.closest('.home-header') || (innerWidth > 760 && e.closest('.now-block, .stream'))) continue;
+    // Names under a heading on a wide screen stand two to a finger's height.
+    if (innerWidth > 760 && e.closest('.now-block, .stream')) continue;
     // A box takes its label's room.
     const whole = e.matches('input[type=checkbox], input[type=radio], input[type=color], input[type=file]') ? (e.closest('label') ?? e) : e;
     const css = getComputedStyle(whole);

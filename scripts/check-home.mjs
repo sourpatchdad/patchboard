@@ -77,8 +77,7 @@ try {
       return { frames, insetLeft: clock.left - context.left, insetRight: context.right - temp.right, skyRight: context.right - sky.right, topLine: Math.abs(clock.bottom - temp.bottom), rangeTop: range.top, upper: Math.max(clock.bottom, temp.bottom, sky.bottom), weatherEdge: getComputedStyle(document.querySelector('.header-context')).borderWidth };
     });
     assert(Math.max(...cards.frames.map((r) => r.top)) - Math.min(...cards.frames.map((r) => r.top)) < 1, `${width}px header card tops align`);
-    assert(Math.max(...cards.frames.map((r) => r.bottom)) - Math.min(...cards.frames.map((r) => r.bottom)) < 1, `${width}px header card bottoms align`);
-    assert(cards.frames.every((r) => r.surface === cards.frames[0].surface && r.edge === cards.frames[0].edge && r.radius === cards.frames[0].radius), 'header cards share their surface, edge and radius');
+    assert(cards.frames.every((r) => r.surface === 'rgba(0, 0, 0, 0)' && r.edge === 'none'), 'a quiet header stands on the page, with no box');
     assert(Math.abs(cards.insetLeft - cards.insetRight) < 1, "time and temperature hold the card's two edges at the same inset");
     assert(Math.abs(cards.insetRight - cards.skyRight) < 1, 'the sky lines up under the temperature');
     assert(cards.topLine < 2, 'time and temperature share one line');

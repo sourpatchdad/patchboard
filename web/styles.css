@@ -53,6 +53,8 @@
      faint top light so the edge reads as a surface, not a box outline. */
   --card-bg: color-mix(in srgb, var(--raised) 55%, var(--bg));
   --card-hi: color-mix(in srgb, var(--head) 5%, transparent);
+  /* A card on a board: a surface by itself, no outline. */
+  --cell-bg: color-mix(in srgb, var(--raised) 78%, var(--bg));
   --card-edge: inset 0 1px 0 var(--card-hi), inset 0 0 0 1px var(--line-soft);
   --field-line: color-mix(in srgb, var(--ink-3) 70%, var(--line));
   /* Floating layers (sheets, menus, previews) are the only things with a cast shadow. */
@@ -104,6 +106,7 @@
 }
 
 :root[data-scheme='light'] {
+  --cell-bg: var(--raised);
   --card-hi: rgb(255 255 255 / 0.7);
   --float-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 48px rgb(0 0 0 / 0.16);
   color-scheme: light;
@@ -514,34 +517,6 @@ a.ident:hover,
   background: var(--ink-3);
 }
 
-/* Connected: a green dot that breathes slowly, so a glance says it's live.
-   Reconnecting: gray and still. */
-.live-on {
-  color: var(--ink-2);
-}
-
-.live-on::before {
-  background: var(--ok);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent);
-  animation: live-pulse 2.4s ease-out infinite;
-}
-
-@keyframes live-pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 0%, transparent);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .live-on::before {
-    animation: none;
-  }
-}
-
 .jump {
   display: flex;
   align-items: center;
@@ -885,7 +860,7 @@ h2.status-line {
 }
 
 .bay-name {
-  font: 400 11.5px/1 var(--f-body);
+  font: 400 var(--t-meta)/1 var(--f-body);
   color: var(--ink-3);
   padding-left: var(--s2);
   font-variant-numeric: tabular-nums;
@@ -903,11 +878,12 @@ h2.status-line {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 11px;
+  gap: var(--s4);
   text-decoration: none;
   border-radius: var(--radius);
 }
 
+/* The icon stands on the card by itself. Its square shows under a pointer. */
 .jack-socket {
   position: relative;
   width: 42px;
@@ -915,9 +891,6 @@ h2.status-line {
   border-radius: var(--radius-md);
   display: grid;
   place-items: center;
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--line);
-  transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
 }
 
 .jack-socket .icon-img,
@@ -925,20 +898,18 @@ h2.status-line {
   transition: opacity var(--dur-2) ease;
 }
 
+/* A light before the name, only when it says something: a healthy app has none. */
 .jack-led {
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: 10px;
-  height: 10px;
+  display: none;
+  width: 7px;
+  height: 7px;
+  margin-right: var(--s4);
   border-radius: 50%;
-  border: 2px solid var(--raised);
-  background: transparent;
+  vertical-align: 1px;
 }
 
-/* A healthy jack has no dot. Only trouble gets color and light. */
-.jack[data-state='up'] .jack-led {
-  display: none;
+.jack:is([data-state='down'], [data-state='warn'], [data-state='idle']) .jack-led {
+  display: inline-block;
 }
 
 .jack[data-state='warn'] .jack-led {
@@ -947,28 +918,21 @@ h2.status-line {
 
 .jack[data-state='down'] .jack-led {
   background: var(--crit);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--crit) 65%, transparent);
-  animation: led-pulse 1.6s ease-in-out 3;
-}
-
-.jack[data-state='down'] .icon-img,
-.jack[data-state='idle'] .icon-img {
-  opacity: 0.38;
 }
 
 .jack[data-state='idle'] .jack-led {
   background: var(--ink-3);
 }
 
-.jack[data-state='none'] .jack-led {
-  display: none;
+.jack[data-state='idle'] .icon-img {
+  opacity: 0.38;
 }
 
 /* Jacks grow to fit their label, so no name is ever cut short. */
 .jack-label {
   height: 20px;
   padding: 0 var(--s4);
-  font: 400 11.5px/20px var(--f-body);
+  font: 400 var(--t-meta)/20px var(--f-body);
   letter-spacing: -0.02em;
   color: var(--ink-3);
   white-space: nowrap;
@@ -977,8 +941,11 @@ h2.status-line {
 
 a.jack:hover .jack-socket,
 a.jack:focus-visible .jack-socket {
-  transform: translateY(-1px);
-  box-shadow: 0 0 0 1.5px var(--accent);
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+a.jack:focus-visible .jack-socket {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 a.jack:focus-visible {
@@ -2255,8 +2222,7 @@ input[type='checkbox'] {
     background: var(--bg);
   }
 
-  .jump,
-  .live {
+  .jump {
     display: none;
   }
 
@@ -3634,14 +3600,6 @@ details[open] > summary::before,
 
 /* ---------- Graphite: flat hardware ---------- */
 
-/* Trouble reads at a glance: a down or failing app's light is larger than a healthy one's. */
-.jack:is([data-state='down'], [data-state='warn']) .jack-led {
-  top: -3px;
-  right: -3px;
-  width: 14px;
-  height: 14px;
-}
-
 /* ---------- Squares ---------- */
 
 .squares {
@@ -4318,11 +4276,10 @@ details[open] > summary::before,
   display: none;
 }
 
-/* A tablet or a narrow window: the search icon stands in for Jump to, and the
-   live dot steps aside, so the navigation keeps its room. */
+/* A tablet or a narrow window: the search icon stands in for Jump to, so the
+   navigation keeps its room. */
 @media (min-width: 761px) and (max-width: 1180px) {
-  .topbar .jump,
-  .topbar .live {
+  .topbar .jump {
     display: none;
   }
 
@@ -4343,8 +4300,7 @@ details[open] > summary::before,
 /* The same two steps when the bar's own contents run out of room, as with
    enlarged text, which leaves the window's width alone (see Shell). */
 @media (min-width: 761px) {
-  .topbar[data-tight] .jump,
-  .topbar[data-tight] .live {
+  .topbar[data-tight] .jump {
     display: none;
   }
 
@@ -7204,13 +7160,42 @@ html[data-eink] .tab-row {
 
 .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
   padding: var(--s16) var(--s20) 18px;
-  border-radius: var(--radius-lg);
-  background: var(--card-bg);
+  border-radius: var(--radius-md);
+  background: var(--cell-bg);
+}
+
+/* Read from across a room, a card keeps its edge. */
+html[data-wall] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
   box-shadow: var(--card-edge);
 }
 
 .cell .cell-body > .section > .section-head {
   margin-top: 0;
+}
+
+/* What Fit held back, in words at the end of the list. */
+.cell-more {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--ctl-sm-h);
+  margin: var(--s4) 0 calc(var(--s8) * -1);
+  text-align: left;
+}
+
+/* A list opens downward from where it was pressed: the browser holds nothing below it still. */
+body:has(.board[data-open]) {
+  overflow-anchor: none;
+}
+
+/* The title's own size and the space under it do what a rule did. */
+html:not([data-eink]) .cell .section-head {
+  padding-bottom: var(--s6);
+  border-bottom-color: transparent;
+}
+
+html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child > li:last-child > a) {
+  border-bottom: 0;
 }
 
 .cell .cell-body > .section > .section-head h2 {
@@ -13521,9 +13506,9 @@ html[data-eink] .route-error-text {
 .masthead.home-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s12) var(--s24);
-  padding: 0 0 var(--s8);
+  align-items: flex-start;
+  gap: var(--s20) var(--s48);
+  padding: var(--s4) 0 var(--s16);
 }
 
 .home-header:empty { display: none; }
@@ -13540,9 +13525,9 @@ html[data-eink] .route-error-text {
   max-width: 520px;
 }
 .home-header .status-copy { display: grid; gap: var(--s4); min-width: 0; }
-.home-header .status-line { font-size: var(--t-section); line-height: 1.25; }
+.home-header .status-line { font-size: 24px; line-height: 1.25; }
 .home-header.status-small .status-line { font-size: 19px; }
-.home-header.status-large .status-line { font-size: 26px; }
+.home-header.status-large .status-line { font-size: 28px; }
 .home-header .head-alerts { display: flex; flex-wrap: wrap; align-items: baseline; max-width: none; margin: 0; gap: 5px var(--s12); font-size: var(--t-small); line-height: 1.35; }
 .home-header .head-alert > a,
 .home-header .head-alert > :is(span, button) {
@@ -13596,10 +13581,10 @@ html[data-eink] .route-error-text {
 .header-options .seg { justify-self: start; flex-wrap: wrap; }
 
 @media (max-width: 760px) {
-  .masthead.home-header { gap: var(--s12) 18px; padding: var(--s4) 0 var(--s12); }
+  .masthead.home-header { gap: 28px; padding: 0 0 var(--s6); }
   .home-header .masthead-status { flex-basis: 100%; align-items: flex-start; gap: var(--s12); }
-  .home-header .status-line { font-size: 20px; }
-  .home-header.status-large .status-line { font-size: 23px; }
+  .home-header .status-line { font-size: var(--t-section); }
+  .home-header.status-large .status-line { font-size: 26px; }
   .home-header .head-alerts { display: grid; gap: 10px; font-size: var(--t-small); }
   .home-header .masthead-time { flex-direction: row; align-items: baseline; gap: var(--s12); flex-wrap: wrap; padding-left: 0; border-left: 0; }
   .home-header .clock { font-size: 36px; }
@@ -13695,22 +13680,19 @@ html[data-eink] .route-error-text {
 /* Fit tightens spacing between sources before it shortens their lists. */
 .board[data-fit='true'] .now-block { padding-block: var(--s8); }
 
-/* Three aligned cards share one surface and keep their content grouped. */
-.masthead.home-header { align-items: stretch; }
-.home-header > .masthead-status,
-.header-board-vitals > .section,
-.header-context { border-radius: var(--radius-lg); background: var(--card-bg); box-shadow: var(--card-edge); }
+/* The three blocks can't be moved like cards, so they stand on the page
+   itself. A box appears for trouble alone, so it says something. */
 .header-board-vitals { flex: 1 1 480px; min-width: min(100%, 480px); }
-.header-board-vitals .section { height: 100%; margin-bottom: 0; padding: var(--s8) var(--s16) 10px; }
-.header-board-vitals .section-head { padding-bottom: var(--s6); }
+.header-board-vitals .section { margin-bottom: 0; }
+html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; border-bottom: 0; }
 .header-board-vitals .section-head h2 { font-size: 16px; }
 
 /* Four numbers, or five with a UPS: one row of equal columns. */
-.header-board-vitals .vw-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-top: var(--s8); gap: var(--s16); }
+.header-board-vitals .vw-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-top: var(--s6); gap: var(--s24); }
 .header-board-vitals .vw { min-width: 0; }
 .header-board-vitals .vw-label { font-size: var(--t-micro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-board-vitals .spark { height: 16px; }
-.home-header .masthead-status { flex: 1 1 400px; padding: var(--s8) var(--s16); max-width: 552px; }
+.home-header .masthead-status { flex: 1 1 400px; max-width: 552px; }
 @media (min-width: 1280px) {
   .home-header.is-quiet .masthead-status { flex: 0 0 auto; max-width: none; }
   .home-header.is-quiet .status-line { white-space: nowrap; }
@@ -15029,10 +15011,8 @@ a.req-come:hover .req-title {
   margin-right: -3px;
 }
 
-/* The top bar's Live mark is the same light: green while live, amber while
-   it reconnects. */
-.live::before,
-.live-on::before {
+/* The top bar's word for a lost line has the same light, in amber. */
+.live::before {
   --led: var(--warn);
   width: 12px;
   height: 12px;
@@ -15041,10 +15021,6 @@ a.req-come:hover .req-title {
     inset 0 1px 2px rgb(0 0 0 / 0.5),
     0 0 0 1px var(--line);
   animation: none;
-}
-
-.live-on::before {
-  --led: var(--ok);
 }
 
 /* An action on its way: the light pulses amber until Docker answers. */
@@ -15849,7 +15825,21 @@ a.req-title:hover {
 
 /* On the board, the gutter between cards is the only space under the apps. */
 .cell .patchrow {
+  gap: var(--s20) 40px;
   margin-bottom: 0;
+  padding: 18px var(--s20) var(--s20);
+  border-radius: var(--radius-md);
+  background: var(--cell-bg);
+  box-shadow: none;
+}
+
+/* The first icon stands under the first letter of its group. */
+.cell .patchrow .bay-name {
+  padding-left: 0;
+}
+
+.cell .patchrow .bay-jacks {
+  margin-left: -11px;
 }
 
 /* A tablet-wide card can't seat two groups side by side at their own widths,
@@ -15874,11 +15864,12 @@ a.req-title:hover {
        is the same height whether or not something in it needs you. */
     .patchrow.icons-only:has(> .bay ~ .bay) .bay-jacks {
       row-gap: 26px;
+      margin-left: 0;
     }
 
     .patchrow.icons-only:has(> .bay ~ .bay) .jack:is([data-state='warn'], [data-state='down']) .jack-label {
       position: absolute;
-      top: 47px;
+      top: 44px;
       left: 50%;
       translate: -50% 0;
       white-space: nowrap;
@@ -16302,7 +16293,7 @@ a.jack:active .jack-socket,
 
 .nav-link,
 a.jack .jack-socket {
-  transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+  transition: transform var(--dur-1) var(--ease-out), background-color var(--dur-2) var(--ease-out);
 }
 
 /* A finger has no hover: a row or tile that opens something shows the
@@ -17876,7 +17867,16 @@ html[data-eink] :is(.ctr[data-state='down'] .ctr-led, .change-stopped .change-te
 }
 
 html[data-eink] .jack[data-state='down'] .jack-led {
-  border-radius: 3px;
+  border-radius: 0;
+}
+
+/* A stopped app is named on paper: a pale icon alone says too little. */
+html[data-eink] .patchrow.icons-only .jack[data-state='idle'] .jack-label {
+  display: block;
+}
+
+html[data-eink] .jack[data-state='idle'] .icon-img {
+  opacity: 1;
 }
 
 html[data-eink] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, .jack[data-state='warn'] .jack-led) {
@@ -19266,14 +19266,14 @@ html[data-eink][data-eink-color] .monitor.tint-eink {
   --crit: #b3261e;
 }
 
-/* Playback keeps each service's own color, in its light-mode shade. */
-html[data-eink][data-eink-color] {
-  --media-plex: #986800 !important;
-  --media-jellyfin: #7940a3 !important;
-  --media-emby: #347c26 !important;
-  --media-tracearr: #246fb5 !important;
-  --media-audiobookshelf: #886615 !important;
-  --media-navidrome: #257494 !important;
+/* Playback keeps each service's color, in its light-mode shade; in gray it is ink. */
+html[data-eink][data-eink-color]:not([data-play='gray']) {
+  --media-plex: #2f7d75 !important;
+  --media-jellyfin: #7a5a94 !important;
+  --media-emby: #4b7a42 !important;
+  --media-tracearr: #3f6f9b !important;
+  --media-audiobookshelf: #6b7540 !important;
+  --media-navidrome: #2f7486 !important;
 }
 
 /* Pictures and app icons keep their color, a little stronger for the panel. */
@@ -21080,14 +21080,12 @@ html[data-eink] .wd-icon .wd-sun path {
   align-items: baseline;
   gap: var(--s4) var(--s12);
   margin-left: auto;
-  padding: 10px 14px var(--s12);
   color: inherit;
   text-decoration: none;
-  transition: background-color var(--dur-1) ease;
 }
 .home-header.clock-medium .today { flex-basis: 244px; }
 .home-header.clock-large .today { flex-basis: 276px; }
-a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface)); }
+a.today:hover .weather-text { color: var(--head); }
 .home-header .today.no-clock { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'temp sky' 'more more' 'alert alert'; }
 .home-header .today.no-weather { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'clock' 'date'; }
 
@@ -21135,7 +21133,7 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
   font-variant-numeric: tabular-nums;
 }
 .today-range .week-range { height: 4px; }
-.today-range .week-range b { top: -3px; width: 10px; height: 10px; margin-left: -5px; box-shadow: 0 0 0 2px var(--card-bg); }
+.today-range .week-range b { top: -3px; width: 10px; height: 10px; margin-left: -5px; box-shadow: 0 0 0 2px var(--bg); }
 .today .header-weather-chart,
 .today .header-forecast { grid-area: more; margin-top: var(--s6); }
 .home-header .today .masthead-alert {
@@ -21159,7 +21157,7 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
 
 /* A phone: the card takes the width, the figures grow, nothing else moves. */
 @media (max-width: 760px) {
-  .home-header .today { flex-basis: 100%; padding: 14px var(--s16) var(--s16); }
+  .home-header .today { flex-basis: 100%; }
   .home-header .today .clock,
   .home-header .today .temp { font-size: 40px; }
   .home-header.clock-large .today .clock { font-size: 52px; }
@@ -21178,7 +21176,6 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
       'alert alert alert alert';
     align-items: center;
     gap: var(--s6) var(--s8);
-    padding: var(--s12) var(--s16) 14px;
   }
 
   .home-header .today.is-current:not(.no-clock, .no-weather) {
@@ -21219,10 +21216,6 @@ a.today:hover { background: color-mix(in srgb, var(--card-bg) 70%, var(--surface
      weather off it is the date alone, one quiet line. */
   .home-header .today .clock {
     display: none;
-  }
-
-  .home-header .today.no-weather {
-    padding: 11px var(--s16);
   }
 
   .home-header .today.no-weather .date {
@@ -22470,23 +22463,43 @@ a.row-update-note:not(.crit-text):hover {
   }
 }
 
-/* Trouble shows on the card itself: a tinted outline, as DESIGN.md says of
-   any card in trouble. E-ink keeps its plain ink edge. */
-html:not([data-eink]) .home-header > .masthead-status.tone-crit { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 42%, transparent), var(--card-edge); }
-html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 34%, transparent), var(--card-edge); }
+/* Trouble has a box of its own with a tinted outline, as DESIGN.md says of
+   any card in trouble. On paper it is the words alone. */
+html:not([data-eink]) .home-header > .masthead-status:is(.tone-crit, .tone-warn) { padding: var(--s8) var(--s16) 10px; border-radius: var(--radius-md); background: var(--card-bg); }
+html:not([data-eink]) .home-header > .masthead-status.tone-crit { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 42%, transparent); }
+html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 34%, transparent); }
+/* Start is something to press, so it wears the accent. */
+.home-header .head-alert .alert-start { color: var(--accent); }
 /* Each problem reads as its own item, not a run-on line. */
 @media (min-width: 761px) {
   .home-header .head-alerts { column-gap: 22px; }
 }
-/* On a phone each problem line is a full 44 pixel target, and so is its Start. */
-@media (max-width: 760px) and (pointer: coarse) {
-  .home-header .head-alerts { gap: 0; }
-  .home-header .head-alert > a,
-  .home-header .head-alert > button,
-  .home-header .head-alert .alert-start { padding-block: calc((var(--tap) - 1.35em) / 2); }
-  .home-header .head-alert a::after { inset: 0 -8px; }
-  .home-header .head-alert .alert-start { padding-inline: var(--s8); }
-  .home-header .head-alert-more .text-button { padding-block: calc((var(--tap) - 1.35em) / 2); }
+/* On touch each problem is a row to press, and so are its Start and Ignore. */
+@media (pointer: coarse) {
+  .home-header .status-copy,
+  .home-header .head-alerts { gap: 0 var(--s24); }
+  .home-header .head-alert { display: flex; align-items: center; gap: 0 var(--s8); }
+  .home-header .head-alert > :is(a, button),
+  .home-header .head-alert-more .text-button { display: inline-flex; align-items: center; align-content: center; min-width: var(--tap); min-height: var(--tap); margin: 0; padding-block: 0; }
+  .home-header .head-alert > :is(a, button)::after,
+  .home-header .head-alert-more .text-button::after { inset: 0 -4px; }
+  .home-header .head-alert > .text-button { justify-content: center; }
+  .home-header .head-alert > :is(a, button) > .led { align-self: center; margin-block: 0; }
+  .home-header .head-alert-more { margin: 0; }
+  /* The last line is short and reaches down into the space under it. */
+  .home-header .overnight { display: inline-flex; align-items: center; min-height: 26px; margin: 0; }
+  .home-header .overnight::after { inset: 0 0 calc(26px - var(--tap)); }
+  /* On a quiet day a single note stays close and reaches up the same way. */
+  .home-header.is-quiet .head-alert:only-child > :is(a, button) { min-height: 26px; }
+  .home-header.is-quiet .head-alert:only-child > :is(a, button)::after { inset: calc(26px - var(--tap)) 0 0; }
+}
+/* A tablet has the width: problems, what more there is and the backups share lines, so a bad day costs the board little. */
+@media (min-width: 761px) and (pointer: coarse) {
+  .home-header:not(.is-quiet) .status-copy { display: flex; flex-wrap: wrap; align-items: center; }
+  .home-header:not(.is-quiet) .status-line { flex: 0 0 100%; }
+  .home-header:not(.is-quiet) .head-alerts { display: contents; }
+  .home-header:not(.is-quiet) .overnight { min-height: var(--tap); }
+  .home-header:not(.is-quiet) .overnight::after { inset: 0; }
 }
 /* A phone's arrange bar with More open holds every control without cutting the last one. */
 @media (max-width: 760px) {
@@ -22588,6 +22601,8 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
    answers too, as far as --tap. Rows and fields in a sheet grow for real, since
    they sit against each other. scripts/check-touch.mjs measures all of it. */
 @media (pointer: coarse) {
+  .cell-more { min-height: var(--tap); }
+  .cell-more::after { inset: 0; }
   :where(.button, .chip, .cell-btn, .seg button, .demo-pill, .mon-host, a.lib-title, .app-feeds-list a) {
     position: relative;
   }
@@ -22696,4 +22711,41 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
     row-gap: calc(var(--tap) - 36px);
     padding-block: calc((var(--tap) - 36px) / 2);
   }
+}
+
+/* Every icon has its name on a tablet, so one in trouble keeps to the line its neighbors are on. */
+@media (hover: none) and (min-width: 761px) {
+  .patchrow.icons-only:has(> .bay ~ .bay) .jack:is([data-state='warn'], [data-state='down']) .jack-label {
+    position: static;
+    translate: none;
+    padding-block: var(--s2);
+  }
+}
+
+/* An upright tablet holds nine apps to a row, which a group of nine needs. */
+@media (hover: none) and (min-width: 761px) and (max-width: 819px) {
+  .patchrow.icons-only .bay-jacks .jack { min-width: 58px; }
+  .patchrow.icons-only .bay-jacks { gap: var(--s8) var(--s2); }
+}
+
+/* A phone on its side has room for what needs you and the board, not the whole header.
+   Touch only: a desktop at 200% is as short, and keeps everything. */
+@media (max-height: 500px) and (min-width: 561px) and (pointer: coarse) {
+  .main { padding-top: var(--s8); }
+  .masthead.home-header { flex-wrap: nowrap; align-items: baseline; gap: var(--s24); padding: 0 0 var(--s2); }
+  .home-header .masthead-status { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .home-header .status-line { font-size: 19px; }
+  .home-header :is(.overnight, .header-board-vitals),
+  .header-board-vitals { display: none; }
+  .home-header .today,
+  .home-header .today:not(.no-clock, .no-weather) { flex: none; display: flex; align-items: baseline; gap: var(--s8); }
+  .home-header .today .temp { order: 1; font-size: 22px; }
+  .home-header .today .weather-text { order: 2; }
+  .home-header .today :is(.date, .today-range, .clock, .today-sky, .today-hours) { display: none; }
+  .board-tabs-row { margin-bottom: var(--s4); }
+}
+
+/* The row under a card's title reaches up as far as this reaches down. */
+@media (pointer: coarse) {
+  .cell .section-action { z-index: 1; }
 }

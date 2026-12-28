@@ -120,7 +120,6 @@
  "Layer {n} of {total}": "Schicht {n} von {total}",
  "Links": "Links",
  "Listening": "Hören",
- "Live": "Live",
  "load": "Last",
  "Logs": "Logs",
  "Markets": "Märkte",
@@ -1800,5 +1799,10 @@
  "Keep editing": "Weiter bearbeiten",
  "Leave without saving": "Ohne Speichern verlassen",
  "Your changes to this board aren't saved.": "Deine Änderungen an diesem Board sind nicht gespeichert.",
- "Your changes to the apps aren't saved.": "Deine Änderungen an den Apps sind nicht gespeichert."
+ "Your changes to the apps aren't saved.": "Deine Änderungen an den Apps sind nicht gespeichert.",
+ "Muted color": "Gedämpfte Farbe",
+ "Playback bars": "Wiedergabebalken",
+ "Reconnecting": "Neu verbinden…",
+ "Show less": "Weniger zeigen",
+ "so the page scrolls a little.": "daher scrollt die Seite ein wenig."
 }

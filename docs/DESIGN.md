@@ -34,22 +34,25 @@ one click.
   same rule: a healthy day is ink, and only a bad day takes color. The
   header, the tab title, Needs attention and Jump to count trouble from
   one list, so they always agree.
-- **Playback identity.** Playback rows and previews use service colors:
-  Plex gold, Jellyfin purple, Emby green, Audiobookshelf amber, Navidrome
-  cyan and Tracearr blue. This is a narrow exception to healthy-neutral
-  color. App icons keep their own colors by default too, because you
+- **Playback identity.** Playback rows and previews give each service a
+  muted color of its own: Plex teal, Jellyfin purple, Emby green,
+  Audiobookshelf olive, Navidrome cyan and Tracearr blue. None is close to
+  amber or red, which mean trouble, and Settings, Look can make them gray.
+  This is a narrow exception to healthy-neutral color. App icons keep their own colors by default too, because you
   recognize Plex or Sonarr by its mark; Settings, Look turns them gray.
   Paused and buffering states keep explicit text. Previews show artwork, never imply live video, and omit progress the service does not
   report. Hover, Enter (or Down) and a tap reach the same details; Tab
   always moves on. A playing bar moves every second; a paused one holds.
 - **Everything links somewhere.** A row, number or poster that leads
   nowhere doesn't belong on screen.
-- **Compact header.** Status, server graphs, and time above weather form
-  three matching cards with aligned edges. Time and weather share one
-  card, set like a phone's lock screen: the time and the temperature on one
+- **Compact header.** Status, server graphs, and time above weather can't be
+  moved like cards, so they stand on the page itself. One box appears, for
+  trouble, holding each problem with its action. The top bar says when the
+  connection is lost and nothing while it is live. Time and weather share one
+  block, set like a phone's lock screen: the time and the temperature on one
   line at its two edges in the same face, the date and the sky under them,
   then today's low to high with a dot for now (the Weather page's bar). The
-  whole card opens Weather; weather has no box of its own. Quiet status stays on one
+  whole block opens Weather. Quiet status stays on one
   desktop line. Full graphs are the default, with on/off controls in
   Settings, Home and from Edit header beside Arrange board, which opens
   them over the board with the header left in view. Sizes and
@@ -70,9 +73,11 @@ one click.
   in the horizontal row. Right now gives up its download rows first: each
   client's heading already has the count and the speed. Its stream rows
   keep their progress bars while another list has rows to spare, then fold
-  to a heading and one line of titles. When nothing makes it fit, Fit gives
-  every list its full length back: a page that scrolls anyway shouldn't
-  also be cut short.
+  to a heading and one line of titles. A shortened list loses two rows or
+  none and ends with "Show 5 more", which opens it in place: the page and
+  every card beside it stay where they are. Rows come back where a column has
+  room. A board that still runs up to a quarter of a screen over keeps its
+  short lists and scrolls a little; past that, every list shows whole.
 - **Wall boards own the screen.** On a wall board the navigation and the
   board's foot wait out of sight until a mouse move, a tap or a key (a
   household device drops them entirely). A fitted wall board ends at the
@@ -105,11 +110,11 @@ one click.
   vertical position, so neighboring columns stay put. A screen with fewer
   columns than the board lets cards flow, in order, into the shortest
   column; Arrange still shows each pinned. Dotted editing outlines surround card content and leave the gutters clear.
-- **Surfaces and corners.** Cards sit one tonal step above the page with a
-  hairline edge and, in dark themes, a faint top light; only floating
-  layers (sheets, Jump to, previews) cast a shadow. Corners step down as
-  shapes nest: 14px cards and sheets, 10px tiles and icon wells, 8px
-  controls and rows, 6px chips. Selection is a soft accent wash; trouble
+- **Surfaces and corners.** A card on a board is a surface one tonal step
+  above the page, with no outline and no rule under its title. On a wall,
+  read from across a room, it keeps a hairline edge. Only floating layers
+  (sheets, Jump to, previews) cast a shadow. Corners step down as shapes
+  nest: 14px sheets, 10px cards and tiles, 8px controls and rows, 6px chips. Selection is a soft accent wash; trouble
   is a tinted outline plus its colored status line, never a side bar.
 - **Motion.** Hover and press take 120ms, things that appear 200ms, sheets
   280ms, all easing out. Buttons, tiles and app icons give
@@ -138,6 +143,8 @@ one click.
 - **A wall card grows into its room.** A card that shows one thing and was
   stretched to the bottom of the screen sizes its content by the room's
   height (container units), rather than floating it small in the middle.
+- **An app is its icon.** No tile or socket holds it. Trouble is a light and
+  the app's name in its color, under an icon left whole.
 - **No stripes.** Nothing is marked with a colored bar along a card's edge.
   Today on the calendar is its date in a filled circle; trouble is a tinted
   outline and its status line.

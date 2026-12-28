@@ -120,7 +120,6 @@
  "Layer {n} of {total}": "Laag {n} van {total}",
  "Links": "Links",
  "Listening": "Luisteren",
- "Live": "Live",
  "load": "belasting",
  "Logs": "Logs",
  "Markets": "Markten",
@@ -1800,5 +1799,10 @@
  "Keep editing": "Verder bewerken",
  "Leave without saving": "Weggaan zonder op te slaan",
  "Your changes to this board aren't saved.": "Je wijzigingen aan dit bord zijn niet opgeslagen.",
- "Your changes to the apps aren't saved.": "Je wijzigingen aan de apps zijn niet opgeslagen."
+ "Your changes to the apps aren't saved.": "Je wijzigingen aan de apps zijn niet opgeslagen.",
+ "Muted color": "Gedempte kleur",
+ "Playback bars": "Afspeelbalken",
+ "Reconnecting": "Opnieuw verbinden…",
+ "Show less": "Minder tonen",
+ "so the page scrolls a little.": "dus de pagina scrolt een beetje."
 }

@@ -10,14 +10,14 @@
 /** Marks a note for the translation catalogs; Settings translates it where it shows. (i18n.ts imports this file, so not its msg.) */
 const msg = (english: string): string => english;
 
-/** Playback brands identify the source. Warnings keep their own text and status colors. */
+/** Which service is playing, in colors quieter than the brands' and clear of amber and red, which mean trouble. */
 export const MEDIA_COLORS = {
-  plex: { dark: '#e5a00d', light: '#986800' },
-  jellyfin: { dark: '#aa72d8', light: '#7940a3' },
-  emby: { dark: '#62bc50', light: '#347c26' },
-  tracearr: { dark: '#53a8f5', light: '#246fb5' },
-  audiobookshelf: { dark: '#dbb45c', light: '#886615' },
-  navidrome: { dark: '#53b6dc', light: '#257494' },
+  plex: { dark: '#83aba5', light: '#2f7d75' },
+  jellyfin: { dark: '#ae97bb', light: '#7a5a94' },
+  emby: { dark: '#97b78b', light: '#4b7a42' },
+  tracearr: { dark: '#90afc9', light: '#3f6f9b' },
+  audiobookshelf: { dark: '#a1a683', light: '#6b7540' },
+  navidrome: { dark: '#80aeb7', light: '#2f7486' },
 };
 export type MediaService = keyof typeof MEDIA_COLORS;
 

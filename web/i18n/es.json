@@ -120,7 +120,6 @@
  "Layer {n} of {total}": "Capa {n} de {total}",
  "Links": "Enlaces",
  "Listening": "Escuchando",
- "Live": "En directo",
  "load": "carga",
  "Logs": "Registros",
  "Markets": "Mercados",
@@ -1800,5 +1799,10 @@
  "Keep editing": "Seguir editando",
  "Leave without saving": "Salir sin guardar",
  "Your changes to this board aren't saved.": "Tus cambios en este tablero no están guardados.",
- "Your changes to the apps aren't saved.": "Tus cambios en las apps no están guardados."
+ "Your changes to the apps aren't saved.": "Tus cambios en las apps no están guardados.",
+ "Muted color": "Color suave",
+ "Playback bars": "Barras de reproducción",
+ "Reconnecting": "Reconectando…",
+ "Show less": "Mostrar menos",
+ "so the page scrolls a little.": "así que la página se desplaza un poco."
 }

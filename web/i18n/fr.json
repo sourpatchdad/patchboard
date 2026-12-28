@@ -120,7 +120,6 @@
  "Layer {n} of {total}": "Couche {n} sur {total}",
  "Links": "Liens",
  "Listening": "À l'écoute",
- "Live": "En direct",
  "load": "charge",
  "Logs": "Journaux",
  "Markets": "Marchés",
@@ -1800,5 +1799,10 @@
  "Keep editing": "Continuer les modifications",
  "Leave without saving": "Quitter sans enregistrer",
  "Your changes to this board aren't saved.": "Vos modifications de ce tableau ne sont pas enregistrées.",
- "Your changes to the apps aren't saved.": "Vos modifications des applis ne sont pas enregistrées."
+ "Your changes to the apps aren't saved.": "Vos modifications des applis ne sont pas enregistrées.",
+ "Muted color": "Couleur atténuée",
+ "Playback bars": "Barres de lecture",
+ "Reconnecting": "Reconnexion…",
+ "Show less": "Afficher moins",
+ "so the page scrolls a little.": "la page défile donc un peu."
 }
