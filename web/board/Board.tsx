@@ -490,11 +490,17 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       }
       // A card grown to the bottom of a wall board and no taller than it was asked to be
       // isn't too tall: where it ends is the wall fill's to settle, a few pixels either way.
+      // Not while the page scrolls, though: a card whose own words are those few pixels
+      // taller can't be made shorter by the fill, so Fit has to take its next step. Which
+      // of the two looked first used to decide whether a wall ended 6px past its screen.
+      const bottom = Math.max(0, ...cells.map((x) => x.r.bottom));
+      const boardZoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const scrolls = document.documentElement.scrollHeight > window.innerHeight + 1 && el.getBoundingClientRect().bottom <= bottom + 4 * boardZoom + 1;
       const asked = (c: HTMLElement) => {
         const fill = parseFloat(c.style.getPropertyValue('--fill'));
         const body = c.querySelector<HTMLElement>('.cell-body');
         const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
-        return c.dataset.filled !== undefined && !!body && body.getBoundingClientRect().height / zoom <= fill + 4;
+        return c.dataset.filled !== undefined && !!body && body.getBoundingClientRect().height / zoom <= fill + (scrolls ? 0.5 : 4);
       };
       const spare = (x: { w: Widget; items: number; min: number }) => (x.w.type === 'now' ? x.items - 1 : x.items - x.min);
       const over = cells.filter((x) => x.r.bottom > floor && !asked(x.c)).sort((a, b) => b.r.bottom - a.r.bottom);

@@ -16,6 +16,9 @@
 - **Security fixes for the web server Patchboard is built on.** If a
   sign-in proxy lets some paths through, check yours against the two rules
   in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
+- **A wall board no longer ends a few pixels too tall.** Which part
+  of the layout measured first decided it. The board now tightens one more step
+  instead.
 
 ### Better
 

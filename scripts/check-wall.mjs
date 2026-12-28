@@ -27,6 +27,11 @@
 // sunset, at sunset, just after it and just after sunrise, where its label
 // meets the marker's.
 //
+// Last, the media wall opens a dozen times with the page's frames and timers held
+// back by turns, from a fixed list of numbers. Fit and the wall fill take turns
+// measuring the board, and one order of them left it 6px past the screen for good:
+// a busy machine met it once in 432 views, and this meets it in most runs.
+//
 // `--only=wall-clock` checks one layout. `--live-clock` runs on the real
 // clock instead, without the forecasts, to see the boards as they are now;
 // it reports every failure and fails on new ones only.
@@ -119,6 +124,38 @@ function useForecast(weather) {
     }
   };
 }
+// In the page, before it loads: some frames and short timers come late, the same ones for the same seed.
+function heldBack(seed) {
+  let n = seed;
+  const next = () => {
+    n = (n + 0x6d2b79f5) | 0;
+    let t = Math.imul(n ^ (n >>> 15), 1 | n);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const frame = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
+  const waiting = new Map();
+  let ids = 1e6;
+  window.requestAnimationFrame = (fn) => {
+    const id = ++ids;
+    let left = next() < 0.5 ? 0 : Math.floor(next() * 5);
+    const step = (at) => {
+      if (left-- > 0) return void waiting.set(id, frame(step));
+      waiting.delete(id);
+      fn(at);
+    };
+    waiting.set(id, frame(step));
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    cancel(waiting.get(id) ?? id);
+    waiting.delete(id);
+  };
+  const timer = window.setTimeout.bind(window);
+  window.setTimeout = (fn, ms, ...rest) => timer(fn, (ms ?? 0) + (ms < 200 ? next() * 40 : 0), ...rest);
+}
+const HELD_BACK = 12;
 const H = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 // In the page: each card's words that collide or leave the card, and anything below the screen.
@@ -290,6 +327,9 @@ try {
   // A second device that opens on the weather wall, for the forecasts.
   const { path: weatherLink } = await (await fetch(`${base}/api/household`, { method: 'POST', headers: H, body: JSON.stringify({ name: 'Weather check' }) })).json();
   const weatherDevice = (await (await fetch(`${base}/api/household`)).json()).find((d) => d.name === 'Weather check').id;
+  // And one on the media wall, for the late frames.
+  const { path: mediaLink } = await (await fetch(`${base}/api/household`, { method: 'POST', headers: H, body: JSON.stringify({ name: 'Late frames' }) })).json();
+  const mediaDevice = (await (await fetch(`${base}/api/household`)).json()).find((d) => d.name === 'Late frames').id;
   const demoWeather = (await (await fetch(`${base}/api/snapshot`)).json()).sources.weather.data;
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try {
@@ -350,6 +390,20 @@ try {
       await context.close();
     }
   }
+  if (!live && CHECKED.includes('wall-media')) {
+    await fetch(`${base}/api/household/${mediaDevice}`, { method: 'PUT', headers: H, body: JSON.stringify({ opens: `/b/${made['wall-media']}`, pages: [], look: LOOKS[0] }) });
+    for (let seed = 1; seed <= HELD_BACK; seed++) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', hasTouch: true, timezoneId: ZONE });
+      await context.clock.install({ time: serverNow() });
+      await context.addInitScript(record);
+      await context.addInitScript(heldBack, seed);
+      const page = await context.newPage();
+      await page.goto(base + mediaLink);
+      await page.waitForURL(/\/b\//);
+      await check(page, `wall-media 1280x800 late frames ${seed}`, `wall-media at 1280x800 with late frames, seed ${seed}`, Date.now());
+      await context.close();
+    }
+  }
 } finally {
   await browser?.close();
   await server.stop();
@@ -360,4 +414,4 @@ if (failed || fixed.length) {
   process.exit(1);
 }
 if (!views) throw new Error('No wall view was measured.');
-console.log(`Wall boards fit: ${CHECKED.length} layouts in ${RUNS.length} sizes and looks${live ? ' on the real clock' : `, and the weather wall on ${Object.keys(FORECASTS).length} forecasts`}, ${views} views${known ? `, with ${known} known failures` : ''}. The slowest settled in ${(slowest.ms / 1000).toFixed(1)}s: ${slowest.key}.`);
+console.log(`Wall boards fit: ${CHECKED.length} layouts in ${RUNS.length} sizes and looks${live ? ' on the real clock' : `, and the weather wall on ${Object.keys(FORECASTS).length} forecasts, the media wall with late frames`}, ${views} views${known ? `, with ${known} known failures` : ''}. The slowest settled in ${(slowest.ms / 1000).toFixed(1)}s: ${slowest.key}.`);
