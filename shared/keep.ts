@@ -13,9 +13,23 @@ export function unknownFields(raw: object, known: ReadonlySet<string>): Record<s
   return Object.fromEntries(Object.entries(raw).filter(([k, v]) => !known.has(k) && v !== undefined));
 }
 
-/** Something that can't be written down at all (it holds itself, or goes thousands deep) is over any limit. */
+/** How deep a value may go. Without a limit of our own it was the JavaScript engine's, which differs by version. */
+const DEEPEST = 200;
+
+function tooDeep(x: object): boolean {
+  const left: [object, number][] = [[x, 1]];
+  for (let next = left.pop(); next; next = left.pop()) {
+    const [at, depth] = next;
+    if (depth > DEEPEST) return true;
+    for (const v of Object.values(at)) if (v && typeof v === 'object') left.push([v as object, depth + 1]);
+  }
+  return false;
+}
+
+/** Something that can't be written down (it holds itself), or goes hundreds deep, is over any limit. */
 export function sizeOf(x: object): number {
   if (!Object.keys(x).length) return 0;
+  if (tooDeep(x)) return Infinity;
   try {
     return JSON.stringify(x).length;
   } catch {

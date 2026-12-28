@@ -219,7 +219,10 @@ test('something that cannot be written down is refused with a reason, not a cras
   round.self = round;
   let deep: unknown = 1;
   for (let i = 0; i < 20_000; i++) deep = [deep];
-  for (const later of [round, deep]) {
+  // Deeper than anything real, and still easy to write down: refused by Patchboard's own limit, on every Node.
+  let nested: unknown = 1;
+  for (let i = 0; i < 300; i++) nested = { a: nested };
+  for (const later of [round, deep, nested]) {
     assert.deepEqual(validateOrder({ groups: [], apps: {}, added: [{ name: 'Plex', group: 'A', later }] }), { error: KEEP_ERROR });
     assert.deepEqual(validateOrder({ groups: [], apps: {}, stats: { Plex: { url: 'http://nas.example', fields: [], later } } }), { error: KEEP_ERROR });
     assert.deepEqual(validateBoard({ widgets: [{ id: 'a', type: 'later', config: { later } }] }), { error: KEEP_ERROR });
