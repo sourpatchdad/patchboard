@@ -64,6 +64,9 @@
 
 ### Better
 
+- **Every control takes a whole fingertip on a touch screen.** Small words, dots
+  and buttons look the same and answer in the space round them. Compact no
+  longer shrinks that space. A few rows and fields grew by some pixels.
 - **Leaving with unsaved changes asks in Patchboard's own words.** Keep editing
   or Leave without saving, in your language, in place of the browser's own box.
   Escape keeps your changes.

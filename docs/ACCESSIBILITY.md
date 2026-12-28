@@ -44,6 +44,15 @@ building, against a temporary demo database; it never uses your saved boards or 
   in forced colors, a ring on every Tab stop and a chosen button that looks it.
 - Afterward, the check confirms the saved setup is unchanged.
 
+## A finger's reach
+
+`node scripts/check-touch.mjs` measures every control on every page, in every
+sheet and while arranging: on a phone, on a phone at Compact density, and on a
+tablet. It presses outward from the middle until something else answers, and
+fails when a finger gets less than 43 pixels either way, or 40 at Compact. A
+link inside a sentence is let off. Home's header, and stream names on a tablet,
+aren't measured yet.
+
 ## Contrast in every look
 
 `npm run test:contrast` opens 17 pages in all twelve theme looks (six themes,

@@ -982,7 +982,7 @@ a.jack:focus-visible .jack-socket {
 }
 
 a.jack:focus-visible {
-  outline: 2px solid transparent;
+  outline: none;
 }
 
 @keyframes led-pulse {
@@ -1770,7 +1770,7 @@ html[data-eink] .palette-item[aria-selected='true'] {
 }
 
 .field:focus {
-  outline: 2px solid transparent;
+  outline: none;
   border-color: var(--accent);
 }
 
@@ -1802,7 +1802,7 @@ html[data-eink] .palette-item[aria-selected='true'] {
 /* On a board or the Apps page it's the one thing to press, so a finger gets room. */
 @media (pointer: coarse) {
   :is(.board-wrap, .board-loading, .apps-page) > .load-failed .text-button {
-    min-height: 44px;
+    min-height: var(--tap);
   }
 }
 
@@ -4632,7 +4632,7 @@ details[open] > summary::before,
 @media (pointer: coarse) {
   .tile-edit {
     opacity: 1;
-    width: 44px;
+    width: var(--tap);
   }
 }
 
@@ -4963,6 +4963,14 @@ details[open] > summary::before,
    window: every vh and vw in this file divides by --zoom to undo that. */
 :root {
   --zoom: 1;
+  --tap: 44px;
+}
+
+/* What a finger needs, in real pixels at every density. A half pixel over, so rounding never takes it under. */
+@media (pointer: coarse) {
+  :root {
+    --tap: calc(44.5px / var(--zoom));
+  }
 }
 
 :root[data-density='compact'] {
@@ -6450,7 +6458,7 @@ body.is-sorting * {
 .cell-resize::before {
   content: '';
   width: 4px;
-  height: 44px;
+  height: var(--tap);
   border-radius: var(--radius-mark);
   background: var(--line);
   transition: background-color var(--dur-1) ease, height var(--dur-1) ease;
@@ -6798,7 +6806,7 @@ button.tile-main {
 
 @media (pointer: coarse) {
   .add-app-row {
-    min-height: 44px;
+    min-height: var(--tap);
   }
 }
 
@@ -7084,7 +7092,7 @@ html[data-eink] .tab-row.is-dragging {
   display: grid;
   place-items: center;
   width: 32px;
-  height: 44px;
+  height: var(--tap);
   cursor: grab;
   touch-action: none;
 }
@@ -8902,7 +8910,7 @@ a.date:hover {
     .server .busiest li:has(> a) {
       position: relative;
       align-items: center;
-      min-height: 44px;
+      min-height: var(--tap);
       padding-block: 0;
     }
 
@@ -10028,7 +10036,7 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
 /* Tap targets: the whole area answers, and shows it on hover and focus. */
 .bp-hit {
   cursor: pointer;
-  outline: 2px solid transparent;
+  outline: none;
 }
 
 .bp-hit-area {
@@ -10143,7 +10151,7 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
 }
 
 .bp-plot {
-  outline: 2px solid transparent;
+  outline: none;
   cursor: crosshair;
 }
 
@@ -10284,7 +10292,7 @@ html[data-eink] :is(.car-wheel.is-soft .car-tire, .car-tread.is-soft, .car-hidde
 }
 
 .bp-turntable:focus {
-  outline: 2px solid transparent;
+  outline: none;
 }
 
 .bp-turntable:focus-visible .bp-turn-pad {
@@ -12402,8 +12410,9 @@ html[data-eink] .car-callout.is-soft .car-num {
   .crumbs a::after {
     content: '';
     position: absolute;
-    /* 16px text plus 14 each way makes 44; short links grow sideways to match. */
-    inset: -14px -11px;
+    /* 14 each way round 16px text, or as far as --tap when that is more. */
+    inset-block: min(-14px, calc((100% - var(--tap)) / 2));
+    inset-inline: min(-11px, calc((100% - var(--tap)) / 2));
   }
 
   /* In a row of buttons that can wrap, a text button is really 44px tall
@@ -12411,7 +12420,7 @@ html[data-eink] .car-callout.is-soft .car-num {
      covers the first. */
   :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .dns-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button,
   .text-button.lib-open {
-    min-height: 44px;
+    min-height: var(--tap);
     display: inline-flex;
     align-items: center;
   }
@@ -12432,12 +12441,12 @@ html[data-eink] .car-callout.is-soft .car-num {
 
   /* Rows you tap in a list (Changes, a calendar) are a full 44 pixels. */
   .changes > li > a {
-    min-height: 44px;
+    min-height: var(--tap);
     align-items: center;
   }
 
   li.rel > a {
-    min-height: 44px;
+    min-height: var(--tap);
     align-content: center;
   }
 
@@ -12463,7 +12472,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   .field,
   .field-small,
   input[type='color'] {
-    min-height: 44px;
+    min-height: var(--tap);
   }
 
   .chip {
@@ -12472,8 +12481,8 @@ html[data-eink] .car-callout.is-soft .car-num {
 
   .topbar-icon,
   .swatch {
-    width: 44px;
-    height: 44px;
+    width: var(--tap);
+    height: var(--tap);
   }
 
   .ctr {
@@ -12681,7 +12690,7 @@ html[data-eink] .car-callout.is-soft .car-num {
 .route-error-more summary {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--tap);
   padding: 0 var(--s8);
   color: var(--ink-3);
   font-size: var(--t-small);
@@ -13063,7 +13072,7 @@ html[data-eink] .route-error-text {
     position: relative;
     align-items: center;
     gap: var(--s8);
-    min-height: 44px;
+    min-height: var(--tap);
     padding: var(--s6) var(--s4);
     border-bottom-color: var(--line-soft);
   }
@@ -13087,8 +13096,8 @@ html[data-eink] .route-error-text {
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--tap);
+    min-height: var(--tap);
     margin: -6px 0 -6px -24px;
     padding: 0;
     color: var(--ink-3);
@@ -13659,7 +13668,7 @@ html[data-eink] .route-error-text {
 .playback-said { margin: 0; font-size: var(--t-small); color: var(--ink-2); }
 .tracearr-panel .section-head h2::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: var(--s8); background: var(--media-tracearr); vertical-align: middle; }
 @media (max-width: 760px) {
-  .playback-trigger { min-height: 44px; align-content: center; }
+  .playback-trigger { min-height: var(--tap); align-content: center; }
   /* A title in a line of text keeps the line's height; its tap area reaches
      past it instead, as a link in a sentence does. */
   .stream.is-compact .playback-trigger { min-height: 0; position: relative; }
@@ -13730,7 +13739,7 @@ html[data-eink] .route-error-text {
    the line above. */
 @media (max-width: 600px) {
   .board-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin-top: 10px; }
-  .board-foot > .text-button { min-height: 44px; font-size: var(--t-small); color: var(--ink-3); }
+  .board-foot > .text-button { min-height: var(--tap); font-size: var(--t-small); color: var(--ink-3); }
   .version-line { flex: 0 0 100%; text-align: center; }
 }
 
@@ -13792,7 +13801,7 @@ html[data-eink] .route-error-text {
 .whats-new-earlier summary {
   display: flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--tap);
   font: 500 var(--t-field)/1.3 var(--f-body);
   color: var(--ink);
 }
@@ -13881,7 +13890,7 @@ html[data-eink] .route-error-text {
 @media (pointer: coarse) {
   .cell-tools { gap: var(--s8); }
   .cell-sizes { gap: var(--s4); }
-  .cell-sizes button, .cell-btn { min-width: max(44px, calc(44px / var(--zoom))); min-height: max(44px, calc(44px / var(--zoom))); font-size: var(--t-body); }
+  .cell-sizes button, .cell-btn { min-width: var(--tap); min-height: var(--tap); font-size: var(--t-body); }
   .cell-remove { margin-left: var(--s8); }
 }
 /* On paper the arrange bar is an outlined strip over its card. */
@@ -13975,7 +13984,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 }
 .feeds-brief .feed-meta time { margin-left: auto; }
 
-@media (max-width: 760px) { .upcoming-brief .agenda-compact .rel > a { min-height: 44px; align-content: center; } }
+@media (max-width: 760px) { .upcoming-brief .agenda-compact .rel > a { min-height: var(--tap); align-content: center; } }
 
 .shortcuts .drawer-head h2 { margin: 0; }
 
@@ -13995,9 +14004,8 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   .split .split-mid { background: Highlight; }
   .split .split-faint { background: Canvas; box-shadow: inset 0 0 0 1px CanvasText; }
   .spark polyline { stroke: CanvasText; }
-  /* Rings and fills made of a shadow or a background are gone here. What draws its own ring keeps a transparent
-     outline, which these colors draw; everything else gets one. */
-  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  /* Rings and fills made of a shadow or a background are gone here, so whatever draws its own gets an outline too. */
+  :is(:focus-visible, a.jack:focus-visible, .field:focus, .bp-hit:focus-visible, .bp-plot:focus-visible, .bp-turntable:focus) { outline: 2px solid Highlight; outline-offset: 2px; }
   :is(button, a, [role='tab'], [role='radio']):is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [aria-current='page']):not(.swatch, .theme-card) {
     forced-color-adjust: none;
     background: Highlight;
@@ -15175,6 +15183,11 @@ a.req-come:hover .req-title {
   }
 }
 
+/* Always on the page, with no box of its own until there's a result. */
+.result {
+  display: contents;
+}
+
 .req-done {
   margin: 10px 0 0;
   font-size: 13.5px;
@@ -15262,7 +15275,7 @@ html[data-eink] .check-draw path {
 /* A finger needs 44 pixels; the underline stays at the foot of the taller tab. */
 @media (pointer: coarse) {
   .seg.settings-parts button {
-    min-height: 44px;
+    min-height: var(--tap);
   }
 }
 
@@ -15566,7 +15579,7 @@ html[data-eink] .check-draw path {
   .playback-preview :is(.text-button, .section-action) {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--tap);
   }
 
   .playback-preview :is(.text-button, .section-action)::after {
@@ -15867,7 +15880,7 @@ a.req-title:hover {
 
     .patchrow.icons-only:has(> .bay ~ .bay) .bay-name {
       padding-left: 0;
-      line-height: 44px;
+      line-height: var(--tap);
       font-size: 12.5px;
       color: var(--ink-2);
     }
@@ -16019,7 +16032,7 @@ a.req-title:hover {
   .board-tab {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--tap);
     padding-block: 0;
   }
 
@@ -16030,13 +16043,13 @@ a.req-title:hover {
   .logs-tools .toggle,
   .feeds-mark.button,
   .feeds-filter-toggle.button {
-    min-height: 44px;
+    min-height: var(--tap);
   }
 
   .dns-actions button,
   .dns button {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--tap);
+    min-height: var(--tap);
   }
 }
 
@@ -16158,8 +16171,8 @@ button.cam {
 }
 
 .cam-live .cam-step {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--tap);
+  min-height: var(--tap);
   font-size: 28px;
   line-height: 1;
 }
@@ -16872,7 +16885,7 @@ a.jack .jack-socket {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
+  min-height: var(--tap);
   border-bottom: 1px solid var(--line-soft, var(--line));
 }
 
@@ -16913,7 +16926,7 @@ a.jack .jack-socket {
   display: inline-flex;
   flex: none;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--tap);
 }
 
 /* Already 44px tall: on touch the hit area stays inside the button, so it
@@ -17591,7 +17604,7 @@ html.wall-swipe body {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   column-gap: 10px;
-  min-height: 44px;
+  min-height: var(--tap);
   padding: var(--s8) var(--s12);
 }
 
@@ -19744,7 +19757,7 @@ html[data-eink] .dlp-loading::after {
      control on every row. */
   .dlp-files select.field,
   .dlp-files-head select.field {
-    min-height: 44px;
+    min-height: var(--tap);
     padding: 0 var(--s2) 0 var(--s8);
     border-color: transparent;
     background-color: transparent;
@@ -20233,7 +20246,7 @@ button.media-lib-open {
 }
 
 .media-lib-scan {
-  min-height: 44px;
+  min-height: var(--tap);
   padding-inline: var(--s4);
   color: var(--ink-2);
 }
@@ -21640,7 +21653,7 @@ html[data-eink] .home-header .today {
   }
 
   .more-extra .more-link {
-    min-height: 44px;
+    min-height: var(--tap);
     padding: 0 14px;
     border: 0;
     color: var(--ink-2);
@@ -21939,7 +21952,7 @@ html[data-name='off'] .topbar .wordmark {
     position: relative;
     align-items: center;
     gap: 0 var(--s12);
-    min-height: 44px;
+    min-height: var(--tap);
     padding: 0;
   }
 
@@ -21985,13 +21998,13 @@ html[data-name='off'] .topbar .wordmark {
     justify-content: flex-end;
     gap: var(--s8);
     min-width: 0;
-    min-height: 44px;
+    min-height: var(--tap);
   }
 
   /* The mark alone is 12px: its button is a full 44px box that reaches back
      under the status, so the mark keeps its place at the edge. */
   .integration-end .text-button.is-quiet {
-    min-width: 44px;
+    min-width: var(--tap);
     margin-left: -32px;
   }
 
@@ -22035,7 +22048,7 @@ html[data-name='off'] .topbar .wordmark {
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 44px;
+    min-height: var(--tap);
     padding: 0;
     border: 0;
     background: none;
@@ -22135,8 +22148,8 @@ ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.ale
 
   :is(.lib-actions, .lib-season-actions) .button-quiet,
   :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed] {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--tap);
+    min-height: var(--tap);
     padding: 0 var(--s6);
   }
 }
@@ -22366,7 +22379,7 @@ a.row-update-note:not(.crit-text):hover {
 
 @media (hover: none) and (pointer: coarse) {
   .srow-act .button.board-save {
-    min-height: 44px;
+    min-height: var(--tap);
     padding: 0 var(--s6);
   }
 }
@@ -22457,10 +22470,10 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
   .home-header .head-alerts { gap: 0; }
   .home-header .head-alert > a,
   .home-header .head-alert > button,
-  .home-header .head-alert .alert-start { padding-block: calc((44px - 1.35em) / 2); }
+  .home-header .head-alert .alert-start { padding-block: calc((var(--tap) - 1.35em) / 2); }
   .home-header .head-alert a::after { inset: 0 -8px; }
   .home-header .head-alert .alert-start { padding-inline: var(--s8); }
-  .home-header .head-alert-more .text-button { padding-block: calc((44px - 1.35em) / 2); }
+  .home-header .head-alert-more .text-button { padding-block: calc((var(--tap) - 1.35em) / 2); }
 }
 /* A phone's arrange bar with More open holds every control without cutting the last one. */
 @media (max-width: 760px) {
@@ -22499,7 +22512,7 @@ a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--tap);
   padding: 0;
   border: 0;
   background: none;
@@ -22555,4 +22568,113 @@ html[data-eink]:not([data-eink-color]) .icon-img[data-ink='light'] {
 /* Its mark shows but its outline is lost: a hairline that follows the shape. */
 html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
   filter: drop-shadow(0 0 0.5px rgb(232 229 220 / 0.9)) drop-shadow(0 0 0.5px rgb(232 229 220 / 0.55));
+}
+
+/* ---------- A finger's reach ----------
+   A word, a dot or a small button keeps its drawn size, and the space round it
+   answers too, as far as --tap. Rows and fields in a sheet grow for real, since
+   they sit against each other. scripts/check-touch.mjs measures all of it. */
+@media (pointer: coarse) {
+  :where(.button, .chip, .cell-btn, .seg button, .demo-pill, .mon-host, a.lib-title, .app-feeds-list a) {
+    position: relative;
+  }
+
+  :is(.button, .chip, .cell-remove, .seg button, .demo-pill, .mon-host, .mon-mute, .lib-title, .text-button.lib-open, .app-feeds-list a)::after,
+  .patchrow.icons-only .jack::before {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--tap)) / 2));
+    inset-inline: min(0px, calc((100% - var(--tap)) / 2));
+  }
+
+  /* Long words end in an ellipsis sideways; the reach goes past the top and bottom. */
+  html .page-toolbar > .seg > button,
+  html .seg > button {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  html .seg:is(.server-segs, .server-hosts) > button,
+  html .ws-row .seg > button {
+    min-width: var(--tap);
+  }
+
+  .app-feeds li {
+    min-height: var(--tap);
+  }
+
+  .field,
+  .sec-check,
+  .check,
+  .toggle,
+  .tile-main,
+  .srow,
+  .ctr,
+  .hp-files,
+  .registry-line summary,
+  .header-options-details > summary {
+    min-height: var(--tap);
+  }
+
+  .hp-files,
+  .registry-line summary,
+  .header-options-details > summary {
+    align-content: center;
+  }
+
+  .logs-detail-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  /* What a neighbor's reach would cover answers first. */
+  .drawer-head,
+  .mon-mute,
+  .mon-host,
+  .logs-tools .field {
+    position: relative;
+    z-index: 1;
+  }
+
+  .mon-status,
+  .mon-feed {
+    padding-block: 16px;
+    margin-block: -16px -9px;
+  }
+
+  .mon-mute {
+    margin-right: var(--s4);
+  }
+
+  /* The host sits at the top of the screen, so its room is below it. */
+  .mon-status {
+    padding-bottom: 24px;
+    margin-bottom: -17px;
+  }
+
+  .mon-status .mon-host::after {
+    inset-block: -10px calc(100% - var(--tap) + 8px);
+  }
+
+  .feed-mutes-body .text-button {
+    min-width: var(--tap);
+    justify-content: center;
+  }
+
+  .jw-fields + .text-button {
+    margin-top: 18px;
+  }
+
+  .app-version {
+    row-gap: 30px;
+  }
+}
+
+/* A phone's track is as tall as a finger, its choices the same size inside it. */
+@media (max-width: 760px) and (pointer: coarse) {
+  html .seg:not(.settings-parts) {
+    row-gap: calc(var(--tap) - 36px);
+    padding-block: calc((var(--tap) - 36px) / 2);
+  }
 }

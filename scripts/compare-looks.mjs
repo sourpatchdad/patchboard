@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { STARTERS } from '../shared/board.ts';
 import { knownFlags, pick } from './pick.ts';
+import { HERE, openSheet, SHEETS } from './sheets.mjs';
 import { startServer } from './start-server.ts';
 
 const flags = process.argv.slice(2).filter((a) => a.startsWith('--'));
@@ -36,24 +37,6 @@ const sha = (x) => createHash('sha256').update(x).digest('hex');
 const TIME = new Date(2026, 5, 17, 16, 18);
 
 const PAGES = { home: '/', server: '/server', apps: '/apps', stacks: '/stacks', container: '/c/jellyfin', media: '/media', downloads: '/downloads', requests: '/requests', upcoming: '/upcoming', library: '/library', reading: '/reading', monitor: '/monitor', look: '/settings?tab=look', alerts: '/settings?tab=alerts', connections: '/settings?tab=connections' };
-// A sheet over a page: where it is, and what to press, in turn. In two looks, at the size of the window.
-const SHEETS = {
-  gallery: ['/', '.board-foot button:text-is("Add widget")'],
-  widget: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:not(:disabled)'],
-  numbers: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:has(strong:text("API numbers"))'],
-  'new-board': ['/', 'button:text-is("New board")'],
-  header: ['/', '.board-header-settings'],
-  help: ['/', '.topbar-help'],
-  more: ['/', 'nav button:has-text("More")'],
-  customize: ['/server', 'button:text-is("Customize")'],
-  mutes: ['/monitor', '.mon-mute'],
-  import: ['/settings?tab=connections&part=apps', 'button:text-is("Import from Homepage")'],
-  service: ['/apps?service=plex'],
-  'add-app': ['/apps?add=1'],
-  'edit-app': ['/apps?app=Immich'],
-  'whats-new': ['/settings', '.version-line'],
-};
-const HERE = { help: ['desktop'], more: ['phone'] };
 const WALLS = ['wall-clock', 'wall-house', 'wall-media'];
 const SIZES = { desktop: { viewport: { width: 1440, height: 900 } }, phone: { viewport: { width: 402, height: 874 }, hasTouch: true, isMobile: true } };
 const WALL = { wall: { viewport: { width: 1280, height: 800 }, hasTouch: true } };
@@ -217,8 +200,7 @@ async function take(folder) {
             const shoot = async () => {
               await page.goto(server.base + all[name], { waitUntil: 'networkidle' });
               if (name in SHEETS) {
-                for (const press of SHEETS[name].slice(1)) await page.locator(press).locator('visible=true').first().click({ timeout: 10_000 });
-                await page.locator('[role="dialog"]').first().waitFor({ timeout: 10_000 });
+                await openSheet(page, name);
                 // The page behind has scrolled as far as it needed to for the press, which isn't always as far.
                 await page.addStyleTag({ content: '.palette-backdrop { background: var(--bg) !important; backdrop-filter: none !important; }' });
               }
