@@ -70,6 +70,7 @@
 
 ### Behind the scenes
 
+- **Every page can be compared with itself, pixel by pixel.** A change meant to show nothing now has to prove it. Sizes, spaces and colors written by hand are counted, and the counts can only fall.
 - **An older release can get a fix after the next is out.** It is built and checked
   on a branch of its own and never touches the `dev` or `edge` images.
 
