@@ -490,11 +490,17 @@ const PARTS = {
       await page.waitForTimeout(1200);
       return [page, await order(page)];
     };
+    // Closed again at once: each page keeps a live line open, and a browser holds six to one server.
+    const look = async (name) => {
+      const [page, shown] = await see(name);
+      await page.context().close();
+      return [name, shown];
+    };
     const all = async () => {
       const names = Object.keys(at);
-      if (engine === 'chrome') return Promise.all(names.map(async (name) => [name, (await see(name))[1]]));
+      if (engine === 'chrome') return Promise.all(names.map(look));
       const out = [];
-      for (const name of names) out.push([name, (await see(name))[1]]);
+      for (const name of names) out.push(await look(name));
       return out;
     };
     const kept = Object.fromEntries(await all());
@@ -518,6 +524,7 @@ const PARTS = {
       is(`${name}: something moved`, now !== kept[name]);
       kept[name] = now;
       own.add(name);
+      await page.context().close();
       for (const [other, shown] of await all()) {
         if (name === 'desktop' && !own.has(other)) kept[other] = shown;
         is(`saved on ${name}, opened on ${other}`, shown === kept[other], `${shown} | ${kept[other]}`);

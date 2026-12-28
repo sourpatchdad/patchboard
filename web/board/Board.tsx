@@ -10,7 +10,7 @@ import { SkyIcon } from '../components/SkyIcon.tsx';
 import { focusLost } from '../lib/focus.ts';
 import { Sheet } from '../components/Sheet.tsx';
 import { Roll } from '../components/Roll.tsx';
-import { useMemo, type ContextType, type CSSProperties, Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useMemo, type ContextType, type CSSProperties, Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
@@ -1647,6 +1647,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             key={w.id}
             w={w}
             order={lift.lifted ? visibleWidgets.indexOf(w) : undefined}
+            still={!!lift.lifted}
             editing={editing}
             index={peers.indexOf(w)}
             count={peers.length}
@@ -1884,6 +1885,14 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
 }
 
 /**
+ * A card's controls, left as they are while any card is in hand. Nobody sees them then, and drawing
+ * every card's again at each step was most of what a full board spent on a drag.
+ */
+const Still = memo(function Still(props: { held: boolean; children: () => ReactNode }) {
+  return props.children();
+}, (_, next) => next.held);
+
+/**
  * One widget on the grid. It measures its content and spans that many 4px
  * rows, which is what lets the grid pack like masonry.
  */
@@ -1934,6 +1943,8 @@ function Cell(props: {
   /** A resize was given up: the board as it was before it. */
   onRevert: () => void;
   dragging: boolean;
+  /** Some card is in hand. */
+  still: boolean;
 }) {
   const { w, editing, index, count } = props;
   const inner = useRef<HTMLDivElement>(null);
@@ -2001,6 +2012,9 @@ function Cell(props: {
             <Grip />
           </Button>
         )}
+        <Still held={props.still}>
+          {() => (
+            <>
         {editing && (
           <div className="cell-tools" role="toolbar" aria-label={t('{name} widget', { name: t(info.name) })}>
             <span className="cell-handle" data-grip="cell" title={t('Drag to move')} aria-hidden>
@@ -2113,6 +2127,9 @@ function Cell(props: {
             </span>
           </span>
         )}
+            </>
+          )}
+        </Still>
         <div className="cell-body" inert={editing || undefined} style={{ minHeight: props.alignedHeight ? `${props.alignedHeight - 24}px` : undefined, '--fit-poster-height': props.posterHeight ? `${props.posterHeight}px` : undefined } as CSSProperties}>
           <CellContent {...props.body} w={w} editing={editing} ctx={{ ...settingsOf(w, props.limit, phone && !editing), editing, configure: props.onQuick }} />
           {!!props.left && (
