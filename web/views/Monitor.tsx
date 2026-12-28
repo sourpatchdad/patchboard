@@ -133,7 +133,7 @@ export function Monitor() {
         <span className="mon-dim">{nas?.version ? nas.version.replace(/^TrueNAS-/, 'truenas ').toLowerCase() : ''}</span>
         {sys && <span className="mon-dim">{tr('up')} {ticking(sys.uptimeSec + Math.max(0, (now - (sysState.state?.updatedAt ?? now)) / 1000))}</span>}
         {sys && <span className="mon-dim">{tr('load')} {sys.load.map((l) => l.toFixed(2)).join(' ')}</span>}
-        <span className={`mon-state ${trouble.some((a) => a.level === 'critical') ? 'is-crit' : trouble.length || stale ? 'is-warn' : ''}`} role="status">
+        <span className={`mon-state ${trouble.some((a) => a.level === 'critical') ? 'is-crit' : trouble.length || stale ? 'is-warn' : ''} ${stale ? 'is-old' : ''}`} role="status">
           {stale ?? (trouble.length ? tn(trouble.length, '{n} needs you', '{n} need you') : tr('all quiet'))}
         </span>
         <time className="mon-clock">{time}</time>

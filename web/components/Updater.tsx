@@ -203,10 +203,10 @@ const clock = (ms: number) => {
 
 export function JobProgress({ job }: { job: UpdateJob }) {
   const now = useNow(1000);
-  if (job.status === 'queued') return <>{job.waitingFor ? tr('Waiting for {name} to finish', { name: job.waitingFor }) : tr('Waiting its turn')}</>;
   // How far this browser's clock is from the server's, measured each time the job arrives:
   // a desktop or phone a minute off can't freeze the clock at 0:00 or run it ahead.
   const skew = useMemo(() => (job.serverNow ? job.serverNow - Date.now() : 0), [job.serverNow]);
+  if (job.status === 'queued') return <>{job.waitingFor ? tr('Waiting for {name} to finish', { name: job.waitingFor }) : tr('Waiting its turn')}</>;
   const at = job.steps.findIndex((s) => s.status === 'running');
   const step = job.steps[at];
   const label = step ? tr(SHORT[step.key] ?? step.label) : tr('Updating');

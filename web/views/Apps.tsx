@@ -249,7 +249,7 @@ export function Apps() {
         <div className="arrange-bar" role="toolbar" aria-label={t('Edit apps')} tabIndex={-1}>
           <p>Drag apps and groups to rearrange; the ⋯ menu edits, hides or moves an app.</p>
           <span className="arrange-actions">
-            {error && <span className="crit-text">{error}</span>}
+            {error && <span className="crit-text" role="alert">{error}</span>}
             {snap.catalog.ordered && (
               <HoldButton className="text-button" danger hint="Hold to start over: order, groups, hidden apps and added apps all go" onConfirm={() => void save(true)}>
                 Start over

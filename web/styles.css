@@ -588,6 +588,26 @@ a.ident:hover,
   margin: 0 0 12px;
 }
 
+/* Above a page, on that page's own edges. */
+.main > .stale-line {
+  max-width: 1320px;
+  margin: 0 auto -16px;
+  padding: 20px 32px 0;
+}
+
+@media (min-width: 1100px) {
+  .main > .stale-line {
+    max-width: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .main > .stale-line {
+    margin-bottom: -4px;
+    padding: 16px 16px 0;
+  }
+}
+
 .page-lede {
   color: var(--ink-2);
   margin: 10px 0 24px;
@@ -17031,6 +17051,13 @@ a.jack .jack-socket {
   .mon-status {
     flex-wrap: wrap;
     gap: 6px 14px;
+  }
+
+  /* A whole sentence, once the server went silent: a line of its own. */
+  .mon-state.is-old {
+    flex-basis: 100%;
+    margin-left: 0;
+    white-space: normal;
   }
 
   .mon-charts {

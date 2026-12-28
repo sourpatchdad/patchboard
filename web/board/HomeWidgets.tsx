@@ -703,10 +703,10 @@ export function NetworkWidget({ now }: { now: number }) {
   const unifi = useSource<UnifiData>('unifi');
   const ts = useSource<TailnetData>('tailscale');
   const { limit = 6 } = useWidget();
+  const quiet = useStore().snap?.ignoredAlerts ?? [];
   const state = unifi.state ?? ts.state;
   if (!state) return null;
   const off = unifi.data?.devices.filter((d) => !d.online) ?? [];
-  const quiet = useStore().snap?.ignoredAlerts ?? [];
   const soon = (d: TailnetData['devices'][number]) => d.keyExpires != null && d.keyExpires - now < 7 * 86_400_000;
   const machines = [...(ts.data?.devices ?? [])].sort((a, b) => Number(soon(b)) - Number(soon(a)) || Number(b.online) - Number(a.online));
   return (

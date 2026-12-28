@@ -100,6 +100,8 @@ export function Devices() {
   const [params, setParams] = useSearchParams();
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
+  /** Why a link wasn't made: said by its form, which is there before the first device is. */
+  const [addErr, setAddErr] = useState('');
   /** A link just made, shown once: Patchboard keeps only its hash. */
   const [link, setLink] = useState<{ id: string; url: string; panel?: string } | null>(null);
 
@@ -130,12 +132,12 @@ export function Devices() {
     setList((l) => l && l.map((d) => (d.id === id ? { id, name: patch.name ?? d.name, created: d.created, seen: d.seen, ...sent.data } : d)));
   };
   const add = async () => {
-    setErr('');
+    setAddErr('');
     const sent = await send<{ id: string; path: string; panel: string }>('/api/household', { body: { name } });
     if (!sent.ok) {
       // It may be there after all: show the list as it is now.
       if (sent.late) void load();
-      return setErr(sent.error);
+      return setAddErr(sent.error);
     }
     const body = sent.data;
     setLink({ id: body.id, url: `${location.origin}${body.path}`, panel: `${location.origin}${body.panel}` });
@@ -184,8 +186,10 @@ export function Devices() {
                   {tr('Make a link')}
                 </button>
               </div>
+              {addErr && <p className="crit-text" role="alert">{addErr}</p>}
             </form>
           )}
+          {!picked && err && <p className="crit-text" role="alert">{err}</p>}
           {list.length === 0 && (
             <p className="settings-note">
               {tr('A device opens its link once. It sees the boards and switches lights, but can\'t touch containers or open Settings.')}

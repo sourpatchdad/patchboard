@@ -18,6 +18,7 @@ export function AppVersion() {
   const now = useNow(60_000);
   const [check, setCheck] = useState<SelfCheck | undefined>();
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   const { data } = useJson<{ releases: SelfRelease[] }>('/api/self/releases');
   const me = snap?.self;
   if (!me) return null;
@@ -34,7 +35,6 @@ export function AppVersion() {
       : c?.state === 'unknown'
         ? `${tr("Can't check for updates.")} ${c.reason ?? ''}`
         : tr('Not checked yet.');
-  const [err, setErr] = useState('');
   const checkNow = async () => {
     setBusy(true);
     setErr('');

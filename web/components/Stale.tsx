@@ -15,7 +15,9 @@ export function useStaleText(plain = false): string | null {
   const at = new Date(asOf);
   // Past midnight a time alone would read as today's.
   const other = at.toDateString() !== new Date().toDateString();
-  const time = at.toLocaleString(locale(), { ...(other ? { weekday: 'short' } : {}), hour: clock24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !clock24 });
+  const time = at.toLocaleString(locale(), { ...(other ? { weekday: 'short' } : {}), hour: clock24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !clock24 })
+    // Never "PM" on a line of its own.
+    .replace(/\s/g, '\u00a0');
   const n = needsYou(snap.alerts).length;
   return n && !plain ? tn(n, 'Reconnecting. One thing needed you at {time}.', 'Reconnecting. {n} things needed you at {time}.', { time }) : t('Reconnecting. This is from {time}.', { time });
 }

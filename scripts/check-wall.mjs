@@ -404,6 +404,37 @@ try {
       await context.close();
     }
   }
+  // One widget that can't draw what it was sent, on a screen nobody touches: it comes back
+  // by itself within a minute, and the board still fits before and after.
+  if (!live && CHECKED.includes('wall-media')) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', hasTouch: true, serviceWorkers: 'block' });
+    await context.clock.install();
+    const page = await context.newPage();
+    const board = await (await fetch(`${base}/api/boards/${made['wall-media']}`)).json();
+    const { id } = await (await fetch(`${base}/api/boards`, { method: 'POST', headers: H, body: JSON.stringify({ ...board.board, name: 'Broken', widgets: [...board.board.widgets, { id: 'power', type: 'power', size: 's' }] }) })).json();
+    let bad = true;
+    await page.route('**/api/events', (r) => (bad ? r.abort() : r.continue()));
+    await page.route('**/api/snapshot', async (r) => {
+      const response = await r.fetch();
+      const snapshot = await response.json();
+      if (bad) snapshot.sources.nut = { ...snapshot.sources.nut, data: { ups: [null] } };
+      await r.fulfill({ response, json: snapshot });
+    });
+    await page.goto(`${base}/b/${id}`);
+    const broke = page.locator('.cell[data-type="power"] .broke');
+    await broke.waitFor();
+    await check(page, 'wall-media broken widget', 'a wall with a widget that broke', Date.now());
+    bad = false;
+    await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/snapshot')), page.evaluate(() => window.dispatchEvent(new Event('online')))]);
+    await page.clock.runFor(61_000);
+    const back = await broke.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
+    if (!back) {
+      failed++;
+      console.error('A widget that broke on a wall did not come back by itself within a minute.');
+    }
+    await check(page, 'wall-media widget back', 'a wall with a widget that came back', Date.now());
+    await context.close();
+  }
 } finally {
   await browser?.close();
   await server.stop();

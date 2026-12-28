@@ -324,6 +324,27 @@ try {
     await context.close();
     await fetch(`${base}/api/app-order`, { method: 'DELETE', headers: { 'X-Patchboard': 'action' } });
   }
+  // ---- Saves that never arrive: the reason shows and the button works again
+  for (const how of ['cut off', 'a proxy page']) {
+    const { context, page, errors } = await fresh();
+    await page.route('**/api/**', (r) => (r.request().method() === 'GET' ? r.fallback() : how === 'cut off' ? r.abort('connectionreset') : r.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' })));
+    const alert = () => page.locator('[role=alert]').filter({ visible: true }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+    await page.goto(`${base}/settings?tab=devices`);
+    await page.locator('#device-name').fill('Hall tablet');
+    const link = page.getByRole('button', { name: 'Make a link' });
+    await link.click();
+    check(`a device that couldn't be added says why (${how})`, await alert());
+    check(`and keeps its name, with the button ready (${how})`, (await page.locator('#device-name').inputValue()) === 'Hall tablet' && (await link.isEnabled()));
+    await page.goto(`${base}/settings`);
+    const name = page.locator('input[maxlength]').first();
+    await name.fill('Other');
+    await name.press('Enter');
+    await name.blur();
+    check(`a server name that wasn't saved says why (${how})`, await alert());
+    check(`no script errors (${how})`, !errors.length, errors.join());
+    await context.close();
+  }
+
   // The look every new browser starts from.
   {
     const saved = { theme: 'forest', density: 'compact', font: 'system', homeServer: 'hidden' };

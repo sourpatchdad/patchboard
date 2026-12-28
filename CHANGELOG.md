@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **A list of updates no longer breaks when a waiting one starts.** The page showed an error instead of the update's progress. The update itself went on.
 - **A Home that didn't load no longer turns into the default.** Saving
   the default there replaced your own. Now any board that doesn't load says
   so and tries again, and you can't change it until it does.

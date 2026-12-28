@@ -1,6 +1,7 @@
 // Uses an isolated demo database. Run after building, with Chrome or Chromium.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { checkStalePages } from './stale-pages.mjs';
 import { startServer } from './start-server.ts';
 
 const server = await startServer({ vars: { DEMO: '1' } });
@@ -507,7 +508,9 @@ try {
     await p.waitForTimeout(1500);
     assert.equal(await p.evaluate(() => window.samePage), true, 'pulling down with a draft open does not reload');
     assert.equal(await p.locator('.board-name').inputValue(), 'Not saved yet');
-    await p.locator('.board-bar').getByRole('button', { name: 'Cancel' }).click();
+    const discard = p.locator('.board-bar').getByRole('button', { name: 'Discard changes' });
+    await discard.dispatchEvent('click');
+    await discard.dispatchEvent('click');
     await p.locator('.board-bar').waitFor({ state: 'detached' });
     await Promise.all([p.waitForEvent('load'), pull()]);
     await p.locator('.board .cell').first().waitFor();
@@ -612,11 +615,11 @@ try {
     const copy = await (await p.request.get(`${base}/api/boards/${p.url().split('/b/')[1]}`)).json();
     assert.equal(copy.board.name, 'From here, my version');
     // The other two ways out.
-    for (const [pick, after] of [['Use theirs and discard mine', /^Theirs,/], ['Save mine over theirs', /^Mine,/]]) {
+    for (const [pick, after] of [['Use theirs and discard mine', /^Theirs Use,/], ['Save mine over theirs', /^Mine,/]]) {
       await p.goto(base + '/');
       await p.getByRole('button', { name: 'Arrange board' }).click();
       await p.locator('.board-name').fill('Mine');
-      await action('/api/boards/home', { ...kept, name: 'Theirs' });
+      await action('/api/boards/home', { ...kept, name: `Theirs ${pick.slice(0, 3)}` });
       await saveIt();
       await ask.getByRole('button', { name: pick }).click();
       await ask.waitFor({ state: 'detached' });
@@ -649,6 +652,7 @@ try {
       assert(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `the plain card fits at ${width}`);
       if (width === 1440) {
         await p.getByRole('button', { name: 'Arrange board' }).click();
+        await card.hover();
         await card.getByRole('button', { name: 'Move later' }).click();
         await p.locator('.board-bar .board-save').click();
         await p.locator('.board-bar').waitFor({ state: 'detached' });
@@ -666,11 +670,11 @@ try {
       const context = await browser.newContext({ viewport: { width, height: 900 } });
       const p = await context.newPage();
       let bad = true;
-      await p.route('**/api/events', (route) => route.abort());
+      await p.route('**/api/events', (route) => (bad ? route.abort() : route.continue()));
       await p.route('**/api/snapshot', async (route) => {
         const response = await route.fetch();
         const snapshot = await response.json();
-        if (bad) snapshot.sources.nut = { ...snapshot.sources.nut, data: { ups: [{ name: 'ups', get runtimeSec() { return null; } }, null] } };
+        if (bad) snapshot.sources.nut = { ...snapshot.sources.nut, data: { ups: [null] } };
         await route.fulfill({ response, json: snapshot });
       });
       await p.goto(base + '/');
@@ -678,14 +682,78 @@ try {
       await card.getByText('This widget hit an error.').waitFor();
       assert.equal(await p.locator('.cell[data-type="clocks"]').count(), 1, 'the other cards stay');
       assert.equal(await p.locator('.cell[data-type="storage"]').count(), 1);
+      assert(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `its card fits at ${width}`);
+      // Good readings arrive, and the card stays put until someone asks: this is no wall.
       bad = false;
-      await p.waitForTimeout(500);
-      await card.getByRole('button', { name: 'Try again' }).waitFor();
-      await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await Promise.all([p.waitForResponse((r) => r.url().endsWith('/api/snapshot')), p.evaluate(() => window.dispatchEvent(new Event('online')))]);
+      await card.getByRole('button', { name: 'Try again' }).click();
+      await card.getByText('This widget hit an error.').waitFor({ state: 'detached' });
+      assert.equal(await card.locator('.broke').count(), 0);
       await context.close();
     }
   }
+  // Saves that never arrive: the reason shows, the button works again, and what was typed stays.
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const p = await context.newPage();
+    const thrown = [];
+    p.on('pageerror', (e) => thrown.push(e.message));
+    for (const how of ['cut off', 'a proxy page']) {
+      await p.route('**/api/**', (r) => (r.request().method() === 'GET' ? r.fallback() : how === 'cut off' ? r.abort('connectionreset') : r.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' })));
+      await p.goto(base + '/');
+      await p.getByRole('button', { name: 'New board' }).click();
+      const dialog = p.locator('[role=dialog]');
+      await dialog.locator('input').first().fill('Kitchen');
+      const make = dialog.locator('button[type=submit]');
+      await make.click();
+      await dialog.locator('[role=alert]').first().waitFor();
+      assert(await make.isEnabled(), `New board can be tried again (${how})`);
+      assert.equal(await dialog.locator('input').first().inputValue(), 'Kitchen');
+      await p.goto(base + '/apps');
+      await p.getByRole('button', { name: 'Edit apps', exact: true }).first().click();
+      await p.locator('.arrange-bar .board-save').click();
+      await p.locator('[role=alert]').filter({ visible: true }).first().waitFor();
+      assert(await p.locator('.arrange-bar .board-save').isEnabled(), `Edit apps stays open and can be saved again (${how})`);
+      await p.unroute('**/api/**');
+    }
+    assert.deepEqual(thrown, []);
+    await context.close();
+  }
+  // A container ignored on purpose is down nowhere. Before that it is down on every one of these pages.
+  {
+    const name = 'immich-server';
+    // The default Home, with its app icons.
+    await page.request.delete(`${base}/api/boards/home`, { headers: { 'X-Patchboard': 'action' } });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const p = await context.newPage();
+    const states = async () => {
+      const out = {};
+      await p.goto(base + '/');
+      out.home = await p.locator('.jack[data-name^="Immich"]').first().getAttribute('data-state');
+      await p.goto(base + '/apps');
+      const tile = p.locator('.tile', { has: p.locator('.tile-name', { hasText: /^Immich$/ }) }).first();
+      out.apps = await tile.getAttribute('data-tone');
+      await p.goto(base + '/stacks');
+      const row = p.locator(`.stacks a[href="/c/${name}"]`).first();
+      await row.waitFor();
+      out.stacks = await row.evaluate((a) => (a.closest('[data-state]') ?? a.closest('li, tr').querySelector('[data-state]')).dataset.state);
+      await p.goto(base + '/monitor');
+      out.monitor = await p.locator(`.mon-fleet i[title^="${name}"]`).getAttribute('class');
+      return out;
+    };
+    const bad = /down|crit/;
+    const ignore = async (body) => assert((await p.request.post(`${base}/api/containers/${name}/ignore`, { data: body, headers: { 'X-Patchboard': 'action' } })).ok());
+    await ignore({ ignore: false });
+    for (const [page_, state] of Object.entries(await states())) assert.match(state ?? '', bad, `${page_}: a stopped container is down`);
+    for (const always of [false, true]) {
+      await ignore({ ignore: true, always });
+      for (const [page_, state] of Object.entries(await states())) assert.doesNotMatch(state ?? '', bad, `${page_}: an ignored one is not (always: ${always})`);
+      await ignore({ ignore: false });
+    }
+    await context.close();
+  }
   assert.deepEqual(errors, []);
+  await checkStalePages();
   console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows, keyboard paths, typing into Clocks and a failed board load passed.');
 } finally {
   await browser?.close();
