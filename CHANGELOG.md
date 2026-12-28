@@ -36,6 +36,9 @@
 - **A container you stopped on purpose is gray everywhere.** Every page says
   ignored, stopped by you or finished. The health strip and a monitor watching
   it stay quiet. The API adds `meant`, and `problems_only` leaves these out.
+- **Panels and the API say when Docker is out of reach.** They give the time it was
+  last seen, in place of "All quiet", and so does the weekly summary. The API's
+  status adds `blind` while that lasts.
 - **A page that lost the server says so.** After a minute without an answer, every
   page says it's reconnecting and what time its readings are from, in place of
   "All quiet". Known trouble stays on screen.

@@ -57,6 +57,8 @@ export interface DigestInput {
   alerts: Alert[];
   events: ChangeEvent[];
   pendingUpdates: string[];
+  /** "Can't see Docker since 2:41 PM.", when it can't. */
+  blind?: string | null;
   /** Storage use now and a week ago, in percent, when Patchboard tracks it. */
   pool?: { now: number; weekAgo?: number };
 }
@@ -67,11 +69,10 @@ const list = (names: string[], max = 4) => (names.length > max ? `${names.slice(
 export function composeDigest(input: DigestInput): Message {
   const lines: string[] = [];
   const trouble = input.alerts.filter((a) => a.level !== 'info');
-  lines.push(
-    trouble.length
-      ? `${trouble.length === 1 ? 'One thing needs you' : `${trouble.length} things need you`}: ${list(trouble.map((a) => a.title), 3)}.`
-      : `All quiet: ${input.running} container${input.running === 1 ? '' : 's'} running.`,
-  );
+  const needs = trouble.length
+    ? `${trouble.length === 1 ? 'One thing needs you' : `${trouble.length} things need you`}: ${list(trouble.map((a) => a.title), 3)}.`
+    : '';
+  lines.push([needs, input.blind].filter(Boolean).join(' ') || `All quiet: ${input.running} container${input.running === 1 ? '' : 's'} running.`);
   const updated = [...new Set(input.events.filter((e) => e.kind === 'container.restarted' && e.detail === 'updated').map((e) => e.subject))];
   if (updated.length) lines.push(`Updated: ${list(updated)}.`);
   // Down by itself: a stop or a failed health check that nobody asked for.
@@ -97,7 +98,7 @@ export function composeDigest(input: DigestInput): Message {
 }
 
 /** The week's input from what Patchboard keeps. */
-export function gatherDigest(now: number, live: { name: string; running: number; alerts: Alert[]; pendingUpdates: string[] }): DigestInput {
+export function gatherDigest(now: number, live: { name: string; running: number; alerts: Alert[]; pendingUpdates: string[]; blind?: string | null }): DigestInput {
   const used = latestSample('pool.used');
   const size = latestSample('pool.size');
   const before = series('pool.used', now - WEEK - DAY, 400).find(([at]) => at >= now - WEEK - DAY);

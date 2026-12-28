@@ -17,6 +17,7 @@ import { type Held, IGNORED_ALERTS, judge } from './alerts.ts';
 import { dockerCli } from './cli.ts';
 import { checkSelfImage, composeMounted, selfCheckStatus, whoAmI } from './updater.ts';
 import { anyNotifier, dropSent, notifyAlerts, send, sentIds } from './notify.ts';
+import { dockerBlind } from './blind.ts';
 import { composeDigest, digestDue, digestSettings, gatherDigest } from './digest.ts';
 import { getCatalog, setCatalogContainers } from './catalog.ts';
 import { config } from './config.ts';
@@ -290,12 +291,13 @@ export class Hub {
 
   /** Current containers, for routes that need them (detail pages, runbook lookup). */
   /** What the weekly summary says about right now: the rest comes from history. */
-  digestNow(): { name: string; running: number; alerts: Alert[]; pendingUpdates: string[] } {
+  digestNow(): { name: string; running: number; alerts: Alert[]; pendingUpdates: string[]; blind: string | null } {
     return {
       name: kvGet<{ name?: string }>('brand')?.name || 'Patchboard',
       running: this.containers().filter((c) => c.state === 'running').length,
       alerts: this.alerts,
       pendingUpdates: Object.keys(pendingUpdates()),
+      blind: dockerBlind(this.sources.docker),
     };
   }
 

@@ -4,6 +4,7 @@
 // written as PNG or BMP with nothing but zlib. A household device's link
 // token opens it, so the picture shows what that device may see.
 
+import { dockerBlind } from './blind.ts';
 import { readFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import type { Reading, ReadingFormat } from '../shared/reading.ts';
@@ -188,7 +189,7 @@ export function drawPanel(snap: Snapshot, o: PanelOptions): Bitmap {
   // Left: how things stand, then what needs you.
   const colW = Math.round(o.w * 0.58);
   let y = bandH + pad;
-  const status = alerts.length === 0 ? 'All quiet.' : alerts.length === 1 ? 'One thing needs you.' : `${alerts.length} things need you.`;
+  const status = alerts.length === 0 ? (dockerBlind(snap.sources.docker, now.getTime(), o.clock24) ?? 'All quiet.') : alerts.length === 1 ? 'One thing needs you.' : `${alerts.length} things need you.`;
   // As large as fits the column.
   const statusSize = [S(64), S(32), S(24), 16].find((z) => Bitmap.textWidth(status, z) <= colW - pad * 2) ?? 16;
   b.text(pad, y, status, statusSize, 1, colW - pad * 2);

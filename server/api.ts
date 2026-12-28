@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { NUMBERS, type Widget, widgetInfo, widgetTitle } from '../shared/board.ts';
 import type { Reading } from '../shared/reading.ts';
 import type { Alert, Container, NutData, Snapshot, StatsData, SystemData } from '../shared/types.ts';
+import { dockerBlind } from './blind.ts';
 import { boardList, getBoard } from './boards.ts';
 
 export interface ApiDeps {
@@ -49,9 +50,13 @@ export function status(snap: Snapshot) {
   const ctrs = containersOf(snap);
   const running = ctrs.filter((c) => c.state === 'running').length;
   const level = alerts.some((a) => a.level === 'critical') ? 'critical' : alerts.length ? 'warning' : 'ok';
+  const blind = dockerBlind(snap.sources.docker, snap.generatedAt);
+  const needs = alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'thing needs' : 'things need'} you.` : '';
   return {
     status: level,
-    summary: alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'thing needs' : 'things need'} you.` : `All quiet. ${running} containers running.`,
+    summary: [needs, blind].filter(Boolean).join(' ') || `All quiet. ${running} containers running.`,
+    // What it can't read right now: the containers below are from the last time it could.
+    ...(blind ? { blind: ['docker'] } : {}),
     problems: alerts.map(alertOut),
     containers: { running, total: ctrs.length, meant: tally(ctrs, meantIn(snap)).meant },
     version: snap.self?.version,
