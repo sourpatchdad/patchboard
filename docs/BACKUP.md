@@ -310,6 +310,11 @@ still shows Trakt as connected, but nothing loads from Trakt. Go back with
 the backup taken before the update, or connect Trakt again there. Updating
 again also brings it back, since the newer version can still read it.
 
+1.36.0 and earlier don't know that a tablet can have an arrangement of its own.
+Opening your boards there changes nothing, and the arrangement is back when you
+update. Saving one there drops it: saving Home drops Home's, and saving any other
+board drops it from every board but Home. The wide and phone layouts stay.
+
 ### Going back a version
 
 `docker compose start` would run the new version on the restored copy and
