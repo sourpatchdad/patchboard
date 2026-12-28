@@ -36,7 +36,7 @@ async function run(dir: string, vars: Record<string, string>, then: (s: RunningS
 }
 
 const call = (s: RunningServer, method: string, path: string, cookie = '', body?: unknown) =>
-  fetch(s.base + path, { method, redirect: 'manual', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
+  fetch(s.base + path, { method, redirect: 'manual', headers: { 'X-Patchboard': 'action', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json', Cookie: cookie }, body: body === undefined ? undefined : JSON.stringify(body) });
 const cookieOf = (res: Response, name: string) => (res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`) && !c.startsWith(`${name}=;`)) ?? '').split(';')[0];
 async function signIn(s: RunningServer, password: string): Promise<string> {
   const res = await call(s, 'POST', '/api/login', '', { password });
@@ -257,7 +257,7 @@ test('read-only mode lets someone signed in remove a household device, and chang
 test('behind a sign-in proxy, a removed or replaced household link never turns into the person the proxy names', async () => {
   await run(folder(), { AUTH: 'forward' }, async (s) => {
     const as = (method: string, path: string, cookie = '', body?: unknown) =>
-      fetch(s.base + path, { method, redirect: 'manual', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json', 'Remote-User': 'sam', Cookie: cookie }, body: body ? JSON.stringify(body) : undefined });
+      fetch(s.base + path, { method, redirect: 'manual', headers: { 'X-Patchboard': 'action', 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json', 'Remote-User': 'sam', Cookie: cookie }, body: body ? JSON.stringify(body) : undefined });
     const add = async (name: string) => (await (await as('POST', '/api/household', '', { name })).json()) as { id: string; path: string };
     const [lost, hall] = [await add('Tablet'), await add('Hall')];
     const tablet = cookieOf(await as('GET', lost.path), 'pb_household');

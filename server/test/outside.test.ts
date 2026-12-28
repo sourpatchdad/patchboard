@@ -77,11 +77,14 @@ test('places: every step of typing one is safe, and names what is not a time zon
   assert.deepEqual(zonesField.unusable!('A=B=Europe/London\n=Europe/London'), ['A=B=Europe/London']);
 });
 
-test('a saved board keeps a widget’s cleaned text settings and drops junk', () => {
-  const v = validateBoard({ widgets: [{ id: 'rss-1', type: 'rss', size: 'm', config: { feeds: 'https://a.example/feed\njunk', limit: '6', evil: 'x' } }, { id: 'clocks-1', type: 'clocks', size: 's', config: { zones: 'Nowhere/Land' } }] });
+test('a saved board keeps a widget’s cleaned text settings, and one it does not know only where that is asked for', () => {
+  const v = validateBoard({ widgets: [{ id: 'rss-1', type: 'rss', size: 'm', config: { feeds: 'https://a.example/feed\njunk', limit: '6', evil: 'x' } }, { id: 'clocks-1', type: 'clocks', size: 's', config: { zones: 'Nowhere/Land' } }] }, false);
   assert.ok('board' in v);
   assert.deepEqual(v.board.widgets.find((w) => w.id === 'rss-1')?.config, { feeds: 'https://a.example/feed', limit: '6' });
   assert.equal(v.board.widgets.find((w) => w.id === 'clocks-1')?.config, undefined);
+  const newer = validateBoard({ widgets: [{ id: 'rss-1', type: 'rss', size: 'm', config: { limit: '6', later: 'x' } }] });
+  assert.ok('board' in newer);
+  assert.deepEqual(newer.board.widgets.find((w) => w.id === 'rss-1')?.config, { limit: '6', later: 'x' });
 });
 
 test('releases: the newest per project from GitHub, newest first; a project without releases says so', async () => {
