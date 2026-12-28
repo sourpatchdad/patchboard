@@ -10,7 +10,7 @@ import { SkyIcon } from '../components/SkyIcon.tsx';
 import { focusLost } from '../lib/focus.ts';
 import { Sheet } from '../components/Sheet.tsx';
 import { Roll } from '../components/Roll.tsx';
-import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
@@ -45,7 +45,7 @@ import { CountdownWidget, MarketsWidget, SkyWidget } from './Kiosk.tsx';
 import { t, tc } from '../lib/i18n.ts';
 import { send, sendOr } from '../lib/send.ts';
 import { canTrimHeight } from './fit.ts';
-import { useDragSort } from '../lib/dragsort.ts';
+import { placeOf, type Press, useGlide, useLift, useTurns } from '../lib/lift.ts';
 import type { NutData, StatsData, SystemData, TruenasData, UptimeData, WeatherData } from '../../shared/types.ts';
 import { headlineUps, upsLabel, upsLevel } from '../../shared/ups.ts';
 import { AppTiles } from '../components/AppTiles.tsx';
@@ -380,7 +380,7 @@ const NEARLY = 0.25;
  * device asked for, and every control and count stays; the room around them
  * gives way instead.
  */
-function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false, one = false, paused = false, onRoom?: () => void, data?: unknown): { trim: Record<string, number>; left: Record<string, number>; posters: Record<string, number>; bare: Record<string, true>; tight: number; over: number } {
+function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false, one = false, paused = false, onRoom?: () => void, hold = false, data?: unknown): { trim: Record<string, number>; left: Record<string, number>; posters: Record<string, number>; bare: Record<string, true>; tight: number; over: number } {
   /** How many rows each list had before Fit's first cut. */
   const full = useRef<Record<string, number>>({});
   /** Once nothing more can go: how far down the page the board reaches. Rows may come back above it, never past it. */
@@ -426,6 +426,13 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
   /** When Fit last changed the board (a step, smaller posters): it looks again soon for a while after. */
   const acted = useRef(0);
   const shape = JSON.stringify(widgets.map(({ id, type, size, span, config }) => ({ id, type, size, span, config })).sort((a, b) => a.id.localeCompare(b.id)));
+  /** Arranging by touch puts a row of controls over each card. Lists keep the length they had until it's over. */
+  const holding = useRef<string | null>(null);
+  const kept = hold && (holding.current === null || holding.current === viewport.split(':')[0]);
+  holding.current = hold ? (holding.current ?? viewport.split(':')[0]) : null;
+  const keptRef = useRef(kept);
+  keptRef.current = kept;
+  const fitted = useRef('');
   /** Fit starts over: every list whole, none open, nothing remembered. */
   const afresh = () => {
     roomed.current?.();
@@ -444,7 +451,13 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     lastGive.current = null;
     delete el?.dataset.settled;
   };
-  useEffect(afresh, [on, viewport, shape]);
+  useEffect(() => {
+    const now = `${on} ${viewport} ${shape}`;
+    // Nothing changed while the lists were held: they are already the right length.
+    if (kept || fitted.current === now) return;
+    fitted.current = now;
+    afresh();
+  }, [on, viewport, shape, kept]);
   useEffect(() => {
     if (!on || !el) return;
     const home = el.closest('.home');
@@ -457,6 +470,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
     let seen: Record<string, number[]> = {};
     let bar = '';
     const ro = new ResizeObserver(() => {
+      if (keptRef.current) return;
       const foot = el.parentElement?.querySelector<HTMLElement>('.board-foot');
       // The width with the scrollbar's own counted back in: trimming that makes the page fit takes the
       // scrollbar away, and a board 15px wider is the same room, not a reason to start over. Counting
@@ -493,7 +507,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
   }, [on, el]);
   useEffect(() => {
     // A list is open past its cut: the board scrolls, and nothing else on it moves.
-    if (!on || !el || gaveUp || paused) return;
+    if (!on || !el || gaveUp || paused || kept) return;
     let timer = 0;
     const check = () => {
       // Mid-drag or mid-resize the layout is in flux: wait for the drop.
@@ -795,6 +809,11 @@ function seatsOf(el: HTMLElement, cols: number): Record<string, Seat> {
   return out;
 }
 
+/** A board being arranged. `sides`: with fewer columns than the board has, the one each card was seen in, by how many
+    columns there are, since a tablet can be turned. Never saved. */
+type Draft = BoardData & { sides?: Record<number, Record<string, number>> };
+const plain = ({ sides: _, ...board }: Draft): BoardData => board;
+
 /** While a list is open past its cut, every card keeps its column and its place: only what
     the longer list reaches moves, straight down. Packed afresh, a card would jump across the board. */
 function useKeptSeats(el: HTMLDivElement | null, base: Record<string, Seat> | null): Record<string, Seat> | null {
@@ -866,7 +885,111 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string, paused
   return aligned;
 }
 
-export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void }) {
+/** The bar's undo and redo, drawn like the app's other line icons. */
+const TurnIcon = ({ redo = false }: { redo?: boolean }) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={redo ? { transform: 'scaleX(-1)' } : undefined}>
+    <path d="M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3" />
+  </svg>
+);
+
+/** Six dots: hold here to move. */
+const Grip = () => (
+  <svg viewBox="0 0 12 18" width="12" height="18" aria-hidden fill="currentColor">
+    {[3, 9, 15].map((y) => [3, 9].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.35" />))}
+  </svg>
+);
+
+/** What a widget is called on this board. */
+const nameOf = (w: Widget) => widgetTitle(w) || t(widgetInfo(w.type).name);
+
+/** `all` with the cards on screen in their new order. The ones that aren't on screen keep their places. */
+const within = (all: string[], shown: string[]): string[] => {
+  let n = 0;
+  return all.map((x) => (shown.includes(x) ? shown[n++] : x));
+};
+
+/** A small phone arranges names, not cards: the whole board in one short list. */
+function ArrangeList({ list, home, onSay, onOrder, onEdit, onRemove, onHold, onCancel }: { list: Widget[]; home: boolean; onSay: (w: Widget, n: number) => void; onOrder: (ids: string[]) => void; onEdit: (w: Widget) => void; onRemove: (w: Widget) => void; onHold: (on: boolean) => void; onCancel: () => void }) {
+  const [box, setBox] = useState<HTMLUListElement | null>(null);
+  const ids = list.map((w) => w.id);
+  const ref = useRef(ids);
+  ref.current = ids;
+  const lift = useLift(box, {
+    onStart: () => onHold(true),
+    onDrop: (id) => {
+      onHold(false);
+      const n = ref.current.indexOf(id);
+      if (list[n]) onSay(list[n], n + 1);
+    },
+    onCancel: () => (onCancel(), onHold(false)),
+    edges: () => ({ top: 0, bottom: document.querySelector('.board-bar')?.getBoundingClientRect().top ?? innerHeight }),
+    onPoint: (id, card) => {
+      if (!box) return;
+      const rest = [...box.querySelectorAll<HTMLElement>(':scope > li')].map((el) => placeOf(el, box)).filter((p) => p.id !== id);
+      const slot = placeOf(box.querySelector<HTMLElement>(`:scope > [data-lift="${CSS.escape(id)}"]`)!, box);
+      const at = rest.findIndex((p) => (p.top >= slot.top ? card.top + slot.height : card.top) < p.top + p.height / 2);
+      const next = rest.map((p) => p.id);
+      next.splice(at < 0 ? next.length : at, 0, id);
+      if (next.join() !== ref.current.join()) onOrder(next);
+    },
+  });
+  useGlide(box, true, lift.lifted);
+  const step = (id: string, by: number) => {
+    const at = ids.indexOf(id);
+    if (at + by < 0 || at + by >= ids.length) return;
+    const next = [...ids];
+    next.splice(at + by, 0, next.splice(at, 1)[0]);
+    onOrder(next);
+    onSay(list[at], at + by + 1);
+  };
+  return (
+    <ul className="arr-list" ref={setBox}>
+      {list.map((w) => {
+        const name = nameOf(w);
+        const can = widgetInfo(w.type).removable || (w.type === 'attention' && !home);
+        return (
+          <li key={w.id} data-lift={w.id} className={lift.lifted === w.id ? 'is-lifted' : ''}>
+            <div className="arr-row">
+              <Button kind="word" className="arr-remove" disabled={!can} onClick={() => {
+                  const at = ids.indexOf(w.id);
+                  onRemove(w);
+                  setTimeout(() => ([...(box?.querySelectorAll<HTMLElement>('.arr-open') ?? [])][Math.min(at, ids.length - 2)] ?? document.querySelector<HTMLElement>('.board-turn button'))?.focus(), 30);
+                }} aria-label={t('Remove {name}', { name })}>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></svg>
+              </Button>
+              <Button kind="word" className="arr-open" disabled={!knownWidget(w.type)} onClick={() => onEdit(w)} aria-label={t('Edit {name}', { name })}>
+                <span>{name}</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+              </Button>
+              <Button
+                kind="word"
+                className="arr-grip"
+                aria-label={t('Move {name}', { name })}
+                aria-description={t('Up and down arrows move it.')}
+                onPointerDown={(e) => e.button === 0 && lift.take(w.id, e)}
+                onKeyDown={(e) => {
+                  const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+                  if (!by) return;
+                  e.preventDefault();
+                  step(w.id, by);
+                  const el = e.currentTarget;
+                  requestAnimationFrame(() => el.focus());
+                }}
+              >
+                <Grip />
+              </Button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** What the row of board tabs asks of the board under it. */
+export type OpenBoard = (what: 'arrange' | 'add') => void;
+
+export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void; onEditable?: (open: OpenBoard | null) => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
   const { board, custom, missing, failed, unreadable, retry, save, rev, show } = useBoard(id);
@@ -879,7 +1002,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   useEffect(() => {
     if (board) onWidgets?.(types.split(','));
   }, [types]);
-  const [draft, setDraft] = useState<BoardData | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   // ?arrange=1, from a device's pages in Settings: open the board ready to arrange.
   const [params, setParams] = useSearchParams();
   /** Where Save or Cancel goes after arranging that started from a device in Settings. */
@@ -887,7 +1010,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!board || params.get('arrange') !== '1') return;
-    if (!snap?.readOnly) setDraft(structuredClone(board));
+    if (!snap?.readOnly) setDraft(begin(board));
     const back = params.get('back') ?? '';
     setBackTo(back.startsWith('/settings?') ? back : '');
     // From Jump to: "Add widget: 3D printer" opens the drawer at that widget.
@@ -936,8 +1059,6 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   const [notice, setNotice] = useState('');
   // Said to a screen reader after a move or removal in Arrange board.
   const [said, setSaid] = useState('');
-  /** The card removed last while arranging, and where it sat, so one click puts it back. */
-  const [undo, setUndo] = useState<{ w: Widget; at: number } | null>(null);
   useEffect(() => {
     setDraft(null);
     setError('');
@@ -956,7 +1077,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   const heldRev = useRef<string | undefined>(undefined);
   const [clash, setClash] = useState<(Clash & { mine: BoardData }) | null>(null);
   const [saving, setSaving] = useState(false);
-  const saveDraft = async (b: BoardData): Promise<string | null> => {
+  const saveDraft = async (d: Draft): Promise<string | null> => {
+    const b = plain(d);
     setSaving(true);
     const r = await save(b, began.current);
     setSaving(false);
@@ -988,13 +1110,9 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
     if (quick || to) (setDraft(null), setNotice(''), setGoTo(to));
     else doneArranging();
   };
-  // Undo belongs to one round of arranging.
-  useEffect(() => {
-    if (!editing) setUndo(null);
-  }, [editing]);
   // Ask before discarding unsaved arranging: leaving the page, the
   // tab, or switching boards.
-  const dirty = editing && !quick && JSON.stringify(draft) !== JSON.stringify(board);
+  const dirty = editing && !quick && JSON.stringify(plain(draft)) !== JSON.stringify(board);
   useLeaveGuard(dirty, t("Your changes to this board aren't saved."));
   // Escape leaves Arrange when there is nothing to lose, as it closes every sheet.
   const leave = useRef(doneArranging);
@@ -1002,7 +1120,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   useEffect(() => {
     if (!editing || quick || dirty) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.body.classList.contains('is-sorting') || document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
       leave.current();
     };
     window.addEventListener('keydown', onKey);
@@ -1016,22 +1134,43 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   const [boardEl, setBoardEl] = useState<HTMLDivElement | null>(null);
   // Touch: hold a card to arrange, as on a phone's home screen. Not on a wall board, where
   // a finger resting on the glass shouldn't open an editor.
-  const holdToArrange = useCallback(() => {
+  /** Held on a card: Arrange opens with that card already in hand. */
+  const beginRef = useRef<(b: BoardData) => Draft>((b) => b);
+  const takeHeld = useRef<(card: Element, at: Press) => void>(() => {});
+  const holdToArrange = useCallback((card: Element, at: Press) => {
+    takeHeld.current(card, at);
     setError('');
     setNotice('');
-    setDraft((d) => d ?? (boardRef.current ? structuredClone(boardRef.current) : null));
+    setDraft((d) => d ?? (boardRef.current ? beginRef.current(boardRef.current) : null));
   }, []);
   const boardRef = useRef(board);
   boardRef.current = board;
   useLongPress(boardEl, '.cell', holdToArrange, !editing && canEdit && !board?.wall);
   const footPhone = usePhone();
+  /** Arrange lays the page out again: scroll by as much, so the held card stays under the finger. */
+  const heldAt = useRef<{ id: string; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const h = heldAt.current;
+    heldAt.current = null;
+    const cell = editing && h && document.getElementById(`w-${h.id}`);
+    if (!cell) return;
+    // Card heights settle over a few frames, so keep at it until they have, or the card is moving.
+    let frames = 24;
+    const hold = () => {
+      if (!boardEl || cell.classList.contains('is-dragging')) return;
+      window.scrollBy({ top: placeOf(cell, boardEl).top - h.top, behavior: 'instant' });
+      if (frames-- > 0) requestAnimationFrame(hold);
+    };
+    hold();
+  }, [editing]);
   /**
    * Each card's column as it's shown now, written into the board when it's
    * saved: what you arranged is what stays, and a card whose neighbors grow
    * or shrink with live data never hops to another column.
    */
   const pinColumns = (ws: Widget[]): Widget[] => {
-    if (!boardEl || cols < 2) return ws;
+    // With columns missing here, where a card sits says nothing about the wide layout.
+    if (!boardEl || cols < 2 || cols < chosen) return ws;
     const rect = boardEl.getBoundingClientRect();
     const unit = (rect.width + GAP_PX) / cols;
     return ws.map((w) => {
@@ -1051,11 +1190,19 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   const chosen = shown?.columns ?? DEFAULT_COLUMNS;
   /** One column's width, for previews drawn at the size they'll be on this board. */
   const cols = boardW ? Math.min(chosen, Math.max(1, Math.floor((boardW + GAP_PX) / (MIN_COLUMN_PX + GAP_PX)))) : chosen;
+  const sidesNow = () => Object.fromEntries(Object.entries(seatsOf(boardEl!, cols)).map(([cell, seat]) => [cell.slice(2), seat.c]));
+  /** The draft Arrange starts from. With columns missing here, cards stay on the side they were on. */
+  const begin = (b: BoardData): Draft => {
+    const d: Draft = structuredClone(b);
+    if (!boardEl || footPhone || cols < 2 || cols >= chosen) return d;
+    return { ...d, sides: { [cols]: sidesNow() } };
+  };
+  beginRef.current = begin;
   /** One column's width as drawn, for previews at the size they'll be on this board. */
   const colWidth = boardW ? (boardW - GAP_PX * (cols - 1)) / cols : 380;
   /** Lists Fit shortened that someone opened. New room closes them, since the board is fitted afresh. */
   const [opened, setOpened] = useState<string[]>([]);
-  const { trim, left, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall, cols === 1, opened.length > 0, () => setOpened((o) => (o.length ? [] : o)), snap);
+  const { trim, left, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, shown?.widgets ?? NONE, editing, !!shown?.wall, cols === 1, opened.length > 0, () => setOpened((o) => (o.length ? [] : o)), editing && !quick && !quickAdd && matchMedia('(hover: none)').matches && draft.fit === board?.fit && draft.wall === board?.wall && draft.columns === board?.columns, snap);
   useEffect(() => setOpened([]), [id, editing]);
   /** Where the cards sat when the first list was opened. */
   const [sat, setSat] = useState<Record<string, Seat> | null>(null);
@@ -1065,17 +1212,46 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   useWallFill(!!shown?.wall && !!shown?.fit && !editing, boardEl);
   const alignedHeights = useListCardAlignment(boardEl, shown?.widgets.map((w) => `${w.id}:${w.column ?? ''}:${w.span ?? ''}`).join(',') ?? '', opened.length > 0);
   const short = over;
-  const sort = useDragSort('cell', () => {}, { onPoint: (drag, x, y) => {
+  /** A drag or a resize in hand: everything until it ends is one step to undo. */
+  const [holding, setHolding] = useState(false);
+  const hist = useTurns<Draft>(quick || quickAdd ? null : draft, setDraft, holding || saving || setting !== null, (a, b) => a.name !== b.name);
+  /** What was just taken off the board, said in the bar beside Undo. */
+  const [gone, setGone] = useState('');
+  /** A drag or a resize given up: the board as it was before it. */
+  const revert = () => {
+    if (hist.settled.current) setDraft(hist.settled.current);
+    setHolding(false);
+  };
+  const sayPlace = (moved: string) => {
+    const d = draftRef.current;
+    const list = d ? (footPhone ? phoneOrder(d) : d.widgets) : [];
+    const n = list.findIndex((w) => w.id === moved);
+    if (n >= 0) setSaid(t('{name} moved to {n} of {count}.', { name: nameOf(list[n]), n: n + 1, count: list.length }));
+  };
+  /** On a phone: names in a list, or the cards themselves. Too small for cards starts with names. */
+  const [asList, setAsList] = useState(() => innerWidth < 350 || innerHeight < 500);
+  const lift = useLift(boardEl, { onStart: () => {
+    if (!draftRef.current) openBoard('arrange');
+    setHolding(true);
+    setGone('');
+  }, onDrop: (id) => (setHolding(false), sayPlace(id)), onCancel: revert, edges: () => ({ top: Math.max(0, document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0), bottom: document.querySelector('.board-bar')?.getBoundingClientRect().top ?? innerHeight }), onPoint: (drag, card) => {
+    const draft = draftRef.current;
     if (!boardEl || !draft) return;
     const rect = boardEl.getBoundingClientRect();
-    const cells = [...boardEl.querySelectorAll<HTMLElement>(':scope > .cell')].map((el) => ({ id: el.id.slice(2), rect: el.getBoundingClientRect() }));
+    const cells = [...boardEl.querySelectorAll<HTMLElement>(':scope > .cell')].map((el) => ({ id: el.id.slice(2), rect: placeOf(el, boardEl) }));
     const moving = draft.widgets.find((w) => w.id === drag);
-    if (!moving) return;
+    const slot = cells.find((c) => c.id === drag)?.rect;
+    if (!moving || !slot) return;
     const span = Math.min(spanOf(moving, chosen), cols);
     const unit = (rect.width + GAP_PX) / cols;
-    const column = Math.max(1, Math.min(cols - span + 1, Math.floor((x - rect.left) / unit) + 1));
+    // Everything goes by the card as it's drawn, not by where on it the pointer is.
+    const column = Math.max(1, Math.min(cols - span + 1, Math.round((card.left - rect.left) / unit) + 1));
+    const here = Math.round((slot.left - rect.left) / unit) + 1 === column;
+    const bottom = card.top + slot.height;
     const peers = cells.filter((c) => c.id !== drag && c.rect.left < rect.left + (column - 1 + span) * unit - GAP_PX && c.rect.right > rect.left + (column - 1) * unit).sort((a, b) => a.rect.top - b.rect.top);
-    const before = peers.find((c) => y < c.rect.top + c.rect.height / 2);
+    // Its leading edge past a neighbor's middle takes that neighbor's place: the bottom edge
+    // for the cards below its slot, the top edge for the ones above, or in a column it's new to.
+    const before = peers.find((c) => (here && c.rect.top >= slot.top ? bottom : card.top) < c.rect.top + c.rect.height / 2);
     const after = before ? null : peers.at(-1);
     if (footPhone) {
       // A phone moves the card in its own order and leaves the wide layout as placed.
@@ -1096,15 +1272,66 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
       // not get repacked because this card became shorter or moved.
       const ws = d.widgets.map((w) => {
         const cell = cells.find((c) => c.id === w.id);
+        // Fewer columns here than the board has: only a card sent to another side takes a new one.
+        if (cols < chosen) return w.id === drag && w.column && d.sides?.[cols]?.[w.id] !== column ? { ...w, column } : { ...w };
         return { ...w, column: w.id === drag ? column : w.column ?? (cell ? Math.round((cell.rect.left - rect.left) / unit) + 1 : undefined) };
       });
       const from = ws.findIndex((w) => w.id === drag);
       const [widget] = ws.splice(from, 1);
       const target = before ? ws.findIndex((w) => w.id === before.id) : after ? ws.findIndex((w) => w.id === after.id) + 1 : Math.min(from, ws.length);
       ws.splice(Math.max(0, target), 0, widget);
-      return JSON.stringify(ws) === JSON.stringify(d.widgets) ? d : { ...d, widgets: ws };
+      const sides = d.sides?.[cols] && { ...d.sides, [cols]: { ...d.sides[cols], [drag]: column } };
+      return JSON.stringify([ws, sides]) === JSON.stringify([d.widgets, d.sides]) ? d : { ...d, widgets: ws, ...(sides ? { sides } : {}) };
     });
   } });
+  useGlide(boardEl, editing && !quick, lift.lifted);
+  // Arranging began on more columns than there are now: the cards flow as they do outside
+  // Arrange, and from there each keeps its side. That isn't a step to undo.
+  useEffect(() => {
+    if (!draft || !boardEl || quick || footPhone || cols < 2 || cols >= chosen || draft.sides?.[cols]) return;
+    const timer = setTimeout(() => {
+      const now = draftRef.current;
+      if (!now || lift.lifted) return;
+      const next = { ...now, sides: { ...now.sides, [cols]: sidesNow() } };
+      if (hist.settled.current === now) hist.settled.current = next;
+      setDraft(next);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [draft, cols, chosen, boardEl, footPhone, quick]);
+  const openBoard: OpenBoard = (what) => {
+    if (!board) return;
+    setError('');
+    setNotice('');
+    setDraft(begin(board));
+    if (what === 'add') (setQuickAdd(true), setAdding(true));
+  };
+  const openRef = useRef(openBoard);
+  openRef.current = openBoard;
+  useEffect(() => {
+    onEditable?.(canEdit ? (what) => openRef.current(what) : null);
+    return () => onEditable?.(null);
+  }, [canEdit, id]);
+  // Ctrl+Z and Ctrl+Shift+Z, as everywhere else. A text field keeps its own.
+  const turn = useRef(hist);
+  turn.current = hist;
+  const goBack = (back: boolean) => {
+    if (!(back ? turn.current.undo() : turn.current.redo())) return;
+    setGone('');
+    setSaid(back ? t('Undone.') : t('Redone.'));
+  };
+  useEffect(() => {
+    if (!editing) setGone('');
+    if (!editing || quick || quickAdd) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('[aria-modal="true"]') || (e.target as HTMLElement).closest('input, textarea')) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      e.preventDefault();
+      goBack(k === 'z' && !e.shiftKey);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing, quick, quickAdd]);
   if (missing)
     return (
       <Empty>
@@ -1136,11 +1363,26 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   const withNew = (d: BoardData, w: Widget): BoardData => ({ ...d, widgets: [...d.widgets, w], ...(footPhone && d.phone ? { phone: [...d.phone, w.id] } : {}) });
   const visibleWidgets = (footPhone ? phoneOrder(shown) : shown.widgets).filter((w) => w.type !== 'attention' || w.config?.style === 'card' || homeStatusSize === 'hidden');
   const home = id === HOME_ID;
+  takeHeld.current = (card, at) => {
+    const held = (card as HTMLElement).dataset.lift;
+    if (!held || (footPhone && asList)) return;
+    lift.take(held, at);
+    heldAt.current = { id: held, top: card.getBoundingClientRect().top };
+  };
+  const arranging = editing && !quick && !quickAdd;
+  const listed = arranging && footPhone && asList;
+  const removeWidget = (w: Widget) => {
+    update((ws) => ws.filter((x) => x.id !== w.id));
+    setSaid(t('{name} removed.', { name: nameOf(w) }));
+    setGone(t('{name} removed.', { name: nameOf(w) }));
+  };
+  const sides = cols < chosen ? draft?.sides?.[cols] : undefined;
+  const columnOf = (w: Widget) => sides?.[w.id] ?? w.column;
   /** Apps shown as tiles, which take far more room than icons. */
   const tiles = shown.widgets.some((w) => w.type === 'apps' && (w.config?.style || homeApps) !== 'patchbay');
 
   return (
-    <div className={`board-wrap ${editing ? 'is-editing' : ''}`}>
+    <div className={`board-wrap ${editing ? 'is-editing' : ''} ${arranging ? 'is-arranging' : ''} ${listed ? 'is-listed' : ''} ${saving ? 'is-saving' : ''}`}>
       {/* Editing pins the arrange bar to the top; otherwise Customize waits
           at the foot of the board and the widgets start right under the masthead. */}
       {/* Cards from before it was saved elsewhere, and the new version didn't load: why they can't be arranged. */}
@@ -1161,7 +1403,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               // Arrange took focus from a button that is now inert: land here
               // instead, without scrolling the board out from under you.
               ref={(el) => {
-                if (el && !quick && document.activeElement?.closest('.board-foot')) el.focus({ preventScroll: true });
+                if (el && !quick && document.activeElement?.closest('.board-foot, .board-tabs-row')) el.focus({ preventScroll: true });
               }}
               aria-label={t('Board name')}
               maxLength={32}
@@ -1169,25 +1411,17 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               placeholder={t('Name this board')}
               onChange={(e) => setDraft((d) => (d ? { ...d, name: e.target.value } : d))}
             />
-            <span className="board-bar-hint">{t('Drag into a column, then above or below another card. Hover or focus for controls.')}</span>
+            <span className={`board-bar-hint ${gone ? 'is-gone' : ''}`}>{gone || (matchMedia('(hover: none)').matches ? t('Drag a card by its bar to move it.') : t('Drag a card to move it, or its right edge to resize it.'))}</span>
             {notice && !error && <span className="drawer-note">{notice}</span>}
-            {undo && !draft.widgets.some((x) => x.id === undo.w.id) && (
-              <span className="drawer-note board-undo">
-                {t('{name} removed.', { name: widgetTitle(undo.w) || t(widgetInfo(undo.w.type).name) })}{' '}
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => {
-                    update((ws) => [...ws.slice(0, undo.at), undo.w, ...ws.slice(undo.at)]);
-                    setSaid(t('{name} is back.', { name: widgetTitle(undo.w) || t(widgetInfo(undo.w.type).name) }));
-                    setUndo(null);
-                    focusLost(() => document.getElementById(`w-${undo.w.id}`)?.querySelector('.cell-btn:not(:disabled)'), () => document.querySelector('.board-bar button:not(:disabled)'));
-                  }}
-                >
-                  {t('Undo')}
-                </button>
-              </span>
-            )}
+            <span className="board-turn" role="group" aria-label={t('Undo and redo')}>
+              {/* Busy, not disabled, when there is nothing to undo: focus stays on the one you are pressing. */}
+              <Button kind="word" busy={!hist.canUndo} onClick={() => goBack(true)} aria-label={t('Undo')} title={t('Undo')}>
+                <TurnIcon />
+              </Button>
+              <Button kind="word" busy={!hist.canRedo} onClick={() => goBack(false)} aria-label={t('Redo')} title={t('Redo')}>
+                <TurnIcon redo />
+              </Button>
+            </span>
             {/* The everyday moves stay in this row; columns, fit, layouts and reset wait under More. */}
             <button type="button" className="button button-quiet board-add" onClick={() => setAdding(true)}>
               {t('Add widget')}
@@ -1327,9 +1561,30 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
         </div>
       )}
 
-      <div className="board" ref={setBoardEl} data-board={id} data-cols={cols} data-fit={(!!shown.fit && (cols > 1 || !!shown.wall)) || undefined} data-tight={(!!shown.wall && tight) || undefined} data-snug={(!shown.wall && tight > 0) || undefined} data-open={opened.length > 0 || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      {arranging && footPhone && (
+        <span className="seg board-as" role="group" aria-label={t('Arrange as')}>
+          {[true, false].map((v) => (
+            <button key={String(v)} type="button" aria-pressed={asList === v} onClick={() => setAsList(v)}>
+              {v ? t('List') : t('Cards')}
+            </button>
+          ))}
+        </span>
+      )}
+      {listed && (
+        <ArrangeList
+          list={visibleWidgets}
+          home={home}
+          onHold={(on) => (setHolding(on), on && setGone(''))}
+          onCancel={revert}
+          onOrder={(ids) => setDraft((d) => (d ? { ...d, phone: within(phoneOrder(d).map((w) => w.id), ids) } : d))}
+          onEdit={(w) => (w.type === 'json' ? setJsonEdit(w.id) : setSetting(w.id))}
+          onRemove={removeWidget}
+          onSay={(w, n) => setSaid(t('{name} moved to {n} of {count}.', { name: nameOf(w), n, count: visibleWidgets.length }))}
+        />
+      )}
+      <div className="board" ref={setBoardEl} data-board={id} data-cols={cols} data-fit={(!!shown.fit && (cols > 1 || !!shown.wall)) || undefined} data-tight={(!!shown.wall && tight) || undefined} data-snug={(!shown.wall && tight > 0) || undefined} data-open={opened.length > 0 || undefined} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, '--cols': cols } as CSSProperties}>
         {visibleWidgets.map((w) => {
-          const peers = w.column && !footPhone ? visibleWidgets.filter((other) => other.column === w.column) : visibleWidgets;
+          const peers = columnOf(w) && !footPhone ? visibleWidgets.filter((other) => columnOf(other) === columnOf(w)) : visibleWidgets;
           return (<Cell
             key={w.id}
             w={w}
@@ -1348,14 +1603,14 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               setOpened((o) => (o.includes(w.id) ? o.filter((x) => x !== w.id) : [...o, w.id]));
             }}
             posterHeight={posters[w.id]}
+            side={sides?.[w.id]}
             bare={bare[w.id]}
             alignedHeight={alignedHeights[w.id]}
             onMove={(from, to) => {
               if (!peers[from] || !peers[to]) return;
               if (footPhone) movePhone(peers[from].id, peers[to].id);
               else move(shown.widgets.indexOf(peers[from]), shown.widgets.indexOf(peers[to]));
-              const name = widgetTitle(w) || t(widgetInfo(w.type).name);
-              setSaid(t('{name} moved to {n} of {count}.', { name, n: to + 1, count: peers.length }));
+              setSaid(t('{name} moved to {n} of {count}.', { name: nameOf(w), n: to + 1, count: peers.length }));
               // Focus stays with the widget: the same arrow, or the other one at an end.
               const later = to > from;
               setTimeout(() => {
@@ -1370,16 +1625,21 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               // Focus goes to the neighbor's controls, not the page.
               const at = peers.indexOf(w);
               const next = peers[at + 1] ?? peers[at - 1];
-              setUndo({ w, at: draft?.widgets.findIndex((x) => x.id === w.id) ?? 0 });
-              update((ws) => ws.filter((x) => x.id !== w.id));
-              setSaid(t('{name} removed.', { name: widgetTitle(w) || t(widgetInfo(w.type).name) }));
-              setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn:not(:disabled)') : document.querySelector<HTMLButtonElement>('.board-undo button'))?.focus(), 30);
+              removeWidget(w);
+              setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn:not(:disabled)') : document.querySelector<HTMLButtonElement>('.board-turn button'))?.focus(), 30);
             }}
             removable={w.type === 'attention' && !home}
             onConfigure={() => (w.type === 'json' ? setJsonEdit(w.id) : setSetting(w.id))}
-            onQuick={!canEdit || editing || w.type === 'json' || !knownWidget(w.type) ? undefined : () => (setError(''), setNotice(''), setDraft(structuredClone(board)), setQuick(true), setSetting(w.id))}
-            bind={editing ? sort.bind(w.id) : undefined}
-            dragging={sort.dragging === w.id}
+            onQuick={!canEdit || editing || w.type === 'json' || !knownWidget(w.type) ? undefined : () => (setError(''), setNotice(''), setDraft(begin(board)), setQuick(true), setSetting(w.id))}
+            onTake={arranging || (!editing && canEdit && !shown.wall) ? (e) => lift.take(w.id, e) : undefined}
+            onStart={() => {
+              openBoard('arrange');
+              // The arrows are what move a card from the keyboard, so focus lands on one that can.
+              setTimeout(() => document.getElementById(`w-${w.id}`)?.querySelector<HTMLElement>('.cell-tools > .cell-btn:not(:disabled)')?.focus({ preventScroll: true }), 60);
+            }}
+            onHold={setHolding}
+            onRevert={revert}
+            dragging={lift.lifted === w.id}
           >
             <WidgetBody w={w} board={id} now={now} editing={editing} downloadsOnBoard={shown.widgets.some((x) => x.type === 'downloads')} saved={!!board?.widgets.some((x) => x.id === w.id && x.config?.json === w.config?.json)} />
           </Cell>);
@@ -1395,7 +1655,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
         <div className="board-start">
           <h2>{visibleWidgets.length ? t('Fill this board with your own') : t('An empty board')}</h2>
           <div className="board-start-actions">
-            <button type="button" className="button board-save" onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)), setQuickAdd(true), setAdding(true))}>
+            <button type="button" className="button board-save" onClick={() => (setError(''), setNotice(''), setDraft(begin(board!)), setQuickAdd(true), setAdding(true))}>
               {t('Add widget')}
             </button>
             <Link className="button" to="/apps?add=1">
@@ -1416,12 +1676,15 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               {footPhone ? t('Header') : t('Edit header')}
             </button>
           )}
-          {canEdit && <><button type="button" className="text-button board-customize board-add-widget" onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)), setQuickAdd(true), setAdding(true))}>
+          {canEdit && <><button type="button" className="text-button board-customize board-add-widget" onClick={() => (setError(''), setNotice(''), setDraft(begin(board!)), setQuickAdd(true), setAdding(true))}>
             {t('Add widget')}
           </button>
-          <button type="button" className="text-button board-customize" aria-label={t('Arrange board')} onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)))}>
-            {footPhone ? t('Arrange') : t('Arrange board')}
-          </button>
+          {/* A wall has no tabs row to hold it. */}
+          {shown.wall && (
+            <button type="button" className="text-button board-customize" aria-label={t('Arrange board')} onClick={() => (setError(''), setNotice(''), setDraft(begin(board!)))}>
+              {footPhone ? t('Arrange') : t('Arrange board')}
+            </button>
+          )}
           </>}
           {!snap?.readOnly && <button type="button" className="text-button board-customize" onClick={() => setCreating(true)}>
             {t('New board')}
@@ -1583,6 +1846,8 @@ function Cell(props: {
   /** Where the card stays put while a list is open. */
   seat?: Seat;
   posterHeight?: number;
+  /** Arranging with fewer columns than the board has: the column it was in when Arrange opened. */
+  side?: number;
   /** A wall shelf showing its posters without titles. */
   bare?: boolean;
   alignedHeight?: number;
@@ -1595,8 +1860,14 @@ function Cell(props: {
   onConfigure?: () => void;
   /** Settings from the widget itself, outside Arrange. */
   onQuick?: () => void;
-  /** Drag-sort props while editing. */
-  bind?: Record<string, unknown>;
+  /** The pointer took hold of this card. */
+  onTake?: (e: ReactPointerEvent) => void;
+  /** Its handle was pressed, not dragged: arrange, with this card's controls in focus. */
+  onStart: () => void;
+  /** A resize is in hand, or over. */
+  onHold: (on: boolean) => void;
+  /** A resize was given up: the board as it was before it. */
+  onRevert: () => void;
   dragging: boolean;
 }) {
   const { w, editing, index, count } = props;
@@ -1609,7 +1880,8 @@ function Cell(props: {
   // narrower screen (a tablet showing a three-column board in two) the cards
   // flow in their order into whichever column is shortest, instead of every
   // card from the missing columns piling into the last one. Arrange keeps them pinned.
-  const pinned = !!w.column && (props.cols >= props.chosen || editing);
+  const column = props.side ?? w.column;
+  const pinned = !!column && (props.cols >= props.chosen || (editing && (props.cols === 1 || props.side !== undefined)));
 
   useLayoutEffect(() => {
     const el = inner.current;
@@ -1641,21 +1913,33 @@ function Cell(props: {
 
   return (
     <div
-      {...(props.bind ?? {})}
+      data-lift={w.id}
+      onPointerDown={(e) => {
+        // A mouse drags the whole card, a finger its bar, so the page still scrolls.
+        const on = e.target as HTMLElement;
+        if (!editing || !props.onTake || e.button !== 0 || on.closest('button, select, input, textarea, label, a[href], .cell-resize')) return;
+        if (e.pointerType !== 'mouse' && !on.closest('[data-grip="cell"]')) return;
+        props.onTake(e);
+      }}
       className={`cell ${props.dragging ? 'is-dragging' : ''} ${resizing ? 'is-resizing' : ''} ${knownWidget(w.type) && w.config?.view ? `is-${w.config.view}` : ''}`}
       data-span={props.span}
       data-type={w.type}
       data-bare={props.bare ? '' : undefined}
       id={`w-${w.id}`}
-      style={{ gridRowStart: props.seat?.r, gridRowEnd: `span ${rows}`, gridColumn: props.seat ? `${props.seat.c} / span ${props.span}` : pinned ? `${Math.max(1, Math.min(w.column!, props.cols - props.span + 1))} / span ${props.span}` : `span ${props.span}` }}
+      style={{ gridRowStart: props.seat?.r, gridRowEnd: `span ${rows}`, gridColumn: props.seat ? `${props.seat.c} / span ${props.span}` : pinned ? `${Math.max(1, Math.min(column!, props.cols - props.span + 1))} / span ${props.span}` : `span ${props.span}` }}
     >
       <div ref={inner} className="cell-inner">
+        {!editing && props.onTake && (
+          <Button kind="word" className="cell-grab" aria-label={t('Move {name}', { name: nameOf(w) })} title={t('Drag to move')} onPointerDown={(e) => e.button === 0 && e.pointerType !== 'touch' && props.onTake!(e)} onClick={props.onStart}>
+            <Grip />
+          </Button>
+        )}
         {editing && (
           <div className="cell-tools" role="toolbar" aria-label={t('{name} widget', { name: t(info.name) })}>
             <span className="cell-handle" data-grip="cell" title={t('Drag to move')} aria-hidden>
-              ⠿
+              <Grip />
             </span>
-            <span className="cell-name">
+            <span className="cell-name" data-grip="cell">
               {t(info.name)}
               {!knownWidget(w.type)
                 ? ''
@@ -1675,10 +1959,10 @@ function Cell(props: {
               ))}
             </span>
             <button type="button" className="cell-btn" disabled={index === 0} onClick={() => props.onMove(index, index - 1)} aria-label={t('Move earlier')}>
-              <Arrow to={props.cols === 1 || w.column ? 'up' : 'left'} />
+              <Arrow to={props.cols === 1 || column ? 'up' : 'left'} />
             </button>
             <button type="button" className="cell-btn" disabled={index === count - 1} onClick={() => props.onMove(index, index + 1)} aria-label={t('Move later')}>
-              <Arrow to={props.cols === 1 || w.column ? 'down' : 'right'} />
+              <Arrow to={props.cols === 1 || column ? 'down' : 'right'} />
             </button>
             {props.onConfigure && knownWidget(w.type) && (
               <button type="button" className="cell-btn cell-settings" onClick={props.onConfigure} aria-label={t('Edit {name}', { name: t(info.name) })} title={t('Edit: name, width, items, look')}>
@@ -1695,8 +1979,20 @@ function Cell(props: {
         {editing && props.cols > 1 && (
           <span
             className="cell-resize"
-            role="presentation"
+            role="slider"
+            tabIndex={0}
+            aria-label={t('Width of {name}', { name: nameOf(w) })}
+            aria-valuemin={1}
+            aria-valuemax={props.cols}
+            aria-valuenow={props.span}
+            aria-valuetext={t('{n} of {count} columns', { n: props.span, count: props.cols })}
             title={t('Drag to resize')}
+            onKeyDown={(e) => {
+              const n = { ArrowRight: props.span + 1, ArrowUp: props.span + 1, ArrowLeft: props.span - 1, ArrowDown: props.span - 1, Home: 1, End: props.cols }[e.key];
+              if (n === undefined) return;
+              e.preventDefault();
+              if (n >= 1 && n <= props.cols && n !== props.span) props.onSpan(n);
+            }}
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -1705,8 +2001,12 @@ function Cell(props: {
               const left = cell.getBoundingClientRect().left;
               const width = (cell.parentElement as HTMLElement).getBoundingClientRect().width;
               let current = props.span;
+              const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
+              // The edge stays with the hand; the card steps from column to column behind it.
+              const pull = (x: number) => cell.style.setProperty('--pull', `${(x - cell.getBoundingClientRect().right) / zoom}px`);
               handle.setPointerCapture(e.pointerId);
               setResizing(true);
+              props.onHold(true);
               const onMove = (ev: PointerEvent) => {
                 const frac = (ev.clientX - left) / width;
                 const best = Math.min(props.cols, Math.max(1, Math.round(frac * props.cols)));
@@ -1714,20 +2014,35 @@ function Cell(props: {
                   current = best;
                   props.onSpan(best);
                 }
+                requestAnimationFrame(() => cell.classList.contains('is-resizing') && pull(ev.clientX));
+              };
+              const onKey = (ev: KeyboardEvent) => {
+                if (ev.key !== 'Escape') return;
+                ev.preventDefault();
+                ev.stopPropagation();
+                give();
               };
               const done = () => {
                 handle.removeEventListener('pointermove', onMove);
                 handle.removeEventListener('pointerup', done);
-                handle.removeEventListener('pointercancel', done);
+                handle.removeEventListener('pointercancel', give);
+                window.removeEventListener('keydown', onKey, true);
+                cell.style.removeProperty('--pull');
                 setResizing(false);
+                props.onHold(false);
               };
+              const give = () => {
+                done();
+                props.onRevert();
+              };
+              window.addEventListener('keydown', onKey, true);
               handle.addEventListener('pointermove', onMove);
               handle.addEventListener('pointerup', done);
-              handle.addEventListener('pointercancel', done);
+              handle.addEventListener('pointercancel', give);
             }}
           >
             <span className="cell-resize-size">
-              {props.span} of {props.cols}
+              {t('{n} of {count}', { n: props.span, count: props.cols })}
             </span>
           </span>
         )}
@@ -2011,8 +2326,9 @@ function WidgetContent({ w, board, now, saved, editing, downloadsOnBoard }: Body
 function backToArrange(): void {
   setTimeout(() => {
     const at = document.activeElement;
-    if (at && at !== document.body && at.isConnected) return;
-    document.querySelector<HTMLElement>('.board-foot .board-customize')?.focus();
+    // Safari leaves focus on the page's main region after a press on a button.
+    if (at && at !== document.body && at.id !== 'main-content' && at.isConnected) return;
+    (document.querySelector<HTMLElement>('.board-acts button:last-child') ?? document.querySelector<HTMLElement>('.board-foot .board-customize'))?.focus({ preventScroll: true });
   }, 50);
 }
 

@@ -1,0 +1,633 @@
+// Arranging a board by hand: a card follows the pointer into its open slot and
+// the others glide, one drag or resize is one step to undo, Escape and a second
+// finger give it back, a hold opens Arrange with that card in hand, and a small
+// phone arranges names. What is saved is what was on screen. Editing on a small
+// screen leaves the wide layout alone, turning a tablet moves nothing, and a
+// crowded board keeps up with the hand. On the demo.
+//
+//   npm run build && node scripts/check-arrange.mjs
+//   --only=drag,resize         some of the parts
+//   --engine=webkit            Safari's engine instead of Chrome
+
+import { chromium, webkit } from 'playwright-core';
+import { knownFlags, pick } from './pick.ts';
+import { startServer } from './start-server.ts';
+
+const args = process.argv.slice(2);
+knownFlags(args, [], ['--only', '--engine']);
+const engine = pick(args, '--engine', ['chrome', 'webkit'], 'engine').length === 2 ? 'chrome' : pick(args, '--engine', ['chrome', 'webkit'], 'engine')[0];
+const ONE_MS = 60_000;
+
+const bad = [];
+let passed = 0;
+let part = '';
+const is = (what, ok, was = '') => (ok ? passed++ : bad.push(`${part}: ${what}${was === '' ? '' : `: ${was}`}`));
+
+const server = await startServer({ vars: { DEMO: '1' } });
+const send = { 'content-type': 'application/json', 'x-patchboard': 'action' };
+const api = `${server.base}/api/boards/home`;
+const first = (await (await fetch(api)).json()).board;
+
+const put = async (board) => {
+  const r = await fetch(api, { method: 'PUT', headers: send, body: JSON.stringify(board) });
+  if (!r.ok) throw new Error(`The board didn't save: ${r.status} ${(await r.text()).slice(0, 120)}`);
+};
+
+/** Every card in its column, top to bottom, with its width. */
+const order = (page) => page.evaluate(() => [...document.querySelectorAll('.board > .cell')].map((c) => ({ id: c.dataset.lift, x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth })).sort((a, b) => a.x - b.x || a.y - b.y).map((c) => `${c.id}:${c.x}:${c.w}`).join(' '));
+const box = (page, at) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }, at);
+/** Glides and settling take 240 ms. */
+const quiet = (page) => page.waitForTimeout(450);
+const undo = (page) => page.locator('.board-turn button').first();
+const arranging = (page) => page.locator('.is-arranging').count();
+const finger = (page, type, x, y, id = 5) =>
+  page.evaluate(([type, x, y, id]) => (type === 'pointerdown' ? document.elementFromPoint(x, y) : window).dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 5, buttons: 1, bubbles: true, cancelable: true })), [type, x, y, id]);
+/** A place on a card that nothing in it answers: the bar's name while arranging. */
+const bar = async (page, id) => {
+  const b = await box(page, `#w-${id} .cell-name`);
+  return [b.x + b.w / 2, b.y + b.h / 2];
+};
+
+const PARTS = {
+  async drag(open) {
+    const page = await open(1440, 900);
+    const was = await order(page);
+    const id = 'upcoming';
+    await page.hover(`#w-${id} .section-head`);
+    await page.waitForTimeout(250);
+    is('the handle shows under a mouse', await page.locator(`#w-${id} .cell-grab`).evaluate((e) => +getComputedStyle(e).opacity > 0.9));
+    const at = await box(page, `#w-${id} .cell-inner`);
+    const g = await box(page, `#w-${id} .cell-grab`);
+    const [gx, gy] = [g.x + g.w / 2, g.y + g.h / 2];
+    await page.mouse.move(gx, gy);
+    await page.mouse.down();
+    await page.mouse.move(gx + 10, gy + 4);
+    await page.mouse.move(gx + 40, gy + 10, { steps: 3 });
+    await page.waitForTimeout(80);
+    const a = await box(page, `#w-${id} .cell-inner`);
+    is('dragging the handle opens Arrange', await arranging(page));
+    is('the card follows the pointer', Math.abs(a.x - at.x - 40) < 3 && Math.abs(a.y - at.y - 10) < 45, JSON.stringify([at, a]));
+    const now = await box(page, '#w-now .cell-inner');
+    let glid = false;
+    for (const s of [0.25, 0.5, 0.75, 1]) {
+      await page.mouse.move(gx + (now.x + now.w / 2 - gx) * s, gy + (now.y + 30 - gy) * s, { steps: 2 });
+      await page.waitForTimeout(30);
+      glid ||= await page.evaluate(() => [...document.querySelectorAll('.board > .cell:not(.is-dragging)')].some((e) => e.getAnimations().length));
+    }
+    is('the others glide', glid);
+    await quiet(page);
+    await page.mouse.up();
+    await quiet(page);
+    const moved = await order(page);
+    is('the board changed', moved !== was);
+    is('the card is in its slot', await page.evaluate((id) => { const c = document.querySelector(`#w-${id}`); const [a, b] = [c.getBoundingClientRect(), c.firstElementChild.getBoundingClientRect()]; return Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1; }, id));
+    await page.keyboard.press('Control+z');
+    await quiet(page);
+    is('one undo puts it back', (await order(page)) === was, `${await order(page)} | ${was}`);
+    await page.keyboard.press('Control+Shift+z');
+    await quiet(page);
+    is('redo moves it again', (await order(page)) === moved);
+    const f = await box(page, '#w-now .cell-body');
+    await page.mouse.move(f.x + 60, f.y + f.h / 2);
+    await page.mouse.down();
+    await page.mouse.move(f.x + 300, f.y + 200, { steps: 8 });
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    is('Escape puts it back', (await order(page)) === moved, `${await order(page)} | ${moved}`);
+    is('Escape stays in Arrange', await arranging(page));
+    await page.mouse.up();
+    await page.mouse.move(f.x + 60, f.y + f.h / 2);
+    await page.mouse.down();
+    await page.mouse.move(f.x + 200, f.y + 90, { steps: 4 });
+    await page.evaluate(() => dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 300, pointerId: 1, pointerType: 'mouse', buttons: 0 })));
+    await quiet(page);
+    is('a lost release never sticks', !(await page.locator('.is-dragging').count()));
+    await page.mouse.up();
+    await page.locator('.board-bar .board-save').click();
+    await page.locator('.is-arranging').waitFor({ state: 'detached' });
+    await page.waitForTimeout(200);
+    is('focus returns to Arrange', await page.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Arrange board'), await page.evaluate(() => document.activeElement.outerHTML.slice(0, 90)));
+    await page.reload();
+    await page.locator('.board > .cell').first().waitFor();
+    await page.waitForTimeout(900);
+    is('it was saved', (await order(page)) === moved, `${await order(page)} | ${moved}`);
+    const { board } = await (await fetch(api)).json();
+    is('nothing of the arranging is saved with it', !('sides' in board));
+  },
+
+  async resize(open) {
+    const page = await open(1440, 900);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    const was = await order(page);
+    const edge = '#w-weather .cell-resize';
+    const id = (await page.locator(edge).count()) ? 'weather' : 'upcoming';
+    const at = `#w-${id} .cell-resize`;
+    await page.hover(`#w-${id}`);
+    const r = await box(page, at);
+    const unit = await page.evaluate(() => document.querySelector('.board').getBoundingClientRect().width / +document.querySelector('.board').dataset.cols);
+    const way = r.x + unit < 1420 ? 1 : -1;
+    const pull = async (by) => {
+      await page.mouse.move(r.x + r.w / 2, r.y + r.h / 2);
+      await page.mouse.down();
+      await page.mouse.move(r.x + r.w / 2 + by, r.y + r.h / 2, { steps: 6 });
+      await page.waitForTimeout(100);
+    };
+    await pull(way * unit * 0.4);
+    const mid = await box(page, at);
+    is('the edge follows the pointer', Math.abs(mid.x - r.x - way * unit * 0.4) < 14, JSON.stringify([r, mid]));
+    await page.mouse.move(r.x + way * unit, r.y + r.h / 2, { steps: 4 });
+    await page.mouse.up();
+    await quiet(page);
+    is('it was resized', (await order(page)) !== was);
+    await undo(page).click();
+    await quiet(page);
+    is('one undo gives the width back', (await order(page)) === was);
+    await pull(way * unit);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await quiet(page);
+    is('Escape gives it up', (await order(page)) === was && !!(await arranging(page)));
+    is('and leaves nothing to save', await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).count());
+    await page.locator(at).focus();
+    await page.keyboard.press(way > 0 ? 'ArrowRight' : 'ArrowLeft');
+    await quiet(page);
+    is('arrow keys resize', (await order(page)) !== was);
+    is('and focus stays on the edge', await page.locator(at).evaluate((e) => e === document.activeElement));
+    await page.keyboard.press('Control+y');
+    is('redo with nothing to redo does nothing', await arranging(page));
+  },
+
+  async remove(open) {
+    const page = await open(1440, 900);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    const was = await order(page);
+    const count = () => page.locator('.board > .cell').count();
+    const all = await count();
+    for (const id of ['upcoming', 'changes']) {
+      await page.hover(`#w-${id}`);
+      await page.locator(`#w-${id} .cell-remove`).click();
+      await page.waitForTimeout(150);
+    }
+    is('the bar says what went', /removed/.test(await page.locator('.board-bar-hint').textContent()));
+    is('two are gone', (await count()) === all - 2);
+    await undo(page).click();
+    await quiet(page);
+    is('two removals are two steps', (await count()) === all - 1);
+    await undo(page).click();
+    await quiet(page);
+    is('both are back in place', (await order(page)) === was);
+    await page.locator('.board-name').fill('Testing');
+    await page.waitForTimeout(100);
+    await undo(page).click();
+    is('a name typed is one step', (await page.locator('.board-name').inputValue()) !== 'Testing');
+    is('undo with nothing left keeps focus', await undo(page).evaluate((b) => b === document.activeElement || !b.matches(':focus-visible')));
+  },
+
+  async keys(open) {
+    const page = await open(1440, 900);
+    const was = await order(page);
+    await page.locator('#w-now .cell-grab').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    is('Enter on a handle lands on an arrow', /^Move (earlier|later)$/.test(await page.evaluate(() => (document.activeElement.closest('#w-now') ? document.activeElement.getAttribute('aria-label') : ''))));
+    await page.keyboard.press('Enter');
+    await quiet(page);
+    is('which moves the card', (await order(page)) !== was);
+  },
+
+  async hold(open) {
+    const page = await open(402, 874, true);
+    await page.evaluate(() => scrollTo(0, 500));
+    await page.waitForTimeout(250);
+    const id = await page.evaluate(() => [...document.querySelectorAll('.board > .cell')].find((c) => c.getBoundingClientRect().top > 60 && c.getBoundingClientRect().top < 500).dataset.lift);
+    const c = await box(page, `#w-${id} .cell-inner`);
+    const [x, y] = [200, c.y + 30];
+    await finger(page, 'pointerdown', x, y);
+    await page.waitForTimeout(1000);
+    const d = await box(page, `#w-${id}`);
+    is('holding a card opens Arrange', await arranging(page));
+    is('the card stays under the finger', Math.abs(d.y - c.y) < 5, `${c.y} to ${d.y}`);
+    for (let i = 1; i < 12; i++) {
+      await finger(page, 'pointermove', x, y - i * 6);
+      await page.waitForTimeout(12);
+    }
+    const m = await box(page, `#w-${id} .cell-inner`);
+    is('and follows it', Math.abs(m.y - d.y + 66) < 6, `${d.y} to ${m.y}`);
+    await finger(page, 'pointerup', x, y - 66);
+    await quiet(page);
+    is('letting go sets it down', !(await page.locator('.is-dragging').count()));
+  },
+
+  async names(open) {
+    const page = await open(320, 568, true);
+    await page.getByRole('button', { name: 'Arrange board' }).tap();
+    await quiet(page);
+    is('a small phone starts with names', await page.locator('.arr-list').count());
+    is('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const names = () => page.locator('.arr-open span').allTextContents().then((l) => l.join());
+    const was = await names();
+    await page.locator('.arr-list').evaluate((e) => scrollBy(0, e.getBoundingClientRect().top - 80));
+    const g = await page.locator('.arr-grip').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map((r) => [r.x + r.width / 2, r.y + r.height / 2, r.width, r.height]));
+    is('grips are a whole fingertip', g.every((r) => r[2] >= 43 && r[3] >= 43), JSON.stringify(g));
+    const move = async (steps, by) => {
+      await finger(page, 'pointerdown', g[0][0], g[0][1]);
+      for (let i = 1; i < steps; i++) await finger(page, 'pointermove', g[0][0], g[0][1] + i * by);
+    };
+    await move(8, 18);
+    await finger(page, 'pointerup', g[0][0], g[0][1] + 126);
+    await quiet(page);
+    is('a finger moves a name', (await names()) !== was);
+    await undo(page).tap();
+    await quiet(page);
+    is('undo puts it back', (await names()) === was);
+    await move(6, 22);
+    await finger(page, 'pointerdown', 60, 120, 6);
+    await quiet(page);
+    is('a second finger gives it up', (await names()) === was, await names());
+    await finger(page, 'pointerup', g[0][0], 300);
+    await page.locator('.arr-grip').first().focus();
+    await page.keyboard.press('ArrowDown');
+    await quiet(page);
+    is('an arrow key moves a name', (await names()) !== was);
+    await page.getByRole('button', { name: 'Cards', exact: true }).tap();
+    await quiet(page);
+    is('Cards is one press away', await page.locator('.board').isVisible());
+  },
+
+  // Fewer columns than the board has. Opening Arrange moves no card to the other
+  // side and shortens no list, and arranging here leaves the wide layout's columns alone.
+  async tablet(open) {
+    const rows = (page) => page.evaluate(() => [...document.querySelectorAll('.board > .cell')].map((c) => `${c.id} ${c.querySelectorAll('.cell-body li').length}`).join(', '));
+    for (const [w, h] of [[820, 1180], [1180, 820]]) {
+      const page = await open(w, h, true);
+      await page.waitForFunction(() => document.querySelector('.board').dataset.settled !== undefined || !document.querySelector('.board').dataset.fit);
+      await page.waitForTimeout(500);
+      const [was, long] = [await order(page), await rows(page)];
+      await page.getByRole('button', { name: 'Arrange board' }).tap();
+      await page.waitForTimeout(1200);
+      is(`${w}: every card keeps its side`, (await order(page)) === was, `${was} | ${await order(page)}`);
+      is(`${w}: every list keeps its length`, (await rows(page)) === long, `${long} | ${await rows(page)}`);
+      const cards = await page.locator('.board > .cell').evaluateAll((l) => l.map((c) => c.dataset.lift));
+      const over = await page.evaluate(() => [...document.querySelectorAll('.cell-tools')].filter((t) => t.getBoundingClientRect().bottom > t.parentElement.querySelector('.cell-body').getBoundingClientRect().top + 1).length);
+      is(`${w}: controls stand clear of the card`, !over, over);
+      const [x, y] = await bar(page, cards[0]);
+      await finger(page, 'pointerdown', x, y);
+      for (let i = 1; i <= 10; i++) await finger(page, 'pointermove', x + 2, y + i * 40);
+      await page.waitForTimeout(100);
+      await finger(page, 'pointerup', x, y + 400);
+      await quiet(page);
+      is(`${w}: a card moves by its bar`, (await order(page)) !== was);
+      const before = (await (await fetch(api)).json()).board;
+      await page.locator('.board-bar .board-save').tap();
+      await page.locator('.is-arranging').waitFor({ state: 'detached' });
+      const after = (await (await fetch(api)).json()).board;
+      const columns = (b) => JSON.stringify(Object.fromEntries(b.widgets.filter((c) => c.id !== cards[0]).map((c) => [c.id, c.column ?? 0]).sort()));
+      const missing = await page.evaluate((n) => +document.querySelector('.board').dataset.cols < n, before.columns ?? 3);
+      if (missing) is(`${w}: the wide layout keeps its columns`, columns(after) === columns(before), `${columns(before)} | ${columns(after)}`);
+    }
+  },
+
+  // Across every column and past several cards in one go, with the slot following.
+  async columns(open) {
+    const page = await open(1440, 900);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    const f = await box(page, '#w-upcoming .cell-body');
+    const xs = await page.evaluate(() => { const b = document.querySelector('.board').getBoundingClientRect(); return [0, 1, 2].map((c) => b.x + (b.width + 24) / 3 * c); });
+    const [dx, dy] = [40, 60];
+    await page.mouse.move(f.x + dx, f.y + dy);
+    await page.mouse.down();
+    const col = () => page.evaluate(() => { const c = document.querySelector('#w-upcoming'); return Math.round(c.offsetLeft / ((c.parentElement.offsetWidth + 24) / 3)); });
+    for (const c of [1, 2, 1, 0]) {
+      await page.mouse.move(xs[c] + dx, f.y + dy, { steps: 8 });
+      await page.waitForTimeout(60);
+      is(`the slot follows into column ${c + 1}`, (await col()) === c, await col());
+    }
+    // Held still, the board holds still.
+    const still = await order(page);
+    for (let i = 0; i < 8; i++) {
+      await page.mouse.move(xs[0] + dx + (i % 2) * 3, f.y + dy + (i % 2) * 3);
+      await page.waitForTimeout(25);
+    }
+    is('a hand that trembles moves nothing', (await order(page)) === still);
+    // Up past the apps, then down past everything in one sweep.
+    await page.mouse.move(xs[0] + dx, 90, { steps: 10 });
+    await quiet(page);
+    const top = await page.evaluate(() => [...document.querySelectorAll('.board > .cell')].filter((c) => c.offsetLeft < 20).sort((a, b) => a.offsetTop - b.offsetTop)[0].dataset.lift);
+    is('it goes to the top past a wide card', top === 'upcoming', top);
+    await page.mouse.up();
+    await quiet(page);
+    const slots = await page.evaluate(() => [...document.querySelectorAll('.board > .cell')].map((c) => c.getBoundingClientRect()).map((r) => [r.x, r.y, r.right, r.bottom]));
+    is('no two cards overlap', slots.every((a, i) => slots.every((b, j) => i >= j || a[2] <= b[0] + 1 || b[2] <= a[0] + 1 || a[3] <= b[1] + 1 || b[3] <= a[1] + 1)));
+  },
+
+  // Near the top or the bar at the bottom the page scrolls, faster the nearer, and stops at once.
+  async edges(open) {
+    await put({ ...first, fit: undefined, widgets: [...first.widgets, ...['vitals', 'recent', 'inbox', 'books', 'storage'].map((type) => ({ id: type, type, size: 'm', span: 1 }))] });
+    const page = await open(1440, 800);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    const f = await box(page, '#w-now .cell-body');
+    const y = () => page.evaluate(() => scrollY);
+    const floor = await page.evaluate(() => document.querySelector('.board-bar').getBoundingClientRect().top);
+    await page.mouse.move(f.x + 40, f.y + 40);
+    await page.mouse.down();
+    const run = async (at) => {
+      await page.mouse.move(f.x + 60, at, { steps: 5 });
+      const a = await y();
+      await page.waitForTimeout(350);
+      return Math.abs((await y()) - a);
+    };
+    const slow = await run(floor - 55);
+    const fast = await run(floor - 8);
+    is('it scrolls above the bar', slow > 0 && fast > slow, `${slow} then ${fast}`);
+    const b = await box(page, '#w-now .cell-inner');
+    is('the card stays with the pointer while it does', Math.abs(b.y + 40 - (floor - 8)) < 30, JSON.stringify([b, floor]));
+    await page.mouse.move(f.x + 60, floor / 2, { steps: 3 });
+    const a = await y();
+    await page.waitForTimeout(250);
+    is('and stops away from the edge', (await y()) === a);
+    await page.mouse.move(f.x + 60, 30, { steps: 5 });
+    await page.waitForFunction(() => scrollY === 0, undefined, { timeout: 6_000 }).catch(() => {});
+    is('the top edge scrolls back up', (await y()) === 0, await y());
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+  },
+
+  // Real touches, so the browser's own scrolling takes part.
+  async press(open) {
+    if (engine === 'webkit') return;
+    const page = await open(402, 874, true);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const swipe = async (x, y, by, wait = 0) => {
+      await touch('touchStart', x, y);
+      if (wait) await page.waitForTimeout(wait);
+      for (let i = 1; i <= 12; i++) {
+        await touch('touchMove', x, y + (by * i) / 12);
+        await page.waitForTimeout(16);
+      }
+    };
+    const at = await page.evaluate(() => { const c = document.querySelector('#w-now .cell-body').getBoundingClientRect(); scrollBy(0, c.top - 300); return document.querySelector('#w-now .cell-body').getBoundingClientRect().top + 30; });
+    await quiet(page);
+    const from = await page.evaluate(() => scrollY);
+    await swipe(150, at, -150);
+    await touch('touchEnd');
+    await quiet(page);
+    is('a swipe scrolls and picks nothing up', !(await arranging(page)) && (await page.evaluate(() => scrollY)) > from + 40);
+    await page.evaluate((y) => scrollTo(0, y), from);
+    await quiet(page);
+    await swipe(150, at, -120, 250);
+    await touch('touchEnd');
+    await quiet(page);
+    is('a short pause before a swipe is still a swipe', !(await arranging(page)));
+    await page.evaluate((y) => scrollTo(0, y), from);
+    await quiet(page);
+    const was = await order(page);
+    const url = page.url();
+    await touch('touchStart', 150, at);
+    await page.waitForTimeout(800);
+    await touch('touchEnd');
+    await quiet(page);
+    is('a hold opens Arrange', await arranging(page));
+    is('and moves nothing by itself', (await order(page)) === was && page.url() === url);
+    is('with nothing to save', await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).count());
+    await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).tap();
+    await quiet(page);
+    await page.locator('#w-now').scrollIntoViewIfNeeded();
+    const c = await box(page, '#w-now .cell-body');
+    await swipe(150, c.y + 30, 260, 800);
+    const y = await page.evaluate(() => scrollY);
+    await page.waitForTimeout(100);
+    is('a held card moves with the finger, not the page', await page.locator('.is-dragging').count(), y);
+    await touch('touchEnd');
+    await quiet(page);
+    is('and lands somewhere new', (await order(page)) !== was);
+  },
+
+  // Different things done one after another, all the way back and all the way forward.
+  async steps(open) {
+    const page = await open(1440, 900);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    const seen = [await order(page)];
+    const did = async (what) => {
+      await quiet(page);
+      const now = await order(page);
+      is(`${what} changed the board`, now !== seen.at(-1));
+      seen.push(now);
+    };
+    const drag = async (id, x, y) => {
+      await page.mouse.move(5, 5);
+      const f = await box(page, `#w-${id} .cell-body`);
+      await page.mouse.move(f.x + 40, f.y + f.h - 14);
+      await page.mouse.down();
+      await page.mouse.move(f.x + 40 + x, f.y + f.h - 14 + y, { steps: 10 });
+      await page.mouse.up();
+    };
+    await drag('upcoming', 480, 0);
+    await did('a drag');
+    await page.locator('#w-feeds .cell-resize').focus();
+    await page.keyboard.press('ArrowRight');
+    await did('a resize');
+    await page.locator('#w-changes .cell-remove').focus();
+    await page.keyboard.press('Enter');
+    await did('a removal');
+    await drag('now', -480, 60);
+    await did('another drag');
+    await page.mouse.move(5, 5);
+    for (let i = seen.length - 2; i >= 0; i--) {
+      await page.keyboard.press('Control+z');
+      await quiet(page);
+      is(`undo ${seen.length - 1 - i}`, (await order(page)) === seen[i], `${await order(page)} | ${seen[i]}`);
+    }
+    for (let i = 1; i < seen.length; i++) {
+      await page.keyboard.press(i % 2 ? 'Control+y' : 'Control+Shift+z');
+      await quiet(page);
+      is(`redo ${i}`, (await order(page)) === seen[i], `${await order(page)} | ${seen[i]}`);
+    }
+    // Quickly, as a person who holds the key does.
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Control+z');
+    await quiet(page);
+    is('six quick undos stop at the start', (await order(page)) === seen[0]);
+    await page.keyboard.press('Control+y');
+    await page.locator('#w-feeds .cell-remove').focus();
+    await page.keyboard.press('Enter');
+    await quiet(page);
+    is('something new after an undo ends the redo', (await page.locator('.board-turn button').last().getAttribute('aria-disabled')) === 'true');
+  },
+
+  // Given up, whatever was done to it: nothing is sent, and the saved board is the same.
+  async cancel(open) {
+    const page = await open(1440, 900);
+    const sent = [];
+    page.on('request', (r) => r.method() !== 'GET' && /boards/.test(r.url()) && sent.push(r.method()));
+    const was = await order(page);
+    const saved = JSON.stringify((await (await fetch(api)).json()).board);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    await page.locator('#w-feeds .cell-resize').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.locator('#w-changes .cell-remove').focus();
+    await page.keyboard.press('Enter');
+    await quiet(page);
+    const discard = page.locator('.board-bar .hold').first();
+    await discard.hover();
+    await page.mouse.down();
+    await page.locator('.is-arranging').waitFor({ state: 'detached', timeout: 5_000 });
+    await page.mouse.up();
+    await page.waitForTimeout(900);
+    is('the board is as it was', (await order(page)) === was, `${await order(page)} | ${was}`);
+    is('nothing was sent', !sent.length, sent.join());
+    is('the saved board is the same', JSON.stringify((await (await fetch(api)).json()).board) === saved);
+  },
+
+  // A phone and a wide screen are arranged apart.
+  async phone(open) {
+    const wide = await open(1440, 900);
+    const was = await order(wide);
+    const page = await open(402, 874, true);
+    await page.getByRole('button', { name: 'Arrange board' }).tap();
+    await quiet(page);
+    const mine = await order(page);
+    const before = (await (await fetch(api)).json()).board;
+    await page.locator('#w-now').getByRole('button', { name: 'Move earlier' }).tap();
+    await quiet(page);
+    is('the phone\'s order changed', (await page.locator('.board > .cell').first().getAttribute('data-lift')) === 'now' || (await order(page)) !== mine);
+    await page.locator('.board-bar .board-save').tap();
+    await page.locator('.is-arranging').waitFor({ state: 'detached' });
+    const after = (await (await fetch(api)).json()).board;
+    is('the wide layout wasn\'t saved over', JSON.stringify(after.widgets) === JSON.stringify(before.widgets) && Array.isArray(after.phone));
+    await wide.reload();
+    await wide.locator('.board > .cell').first().waitFor();
+    await wide.waitForTimeout(1200);
+    is('and it looks the same', (await order(wide)) === was, `${await order(wide)} | ${was}`);
+  },
+
+  // Turned and turned back, before, during and with a card in hand.
+  async turn(open) {
+    for (const [w, h] of [[820, 1180], [1180, 820]]) {
+      const page = await open(w, h, true);
+      const settle = () => page.waitForTimeout(1500);
+      const turn = async (a, b) => (await page.setViewportSize({ width: a, height: b }), await settle());
+      await settle();
+      const was = await order(page);
+      await turn(h, w);
+      await turn(w, h);
+      is(`${w}: turned and back`, (await order(page)) === was, `${await order(page)} | ${was}`);
+      await page.getByRole('button', { name: 'Arrange board' }).tap();
+      await settle();
+      is(`${w}: Arrange moves nothing`, (await order(page)) === was, `${await order(page)} | ${was}`);
+      await turn(h, w);
+      const plain = await open(h, w, true);
+      await plain.waitForTimeout(1500);
+      is(`${w}: arranging, turned: cards sit where they do outside Arrange`, (await order(page)) === (await order(plain)), `${await order(page)} | ${await order(plain)}`);
+      is(`${w}: turning is nothing to undo`, (await undo(page).getAttribute('aria-disabled')) === 'true' && !!(await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).count()));
+      await turn(w, h);
+      is(`${w}: arranging, turned and back`, (await order(page)) === was, `${await order(page)} | ${was}`);
+      await page.evaluate(() => scrollTo(0, 0));
+      const [x, y] = await bar(page, 'apps');
+      await finger(page, 'pointerdown', x, y);
+      for (let i = 1; i <= 8; i++) await finger(page, 'pointermove', x, y + i * 40);
+      await page.setViewportSize({ width: h, height: w });
+      await settle();
+      is(`${w}: turned with a card in hand, it goes back`, !(await page.locator('.is-dragging').count()));
+      await finger(page, 'pointerup', x, y);
+      await turn(w, h);
+      is(`${w}: and nothing moved`, (await order(page)) === was, `${await order(page)} | ${was}`);
+    }
+  },
+
+  // Every kind of widget at once, on a slower computer: the card keeps up with the hand.
+  async crowded(open) {
+    const types = ['vitals', 'recent', 'inbox', 'books', 'storage', 'downloads', 'requests', 'watched', 'cameras', 'weather', 'calendar', 'rss', 'releases', 'network', 'hosts', 'drives', 'uptime', 'photos', 'notes', 'speed', 'dns', 'power', 'proxmox', 'sky'];
+    await put({ ...first, fit: undefined, widgets: [...first.widgets, ...types.map((type) => ({ id: type, type, size: 'm', span: 1 }))] });
+    const page = await open(1440, 900);
+    const slower = engine === 'webkit' ? null : await page.context().newCDPSession(page);
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await page.waitForTimeout(1500);
+    const n = await page.locator('.board > .cell').count();
+    is('the board is crowded', n >= 25, n);
+    await slower?.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const f = await box(page, '#w-now .cell-body');
+    await page.mouse.move(f.x + 40, f.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(f.x + 20, f.y + 60, { steps: 3 });
+    await page.evaluate(() => {
+      window.__frames = [];
+      let last = performance.now();
+      const look = (now) => (window.__frames.push(now - last), (last = now), (window.__look = requestAnimationFrame(look)));
+      window.__look = requestAnimationFrame(look);
+    });
+    for (let i = 0; i < 90; i++) {
+      const a = (i / 90) * Math.PI * 4;
+      await page.mouse.move(f.x - 420 + Math.cos(a) * 440, f.y + 160 + Math.sin(a) * 140);
+      await page.waitForTimeout(8);
+    }
+    const frames = (await page.evaluate(() => (cancelAnimationFrame(window.__look), window.__frames))).sort((a, b) => a - b);
+    const of = (p) => Math.round(frames[Math.floor((frames.length - 1) * p)]);
+    console.log(`    ${n} cards, four times slower: a frame takes ${of(0.5)} ms, one in twenty ${of(0.95)} ms, the longest ${of(1)} ms`);
+    is('half the frames come within 34 ms', of(0.5) <= 34, of(0.5));
+    is('19 in 20 come within 120 ms', of(0.95) <= 120, of(0.95));
+    await slower?.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await page.mouse.up();
+    await quiet(page);
+    is('and it is set down', !(await page.locator('.is-dragging').count()));
+  },
+
+  async calm(open) {
+    const page = await open(1440, 900, false, 'reduce');
+    await page.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(page);
+    const f = await box(page, '#w-now .cell-body');
+    await page.mouse.move(f.x + 60, f.y + f.h / 2);
+    await page.mouse.down();
+    await page.mouse.move(f.x + 500, f.y + 60, { steps: 5 });
+    is('with less motion asked for, nothing glides', await page.evaluate(() => ![...document.querySelectorAll('.board > .cell')].some((e) => e.getAnimations().length)));
+    await page.mouse.up();
+  },
+};
+
+let browser;
+try {
+  const ways = engine === 'webkit' ? [[webkit, {}]] : [[chromium, { channel: 'chrome' }], [chromium, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }], [chromium, {}]];
+  for (const [kind, options] of ways) {
+    try { browser = await kind.launch({ timeout: 30_000, ...options }); break; } catch {}
+  }
+  if (!browser) throw new Error('Install Chrome/Chromium or set CHROMIUM_PATH');
+  for (const name of pick(args, '--only', Object.keys(PARTS), 'part')) {
+    part = name;
+    await put(first);
+    const contexts = [];
+    const open = async (width, height, touch = false, reducedMotion = 'no-preference') => {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion, serviceWorkers: 'block' });
+      contexts.push(context);
+      const page = await context.newPage();
+      page.setDefaultTimeout(8_000);
+      page.on('pageerror', (e) => /ResizeObserver loop/.test(e.message) || bad.push(`${name}: ${e.message}`));
+      await page.goto(server.base);
+      await page.locator('.board > .cell').first().waitFor();
+      await page.waitForTimeout(900);
+      return page;
+    };
+    let late;
+    const [ok, wrong] = [passed, bad.length];
+    try {
+      await Promise.race([PARTS[name](open), new Promise((_, no) => (late = setTimeout(() => no(new Error(`took more than ${ONE_MS / 1000} seconds`)), ONE_MS)))]);
+    } catch (e) {
+      bad.push(`${name}: ${e.message.split('\n')[0]}`);
+    } finally {
+      clearTimeout(late);
+      await Promise.race([Promise.all(contexts.map((c) => c.close().catch(() => {}))), new Promise((r) => setTimeout(r, 5_000).unref())]);
+    }
+    console.log(`  ${name}: ${passed - ok} passed${bad.length > wrong ? `, ${bad.length - wrong} failed` : ''}`);
+  }
+} finally {
+  await Promise.race([browser?.close().catch(() => {}), new Promise((r) => setTimeout(r, 5_000).unref())]);
+  await server.stop();
+}
+for (const b of bad) console.log(`FAIL ${b}`);
+console.log(bad.length ? `${bad.length} failed, ${passed} passed` : `Arranging by hand holds: ${passed} checks.`);
+process.exitCode = bad.length ? 1 : 0;

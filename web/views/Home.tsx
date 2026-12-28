@@ -11,7 +11,7 @@ import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
 import type { ListeningData } from '../../shared/types.ts';
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWidget } from '../board/widget-context.ts';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
 import { PauseButton, useDownloadClients } from '../lib/downloads.tsx';
@@ -30,7 +30,7 @@ import type {
   WeatherData,
   UnifiData,
 } from '../../shared/types.ts';
-import { Board, cachedWidgetTypes, Vitals } from '../board/Board.tsx';
+import { Board, cachedWidgetTypes, type OpenBoard, Vitals } from '../board/Board.tsx';
 import { getAppearance, useAppearance } from '../lib/appearance.ts';
 import { Ago, Empty, Episode, Ident, Led, Meter, Poster, Section, WithSubject } from '../components/ui.tsx';
 import {
@@ -52,6 +52,7 @@ import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import { alertAge, alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
+import { Button } from '../components/Button.tsx';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { Guard } from '../components/Guard.tsx';
 import { locale } from '../lib/region.ts';
@@ -66,6 +67,9 @@ export function Home() {
   const [widgets, setWidgets] = useState<string[]>(() => cachedWidgetTypes(board, getAppearance().homeStatusSize));
   /** How tightly the wall board below is drawn, for the status line. */
   const [tight, setTight] = useState(0);
+  /** Opens Arrange or Add widget on the board below, once it can be changed. */
+  const [open, setOpen] = useState<OpenBoard | null>(null);
+  const onEditable = useCallback((o: OpenBoard | null) => setOpen(() => o), []);
   // A wall board: one status line instead of the header, no tabs, and on a
   // household device no navigation either; swiping moves between pages.
   const wall = widgets.includes('@wall');
@@ -86,8 +90,8 @@ export function Home() {
         <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} tight={wall && tight > 0} />
       </Guard>
       {board === HOME_ID && <FirstRunSheet />}
-      {!wall && <BoardTabs />}
-      <Board key={board} id={board} now={now} onWidgets={setWidgets} onTight={setTight} />
+      {!wall && <BoardTabs open={open} />}
+      <Board key={board} id={board} now={now} onWidgets={setWidgets} onTight={setTight} onEditable={onEditable} />
     </div>
   );
 }
@@ -173,18 +177,29 @@ function FirstRunSheet() {
 
 /** One tab per board, once there is more than Home. Wall boards belong to
  * their screens, so they stay out; Settings, Devices opens them to edit. */
-function BoardTabs() {
+function BoardTabs({ open }: { open: OpenBoard | null }) {
   const { snap } = useStore();
   const boards = (snap?.boards ?? []).filter((b) => !b.wall);
-  if (boards.length < 2) return null;
+  if (boards.length < 2 && snap?.readOnly) return null;
   return (
-    <nav className="board-tabs" aria-label="Boards">
-      {boards.map((b) => (
-        <NavLink key={b.id} to={b.id === HOME_ID ? '/' : `/b/${b.id}`} end className="board-tab">
-          {b.name}
-        </NavLink>
-      ))}
-    </nav>
+    <div className="board-tabs-row">
+      {boards.length > 1 && (
+        <nav className="board-tabs" aria-label={t('Boards')}>
+          {boards.map((b) => (
+            <NavLink key={b.id} to={b.id === HOME_ID ? '/' : `/b/${b.id}`} end className="board-tab">
+              {b.name}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+      {/* Their room is kept while the board loads, so nothing under them moves. */}
+      {!snap?.readOnly && (
+        <span className="board-acts" data-off={!open || undefined}>
+          <Button kind="word" className="board-act-add" onClick={() => open?.('add')}>{t('Add widget')}</Button>
+          <Button kind="word" aria-label={t('Arrange board')} onClick={() => open?.('arrange')}>{t('Arrange')}</Button>
+        </span>
+      )}
+    </div>
   );
 }
 

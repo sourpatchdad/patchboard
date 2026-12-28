@@ -65,9 +65,22 @@
   Arrange from Settings, Devices and then saved or discarded, and kept you on the board.
 - **More errors are read aloud.** 23 error messages showed on screen without a word
   to a screen reader.
+- **Arranging on a tablet leaves the wide layout alone.** Cards jumped to the other side
+  when Arrange opened, and saving could move columns on wider screens. Lists also keep
+  their length.
 
 ### Better
 
+- **Arranging a board follows your hand.** The card you hold stays under the pointer, an
+  open slot shows where it lands, and the others glide aside. Escape puts it back.
+- **Arrange has undo and redo.** Every move, resize, edit and removal is one step, with
+  buttons in the bar or Ctrl+Z and Ctrl+Shift+Z.
+- **Holding a card on a touch screen picks it up.** Arrange opens with that card in hand,
+  so one press moves it.
+- **Arrange sits beside the board tabs.** It was at the foot of the page. With a mouse,
+  a card also has a handle at its top edge.
+- **A small phone arranges a list of names.** The whole board fits in one short list.
+  Cards is one press away.
 - **Home is simpler to look at.** Cards have no outlines, the header stands on
   the page, and a box appears only for trouble.
 - **App icons stand by themselves, larger and whole.** Trouble shows beside an app's

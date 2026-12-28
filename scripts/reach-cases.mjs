@@ -103,7 +103,7 @@ export async function reachCases(browser, base) {
         await b.focus();
         await page.keyboard.press('Enter');
         await kept(page, say, name);
-        const undo = page.locator('.board-undo button');
+        const undo = page.locator('.board-turn button').first();
         await undo.focus();
         await page.keyboard.press('Enter');
         await kept(page, say, `Undo of "${name}"`);

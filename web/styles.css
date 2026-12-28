@@ -5315,8 +5315,6 @@ details[open] > summary::before,
   gap: var(--s2);
 }
 
-.cell-sizes button,
-/* Arrange controls are the small control size, like a list's sort row. */
 /* A drawn arrow sits dead center in its button, whatever the button's own layout. */
 .arrow {
   display: block;
@@ -5327,6 +5325,8 @@ button:has(> .arrow:only-child) {
   place-items: center;
 }
 
+/* Arrange controls are the small control size, like a list's sort row. */
+.cell-sizes button,
 .cell-btn {
   min-width: var(--ctl-sm-h);
   min-height: var(--ctl-sm-h);
@@ -6366,7 +6366,7 @@ body.is-sorting * {
 
 /* The item being dragged stays in the flow, lifted and see-through, and lets
    the pointer through so whatever is under it becomes the target. */
-.is-dragging {
+.is-dragging:not(.cell) {
   pointer-events: none;
   opacity: 0.55;
   outline: 2px solid var(--accent) !important;
@@ -6418,8 +6418,11 @@ body.is-sorting * {
 }
 
 .cell-handle {
-  padding: var(--s6) var(--s6);
-  font-size: 17px;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 24px;
+  color: var(--ink-3);
 }
 
 /* Resize: the right edge of a widget while editing. */
@@ -6469,10 +6472,6 @@ body.is-sorting * {
 
 .is-resizing .cell-resize-size {
   opacity: 1;
-}
-
-.is-resizing {
-  outline: 2px solid var(--accent) !important;
 }
 
 .cell-settings {
@@ -13301,9 +13300,96 @@ html[data-eink] .route-error-text {
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  margin: var(--s4) 0 var(--s2);
-  box-shadow: inset 0 -1px var(--line);
+  flex: 1 1 auto;
+  min-width: 0;
 }
+
+/* The boards, and what changes the one below. */
+.board-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s24);
+  margin: var(--s4) 0 var(--s12);
+}
+
+.board-acts {
+  display: flex;
+  flex: none;
+  gap: var(--s20);
+  margin-left: auto;
+}
+
+.board-acts .text-button {
+  min-height: var(--ctl-sm-h);
+  color: var(--ink-2);
+}
+
+.board-acts .text-button:hover {
+  color: var(--head);
+}
+
+.board-acts[data-off],
+.home:has(.is-arranging) .board-acts {
+  visibility: hidden;
+}
+
+/* Taking hold of a card outside Arrange: a mouse finds the handle at its top edge. */
+.cell-grab {
+  position: absolute;
+  z-index: 2;
+  top: var(--s4);
+  left: 50%;
+  width: 44px;
+  height: 18px;
+  margin-left: -22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-mark);
+  color: var(--ink-3);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity var(--dur-1) ease;
+}
+
+.cell-grab svg {
+  transform: rotate(90deg);
+}
+
+.cell-grab:hover {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
+.cell-grab:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .cell:hover > .cell-inner > .cell-grab { opacity: 1; }
+}
+
+@media (hover: none) {
+  .cell-grab { display: none; }
+}
+
+/* Names in place of cards, for a small phone. */
+.arr-list { position: relative; margin: 0; padding: 0; list-style: none; }
+.arr-list > li { position: relative; border-radius: var(--radius); }
+.arr-row { display: flex; align-items: center; background: var(--bg); border-bottom: 1px solid var(--line-soft); }
+.arr-row > .text-button { min-height: var(--s48); padding: 0; }
+.arr-row > :is(.arr-remove, .arr-grip) { flex: none; width: var(--s48); display: grid; place-items: center; color: var(--ink-3); }
+.arr-row > .arr-remove { margin-left: calc(-1 * var(--s12)); }
+.arr-row > .arr-remove:disabled { opacity: 0.3; }
+.arr-row > .arr-grip { margin-right: calc(-1 * var(--s12)); touch-action: none; cursor: grab; }
+.arr-row > .arr-open { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--s8); text-align: left; font-size: var(--t-field); color: var(--head); }
+.arr-open svg { flex: none; color: var(--ink-3); }
+.arr-list > li.is-lifted { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.is-lifted > .arr-row { position: relative; z-index: 5; background: var(--surface); border-radius: var(--radius); box-shadow: var(--float-shadow); }
+.arr-row.is-settling { position: relative; z-index: 4; }
+.is-listed > .board { display: none; }
+.board-as { display: flex; margin: var(--s4) 0 var(--s12); }
+.board-as button { flex: 1; min-height: var(--tap); }
 
 .board-tab {
   flex: none;
@@ -13903,6 +13989,27 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
 /* On paper the arrange bar is an outlined strip over its card. */
 html[data-eink] .cell-tools { border: 1px solid #000; }
 
+/* Touch has no hover to call the controls up: they stand above the card, never over what it shows. */
+@media (hover: none) {
+  .is-arranging .cell-tools { position: relative; inset: auto; flex-wrap: nowrap; margin: 0 0 var(--s6); padding: 0; border: 0; background: none; box-shadow: none; }
+  .is-arranging .board-bar-hint:not(.is-gone) { display: none; }
+}
+
+@media (max-width: 760px) {
+  /* The board has the screen while it is arranged. One line still says how things are. */
+  .home:has(.is-arranging) .home-header > :not(.masthead-status),
+  .home:has(.is-arranging) :is(.head-alerts, .overnight, .board-tabs-row),
+  body:has(.is-arranging) nav.nav { display: none; }
+  .is-arranging .board-bar { left: 0; right: 0; bottom: 0; padding: var(--s8) var(--s16) calc(var(--s8) + env(safe-area-inset-bottom)); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .is-arranging .board-bar > .board-bar-row:not(.board-bar-tools) { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(124px, auto); gap: var(--s6) var(--s8); }
+  .is-arranging .board-bar-row > .board-name { grid-area: 1 / 1 / auto / 3; width: 100%; }
+  .is-arranging .board-bar-row > .board-save { grid-area: 1 / 3; }
+  .is-arranging .board-turn { grid-row: 2; }
+  .is-arranging .board-tools-toggle { grid-row: 2; justify-self: end; }
+  .is-arranging .board-tools-toggle + :is(.text-button, .hold) { grid-row: 2; }
+  .is-arranging .board-bar .board-bar-hint.is-gone { display: block; grid-column: 1 / -1; }
+}
+
 /* A phone's arrange bar stays one row: a long name shortens before Remove
    drops onto the card below it. */
 @media (max-width: 760px) {
@@ -13915,7 +14022,6 @@ html[data-eink] .cell-tools { border: 1px solid #000; }
 .is-sorting .cell-tools { opacity: 0; pointer-events: none; }
 
 .is-editing .board-foot { visibility: hidden; }
-.cell.is-dragging { outline: 2px dashed var(--accent); outline-offset: 0; }
 
 /* Fit may make artwork smaller, while retaining the complete horizontal row. */
 .cell[data-type='recent'] .posters .poster { width: min(100%, calc(var(--fit-poster-height, 9999px) * 2 / 3)); max-height: var(--fit-poster-height, none); margin-inline: auto; }
@@ -13933,9 +14039,38 @@ html[data-eink] .cell-tools { border: 1px solid #000; }
 .cell[data-type='recent'] .poster-type span { overflow-wrap: anywhere; font-size: clamp(11px, calc(var(--fit-poster-height, 285px) / 15), 19px); }
 
 /* Outlines frame the card, leaving its 24px bottom gutter clear. */
-.is-editing .cell, .cell.is-dragging { outline: none; }
+/* The whole card is what a mouse takes hold of. */
+.is-arranging .cell { cursor: grab; }
+.is-arranging .cell-body { user-select: none; }
+.is-arranging .cell:is(:hover, :focus-within)::after { border-color: var(--ink-3); }
+
+/* A card in hand: it follows the pointer, and its place on the board waits as an open slot. */
+.cell.is-dragging > .cell-inner { z-index: 30; pointer-events: none; will-change: transform; }
+.cell-inner.is-settling { z-index: 29; }
+html:not([data-eink]) .cell.is-dragging .cell-body { box-shadow: var(--float-shadow); }
+html[data-eink] .cell.is-dragging .cell-body { box-shadow: 0 0 0 2px var(--ink); }
+
+/* While a card is resized its edge stays with the hand, and the columns it can end on show through. */
+.is-resizing > .cell-inner > .cell-resize { transform: translateX(var(--pull, 0)); }
+.is-resizing .cell-tools { visibility: hidden; }
+.board:has(> .is-resizing) { background: repeating-linear-gradient(to right, color-mix(in srgb, var(--ink) 5%, transparent) 0 calc((100% - (var(--cols) - 1) * 24px) / var(--cols)), transparent 0 calc((100% - (var(--cols) - 1) * 24px) / var(--cols) + 24px)); }
+
+.board-turn { display: inline-flex; gap: var(--s4); }
+.board-turn .text-button { display: grid; place-items: center; min-width: var(--ctl-h); min-height: var(--ctl-h); }
+@media (pointer: coarse) {
+  .board-turn .text-button, .board-acts .text-button { min-width: var(--tap); min-height: var(--tap); }
+}
+.board-turn [aria-disabled='true'] { opacity: 0.35; cursor: default; }
+.board-bar-hint.is-gone { color: var(--ink); }
+
+/* Nothing changes between Save and its answer, so nothing is lost there. */
+.is-saving :is(.board, .board-turn, .board-bar input) { pointer-events: none; }
+
+.is-editing .cell { outline: none; }
 .is-editing .cell::after { content: ''; position: absolute; inset: -6px -6px 18px; border: 1px dashed var(--line); border-radius: var(--radius-lg); pointer-events: none; }
-.cell.is-dragging::after, .cell.is-resizing::after { border-color: var(--accent); }
+.is-arranging .cell:is(.is-dragging, .is-resizing)::after { border-color: var(--accent); }
+.cell.is-dragging::after { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+html[data-eink] .cell.is-dragging::after { background: none; }
 .cell-resize { bottom: 24px; opacity: 0; pointer-events: none; }
 .cell:is(:hover, :focus-within, .is-resizing) .cell-resize { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .cell-resize { opacity: 1; pointer-events: auto; } }
@@ -22608,8 +22743,6 @@ a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
 @media (max-width: 760px) {
   .thresholds-save.is-changed { bottom: var(--tabbar-h, 60px); }
   /* After a removal the undo line takes its own row, so the board name keeps its width. */
-  .is-editing .board-bar > .board-bar-row:not(.board-bar-tools):has(.board-undo) { flex-wrap: wrap; }
-  .is-editing .board-bar .board-undo { flex: 1 1 100%; order: -1; }
 }
 .field[aria-invalid='true'] { border-color: var(--crit); }
 

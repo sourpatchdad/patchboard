@@ -400,16 +400,20 @@ message or board, wall boards too.
 **Arrange the board.** Drag widgets, drag edges to resize, pick columns, or
 start from a layout.
 
-- Drop above or below a neighbor; the layout updates as you drag. Hover or
-  focus a card for controls, or set its Column.
-- A phone keeps its own order. Hold a card there to arrange: the order you
+- **Arrange** is beside the board tabs. With a mouse you can also take a
+  card by the handle at its top edge.
+- The card follows your hand, an open slot shows where it lands, and the
+  others move aside. Escape puts it back. Hover or focus a card for
+  controls, or set its Column.
+- Undo and Redo are in the bar, or Ctrl+Z and Ctrl+Shift+Z.
+- A phone keeps its own order. Hold a card there to pick it up: the order you
   save is the phone's, and wider screens keep theirs. Match the wide
-  layout, under More, drops it.
+  layout, under More, drops it. List arranges names instead of cards, and
+  a very small phone starts there.
 - Cards keep full previews and fitted counts. The floating arrange bar
   holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
   Reset sit under More, grouped as layout, colors and starting over.
-- Removing a card shows Undo in the bar. Escape leaves Arrange when
-  nothing has changed.
+- Escape leaves Arrange when nothing has changed.
 - **Colors** gives a board its own theme, mode and accent everywhere, so
   the kitchen board stays light. E-ink keeps its ink.
 - **Fit the window** trims lists to end the board at the screen's bottom.
