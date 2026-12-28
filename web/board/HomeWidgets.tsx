@@ -2,6 +2,7 @@
 // Wake-on-LAN, Uptime Kuma monitors, ad blocking, internet speed, and
 // Overseerr requests and ReadMeABook audiobooks.
 
+import { send, sendOrThrow, SLOW_MS } from '../lib/send.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -21,11 +22,7 @@ import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
 import { locale } from '../lib/region.ts';
 
-async function post(url: string): Promise<void> {
-  const res = await fetch(url, { method: 'POST', headers: { 'X-Patchboard': 'action' } });
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-}
+const post = (url: string): Promise<unknown> => sendOrThrow(url, { act: true, ms: SLOW_MS });
 
 // ---------- Home Assistant ----------
 
@@ -612,22 +609,22 @@ export function NotesWidget({ id }: { id: string }) {
     const t = setInterval(() => !editing && load(), 30_000);
     return () => clearInterval(t);
   }, [id, editing]);
-  const put = (next: string, base: number) =>
-    fetch(`/api/notes/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify({ text: next, base }) }).catch(() => null);
+  type Note = { text: string; at: number };
+  const put = (next: string, base: number) => send<Note>(`/api/notes/${encodeURIComponent(id)}`, { method: 'PUT', body: { text: next, base } });
   /** True once saved. A failure keeps the draft open with the reason beside it; another device's save since shows theirs and keeps the draft. */
   const save = async (next: string): Promise<boolean> => {
     setErr('');
     const res = await put(next, at);
-    if (res?.status === 409) {
-      show(((await res.json().catch(() => ({}))) as { note?: { text: string; at: number } }).note);
+    if (!res.ok && res.status === 409) {
+      show(res.body?.note as Note | undefined);
       setErr(tr('Changed on another device while you wrote. Save again to replace it with yours, or Cancel to see it.'));
       return false;
     }
-    if (!res?.ok) {
-      setErr((await res?.json().catch(() => ({}))).error ?? 'Not saved: Patchboard did not answer');
+    if (!res.ok) {
+      setErr(res.error);
       return false;
     }
-    show((await res.json()) as { text: string; at: number });
+    show(res.data);
     return true;
   };
   if (text === null)
@@ -645,17 +642,17 @@ export function NotesWidget({ id }: { id: string }) {
     setErr('');
     const line = text.split('\n')[i];
     const res = await put(flip(text.split('\n'), i), at);
-    if (res?.status === 409) {
-      const theirs = ((await res.json().catch(() => ({}))) as { note?: { text: string; at: number } }).note ?? { text: '', at: 0 };
+    if (!res.ok && res.status === 409) {
+      const theirs = (res.body?.note as Note | undefined) ?? { text: '', at: 0 };
       const lines = theirs.text.split('\n');
       const n = lines.indexOf(line);
       const again = n < 0 ? null : await put(flip(lines, n), theirs.at);
-      if (again?.ok) return show((await again.json()) as { text: string; at: number });
+      if (again?.ok) return show(again.data);
       show(theirs);
       return setErr(tr("Changed on another device, so that tick didn't save. Tick it again."));
     }
-    if (!res?.ok) return setErr((await res?.json().catch(() => ({}))).error ?? 'Not saved: Patchboard did not answer');
-    show((await res.json()) as { text: string; at: number });
+    if (!res.ok) return setErr(res.error);
+    show(res.data);
   };
   return (
     <Section title="Notes" className="notes" action={readOnly || editing ? undefined : { label: text ? 'Edit' : 'Write', onClick: () => (setDraft(text), setEditing(true)) }}>

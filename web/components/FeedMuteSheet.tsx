@@ -2,6 +2,7 @@
 // now, each with Mute, and what is muted already, each with Unmute. Mutes are
 // kept on the server, so every screen showing the feed leaves the same out.
 
+import { sendOr } from '../lib/send.ts';
 import { useEffect, useState } from 'react';
 import { feedMuted, feedShape } from '../../shared/feed.ts';
 import type { FeedMute } from '../../shared/types.ts';
@@ -45,10 +46,9 @@ export function FeedMuteSheet({ lines, mutes, onClose }: { lines: FeedLine[]; mu
     const d = modal.current;
     if (d && !d.contains(document.activeElement)) d.focus({ preventScroll: true });
   }, [mutes, modal]);
-  const send = async (body: { who: string; shape?: string; sample?: string; mute: boolean }) => {
+  const mute = async (body: { who: string; shape?: string; sample?: string; mute: boolean }) => {
     setFailed(false);
-    const res = await fetch('/api/monitor/mutes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) }).catch(() => null);
-    if (!res?.ok) setFailed(true);
+    if (await sendOr('/api/monitor/mutes', { body })) setFailed(true);
   };
   const live = groups(lines, mutes);
   const title = t('Quiet the feed');
@@ -79,7 +79,7 @@ export function FeedMuteSheet({ lines, mutes, onClose }: { lines: FeedLine[]; mu
                   <li key={`${m.who}|${m.shape ?? ''}`}>
                     <span className="feed-mute-who">{m.who}</span>
                     <span className="feed-mute-text">{m.shape ? (m.sample ?? m.shape.slice(m.who.length + 1)) : t('everything')}</span>
-                    <button type="button" className="text-button" aria-label={m.shape ? t('Unmute this message from {who}', { who: m.who }) : t('Unmute {who}', { who: m.who })} onClick={() => void send({ who: m.who, shape: m.shape, mute: false })}>
+                    <button type="button" className="text-button" aria-label={m.shape ? t('Unmute this message from {who}', { who: m.who }) : t('Unmute {who}', { who: m.who })} onClick={() => void mute({ who: m.who, shape: m.shape, mute: false })}>
                       {t('Unmute')}
                     </button>
                   </li>
@@ -97,7 +97,7 @@ export function FeedMuteSheet({ lines, mutes, onClose }: { lines: FeedLine[]; mu
                   <div className="feed-mute-row feed-mute-head">
                     <span className="feed-mute-who">{g.who}</span>
                     <span className="feed-mute-count">{tn(g.count, '{n} line', '{n} lines')}</span>
-                    <button type="button" className="text-button" aria-label={t('Mute everything from {who}', { who: g.who })} onClick={() => void send({ who: g.who, mute: true })}>
+                    <button type="button" className="text-button" aria-label={t('Mute everything from {who}', { who: g.who })} onClick={() => void mute({ who: g.who, mute: true })}>
                       {t('Mute all')}
                     </button>
                   </div>
@@ -106,7 +106,7 @@ export function FeedMuteSheet({ lines, mutes, onClose }: { lines: FeedLine[]; mu
                       <li key={m.shape}>
                         <span className="feed-mute-text">{m.text}</span>
                         <span className="feed-mute-count">{m.count > 1 ? `×${m.count}` : ''}</span>
-                        <button type="button" className="text-button" aria-label={t('Mute this message from {who}', { who: g.who })} onClick={() => void send({ who: g.who, shape: m.shape, sample: m.text, mute: true })}>
+                        <button type="button" className="text-button" aria-label={t('Mute this message from {who}', { who: g.who })} onClick={() => void mute({ who: g.who, shape: m.shape, sample: m.text, mute: true })}>
                           {t('Mute')}
                         </button>
                       </li>

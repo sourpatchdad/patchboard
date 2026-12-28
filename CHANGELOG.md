@@ -24,6 +24,10 @@
   it hit an error and offers Try again. A wall screen tries again by itself
   every minute.
 
+- **A change that fails always says why.** A cut line, a proxy's error page or a
+  server that doesn't answer used to leave some buttons stuck. Now the reason
+  shows, the button works again and what you typed stays.
+
 ### Better
 
 - **Going back a version keeps what a newer one saved.** Widgets it

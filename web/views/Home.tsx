@@ -1,6 +1,7 @@
 // Home: exceptions and changes, not inventory. Healthy things collapse into
 // one sentence; space goes to what is new, in progress, broken or coming up.
 
+import { sendOr } from '../lib/send.ts';
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useChartTip } from '../components/ChartTip.tsx';
 import { IgnoreButton, StartButton } from '../components/Actions.tsx';
@@ -1016,8 +1017,7 @@ export function ReleaseRow({ it, art = false }: { it: ReleaseItem; art?: boolean
           aria-label={`Search for ${it.title}${it.subtitle ? ` ${it.subtitle}` : ''}`}
           onClick={async () => {
             setSearch('busy');
-            const res = await fetch(`/api/arr/${it.source}/search/${it.searchId}`, { method: 'POST', headers: { 'X-Patchboard': 'action' } }).catch(() => null);
-            setSearch(res?.ok ? 'sent' : 'failed');
+            setSearch((await sendOr(`/api/arr/${it.source}/search/${it.searchId}`, { act: true, ms: 30_000 })) ? 'failed' : 'sent');
           }}
         >
           {search === 'busy' ? 'Searching' : search === 'failed' ? 'Try again' : 'Search'}

@@ -5,6 +5,7 @@
 // give anything an icon, including an uploaded one. Nothing is saved until
 // Save; the result is one layout stored on the server.
 
+import { send, SLOW_MS } from '../lib/send.ts';
 import { CertChanged } from './CertTrust.tsx';
 import { useModal } from '../lib/modal.ts';
 import { useMemo, useRef, useState } from 'react';
@@ -633,10 +634,9 @@ export function AppForm({
         setBusy(false);
         return setErr('Icons can be up to 10 MB.');
       }
-      const res = await fetch('/api/icons', { method: 'POST', headers: { 'Content-Type': f.type || picked.type || 'application/octet-stream', 'X-Patchboard': 'action' }, body: f });
-      const body = (await res.json()) as { icon?: string; error?: string };
-      if (!res.ok || !body.icon) setErr(body.error ?? `Upload failed (HTTP ${res.status})`);
-      else setV({ ...v, icon: body.icon });
+      const sent = await send<{ icon: string }>('/api/icons', { body: f, type: f.type || picked.type || 'application/octet-stream', ms: SLOW_MS });
+      if (!sent.ok) setErr(sent.error);
+      else setV({ ...v, icon: sent.data.icon });
     } catch {
       setErr('Upload failed. Try again.');
     }

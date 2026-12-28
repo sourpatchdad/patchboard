@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sendOr } from '../../lib/send.ts';
 import { useStore } from '../../lib/store.tsx';
 import { locale } from '../../lib/region.ts';
 import { t as tr } from '../../lib/i18n.ts';
@@ -36,15 +37,15 @@ export function Digest() {
     ) : null;
   const save = async (patch: Partial<{ on: boolean; day: number; hour: number }>) => {
     setNote(null);
-    const res = await fetch('/api/digest', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify(patch) }).catch(() => null);
-    if (!res?.ok) return setNote({ ok: false, text: (await res?.json().catch(() => ({})))?.error ?? tr('Not saved: Patchboard did not answer') });
+    const failed = await sendOr('/api/digest', { method: 'PUT', body: patch });
+    if (failed) return setNote({ ok: false, text: failed });
     load();
   };
   const sendNow = async () => {
     setBusy(true);
     setNote(null);
-    const res = await fetch('/api/digest/send', { method: 'POST', headers: { 'x-patchboard': 'action' } }).catch(() => null);
-    setNote(res?.ok ? { ok: true, text: tr('Sent. It should land wherever alerts do.') } : { ok: false, text: (await res?.json().catch(() => ({})))?.error ?? tr('Not sent: Patchboard did not answer') });
+    const failed = await sendOr('/api/digest/send', { act: true, ms: 60_000 });
+    setNote(failed ? { ok: false, text: failed } : { ok: true, text: tr('Sent. It should land wherever alerts do.') });
     setBusy(false);
   };
   const none = !d.channels.length;

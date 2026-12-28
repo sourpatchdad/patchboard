@@ -11,7 +11,7 @@ import { HoldButton } from '../components/Hold.tsx';
 import { Ago, Empty, Episode, Meter, Poster, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong, eta } from '../lib/format.ts';
 import { msg, tn, t as tr } from '../lib/i18n.ts';
-import { ACTION, call, useList } from '../lib/live-list.ts';
+import { ask, useList } from '../lib/live-list.ts';
 import { itemHref, type MediaServer, streamProps, useMediaServers } from '../lib/media.ts';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { useStore } from '../lib/store.tsx';
@@ -93,7 +93,7 @@ function Watching({ streams, many, ro, onSaid, onErr }: { streams: { s: Stream; 
     onSaid('');
     onErr('');
     try {
-      await call(`/api/media/${SERVER_ID[server.id]}/stop/${encodeURIComponent(s.session!)}`, { method: 'POST', headers: ACTION });
+      await ask(`/api/media/${SERVER_ID[server.id]}/stop/${encodeURIComponent(s.session!)}`);
       onSaid(tr('Stopped {title} for {user}.', { title: s.title, user: s.user }));
     } catch (e) {
       onErr((e as Error).message);
@@ -220,7 +220,7 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
     onSaid('');
     onErr('');
     try {
-      await call(`/api/media/${l.server}/scan/${encodeURIComponent(l.id)}`, { method: 'POST', headers: ACTION });
+      await ask(`/api/media/${l.server}/scan/${encodeURIComponent(l.id)}`);
       onSaid(tr('Scanning {name}.', { name: l.name }));
       setTimeout(reload, 800);
     } catch (e) {

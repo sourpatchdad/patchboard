@@ -1293,8 +1293,6 @@
  "Right now, Recently added and Watched straight from Plex, with no Tautulli needed. Scan a library and stop a stream from the Media page; stopping needs Plex Pass. With Tautulli set up too, Tautulli feeds the board.": "Op dit moment, Recent toegevoegd en Bekeken rechtstreeks uit Plex, zonder Tautulli. Scan een bibliotheek en stop een stream vanaf de pagina Media; stoppen vraagt Plex Pass. Is Tautulli ook ingesteld, dan levert Tautulli de gegevens voor het bord.",
  "Open in the {app} app": "Openen in de {app}-app",
  "something new inside": "er staat iets nieuws in",
- "That did not work.": "Dat lukte niet.",
- "The server did not answer.": "De server gaf geen antwoord.",
  "All requests": "Alle verzoeken",
  "Saved and connected. {summary}": "Opgeslagen en verbonden. {summary}",
  "Saved, but it doesn’t connect yet: {error}": "Opgeslagen, maar er is nog geen verbinding: {error}",
@@ -1509,8 +1507,6 @@
  "Day": "Dag",
  "Hour": "Uur",
  "No notes for this release.": "Geen notities bij deze versie.",
- "Not saved: Patchboard did not answer": "Niet opgeslagen: Patchboard gaf geen antwoord",
- "Not sent: Patchboard did not answer": "Niet verstuurd: Patchboard gaf geen antwoord",
  "Pre-release": "Voorlopige versie",
  "Security fix": "Beveiligingsfix",
  "Send a summary of the week": "Een overzicht van de week sturen",
@@ -1764,5 +1760,6 @@
  "The header hit an error.": "Er ging iets mis in de kop.",
  "No answer. It may have been saved.": "Geen antwoord. Misschien is het wel opgeslagen.",
  "Your sign-in ran out. Reload the page and sign in, then try again.": "Je aanmelding is verlopen. Laad de pagina opnieuw, meld je aan en probeer het nog eens.",
- "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard gaf geen goed antwoord ({status}). Probeer het nog eens."
+ "Patchboard didn't answer as it should ({status}). Try again.": "Patchboard gaf geen goed antwoord ({status}). Probeer het nog eens.",
+ "No answer. It may still have worked.": "Geen antwoord. Misschien is het toch gelukt."
 }

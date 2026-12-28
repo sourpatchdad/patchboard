@@ -5,6 +5,7 @@
 // doesn't stand in for Home Assistant: these are the things a family reaches
 // for on the fridge tablet.
 
+import { sendOrThrow } from '../lib/send.ts';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { parseEntities, roomCells } from '../../shared/ha.ts';
 import { parseChores } from '../../shared/fields.ts';
@@ -15,11 +16,7 @@ import { useSource, useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
 
-async function send(url: string, body?: unknown): Promise<void> {
-  const res = await fetch(url, { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-  const out = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(out.error ?? `HTTP ${res.status}`);
-}
+const send = (url: string, body?: unknown): Promise<unknown> => sendOrThrow(url, { body, act: true, ms: 30_000 });
 
 /** The pinned entities this widget shows, in its order, and whether this screen may change them. */
 function usePinned(list: string | undefined, type: 'halist' | 'climate' | 'shades' | 'people' | 'rooms') {
@@ -361,9 +358,7 @@ export function ChoresWidget({ board, id, config, now }: { board: string; id: st
   const mark = async (name: string, at?: number | null) => {
     const before = done?.[name] ?? null;
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json' }, body: JSON.stringify({ name, at }) });
-      const body = (await res.json().catch(() => ({}))) as { done?: Record<string, number>; error?: string };
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      const body = await sendOrThrow<{ done?: Record<string, number> }>(url, { body: { name, at } });
       setDone(body.done ?? {});
       setError('');
       setUndo(at === undefined ? { name, at: before } : null);

@@ -1,6 +1,7 @@
 // Every configured download client behind one hook, plus the Pause/Resume
 // button that works the same on all of them.
 
+import { sendOrThrow } from './send.ts';
 import { findContainer } from './services.ts';
 import { useState } from 'react';
 import type { DownloadClientId, QbitData } from '../../shared/types.ts';
@@ -44,9 +45,7 @@ export function PauseButton({ client }: { client: DownloadClient }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/downloads/${client.id}/${action}`, { method: 'POST', headers: { 'X-Patchboard': 'action' } });
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      await sendOrThrow(`/api/downloads/${client.id}/${action}`, { act: true, ms: 30_000 });
     } catch (err) {
       setError((err as Error).message);
     } finally {

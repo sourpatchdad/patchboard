@@ -2,6 +2,7 @@
 // uploaded icon replaces the P on every device. The browser draws every size
 // here, in color and in black and white, so the server stores PNGs as they are.
 
+import { sendOr, SLOW_MS } from '../lib/send.ts';
 import { useState } from 'react';
 import { type AppIcon as Choice, setAppearance, useAppearance } from '../lib/appearance.ts';
 import { useStore } from '../lib/store.tsx';
@@ -81,8 +82,7 @@ export async function uploadAppIcon(file: File): Promise<string | null> {
     body.color[s] = square(img, s, false);
     body.mono[s] = square(img, s, true);
   }
-  const res = await fetch('/api/app-icon', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) });
-  return res.ok ? null : (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+  return sendOr('/api/app-icon', { method: 'PUT', body, ms: SLOW_MS });
 }
 
 export function AppIconSection() {
@@ -122,8 +122,7 @@ export function AppIconSection() {
   };
   const reset = async () => {
     setErr('');
-    const res = await fetch('/api/app-icon', { method: 'DELETE', headers: { 'X-Patchboard': 'action' } });
-    if (!res.ok) setErr(`HTTP ${res.status}`);
+    setErr((await sendOr('/api/app-icon', { method: 'DELETE' })) ?? '');
   };
 
   return (

@@ -2,6 +2,7 @@
 // server for its widget by id (never by URL). The editor previews a draft
 // configuration through the server before anything is saved.
 
+import { send } from '../lib/send.ts';
 import { useModal } from '../lib/modal.ts';
 import { useEffect, useState } from 'react';
 import { FORMATS, type FieldFormat, type JsonField, type JsonWidgetConfig, toneFor } from '../../shared/jsonwidget.ts';
@@ -118,13 +119,12 @@ export function JsonEditor({ initial, onSave, onClose }: { initial: JsonWidgetCo
   const test = async () => {
     setBusy(true);
     setError('');
-    const res = await fetch('/api/widgets/preview', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(full()) });
-    const body = (await res.json()) as Result & { error?: string };
+    const sent = await send<Result>('/api/widgets/preview', { body: full(), act: true, ms: 30_000 });
     setBusy(false);
-    if (!res.ok) {
-      setError(body.error ?? `HTTP ${res.status}`);
+    if (!sent.ok) {
+      setError(sent.error);
       setPreview(null);
-    } else setPreview(body);
+    } else setPreview(sent.data);
   };
 
   const setField = (i: number, patch: Partial<JsonField>) => setCfg((c) => ({ ...c, fields: c.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) }));

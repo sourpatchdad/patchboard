@@ -4,6 +4,7 @@
 // Opening an entry marks it read. Keyboard: j/k next/previous, o open
 // original, u back to the edition.
 
+import { sendOrThrow } from '../lib/send.ts';
 import { getAppearance } from '../lib/appearance.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import DOMPurify from 'dompurify';
@@ -50,14 +51,7 @@ function Thumb({ src, className }: { src?: string; className: string }) {
   return <img className={className} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
 }
 
-async function post(url: string, body: unknown, action = false): Promise<void> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(action ? { 'X-Patchboard': 'action' } : {}) },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-}
+const post = (url: string, body: unknown): Promise<unknown> => sendOrThrow(url, { body });
 
 export function Feeds() {
   const { snap } = useStore();
@@ -71,6 +65,8 @@ export function Feeds() {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<FeedsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Why marking read or unread failed. */
+  const [unsaved, setUnsaved] = useState('');
   const [read, setRead] = useState<Set<number>>(new Set());
   /** Articles put back with Keep unread: opening them doesn't mark them read again. */
   const [kept, setKept] = useState<Set<number>>(new Set());
@@ -81,7 +77,7 @@ export function Feeds() {
       n.delete(id);
       return n;
     });
-    void post('/api/feeds/read', { ids: [id], unread: true }, true);
+    post('/api/feeds/read', { ids: [id], unread: true }).then(() => setUnsaved(''), (e: Error) => setUnsaved(e.message));
   };
   const [sort, setSort] = useUrlChoice<FeedSort>('sort', ['newest', 'oldest', 'quick'], 'newest');
   const category = params.get('cat') ?? 'All';
@@ -179,7 +175,7 @@ export function Feeds() {
     if (!ids.length) return;
     setRead((prev) => new Set([...prev, ...ids]));
     // A household device keeps what it read to itself; the unread count is the owner's.
-    if (!household.current) void post('/api/feeds/read', { ids }, true);
+    if (!household.current) post('/api/feeds/read', { ids }).catch(() => {/* It stays unread in Miniflux, and says so on the next load. */});
   }, []);
 
   async function markAll() {
@@ -189,10 +185,11 @@ export function Feeds() {
       return;
     }
     try {
-      await post('/api/feeds/read-all', { category: catId }, true);
+      await post('/api/feeds/read-all', { category: catId });
+      setUnsaved('');
       await load(catId);
     } catch (err) {
-      setError((err as Error).message);
+      setUnsaved((err as Error).message);
     }
   }
 
@@ -378,6 +375,7 @@ export function Feeds() {
         </div>
 
         {error && <Empty>Couldn't load feeds: {error}</Empty>}
+        {unsaved && <p className="crit-text" role="alert">{unsaved}</p>}
         {!data && !error && <Empty>Loading feeds.</Empty>}
         {/* The full list only beside an open article; with none open, the edition is the list. */}
         {selected && (

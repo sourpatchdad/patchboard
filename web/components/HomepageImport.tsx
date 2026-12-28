@@ -1,6 +1,7 @@
 // Paste (or pick) Homepage's services.yaml and bookmarks.yaml; see what would
 // come over as you type; add it beside the apps already in Patchboard.
 
+import { sendOrThrow } from '../lib/send.ts';
 import { useModal } from '../lib/modal.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,16 +18,7 @@ interface Summary {
   saved?: boolean;
 }
 
-async function send(services: string, bookmarks: string, apply: boolean): Promise<Summary> {
-  const res = await fetch('/api/catalog/import-homepage', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-    body: JSON.stringify({ services, bookmarks, apply }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-  return body as Summary;
-}
+const send = (services: string, bookmarks: string, apply: boolean): Promise<Summary> => sendOrThrow<Summary>('/api/catalog/import-homepage', { body: { services, bookmarks, apply }, ms: 30_000 });
 
 
 export function HomepageImport({ onClose }: { onClose: () => void }) {

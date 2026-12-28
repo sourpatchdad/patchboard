@@ -1,6 +1,7 @@
 // Playback stays compact on the board. Hover, focus or tap opens the details
 // in a portal, so a small widget never clips the preview.
 
+import { sendOr } from '../lib/send.ts';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Stream } from '../../shared/types.ts';
@@ -63,11 +64,10 @@ function StopStream({ url, s, onDone }: { url: string; s: Stream; onDone: () => 
       hint={tr('Hold to stop it. They see a note that you did.')}
       onConfirm={async () => {
         setBusy(true);
-        const res = await fetch(url, { method: 'POST', headers: { 'X-Patchboard': 'action' } }).catch(() => null);
-        const body = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : { error: tr('The server did not answer.') };
+        const failed = await sendOr(url, { act: true, ms: 30_000 });
         setBusy(false);
-        setSaid(res?.ok ? tr('Stopped {title} for {user}.', { title: s.title, user: s.user }) : (body.error ?? tr('That did not work.')));
-        if (res?.ok) setTimeout(onDone, 1500);
+        setSaid(failed ?? tr('Stopped {title} for {user}.', { title: s.title, user: s.user }));
+        if (!failed) setTimeout(onDone, 1500);
       }}
     >
       {tr('Stop')}

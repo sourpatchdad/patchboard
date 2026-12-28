@@ -3,6 +3,7 @@
 // shows as "Saved" with a blank field to replace it. Anything set in the
 // environment shows as locked, because the environment wins.
 
+import { sendOrThrow, SLOW_MS } from '../lib/send.ts';
 import { PlacePicker } from './FirstRun.tsx';
 import { HoldButton } from './Hold.tsx';
 import { useEffect, useRef, useState } from 'react';
@@ -41,16 +42,7 @@ export type SetupResult = { ok: boolean; text: string; done?: boolean };
 /** Long enough to read the check and the summary under it. */
 const DONE_PAUSE = 1400;
 
-async function call(url: string, method: string, body?: unknown): Promise<Record<string, unknown>> {
-  const res = await fetch(url, {
-    method,
-    headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error((json.error as string) ?? `HTTP ${res.status}`);
-  return json;
-}
+const call = (url: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<Record<string, unknown>> => sendOrThrow(url, { method, body, act: method === 'POST', ms: SLOW_MS });
 
 export function IntegrationForm({
   integration,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { send, SLOW_MS } from '../../lib/send.ts';
 import { HELP } from '../../lib/docs.ts';
 import { useStore } from '../../lib/store.tsx';
 import { t as tr } from '../../lib/i18n.ts';
@@ -6,7 +7,6 @@ import { HoldButton } from '../../components/Hold.tsx';
 import { Section } from '../../components/ui.tsx';
 import { SetupPreview, type SetupPreviewData } from '../../components/SetupPreview.tsx';
 import { Busy } from '../../components/Busy.tsx';
-import { ACTION } from './action.ts';
 
 /**
  * The whole setup as a file: the board, apps (groups, hidden, icons, live
@@ -39,24 +39,22 @@ export function SetupFile() {
     if (body === null) return setErr(tr("Patchboard couldn't read that file."));
     // The server reads JSON or YAML and checks the whole file the way Replace will, and says what it holds.
     setBusy(true);
-    const res = await fetch('/api/setup/preview', { method: 'POST', headers: { ...ACTION, 'Content-Type': 'text/plain' }, body }).catch(() => null);
+    const sent = await send<SetupPreviewData>('/api/setup/preview', { body, act: true, ms: SLOW_MS });
     setBusy(false);
-    if (!res) return setErr(tr("Can't reach Patchboard. Choose the file once more to try again."));
-    const out = (await res.json().catch(() => ({}))) as SetupPreviewData & { error?: string };
-    if (!res.ok) return setErr(out.error ?? `HTTP ${res.status}`);
-    setPending({ name: f.name, body, preview: out });
+    if (!sent.ok) return setErr(sent.status ? sent.error : tr("Can't reach Patchboard. Choose the file once more to try again."));
+    setPending({ name: f.name, body, preview: sent.data });
   };
   const replace = async () => {
     if (!pending || busy) return;
     setBusy(true);
     setErr('');
-    const res = await fetch('/api/setup', { method: 'PUT', headers: { ...ACTION, 'Content-Type': 'text/plain' }, body: pending.body }).catch(() => null);
+    const sent = await send('/api/setup', { method: 'PUT', body: pending.body, ms: SLOW_MS });
     setBusy(false);
     // Not reached: the file stays ready, so holding Replace again tries again.
-    if (!res) return setErr(tr("Can't reach Patchboard. Hold Replace to try again."));
+    if (!sent.ok && !sent.status) return setErr(sent.late ? sent.error : tr("Can't reach Patchboard. Hold Replace to try again."));
     // A file the server refused won't work on a second try; one it failed to save might.
-    if (res.ok || res.status < 500) setPending(null);
-    if (!res.ok) return setErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+    if (sent.ok || (sent.body?.error && sent.status < 500)) setPending(null);
+    if (!sent.ok) return setErr(sent.error);
     setMsg(tr('Replaced. Every open tab shows the new boards.'));
   };
   return (

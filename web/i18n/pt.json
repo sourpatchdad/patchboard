@@ -1293,8 +1293,6 @@
  "Right now, Recently added and Watched straight from Plex, with no Tautulli needed. Scan a library and stop a stream from the Media page; stopping needs Plex Pass. With Tautulli set up too, Tautulli feeds the board.": "Agora mesmo, Adicionados recentemente e Assistido direto do Plex, sem precisar do Tautulli. Escaneie uma biblioteca e pare uma transmissão na página Mídia; parar exige Plex Pass. Com o Tautulli também configurado, é o Tautulli que alimenta o painel.",
  "Open in the {app} app": "Abrir no app {app}",
  "something new inside": "há algo novo aqui",
- "That did not work.": "Não funcionou.",
- "The server did not answer.": "O servidor não respondeu.",
  "All requests": "Todos os pedidos",
  "Saved and connected. {summary}": "Salvo e conectado. {summary}",
  "Saved, but it doesn’t connect yet: {error}": "Salvo, mas ainda não conecta: {error}",
@@ -1509,8 +1507,6 @@
  "Day": "Dia",
  "Hour": "Hora",
  "No notes for this release.": "Esta versão não tem notas.",
- "Not saved: Patchboard did not answer": "Não salvo: o Patchboard não respondeu",
- "Not sent: Patchboard did not answer": "Não enviado: o Patchboard não respondeu",
  "Pre-release": "Pré-lançamento",
  "Security fix": "Correção de segurança",
  "Send a summary of the week": "Enviar um resumo da semana",
@@ -1764,5 +1760,6 @@
  "The header hit an error.": "O cabeçalho teve um erro.",
  "No answer. It may have been saved.": "Sem resposta. Talvez tenha sido salvo.",
  "Your sign-in ran out. Reload the page and sign in, then try again.": "Sua sessão expirou. Recarregue a página, entre e tente de novo.",
- "Patchboard didn't answer as it should ({status}). Try again.": "O Patchboard não respondeu como deveria ({status}). Tente de novo."
+ "Patchboard didn't answer as it should ({status}). Try again.": "O Patchboard não respondeu como deveria ({status}). Tente de novo.",
+ "No answer. It may still have worked.": "Sem resposta. Talvez tenha funcionado mesmo assim."
 }

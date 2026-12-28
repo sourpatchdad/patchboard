@@ -6,6 +6,7 @@
 // torrent: its files with Skip, Normal or High, its own speed limits, and
 // its category.
 
+import { sendOr, sendOrThrow } from '../lib/send.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConnectOne } from '../components/ConnectOne.tsx';
@@ -17,12 +18,11 @@ import { Empty, Meter } from '../components/ui.tsx';
 import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/downloads.tsx';
 import { ago, agoLong, breakable, eta, size, speed } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
-import { call, useList } from '../lib/live-list.ts';
+import { useList } from '../lib/live-list.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 
-const ACTION = { 'X-Patchboard': 'action' };
 const EVERY_MS = 3000;
 /** Rows shown at first, and added by each Show more: a long seeding list stays a page, not a scroll. */
 const PAGE = 30;
@@ -123,8 +123,7 @@ export function Downloads() {
     setBusy(`${r.client.id}:${r.id}`);
     setErr('');
     try {
-      const res = await fetch(`/api/downloads/${r.client.id}/entries/${encodeURIComponent(r.id)}/${action}`, { method: 'POST', headers: ACTION });
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+      await sendOrThrow(`/api/downloads/${r.client.id}/entries/${encodeURIComponent(r.id)}/${action}`, { act: true, ms: 30_000 });
       if (action === 'remove') setSaid(tr('Removed {name}. Its files stay.', { name: r.name }));
       if (action === 'delete') setSaid(tr('Removed {name} and its files.', { name: r.name }));
       reload();
@@ -386,7 +385,7 @@ function TorrentPanel({ r, ro, onDelete }: { r: Row; ro: boolean; onDelete: () =
     setSaid('');
     setFail('');
     try {
-      await call(`${base}/set/${what}`, { method: 'POST', headers: { ...ACTION, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      await sendOrThrow(`${base}/set/${what}`, { body, ms: 30_000 });
       setSaid(done);
       reload();
     } catch (e) {
@@ -512,18 +511,23 @@ function TorrentPanel({ r, ro, onDelete }: { r: Row; ro: boolean; onDelete: () =
 
 function AltSpeed({ client }: { client: DownloadClient }) {
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   return (
-    <button
-      type="button"
-      className="text-button"
-      disabled={busy}
-      onClick={() => {
-        setBusy(true);
-        void fetch(`/api/downloads/${client.id}/altspeed`, { method: 'POST', headers: ACTION }).finally(() => setBusy(false));
-      }}
-    >
-      {client.data.altSpeed ? tr('Full speed') : tr('Limit speed')}
-    </button>
+    <>
+      <button
+        type="button"
+        className="text-button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr((await sendOr(`/api/downloads/${client.id}/altspeed`, { act: true, ms: 30_000 })) ?? '');
+          setBusy(false);
+        }}
+      >
+        {client.data.altSpeed ? tr('Full speed') : tr('Limit speed')}
+      </button>
+      {err && <span className="crit-text" role="alert">{err}</span>}
+    </>
   );
 }
 
@@ -552,8 +556,7 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
     setBusy(true);
     setErr('');
     try {
-      const res = await fetch(`/api/downloads/${c.id}/add`, { method: 'POST', headers: { ...ACTION, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+      await sendOrThrow(`/api/downloads/${c.id}/add`, { body, act: true, ms: 30_000 });
       setLink('');
       onAdded(name);
     } catch (e) {

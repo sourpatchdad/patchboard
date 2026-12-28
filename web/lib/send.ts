@@ -17,13 +17,15 @@ interface Options {
   type?: string;
   /** How long to wait for the answer. */
   ms?: number;
+  /** It does something rather than saving it, for the words when no answer came. */
+  act?: boolean;
   get?: typeof fetch;
 }
 
 /** How long a change may take. Container actions, updates and backups say their own. */
 export const SEND_MS = 10_000;
 
-export async function send<T = Record<string, unknown>>(url: string, { method = 'POST', body, type, ms = SEND_MS, get = fetch }: Options = {}): Promise<Sent<T>> {
+export async function send<T = Record<string, unknown>>(url: string, { method = 'POST', body, type, ms = SEND_MS, act, get = fetch }: Options = {}): Promise<Sent<T>> {
   const raw = typeof body === 'string' || body instanceof Blob;
   const headers: Record<string, string> = { 'X-Patchboard': 'action' };
   if (body !== undefined) headers['Content-Type'] = type ?? (raw ? 'text/plain' : 'application/json');
@@ -40,7 +42,7 @@ export async function send<T = Record<string, unknown>>(url: string, { method = 
     answered = !res.redirected;
     text = await res.text();
   } catch {
-    if (stop.signal.aborted) return { ok: false, error: t('No answer. It may have been saved.'), status, late: true };
+    if (stop.signal.aborted) return { ok: false, error: act ? t('No answer. It may still have worked.') : t('No answer. It may have been saved.'), status, late: true };
     return { ok: false, error: t("Can't reach Patchboard. Try again."), status };
   } finally {
     clearTimeout(timer);
@@ -57,11 +59,21 @@ export async function send<T = Record<string, unknown>>(url: string, { method = 
   const said = json && data && typeof data === 'object' ? (data as Record<string, unknown>) : undefined;
   if (!good && typeof said?.error === 'string' && said.error) return { ok: false, error: said.error, status, body: said };
   if (status === 401 || !answered) return { ok: false, error: t('Your sign-in ran out. Reload the page and sign in, then try again.'), status };
-  return { ok: false, error: t("Patchboard didn't answer as it should ({status}). Try again.", { status }), status };
+  return { ok: false, error: t("Patchboard didn't answer as it should ({status}). Try again.", { status }), status, ...(said ? { body: said } : {}) };
 }
+
+/** How long an action on a container, an update or a restore may take. */
+export const SLOW_MS = 90_000;
 
 /** The same, for a save whose answer doesn't matter: why it failed, or null. */
 export const sendOr = async (url: string, options?: Options): Promise<string | null> => {
   const r = await send(url, options);
   return r.ok ? null : r.error;
 };
+
+/** The same, thrown as an error for code that catches one. */
+export async function sendOrThrow<T = Record<string, unknown>>(url: string, options?: Options): Promise<T> {
+  const r = await send<T>(url, options);
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
+}

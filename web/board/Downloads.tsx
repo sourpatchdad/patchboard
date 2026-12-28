@@ -3,6 +3,7 @@
 // resume are a tap; removing a download (its files stay) and trying another
 // release are a press and hold.
 
+import { sendOrThrow } from '../lib/send.ts';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ArrData, ArrQueueItem, QueueItem } from '../../shared/types.ts';
@@ -15,7 +16,6 @@ import { useSource, useStore } from '../lib/store.tsx';
 import { useWidget } from './widget-context.ts';
 import { breakable } from '../lib/format.ts';
 
-const ACTION = { 'X-Patchboard': 'action' };
 
 const STATUS: Record<QueueItem['state'], string> = { downloading: '', stalled: 'Stalled', queued: 'Queued', paused: 'Paused', errored: 'Error' };
 
@@ -46,8 +46,7 @@ export function DownloadsWidget() {
     setBusy(key);
     setError('');
     try {
-      const res = await fetch(url, { method: 'POST', headers: ACTION });
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+      await sendOrThrow(url, { act: true, ms: 30_000 });
       if (said) setDone(said);
     } catch (err) {
       setError((err as Error).message);

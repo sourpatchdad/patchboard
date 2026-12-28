@@ -10,7 +10,7 @@ import { Empty } from '../components/ui.tsx';
 import { clock } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
 import { locale } from '../lib/region.ts';
-import { ACTION, call, useList } from '../lib/live-list.ts';
+import { ask, useList } from '../lib/live-list.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
@@ -76,7 +76,7 @@ export function Blocking() {
     setSaid('');
     setErr('');
     try {
-      const r = await call<{ domain: string }>(`/api/dns/${on}/domains/${action}`, { method: 'POST', headers: ACTION, body: JSON.stringify({ domain }) });
+      const r = await ask<{ domain: string }>(`/api/dns/${on}/domains/${action}`, { domain });
       setSaid(tr(SAID[action], { domain: r.domain }));
       listed.reload();
       return true;
@@ -149,7 +149,7 @@ function Status({ id, data, ro }: { id: Id; data: DnsData | null; ro: boolean })
     setBusy(true);
     setErr('');
     try {
-      await call(`/api/dns/${id}/${action}`, { method: 'POST', headers: ACTION });
+      await ask(`/api/dns/${id}/${action}`);
     } catch (e) {
       setErr((e as Error).message);
     } finally {

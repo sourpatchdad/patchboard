@@ -4,6 +4,7 @@
 // last. Each app is one row: Enter opens it, the right arrow reaches its
 // details and logs.
 
+import { sendOr, SLOW_MS } from '../lib/send.ts';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { tidyTitles } from '../../shared/bookmarks.ts';
 import { WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
@@ -207,12 +208,8 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
             // Among actions, a container in trouble comes first.
             boost: trouble ? 200 : 0,
             run: async () => {
-              const res = await fetch(`/api/containers/${encodeURIComponent(c.name)}/action`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-                body: JSON.stringify({ action: a }),
-              });
-              if (!res.ok) return window.alert(`${verb} failed: ${((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`}`);
+              const failed = await sendOr(`/api/containers/${encodeURIComponent(c.name)}/action`, { body: { action: a }, act: true, ms: SLOW_MS });
+              if (failed) return window.alert(`${verb} failed: ${failed}`);
               navigate(`/c/${encodeURIComponent(c.name)}?sent=${a}`);
             },
           });

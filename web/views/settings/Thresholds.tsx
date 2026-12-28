@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sendOrThrow } from '../../lib/send.ts';
 import { getJson } from '../../lib/get-json.ts';
 import { THRESHOLDS, type ThresholdState } from '../../../shared/setup.ts';
 import { useStore } from '../../lib/store.tsx';
@@ -66,9 +67,7 @@ export function Thresholds() {
     setMsg(null);
     try {
       const body = Object.fromEntries(state.filter((t) => !t.locked).map((t) => [t.name, values[t.name] ?? '']));
-      const res = await fetch('/api/setup/thresholds', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify(body) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? `HTTP ${res.status}`);
+      const j = await sendOrThrow<{ thresholds: Parameters<typeof take>[0] }>('/api/setup/thresholds', { method: 'PUT', body });
       take(j.thresholds);
       setMsg({ ok: true, text: tr('Saved. Needs attention uses the new numbers now.') });
     } catch (e) {

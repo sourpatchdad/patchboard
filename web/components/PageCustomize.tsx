@@ -2,6 +2,7 @@
 // drag into order, and lists of things to hide (feeds, shows, stacks). Saved
 // on the server when you press Done, so every device and Home widget follows.
 
+import { sendOr } from '../lib/send.ts';
 import { Arrow } from './ui.tsx';
 import { useModal } from '../lib/modal.ts';
 import { useCallback, useState } from 'react';
@@ -31,10 +32,7 @@ export function usePage(id: PageId): PageSettings {
   return useStore().snap?.pages?.[id] ?? {};
 }
 
-export async function savePage(id: PageId, s: PageSettings): Promise<string | null> {
-  const res = await fetch(`/api/pages/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(s) });
-  return res.ok ? null : (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-}
+export const savePage = (id: PageId, s: PageSettings): Promise<string | null> => sendOr(`/api/pages/${id}`, { method: 'PUT', body: s });
 
 /** The Customize button plus its panel. Hidden in read-only mode. */
 export function CustomizePage({ page, title, sections, lists, narrow = false }: { page: PageId; title: string; sections?: SectionDef[]; lists?: HideList[]; narrow?: boolean }) {

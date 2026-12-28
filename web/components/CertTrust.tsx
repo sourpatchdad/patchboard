@@ -2,6 +2,7 @@
 // trusted, and, when the address starts showing a different one, the way to
 // trust it instead. Only you know whether you replaced it, so it waits for you.
 
+import { sendOrThrow } from '../lib/send.ts';
 import { useState } from 'react';
 import { checkFor } from '../lib/services.ts';
 import { t } from '../lib/i18n.ts';
@@ -18,8 +19,7 @@ export function CertChanged({ name }: { name: string }) {
     setBusy(true);
     setErr('');
     try {
-      const res = await fetch('/api/checks/trust', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify({ name }) });
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+      await sendOrThrow('/api/checks/trust', { body: { name }, ms: 30_000 });
     } catch (e) {
       setErr((e as Error).message);
     } finally {

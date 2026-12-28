@@ -2,6 +2,7 @@
 // button to the provider; forward mode means the reverse proxy should have
 // signed you in, so it says so.
 
+import { send } from '../lib/send.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Busy } from '../components/Busy.tsx';
 import { t } from '../lib/i18n.ts';
@@ -65,11 +66,10 @@ export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' | 'remo
         e.preventDefault();
         setBusy(true);
         setError('');
-        const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify({ password }) });
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        const sent = await send('/api/login', { body: { password }, act: true, ms: 30_000 });
         setBusy(false);
-        if (res.ok) return location.reload();
-        setError(body.error ?? 'Sign-in failed.');
+        if (sent.ok) return location.reload();
+        setError(sent.error);
         // A wrong password gets one short shake of the field, as a lock refuses a key; not on paper, and not where motion is turned down.
         if (!document.documentElement.hasAttribute('data-eink') && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           field.current?.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: 320, easing: 'ease-out' });

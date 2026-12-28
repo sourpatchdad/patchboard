@@ -3,6 +3,7 @@
 // for everyone; language, clock, units and region are this browser's, taken
 // from the browser itself and shown so they can be changed.
 
+import { sendOr, SLOW_MS } from '../lib/send.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogAudit } from '../../shared/types.ts';
 import { setAppearance, useAppearance } from '../lib/appearance.ts';
@@ -16,7 +17,6 @@ import { uploadAppIcon } from './AppIcon.tsx';
 import { Icon } from './ui.tsx';
 import { Busy } from './Busy.tsx';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 export interface Place {
   name: string;
@@ -25,11 +25,7 @@ export interface Place {
   lon: number;
 }
 
-const post = async (url: string, method: string, body: unknown): Promise<string | null> => {
-  const res = await fetch(url, { method, headers: ACTION, body: JSON.stringify(body) }).catch(() => null);
-  if (!res) return tr("Can't reach Patchboard.");
-  return res.ok ? null : (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-};
+const post = (url: string, method: string, body: unknown): Promise<string | null> => sendOr(url, { method: method as 'POST' | 'PUT', body });
 
 /** The town search: type, pick one. Settings, Weather uses it too. */
 export function PlacePicker({ place, onPlace }: { place: Place | null; onPlace: (p: Place | null) => void }) {
@@ -203,9 +199,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     const fail = (field: string, text: string) => (setErr({ field, text }), setBusy(false));
     const body = await file.text().catch(() => null);
     if (body === null) return fail('restore', tr("Patchboard couldn't read that file."));
-    const res = await fetch('/api/setup', { method: 'PUT', headers: { 'X-Patchboard': 'action', 'Content-Type': 'text/plain' }, body }).catch(() => null);
-    if (!res) return fail('restore', tr("Can't reach Patchboard."));
-    if (!res.ok) return fail('restore', (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`));
+    const failed = await sendOr('/api/setup', { method: 'PUT', body, ms: SLOW_MS });
+    if (failed) return fail('restore', failed);
     const done = await complete();
     if (done) return fail(done.field, done.text);
     location.reload();

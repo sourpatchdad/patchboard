@@ -10,7 +10,7 @@ import { HoldButton } from '../components/Hold.tsx';
 import { Empty, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
-import { ACTION, call, useList } from '../lib/live-list.ts';
+import { ask as askServer, call, useList } from '../lib/live-list.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
@@ -154,7 +154,7 @@ function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: stri
     onSaid('');
     onErr('');
     try {
-      await call(`/api/requests/${r.id}/${action}`, { method: 'POST', headers: ACTION });
+      await askServer(`/api/requests/${r.id}/${action}`);
       onSaid(action === 'approve' ? tr('Approved {title}. It’s on the way.', { title: r.title }) : tr('Declined {title}.', { title: r.title }));
       reload();
     } catch (e) {
@@ -266,7 +266,7 @@ function Ask({ onSaid }: { onSaid: (s: string) => void }) {
     setErr('');
     onSaid('');
     try {
-      await call('/api/requests/ask', { method: 'POST', headers: ACTION, body: JSON.stringify({ kind: f.kind, key: f.key }) });
+      await askServer('/api/requests/ask', { kind: f.kind, key: f.key });
       setAsked((s) => new Set(s).add(id(f)));
       onSaid(tr('Requested {title}.', { title: f.title }));
     } catch (e) {

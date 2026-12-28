@@ -1,6 +1,7 @@
 // Start, stop and restart. Stop and restart take a press and hold, so a
 // stray click or a pocket tap can't take an app down; start is one click.
 
+import { sendOrThrow, SLOW_MS } from '../lib/send.ts';
 import { useEffect, useState } from 'react';
 import { HoldButton } from './Hold.tsx';
 
@@ -26,13 +27,7 @@ export function ContainerActions({ name, running, self, onSent, locked }: { name
     setBusy(action);
     setResult(null);
     try {
-      const res = await fetch(`/api/containers/${encodeURIComponent(name)}/action`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-        body: JSON.stringify({ action }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      await sendOrThrow(`/api/containers/${encodeURIComponent(name)}/action`, { body: { action }, act: true, ms: SLOW_MS });
       if (onSent) onSent(action);
       else setResult({ ok: true, text: `${VERB[action][0]} sent.` });
     } catch (err) {
@@ -71,13 +66,7 @@ export function StartButton({ name }: { name: string }) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/containers/${encodeURIComponent(name)}/action`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-        body: JSON.stringify({ action: 'start' }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      await sendOrThrow(`/api/containers/${encodeURIComponent(name)}/action`, { body: { action: 'start' }, act: true, ms: SLOW_MS });
       // Stays busy: the line leaves the list when the container is up.
     } catch (err) {
       setError((err as Error).message);
@@ -105,13 +94,7 @@ export function IgnoreButton({ name, ignored, compact, alert, label }: { name: s
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(alert ? `/api/alerts/${encodeURIComponent(alert)}/ignore` : `/api/containers/${encodeURIComponent(name)}/ignore`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-        body: JSON.stringify({ ignore: !ignored }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      await sendOrThrow(alert ? `/api/alerts/${encodeURIComponent(alert)}/ignore` : `/api/containers/${encodeURIComponent(name)}/ignore`, { body: { ignore: !ignored } });
     } catch (err) {
       setError((err as Error).message);
     } finally {

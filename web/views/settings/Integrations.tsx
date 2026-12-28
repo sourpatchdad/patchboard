@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sendOrThrow } from '../../lib/send.ts';
 import { useLocation } from 'react-router-dom';
 import { CATEGORIES, INTEGRATIONS, type Integration } from '../../../shared/integrations.ts';
 import { WIDGET_INFO } from '../../../shared/board.ts';
@@ -236,9 +237,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
     setAdopting(true);
     setMoveErr('');
     try {
-      const res = await fetch('/api/setup/adopt-env', { method: 'POST', headers: { 'x-patchboard': 'action' } });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      const body = await sendOrThrow<{ integrations: NonNullable<typeof setup>['integrations'] }>('/api/setup/adopt-env', { ms: 30_000 });
       setSetup({ ...setup!, integrations: body.integrations });
     } catch (e) {
       setMoveErr((e as Error).message);

@@ -2,6 +2,7 @@
 // logs, how it's wired, what changed, and the runbook section that applies.
 // When something is wrong, the runbook moves to the top.
 
+import { sendOr } from '../lib/send.ts';
 import { tidyTitles } from '../../shared/bookmarks.ts';
 import { Roll } from '../components/Roll.tsx';
 import { CertChanged } from '../components/CertTrust.tsx';
@@ -970,8 +971,7 @@ function SearchMissing({ app }: { app: 'sonarr' | 'radarr' }) {
         disabled={state === 'busy' || state === 'sent'}
         onClick={async () => {
           setState('busy');
-          const res = await fetch(`/api/arr/${app}/search-missing`, { method: 'POST', headers: { 'X-Patchboard': 'action' } }).catch(() => null);
-          setState(res?.ok ? 'sent' : 'failed');
+          setState((await sendOr(`/api/arr/${app}/search-missing`, { act: true, ms: 30_000 })) ? 'failed' : 'sent');
         }}
       >
         {state === 'sent' ? `${app === 'sonarr' ? 'Sonarr' : 'Radarr'} is searching` : state === 'failed' ? 'Try again' : 'Search for everything missing'}

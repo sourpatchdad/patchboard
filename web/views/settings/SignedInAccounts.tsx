@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
+import { send, sendOr } from '../../lib/send.ts';
 import { getJson } from '../../lib/get-json.ts';
 import { locale } from '../../lib/region.ts';
 import { useStore } from '../../lib/store.tsx';
 import { t as tr, tn, tx } from '../../lib/i18n.ts';
 import { ConnectOne } from '../../components/ConnectOne.tsx';
 import { Section } from '../../components/ui.tsx';
-import { ACTION } from './action.ts';
 import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 interface TraktStatus {
@@ -43,15 +43,14 @@ export function SignedInAccounts() {
 
   const connect = async () => {
     setErr('');
-    const res = await fetch('/api/trakt/connect', { method: 'POST', headers: ACTION }).catch(() => null);
-    const body = ((await res?.json().catch(() => ({}))) ?? {}) as { error?: string };
-    if (!res?.ok) setErr(body.error ?? tr("Couldn't start the Trakt sign-in. Try again."));
+    const sent = await send('/api/trakt/connect', { act: true, ms: 30_000 });
+    if (!sent.ok) setErr(typeof sent.body?.error === 'string' ? sent.error : tr("Couldn't start the Trakt sign-in. Try again."));
     await load();
   };
   const disconnect = async () => {
     setErr('');
-    const res = await fetch('/api/trakt/disconnect', { method: 'POST', headers: ACTION }).catch(() => null);
-    if (!res?.ok) setErr(tr("Can't reach Patchboard. Try again."));
+    const failed = await sendOr('/api/trakt/disconnect', { act: true });
+    if (failed) setErr(failed);
     await load();
   };
 

@@ -5,6 +5,7 @@
 // Otherwise the key is pasted once, goes to the server's key store and is
 // referenced as ${secret:APP_NAME}. Either way the browser never gets it back.
 
+import { send, sendOr } from '../lib/send.ts';
 import { useEffect, useRef, useState } from 'react';
 import { FORMATS, type FieldFormat, type JsonWidgetConfig, SETUP_BASE } from '../../shared/jsonwidget.ts';
 import { PRESETS, presetFor, presetRequest, secretName } from '../../shared/presets.ts';
@@ -34,7 +35,6 @@ export interface LiveDraft {
 /** A preset sends its key as one plain value the integration's key can fill. */
 const takesSetupKey = (p: (typeof PRESETS)[number]) => !p.auth || p.auth.kind === 'header' || p.auth.kind === 'query';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 /** Start from a saved setup, or suggest the app's preset. */
 export function liveDraft(app: { name: string; href?: string; container?: string; icon?: string }, cfg?: JsonWidgetConfig): LiveDraft {
@@ -96,8 +96,7 @@ export function liveConfig(appName: string, d: LiveDraft): JsonWidgetConfig | nu
 /** Save a typed key. Resolves to an error message, or null. */
 export async function saveKey(appName: string, key: string): Promise<string | null> {
   if (!key.trim()) return null;
-  const res = await fetch(`/api/secrets/${secretName(appName)}`, { method: 'PUT', headers: ACTION, body: JSON.stringify({ value: key }) });
-  return res.ok ? null : (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+  return sendOr(`/api/secrets/${secretName(appName)}`, { method: 'PUT', body: { value: key } });
 }
 
 export function LiveNumberFields({ app, d, onChange }: { app: { name: string; href?: string; container?: string; icon?: string }; d: LiveDraft; onChange: (d: LiveDraft) => void }) {
@@ -167,10 +166,11 @@ export function LiveNumberFields({ app, d, onChange }: { app: { name: string; hr
       setHasKey(true);
       onChange({ ...d, key: '' });
     }
-    const res = await fetch('/api/widgets/preview', { method: 'POST', headers: ACTION, body: JSON.stringify(cfg) });
-    const body = (await res.json()) as { values?: { value: unknown }[]; error?: string; sample?: string };
+    const sent = await send<{ values?: { value: unknown }[]; error?: string; sample?: string }>('/api/widgets/preview', { body: cfg, act: true, ms: 30_000 });
     setBusy(false);
-    if (!res.ok || body.error) return setTest({ error: body.error ?? `HTTP ${res.status}`, sample: body.sample });
+    if (!sent.ok) return setTest({ error: sent.error, sample: typeof sent.body?.sample === 'string' ? sent.body.sample : undefined });
+    const body = sent.data;
+    if (body.error) return setTest({ error: body.error, sample: body.sample });
     const value = body.values?.[0]?.value;
     setTest({
       text: value == null ? 'Connected, but nothing at that path' : `${formatValue(value, cfg.fields[0])} ${cfg.fields[0].label}`.trim(),

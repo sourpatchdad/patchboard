@@ -5,6 +5,8 @@
 // it. A household device can't open Settings, so this is the only place its
 // look changes once it's on a wall.
 
+import { getJson } from '../lib/get-json.ts';
+import { send } from '../lib/send.ts';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { DeviceLook, DeviceView } from '../../shared/types.ts';
@@ -25,7 +27,6 @@ import { useEink } from '../lib/eink.ts';
 type Listed = { id: string; name: string; created: number; seen?: number } & DeviceView;
 type Patch = { name?: string; opens?: string; pages?: string[]; rotate?: number; tint?: string; dim?: string; screen?: string; look?: DeviceLook };
 
-const ACTION = { 'X-Patchboard': 'action', 'Content-Type': 'application/json' };
 // A device counts as on when it asked for anything this recently (it checks in every ten minutes).
 const ON_MS = 15 * 60_000;
 const KEEP = msg('As the device has it');
@@ -101,7 +102,11 @@ export function Devices() {
   /** A link just made, shown once: Patchboard keeps only its hash. */
   const [link, setLink] = useState<{ id: string; url: string; panel?: string } | null>(null);
 
-  const load = async () => setList((await (await fetch('/api/household')).json()) as Listed[]);
+  const load = async () => {
+    const r = await getJson<Listed[]>('/api/household');
+    if ('data' in r && Array.isArray(r.data)) setList(r.data);
+    else setErr(('error' in r && r.error) || tr("Can't reach Patchboard."));
+  };
   useEffect(() => {
     void load();
     void fetch('/api/session')
@@ -118,17 +123,20 @@ export function Devices() {
 
   const save = async (id: string, patch: Patch) => {
     setErr('');
-    const res = await fetch(`/api/household/${id}`, { method: 'PUT', headers: ACTION, body: JSON.stringify(patch) });
-    const body = (await res.json()) as DeviceView & { error?: string };
-    if (!res.ok) return setErr(body.error ?? `HTTP ${res.status}`);
+    const sent = await send<DeviceView>(`/api/household/${id}`, { method: 'PUT', body: patch });
+    if (!sent.ok) return setErr(sent.error);
     // The answer is the whole view: a field it leaves out is unset.
-    setList((l) => l && l.map((d) => (d.id === id ? { id, name: patch.name ?? d.name, created: d.created, seen: d.seen, ...body } : d)));
+    setList((l) => l && l.map((d) => (d.id === id ? { id, name: patch.name ?? d.name, created: d.created, seen: d.seen, ...sent.data } : d)));
   };
   const add = async () => {
     setErr('');
-    const res = await fetch('/api/household', { method: 'POST', headers: ACTION, body: JSON.stringify({ name }) });
-    const body = (await res.json()) as { id?: string; path?: string; panel?: string; error?: string };
-    if (!res.ok || !body.id) return setErr(body.error ?? `HTTP ${res.status}`);
+    const sent = await send<{ id: string; path: string; panel: string }>('/api/household', { body: { name } });
+    if (!sent.ok) {
+      // It may be there after all: show the list as it is now.
+      if (sent.late) void load();
+      return setErr(sent.error);
+    }
+    const body = sent.data;
     setLink({ id: body.id, url: `${location.origin}${body.path}`, panel: `${location.origin}${body.panel}` });
     setName('');
     await load();
@@ -214,11 +222,10 @@ export function Devices() {
             onSave={(patch) => void save(picked.id, patch)}
             onRemove={async () => {
               setErr('');
-              const res = await fetch(`/api/household/${picked.id}`, { method: 'DELETE', headers: ACTION }).catch(() => null);
-              const body = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+              const sent = await send(`/api/household/${picked.id}`, { method: 'DELETE' });
               // Gone already, from another screen, is as good as removed. A proxy's sign-in page is not.
-              if (!body?.ok && !(res?.status === 404 && body?.error)) {
-                return setErr(body?.error ?? tr("{name} wasn't removed. Try again.", { name: picked.name }));
+              if (!sent.ok && !(sent.status === 404 && sent.body?.error)) {
+                return setErr(typeof sent.body?.error === 'string' ? sent.error : tr("{name} wasn't removed. Try again.", { name: picked.name }));
               }
               setLink(null);
               await load();
@@ -313,10 +320,12 @@ function DeviceEditor({
   );
   // The board to arrange for a page: the board itself, or the board a single widget lives on.
   const boardOf = (p: string) => (p === '/' || p.startsWith('/b/') ? p : p.startsWith('/w/') ? (p.split('/')[2] === 'home' ? '/' : `/b/${p.split('/')[2]}`) : null);
+  const [linkErr, setLinkErr] = useState('');
   const newLink = async () => {
-    const res = await fetch(`/api/household/${d.id}/link`, { method: 'POST', headers: ACTION });
-    const body = (await res.json()) as { path?: string };
-    if (res.ok && body.path) onLink({ id: d.id, url: `${location.origin}${body.path}` });
+    setLinkErr('');
+    const sent = await send<{ path: string }>(`/api/household/${d.id}/link`);
+    if (!sent.ok) return setLinkErr(sent.error);
+    onLink({ id: d.id, url: `${location.origin}${sent.data.path}` });
   };
   const [panelShows, setPanelShows] = useState('');
   /** The page whose board colors are open under it. */
@@ -324,9 +333,10 @@ function DeviceEditor({
   const eink = useEink();
   const boardName = (b: string) => (b === '/' ? placeName('/') : placeName(b));
   const newPanel = async () => {
-    const res = await fetch(`/api/household/${d.id}/panel`, { method: 'POST', headers: ACTION });
-    const body = (await res.json()) as { panel?: string };
-    if (res.ok && body.panel) onLink({ id: d.id, url: link?.url ?? '', panel: `${location.origin}${body.panel}` });
+    setLinkErr('');
+    const sent = await send<{ panel: string }>(`/api/household/${d.id}/panel`);
+    if (!sent.ok) return setLinkErr(sent.error);
+    onLink({ id: d.id, url: link?.url ?? '', panel: `${location.origin}${sent.data.panel}` });
   };
   const copy = async (text: string) => {
     // Refused: the field selects itself to copy by hand.
@@ -348,9 +358,9 @@ function DeviceEditor({
         />
         <span className="settings-note">{d.seen ? tr('Last checked in {when}.', { when: agoLong(d.seen) }) : tr('Link not opened yet.')}</span>
       </div>
-      {err && (
+      {(err || linkErr) && (
         <p className="crit-text" role="alert">
-          {err}
+          {err || linkErr}
         </p>
       )}
 

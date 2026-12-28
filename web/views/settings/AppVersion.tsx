@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { send } from '../../lib/send.ts';
 import type { SelfCheck, SelfRelease } from '../../../shared/types.ts';
 import { compareVersions, isVersionTag } from '../../../shared/version.ts';
 import { useJson } from '../../lib/api.ts';
@@ -33,11 +34,13 @@ export function AppVersion() {
       : c?.state === 'unknown'
         ? `${tr("Can't check for updates.")} ${c.reason ?? ''}`
         : tr('Not checked yet.');
+  const [err, setErr] = useState('');
   const checkNow = async () => {
     setBusy(true);
-    const res = await fetch('/api/self/check', { method: 'POST', headers: { 'X-Patchboard': 'action' } }).catch(() => null);
-    const body = res?.ok ? ((await res.json()) as { check?: SelfCheck }) : null;
-    if (body?.check) setCheck(body.check);
+    setErr('');
+    const sent = await send<{ check?: SelfCheck }>('/api/self/check', { act: true, ms: 60_000 });
+    if (!sent.ok) setErr(sent.error);
+    else if (sent.data.check) setCheck(sent.data.check);
     setBusy(false);
   };
   return (
@@ -50,6 +53,7 @@ export function AppVersion() {
           <Busy on={!!(busy)} word={tr('Checking...')}>{tr('Check now')}</Busy>
         </button>
       )}
+      {err && <span className="crit-text" role="alert">{err}</span>}
       {/* Update shows when there is one, or when Patchboard can't tell; never beside "Up to date". */}
       {!ro && me.container && snap.features?.includes('updates') && (newer || c?.state !== 'current') && <SelfUpdate name={me.container} waiting={newer} />}
       <span className="app-help">

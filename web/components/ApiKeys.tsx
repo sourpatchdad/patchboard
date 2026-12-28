@@ -1,6 +1,7 @@
 // Settings, Connections, Sign-in and keys: keys for the read-only API, one per
 // script or AI tool. A new key shows once, with the lines that use it.
 
+import { send, sendOr } from '../lib/send.ts';
 import { useEffect, useState } from 'react';
 import { getJson } from '../lib/get-json.ts';
 import type { ApiKeyInfo } from '../../shared/types.ts';
@@ -13,7 +14,6 @@ import { t as tr, tx } from '../lib/i18n.ts';
 import { copyText } from '../lib/copy.ts';
 import { LoadFailed } from './LoadFailed.tsx';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 function Copyable({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -54,16 +54,19 @@ export function ApiKeys() {
   }, []);
   const add = async () => {
     setErr('');
-    const res = await fetch('/api/keys', { method: 'POST', headers: ACTION, body: JSON.stringify({ name }) }).catch(() => null);
-    const body = ((await res?.json().catch(() => ({}))) ?? {}) as { key?: string; error?: string };
-    if (!res?.ok || !body.key) return setErr(body.error ?? tr("Can't reach Patchboard. Try again."));
-    setMade({ key: body.key, name: name.trim() });
+    const sent = await send<{ key: string }>('/api/keys', { body: { name } });
+    if (!sent.ok) {
+      // It may be there after all, without its key on screen: show the list, so it can be removed.
+      if (sent.late) void load();
+      return setErr(sent.error);
+    }
+    setMade({ key: sent.data.key, name: name.trim() });
     setName('');
     await load();
   };
   const revoke = async (id: string) => {
-    const res = await fetch(`/api/keys/${id}`, { method: 'DELETE', headers: ACTION }).catch(() => null);
-    if (!res?.ok) setLoadErr(((await res?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? tr("Can't reach Patchboard. Try again."));
+    const failed = await sendOr(`/api/keys/${id}`, { method: 'DELETE' });
+    if (failed) setLoadErr(failed);
     else await load();
   };
   if (!list)

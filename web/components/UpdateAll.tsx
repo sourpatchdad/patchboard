@@ -3,6 +3,7 @@
 // bar follows the run to any page. The server keeps the run; this file only
 // asks about it, so a reload or a second device picks it up where it is.
 
+import { send, SLOW_MS } from '../lib/send.ts';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import type { UpdateBatch, UpdateBatchItem } from '../../shared/types.ts';
@@ -11,7 +12,6 @@ import { msg, t as tr, tn } from '../lib/i18n.ts';
 import { useNow } from '../lib/store.tsx';
 import { HoldButton } from './Hold.tsx';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 const DISMISSED = 'pb-batch-dismissed';
 /** A finished run stays on the page this long, then steps aside on its own. */
 const KEEP_MS = 30 * 60_000;
@@ -61,14 +61,9 @@ async function load(): Promise<void> {
 
 async function post(url: string): Promise<void> {
   error = '';
-  try {
-    const res = await fetch(url, { method: 'POST', headers: ACTION });
-    const body = (await res.json()) as (UpdateBatch & { error?: string }) | null;
-    if (!res.ok) error = body?.error ?? `HTTP ${res.status}`;
-    else take(body);
-  } catch (err) {
-    error = (err as Error).message;
-  }
+  const sent = await send<UpdateBatch | null>(url, { act: true, ms: SLOW_MS });
+  if (sent.ok) take(sent.data);
+  else error = sent.error;
   tell();
 }
 

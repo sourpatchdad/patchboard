@@ -14,7 +14,7 @@ import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong, breakable, clock, size } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
-import { ACTION, call, useList } from '../lib/live-list.ts';
+import { ask, call, useList } from '../lib/live-list.ts';
 import { locale } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
@@ -82,7 +82,7 @@ export function Library() {
     setErr('');
     setSaid('');
     try {
-      await call(`/api/library/${on}/${path}`, { method: 'POST', headers: ACTION, body: JSON.stringify(body ?? {}) });
+      await ask(`/api/library/${on}/${path}`, body ?? {});
       setSaid(done);
       after?.();
     } catch (e) {
@@ -405,7 +405,7 @@ function Subtitles({ kind, ro, onSaid, onErr }: { kind: SubtitleKind } & Say) {
     onSaid('');
     onErr('');
     try {
-      const r = await call<{ waiting?: boolean }>(`/api/subtitles/${kind}/${encodeURIComponent(item.id)}/search`, { method: 'POST', headers: ACTION });
+      const r = await ask<{ waiting?: boolean }>(`/api/subtitles/${kind}/${encodeURIComponent(item.id)}/search`);
       onSaid(r.waiting ? tr('Bazarr is still looking for {title}.', { title: name }) : tr('Searched for {title}.', { title: name }));
       reload();
     } catch (e) {
@@ -419,7 +419,7 @@ function Subtitles({ kind, ro, onSaid, onErr }: { kind: SubtitleKind } & Say) {
     onSaid('');
     onErr('');
     try {
-      await call(`/api/subtitles/${kind}/search-all`, { method: 'POST', headers: ACTION });
+      await ask(`/api/subtitles/${kind}/search-all`);
       onSaid(shows ? tr('Bazarr is searching for every episode’s subtitles.') : tr('Bazarr is searching for every film’s subtitles.'));
     } catch (e) {
       onErr((e as Error).message);
@@ -487,18 +487,18 @@ function Indexers({ ro, onSaid, onErr }: Say) {
     onErr('');
     try {
       if (!i) {
-        const { results } = await call<{ results: IndexerTest[] }>('/api/indexers/test-all', { method: 'POST', headers: ACTION });
+        const { results } = await ask<{ results: IndexerTest[] }>('/api/indexers/test-all');
         setTests(new Map(results.map((r) => [r.id, r])));
         onSaid(tr('{ok} of {n} passed.', { ok: results.filter((r) => r.ok).length, n: results.length }));
       } else if (action === 'test') {
         try {
-          await call(`/api/indexers/${i.id}/test`, { method: 'POST', headers: ACTION });
+          await ask(`/api/indexers/${i.id}/test`);
           setTests((m) => new Map(m).set(i.id, { id: i.id, name: i.name, ok: true }));
         } catch (e) {
           setTests((m) => new Map(m).set(i.id, { id: i.id, name: i.name, ok: false, error: (e as Error).message }));
         }
       } else {
-        await call(`/api/indexers/${i.id}/${action}`, { method: 'POST', headers: ACTION });
+        await ask(`/api/indexers/${i.id}/${action}`);
         setTests((m) => {
           const next = new Map(m);
           next.delete(i.id);
@@ -719,7 +719,7 @@ function AddForm({ app, item, options, onCancel, onAdded }: { app: ArrApp; item:
     setBusy(true);
     setErr('');
     try {
-      await call(`/api/library/${app}/add`, { method: 'POST', headers: ACTION, body: JSON.stringify({ key: item.key, profile, folder, search }) });
+      await ask(`/api/library/${app}/add`, { key: item.key, profile, folder, search });
       onAdded();
     } catch (e) {
       setErr((e as Error).message);

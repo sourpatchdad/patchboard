@@ -4,6 +4,7 @@
 // failed or not, offers the previous image back, and keeps offering it in
 // one line after you dismiss the panel.
 
+import { send, sendOr, SLOW_MS } from '../lib/send.ts';
 import { HoldButton } from './Hold.tsx';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -19,7 +20,6 @@ export const active = (j: UpdateJob | null | undefined): boolean => j?.status ==
 import { Section } from './ui.tsx';
 import { msg, t as tr, tx } from '../lib/i18n.ts';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 /** The newest job for this container, followed live while it runs. */
 /** Jobs whose panel was dismissed, on this device: coming back shows the one line, not the panel again. */
@@ -83,14 +83,10 @@ export function useUpdateJob(name: string) {
   const post = async (url: string) => {
     setError('');
     setHidden(false);
-    const res = await fetch(url, { method: 'POST', headers: ACTION });
-    const body = (await res.json()) as UpdateJob & { error?: string };
-    if (!res.ok) {
-      setError(body.error ?? `HTTP ${res.status}`);
-      return;
-    }
-    setJob(body);
-    follow(body.id);
+    const sent = await send<UpdateJob>(url, { act: true, ms: SLOW_MS });
+    if (!sent.ok) return setError(sent.error);
+    setJob(sent.data);
+    follow(sent.data.id);
   };
 
   return {
@@ -142,17 +138,20 @@ export function UpdateNotice({ name, stale, busy = false }: { name: string; stal
   const now = useNow(60_000);
   const u = snap?.updates[name];
   const ro = !!snap?.readOnly;
-  const hold = (on: boolean) => void fetch(`/api/updates/${encodeURIComponent(name)}/hold`, { method: 'POST', headers: { 'X-Patchboard': 'action', 'content-type': 'application/json' }, body: JSON.stringify({ on }) });
+  const [err, setErr] = useState('');
+  const hold = async (on: boolean) => setErr((await sendOr(`/api/updates/${encodeURIComponent(name)}/hold`, { body: { on } })) ?? '');
+  const failed = err && <span className="crit-text" role="alert"> {err}</span>;
   // Held: say so, so a quiet container is never a mystery.
   if (snap?.held?.includes(name))
     return (
       <p className="update-notice">
         {tr('Held at this version: its updates stay quiet.')}
         {!ro && (
-          <button type="button" className="text-button" onClick={() => hold(false)}>
+          <button type="button" className="text-button" onClick={() => void hold(false)}>
             {tr('Release')}
           </button>
         )}
+        {failed}
       </p>
     );
   if (stale) return <p className="update-notice">{tr('A newer copy is downloaded and this container still runs the old one.')}{!ro && ` ${tr('Update switches it over.')}`}</p>;
@@ -172,16 +171,17 @@ export function UpdateNotice({ name, stale, busy = false }: { name: string; stal
           type="button"
           className="text-button"
           title={tr('Clear the mark if you already run the newest image')}
-          onClick={() => void fetch(`/api/updates/${encodeURIComponent(name)}`, { method: 'DELETE', headers: { 'X-Patchboard': 'action' } })}
+          onClick={async () => setErr((await sendOr(`/api/updates/${encodeURIComponent(name)}`, { method: 'DELETE' })) ?? '')}
         >
           {tr('Dismiss')}
         </button>
       )}
       {!ro && !busy && (
-        <button type="button" className="text-button" title={tr('Keep it on the version it runs: no update marks or alerts until you release it')} onClick={() => hold(true)}>
+        <button type="button" className="text-button" title={tr('Keep it on the version it runs: no update marks or alerts until you release it')} onClick={() => void hold(true)}>
           {tr('Hold at this version')}
         </button>
       )}
+      {failed}
     </p>
     <Suspense fallback={null}>
       <UpdateNotes name={name} />

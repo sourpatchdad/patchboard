@@ -1,5 +1,6 @@
 import './isolate.ts';
 import { strict as assert } from 'node:assert';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
@@ -67,4 +68,15 @@ test('every failure is words, and none throws', async () => {
     assert.equal(r.late, true);
     assert.ok(Date.now() - began < 3000);
   }
+});
+
+test('nothing in the browser changes the server except through send', () => {
+  // The shared look is saved in the background, with no one waiting on it: it is sent again with the next change.
+  const allowed = ['lib/appearance.ts', 'lib/send.ts'];
+  const dir = new URL('../../web/', import.meta.url);
+  const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.tsx?$/.test(f));
+  assert.ok(files.length > 100);
+  // Every change has to carry this header, so it names each one that doesn't go through send.
+  const others = files.filter((f) => !allowed.includes(f) && /x-patchboard['"]?\s*:/i.test(readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(others, []);
 });
