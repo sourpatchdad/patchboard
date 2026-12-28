@@ -22607,6 +22607,12 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
     overflow-y: visible;
   }
 
+  /* Short choices such as °F are as wide as a finger for real; long ones keep the width of their words. */
+  .choice-row .seg > button {
+    flex-shrink: 0;
+    min-width: var(--tap);
+  }
+
   html .seg:is(.server-segs, .server-hosts) > button,
   html .ws-row .seg > button {
     min-width: var(--tap);
