@@ -22,8 +22,8 @@ test('Plex: recently added newest first, and plays named by account', () => {
     { type: 'movie', title: 'No key', addedAt: 300 },
   ]);
   assert.deepEqual(recent.map((r) => [r.id, r.title, r.subtitle, r.addedAt]), [['2', 'Silo', 'Season 2', 200_000], ['1', 'Old', undefined, 100_000]]);
-  const plays = fromPlexHistory([{ ratingKey: '9', type: 'episode', title: 'Pilot', grandparentTitle: 'Fallout', parentIndex: 1, index: 1, viewedAt: 50, accountID: 1 }, { type: 'movie', title: 'X', viewedAt: 40, accountID: 99 }], new Map([[1, 'Nathan']]));
-  assert.deepEqual(plays.map((p) => [p.user, p.title, p.subtitle, p.at]), [['Nathan', 'Fallout', 'S01E01 Pilot', 50_000], ['Someone', 'X', undefined, 40_000]]);
+  const plays = fromPlexHistory([{ ratingKey: '9', type: 'episode', title: 'Pilot', grandparentTitle: 'Fallout', parentIndex: 1, index: 1, viewedAt: 50, accountID: 1 }, { type: 'movie', title: 'X', viewedAt: 40, accountID: 99 }], new Map([[1, 'Sam']]));
+  assert.deepEqual(plays.map((p) => [p.user, p.title, p.subtitle, p.at]), [['Sam', 'Fallout', 'S01E01 Pilot', 50_000], ['Someone', 'X', undefined, 40_000]]);
 });
 
 test('Plex: the token goes in a header, and posters only come from the library', async () => {

@@ -15,7 +15,7 @@ const result = (id: number, min: number, extra: Record<string, unknown> = {}) =>
   healthy: true,
   status: 'completed',
   created_at: ago(min),
-  data: { isp: 'Spectrum', packetLoss: 0, ping: { latency: 11.84, jitter: 1.06 }, download: { bandwidth: 117_500_000 }, upload: { bandwidth: 5_000_000 }, server: { name: 'Frontier', location: 'Dallas, TX' } },
+  data: { isp: 'Spectrum', packetLoss: 0, ping: { latency: 11.84, jitter: 1.06 }, download: { bandwidth: 117_500_000 }, upload: { bandwidth: 5_000_000 }, server: { name: 'Example Fiber', location: 'Riverside, TX' } },
   ...extra,
 });
 let stResults: unknown[] = [];
@@ -99,7 +99,7 @@ test('Speedtest Tracker: Ookla bandwidth in bytes per second becomes Mbps, newes
   const d = await st.speedtestAdapter().fetch();
   assert.ok(d.latest);
   assert.deepEqual([d.latest.down, d.latest.up, d.latest.ping, d.latest.jitter, d.latest.loss], [940, 40, 11.8, 1.1, 0]);
-  assert.equal(d.latest.server, 'Frontier, Dallas, TX');
+  assert.equal(d.latest.server, 'Example Fiber, Riverside, TX');
   assert.deepEqual(d.runs.map((r) => r.down), [400, 940], 'the last 24 hours, oldest first');
   assert.equal(d.lastFailed, undefined);
 });

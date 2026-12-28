@@ -144,7 +144,7 @@ export function isExternal(href?: string): boolean {
   return !!href && /^https?:\/\//.test(href);
 }
 
-/** The name an icon is asked for by: "Cogc Print" and "cogc_print" are "cogc-print". */
+/** The name an icon is asked for by: "Photo Frame" and "photo_frame" are "photo-frame". */
 export const iconName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 const knownIcons = new Map<string, boolean>();

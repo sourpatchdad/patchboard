@@ -147,7 +147,7 @@ test('stoppedDetail drops the time Docker repeats', () => {
 test('checkUrl: private and tailnet addresses are checked, public sites are not', () => {
   const url = (href: string, check?: boolean | string) => checkUrl({ name: 'x', href, check })?.host ?? null;
   assert.equal(url('http://192.168.1.10:30113'), '192.168.1.10:30113');
-  assert.equal(url('http://192.168.4.136'), '192.168.4.136');
+  assert.equal(url('http://192.168.1.136'), '192.168.1.136');
   assert.equal(url('http://nas.tail1234.ts.net:8080'), 'nas.tail1234.ts.net:8080');
   assert.equal(url('https://github.com'), null);
   assert.equal(url('https://app.example.org/x'), 'app.example.org'); // CHECK_DOMAINS=example.org in the test env

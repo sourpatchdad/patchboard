@@ -298,7 +298,7 @@ try {
       { id: 'list', type: 'halist', size: 's', config: { entities: 'todo.shopping_list' } },
       { id: 'thermo', type: 'climate', size: 's', config: { entities: 'climate.thermostat' } },
       { id: 'shades', type: 'shades', size: 's', config: { entities: 'cover.living_room_blinds,cover.office_shade,cover.garage_door' } },
-      { id: 'people', type: 'people', size: 's', config: { entities: 'person.sam,person.alex,person.jo,person.riley' } },
+      { id: 'people', type: 'people', size: 's', config: { entities: 'person.sam,person.kit,person.jo,person.riley' } },
       { id: 'chores', type: 'chores', size: 's', config: { chores: ['Water the plants=7', 'Change the furnace filter=90', 'Clean the gutters'].join(String.fromCharCode(10)) } },
     ] };
     const id = await page.evaluate(async (body) => (await (await fetch('/api/boards', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) })).json()).id, board);

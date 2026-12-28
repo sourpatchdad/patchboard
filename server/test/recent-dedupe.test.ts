@@ -57,7 +57,7 @@ test("a show Plex labels with its year and Jellyfin as \"38 new\" shows once, an
 
 test('a binge reads as one line with its episode range, and anything in between starts a new one', () => {
   const p = (title: string, subtitle: string, user: string, at: number) => ({ title, subtitle, user, at });
-  const plays = [p('Victorious', 'S01E12 Cat', 'Hadden', 9), p('Victorious', 'S01E11 Ping', 'Hadden', 8), p('Victorious', 'S01E10 Beck', 'Hadden', 7), p('Industry', 'S02E01 Daddy', 'Nathan', 6), p('Victorious', 'S01E09 Wi-Fi', 'Hadden', 5), p('Dune', '2021', 'Nathan', 4), p('Dune', '2021', 'Nathan', 3)];
+  const plays = [p('Victorious', 'S01E12 Cat', 'Kit', 9), p('Victorious', 'S01E11 Ping', 'Kit', 8), p('Victorious', 'S01E10 Beck', 'Kit', 7), p('Industry', 'S02E01 Daddy', 'Jo', 6), p('Victorious', 'S01E09 Wi-Fi', 'Kit', 5), p('Dune', '2021', 'Jo', 4), p('Dune', '2021', 'Jo', 3)];
   const out = foldBinges(plays);
   assert.deepEqual(out.map((o) => [o.title, o.subtitle, o.episodes ?? 1, o.at]), [
     ['Victorious', 'S01E10 to S01E12', 3, 9],
@@ -66,5 +66,5 @@ test('a binge reads as one line with its episode range, and anything in between 
     ['Dune', '2021', 1, 4],
     ['Dune', '2021', 1, 3],
   ]);
-  assert.equal(foldBinges([p('Victorious', 'S01E02 x', 'Hadden', 2), p('Victorious', 'S01E01 y', 'Sam', 1)]).length, 2, 'two people are two lines');
+  assert.equal(foldBinges([p('Victorious', 'S01E02 x', 'Kit', 2), p('Victorious', 'S01E01 y', 'Sam', 1)]).length, 2, 'two people are two lines');
 });

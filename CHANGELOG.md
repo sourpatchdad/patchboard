@@ -17,6 +17,11 @@
   sign-in proxy lets some paths through, check yours against the two rules
   in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
 
+### Better
+
+- **The demo shows one made-up household throughout.** Its server, car, miners
+  and people now have the same names on every page.
+
 ## 1.36.0-rc.3 (2026-12-25)
 
 A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To
@@ -1546,7 +1551,7 @@ fir3drag0n's fork. Thank you.
     fewer words, and with E-ink on, Look leaves out Theme and Accent.
   - **Alerts:** the why behind an alert folds away on a phone; tap a line
     without a link to read it. A long title wraps beside its light instead
-    of under it, and a low-tire alert reads "sudo ./drive's tires are low"
+    of under it, and a low-tire alert reads "The car's tires are low"
     with "All four at 36 psi" behind the tap.
   - **Pull to refresh:** the page follows your finger down, with the ring in
     the gap, instead of the ring drawing over the alerts.

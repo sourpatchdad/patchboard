@@ -18,9 +18,9 @@ test('Open Frigate goes to the web address when one is set, and camera calls sta
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const inside = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   try {
-    await withConfig({ FRIGATE_URL: inside, FRIGATE_WEB_URL: 'https://192.168.4.150:8971/' }, async () => {
+    await withConfig({ FRIGATE_URL: inside, FRIGATE_WEB_URL: 'https://192.168.1.150:8971/' }, async () => {
       const data = await frigateAdapter().fetch();
-      assert.equal(data.webUrl, 'https://192.168.4.150:8971');
+      assert.equal(data.webUrl, 'https://192.168.1.150:8971');
       assert.deepEqual(data.cameras.map((c) => c.name), ['porch']);
     });
     assert.ok(asked.includes('/api/stats'), 'the cameras were read from FRIGATE_URL');
