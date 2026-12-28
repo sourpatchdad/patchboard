@@ -16,6 +16,9 @@
 - **Security fixes for the web server Patchboard is built on.** If a
   sign-in proxy lets some paths through, check yours against the two rules
   in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
+- **Markets prices XNO as the Nano coin.** `XNO` used to fall through to a
+  stock lookup, which has no such ticker, so the line never showed a price.
+  Thanks to dhyabi2 (#48).
 
 ## 1.36.0-rc.3 (2026-12-25)
 
