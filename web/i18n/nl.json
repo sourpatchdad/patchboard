@@ -1792,5 +1792,7 @@
  "Reconnecting. This is from {time}.": "Opnieuw verbinden. Dit is van {time}.",
  "Reconnecting. One thing needed you at {time}.": "Opnieuw verbinden. Om {time} vroeg één ding je aandacht.",
  "Reconnecting. {n} things needed you at {time}.": "Opnieuw verbinden. Om {time} vroegen {n} dingen je aandacht.",
- "Connected again.": "Weer verbonden."
+ "Connected again.": "Weer verbonden.",
+ "{name} was renamed or removed on another device. Close this and look again.": "{name} is op een ander apparaat hernoemd of verwijderd. Sluit dit en kijk opnieuw.",
+ "{name} was also changed on another device. Press Done again to save yours over it.": "{name} is ook op een ander apparaat gewijzigd. Druk nog eens op Klaar om de jouwe eroverheen op te slaan."
 }

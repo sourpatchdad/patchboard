@@ -264,3 +264,69 @@ test('the app layout is never saved over a newer one, and is unchanged when that
   assert.equal((await app.request(`/api/app-order?base=${await rev()}`, { method: 'DELETE', headers: act })).status, 200);
   assert.equal(kvGet('app-order') ?? null, null);
 });
+
+test('a corrected key is a change, even when everything else is as saved', async () => {
+  const { registerLayout, registerLayoutSettings } = await import('../routes/layout.ts');
+  const { getSecret } = await import('../secrets.ts');
+  const { kvSet } = await import('../db.ts');
+  const app = new Hono();
+  const deps = { hub: { emitBoards() {}, emitCatalog() {}, pollNow: async () => {} } } as unknown as Parameters<typeof registerLayout>[1];
+  registerLayout(app, deps);
+  registerLayoutSettings(app, deps);
+  const act = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  const json = (key: string) => ({ url: 'http://nas.example/api', headers: { 'X-Api-Key': key }, fields: [{ label: 'A', path: 'a', format: 'number' }], interval: 60 });
+  kvSet('board', null);
+  kvSet('app-order', null);
+  for (const [path, body, name] of [
+    ['/api/boards/home', (k: string) => ({ version: 1, widgets: [{ id: 'n1', type: 'json', size: 'm', config: { json: JSON.stringify(json(k)) } }] }), 'W_HOME_N1_X_API_KEY'],
+    ['/api/app-order', (k: string) => ({ groups: ['A'], apps: {}, stats: { Plex: json(k) } }), 'W_APPS_PLEX_X_API_KEY'],
+  ] as const) {
+    const put = (key: string, base: string) => app.request(`${path}?base=${base}`, { method: 'PUT', headers: act, body: JSON.stringify(body(key)) });
+    const first = await app.request(path, { method: 'PUT', headers: act, body: JSON.stringify(body('wrong')) });
+    assert.equal(first.status, 200, await first.text());
+    assert.equal(getSecret(name), 'wrong');
+    assert.equal((await put('wrong', 'old')).status, 200, 'the same save again');
+    const right = await put('right', 'old');
+    assert.equal(right.status, 409, 'asked about, never answered as saved');
+    assert.equal(getSecret(name), 'wrong');
+    assert.equal((await put('right', ((await right.json()) as { rev: string }).rev)).status, 200);
+    assert.equal(getSecret(name), 'right');
+  }
+  kvSet('board', null);
+  kvSet('app-order', null);
+});
+
+test('a board added again after a lost answer is one board, a changed one is its own, and a copy brings its notes', async (t) => {
+  const { registerLayout } = await import('../routes/layout.ts');
+  const { addBoard } = await import('../../web/lib/boards.ts');
+  const { kvGet, kvSet } = await import('../db.ts');
+  const app = new Hono();
+  registerLayout(app, { hub: { emitBoards() {}, pollNow: async () => {} } as unknown as Parameters<typeof registerLayout>[1]['hub'] });
+  kvSet('boards', null);
+  kvSet('board-notes', { n1: { text: 'Bins on Tuesday', at: 1 } });
+  let lose: 'cut' | 'proxy' | null = 'cut';
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const r = await app.request(url, init);
+    if (lose === 'cut') throw new TypeError('network');
+    return lose === 'proxy' ? new Response('<h1>Gateway timeout</h1>', { status: 504 }) : r;
+  });
+  const board = { version: 1, widgets: [{ id: 'n1', type: 'notes', size: 'm' }] } as unknown as Parameters<typeof addBoard>[1];
+  const tried = { current: null };
+  assert.ok('error' in (await addBoard('Media', board, tried, 'home')));
+  lose = 'proxy';
+  assert.ok('error' in (await addBoard('Media', board, tried, 'home')));
+  lose = null;
+  const made = await addBoard('Media', board, tried, 'home');
+  assert.deepEqual(made, { id: 'media' });
+  assert.equal((kvGet('boards') as unknown[]).length, 1);
+  assert.deepEqual((kvGet('board-notes') as Record<string, { text: string }>)['media.n1'].text, 'Bins on Tuesday');
+
+  lose = 'cut';
+  await addBoard('Hall', board, tried);
+  lose = null;
+  const later = await addBoard('Hall', { ...board, columns: 2 } as typeof board, tried);
+  assert.ok('id' in later);
+  assert.equal((kvGet('boards') as { id: string; board: { columns?: number } }[]).find((b) => b.id === later.id)!.board.columns, 2, 'what was changed since is on the board that opens');
+  kvSet('boards', null);
+  kvSet('board-notes', null);
+});

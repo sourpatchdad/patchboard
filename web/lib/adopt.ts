@@ -3,7 +3,8 @@
 // compose project ("media" becomes "Media"), so the board starts organized.
 
 import type { AddedApp, AppOrder } from '../../shared/order.ts';
-import type { Catalog, DiscoveredService, Snapshot } from '../../shared/types.ts';
+import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
+import type { Catalog, DiscoveredService, Service, Snapshot } from '../../shared/types.ts';
 import { t } from './i18n.ts';
 import { send } from './send.ts';
 
@@ -90,4 +91,34 @@ export async function changeLayout(change: () => Promise<{ layout: AppOrder; rev
     if (r === null || typeof r === 'string') return r;
   }
   return t('Your apps keep changing on another device. Try again.');
+}
+
+/** One app as a sheet holds it: its entry, its group and its live number. */
+export interface OneApp {
+  app: Service;
+  group: string;
+  stat?: JsonWidgetConfig;
+}
+
+/**
+ * An edit to one app put on top of what the app is now. A field this edit
+ * left alone stays as someone else made it. `clash`: both changed the same
+ * one, to different things, and `merged` holds this edit's.
+ */
+export function mergeApp(was: OneApp, mine: OneApp, theirs: OneApp): { merged: OneApp; clash: boolean } {
+  let clash = false;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const pick = <T>(a: T, b: T, c: T): T => {
+    if (same(a, b)) return c;
+    if (!same(a, c) && !same(b, c)) clash = true;
+    return b;
+  };
+  const app: Record<string, unknown> = {};
+  const [w, m, th] = [was.app, mine.app, theirs.app] as unknown as Record<string, unknown>[];
+  for (const k of new Set([...Object.keys(w), ...Object.keys(m), ...Object.keys(th)])) {
+    const v = pick(w[k], m[k], th[k]);
+    if (v !== undefined) app[k] = v;
+  }
+  const merged = { app: app as unknown as Service, group: pick(was.group, mine.group, theirs.group), stat: pick(was.stat, mine.stat, theirs.stat) };
+  return { merged, clash };
 }

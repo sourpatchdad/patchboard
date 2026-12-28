@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { applyOrder, carryUnknown, keepWideOrder, orderOf, phoneCatalog, renamePhoneOrder, validateOrder } from '../../shared/order.ts';
+import { type AppOrder, applyOrder, carryUnknown, keepWideOrder, orderOf, phoneCatalog, renamePhoneOrder, validateOrder } from '../../shared/order.ts';
+import { KEEP_ERROR } from '../../shared/keep.ts';
 import type { Catalog } from '../../shared/types.ts';
 
 const svc = (name: string) => ({ name });
@@ -203,4 +204,19 @@ test("a newer Patchboard's fields stay in the layout, and out of the catalog", (
   assert.ok('order' in next);
   assert.deepEqual(carryUnknown(next.order, v.order), { ...saved, added: [{ ...saved.added[0], href: 'https://new.example.org' }] });
   assert.ok('error' in validateOrder({ groups: [], apps: {}, blob: 'x'.repeat(300_000) }));
+});
+
+test("a renamed app keeps a newer Patchboard's fields; one swapped for another doesn't pass them on", () => {
+  const prev = { groups: ['A'], apps: { A: ['Plex'] }, added: [{ name: 'Plex', group: 'A', container: 'plex', glow: 1 }] } as unknown as AppOrder;
+  const as = (name: string, container: string) => carryUnknown({ groups: ['A'], apps: { A: [name] }, added: [{ name, group: 'A', container }] }, prev).added![0] as unknown as { glow?: number };
+  assert.equal(as('Films', 'plex').glow, 1);
+  assert.equal(as('Films', 'jellyfin').glow, undefined);
+});
+
+test('something that cannot be written down is refused with a reason, not a crash', () => {
+  const round: Record<string, unknown> = {};
+  round.self = round;
+  let deep: unknown = 1;
+  for (let i = 0; i < 20_000; i++) deep = [deep];
+  for (const later of [round, deep]) assert.deepEqual(validateOrder({ groups: [], apps: {}, added: [{ name: 'Plex', group: 'A', later }] }), { error: KEEP_ERROR });
 });

@@ -8,6 +8,7 @@ import { frameOrigins } from '../shared/fields.ts';
 import { kvGet, kvSet } from './db.ts';
 import { sealingHeld } from './vault.ts';
 import { sealBoard } from './sealwidgets.ts';
+import { getSecret } from './secrets.ts';
 
 interface Stored {
   id: string;
@@ -95,11 +96,20 @@ function storedRow(id: string): unknown {
   }
 }
 
-/** The same board as the saved one: a save sent again because its answer got lost. */
+/**
+ * The same board as the saved one: a save sent again because its answer got
+ * lost. A key typed into it has to be the stored one too: a corrected key
+ * looks the same once it's moved out, and is a change like any other.
+ */
 export function isSaved(id: string, input: Board): boolean {
   const stored = id === HOME_ID ? savedHome() : (extras().find((s) => s.id === id)?.board ?? null);
+  if (!stored) return false;
   // As it would be stored, keys moved out, but moving none.
-  return !!stored && JSON.stringify(sealBoard(id, id === HOME_ID ? withAttention(input) : input, () => {})) === JSON.stringify(stored);
+  let keys = true;
+  const as = sealBoard(id, id === HOME_ID ? withAttention(input) : input, (name, value) => {
+    if (getSecret(name) !== value) keys = false;
+  });
+  return keys && JSON.stringify(as) === JSON.stringify(stored);
 }
 
 function unreadableIds(): string[] {

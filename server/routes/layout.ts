@@ -3,10 +3,11 @@
 
 import type { Context, Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
+import { getSecret } from '../secrets.ts';
 import { kvGet, kvSet, recordAudit } from '../db.ts';
 import { boardList, boardRev, getBoard, isSaved, putBoard, removeBoard, revOf, UNREADABLE } from '../boards.ts';
 import { householdOf } from '../household.ts';
-import { validateBoard, boardId } from '../../shared/board.ts';
+import { noteKey, validateBoard, boardId } from '../../shared/board.ts';
 import { who } from './util.ts';
 import { pinnedEntities } from '../../shared/ha.ts';
 import { config } from '../config.ts';
@@ -63,15 +64,32 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
     return 'board' in plain ? c.json({ ...found, board: plain.board }) : c.json({ error: UNREADABLE, unreadable: true }, 409);
   });
 
-  // Add a board. The server picks its address from its name.
+  // Boards made lately, by the name each request gave itself: one sent again
+  // because its answer got lost opens the board it made instead of a second.
+  const madeLately = new Map<string, string>();
+
+  // Add a board. The server picks its address from its name. `?from=` is the
+  // board it is a copy of: the text of its Notes widgets comes along.
   app.post('/api/boards', async (c) => {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
     const v = validateBoard(await c.req.json().catch(() => null));
     if ('error' in v) return c.json({ error: v.error }, 400);
     if (!v.board.name) return c.json({ error: 'Give it a name' }, 400);
+    const once = c.req.query('once')?.slice(0, 80);
+    const made = once ? madeLately.get(once) : undefined;
+    const there = made ? getBoard(made) : null;
+    if (made && there) return c.json({ id: made, board: there.board });
     const id = boardId(v.board.name, boardList().map((b) => b.id));
     const put = putBoard(id, v.board);
     if ('error' in put) return c.json({ error: put.error }, 400);
+    if (once) {
+      madeLately.set(once, id);
+      if (madeLately.size > 100) madeLately.delete(madeLately.keys().next().value!);
+    }
+    const from = c.req.query('from');
+    const notes = from ? (kvGet<Record<string, unknown>>('board-notes') ?? {}) : {};
+    const copied = v.board.widgets.flatMap((w) => (notes[noteKey(from!, w.id)] ? [[noteKey(id, w.id), notes[noteKey(from!, w.id)]] as const] : []));
+    if (copied.length) kvSet('board-notes', { ...notes, ...Object.fromEntries(copied) });
     recordAudit(who(c), 'board.add', id, v.board.name);
     // Entities pinned just now show at once, not at Home Assistant's next poll.
     if (pinnedEntities(v.board).size) void hub.pollNow('homeassistant');
@@ -137,7 +155,11 @@ export function registerLayoutSettings(app: Hono, { hub }: RouteDeps): void {
     if ('error' in whole) return c.json({ error: whole.error }, 400);
     if (changedSince(c)) {
       // The same save sent again because its answer got lost, or someone else's in between.
-      if (saved && JSON.stringify(sealOrder(order, () => {})) === JSON.stringify(saved)) return c.json({ ok: true });
+      let keys = true;
+      const as = saved && sealOrder(order, (name, value) => {
+        if (getSecret(name) !== value) keys = false;
+      });
+      if (as && keys && JSON.stringify(as) === JSON.stringify(saved)) return c.json({ ok: true });
       return c.json({ error: 'Changed on another device', clash: true, rev: orderRev() }, 409);
     }
     kvSet('app-order', sealOrder(order));

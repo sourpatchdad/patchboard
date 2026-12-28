@@ -13,4 +13,12 @@ export function unknownFields(raw: object, known: ReadonlySet<string>): Record<s
   return Object.fromEntries(Object.entries(raw).filter(([k, v]) => !known.has(k) && v !== undefined));
 }
 
-export const sizeOf = (x: object): number => (Object.keys(x).length ? JSON.stringify(x).length : 0);
+/** Something that can't be written down at all (it holds itself, or goes thousands deep) is over any limit. */
+export function sizeOf(x: object): number {
+  if (!Object.keys(x).length) return 0;
+  try {
+    return JSON.stringify(x).length;
+  } catch {
+    return Infinity;
+  }
+}

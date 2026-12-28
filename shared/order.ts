@@ -172,6 +172,12 @@ export function carryUnknown(next: AppOrder, prev: AppOrder | null | undefined):
   if (!prev) return next;
   const by = <T extends { name: string }>(list: T[] | undefined, was: T[] | undefined, known: ReadonlySet<string>): T[] | undefined => {
     const old = new Map((was ?? []).map((x) => [x.name, x]));
+    const names = new Set((list ?? []).map((x) => x.name));
+    const gone = (was ?? []).filter((x) => !names.has(x.name));
+    const fresh = (list ?? []).filter((x) => !old.has(x.name));
+    // One name went and one came, with the same container or link: renamed.
+    const key = (x: T & { container?: string; href?: string }) => x.container ?? x.href;
+    if (gone.length === 1 && fresh.length === 1 && key(gone[0]) && key(gone[0]) === key(fresh[0])) old.set(fresh[0].name, gone[0]);
     return list?.map((x) => (old.has(x.name) ? { ...unknownFields(old.get(x.name)!, known), ...x } : x));
   };
   const added = by(next.added, prev.added, APP_KEYS);

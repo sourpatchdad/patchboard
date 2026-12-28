@@ -61,3 +61,22 @@ export function changeBoard(id: string, change: (b: Board) => Board | null): Pro
   line.set(id, mine);
   return mine;
 }
+
+/** A try to add a board that may have worked: what it sent, and the name it gave itself. */
+export type Tried = { current: { sent: string; once: string } | null };
+
+/**
+ * Add a board. Sent again with nothing changed, it carries the same name for
+ * itself, so a try whose answer got lost is found and never made twice. With
+ * anything changed it is a board of its own. `from`: the board it copies, for
+ * the text of its notes.
+ */
+export async function addBoard(name: string, board: Board, tried: Tried, from?: string): Promise<{ id: string } | { error: string }> {
+  const body = { ...board, name };
+  const sent = JSON.stringify(body);
+  if (tried.current?.sent !== sent) tried.current = { sent, once: Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('') };
+  const r = await send<{ id: string }>(`/api/boards?once=${tried.current.once}${from ? `&from=${encodeURIComponent(from)}` : ''}`, { body });
+  if (!r.ok) return { error: r.error };
+  tried.current = null;
+  return { id: r.data.id };
+}

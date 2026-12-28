@@ -15,7 +15,7 @@ import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
 import { AppTiles, TILE_SORTS, type TileSort } from '../components/AppTiles.tsx';
 import { Icon, Section } from '../components/ui.tsx';
 import { LoadFailed } from '../components/LoadFailed.tsx';
-import { changeLayout, readApps, saveLayout } from '../lib/adopt.ts';
+import { changeLayout, mergeApp, type OneApp, readApps, saveLayout } from '../lib/adopt.ts';
 import { useJson } from '../lib/api.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
@@ -44,6 +44,8 @@ export function Apps() {
   const [from, setFrom] = useState<Catalog | null>(null);
   /** The saved version the draft began from, and the save that met a newer one. */
   const baseRev = useRef<string | undefined>(undefined);
+  /** The newer version a refused Start over named. Only its second hold uses it: a Save still asks. */
+  const heldRev = useRef<string | undefined>(undefined);
   const [clash, setClash] = useState<{ rev: string; matchWide: boolean } | null>(null);
   /** The draft as editing began, to tell whether anything changed. */
   const [began, setBegan] = useState('');
@@ -78,6 +80,8 @@ export function Apps() {
     const now = g?.services.find((s) => s.name === app.name);
     if (g && now) setSheet({ app: now, group: g.name, isNew, connect, stat: got.stats[now.name] });
   };
+  /** Someone else's version of this app that the sheet has said it would replace. */
+  const over = useRef('');
   /** The sheet's Done: this one app's change, applied to the saved layout and saved. */
   const saveSheet = async (app: Service, group: string, stat: JsonWidgetConfig | null) => {
     if (!snap || !sheet) return;
@@ -85,7 +89,22 @@ export function Apps() {
     const err = await changeLayout(async () => {
       const got = await readApps().catch(() => null);
       if (!got) return { error: cantLoad };
-      const next = applyAppEdit(draftFrom(got.catalog, got.stats), sheet, app, group, stat);
+      // Someone else may have changed this app since it opened here: theirs stays wherever this edit didn't touch it.
+      const g = got.catalog.groups.find((x) => x.services.some((s) => s.name === sheet.app.name));
+      const theirs = g && { app: g.services.find((s) => s.name === sheet.app.name)!, group: g.name, stat: got.stats[sheet.app.name] };
+      if (!sheet.isNew && !theirs) return { error: t('{name} was renamed or removed on another device. Close this and look again.', { name: sheet.app.name }) };
+      let edit: OneApp = { app, group, stat: stat ?? undefined };
+      if (theirs && !sheet.isNew) {
+        const both = mergeApp({ app: sheet.app, group: sheet.group, stat: sheet.stat }, edit, theirs);
+        const now = JSON.stringify(theirs);
+        if (both.clash && over.current !== now) {
+          over.current = now;
+          return { error: t('{name} was also changed on another device. Press Done again to save yours over it.', { name: sheet.app.name }) };
+        }
+        edit = both.merged;
+      }
+      const from = theirs && !sheet.isNew ? { ...sheet, app: theirs.app, group: theirs.group } : sheet;
+      const next = applyAppEdit(draftFrom(got.catalog, got.stats), from, edit.app, edit.group, edit.stat ?? null);
       const problem = draftProblem(next);
       return problem ? { error: problem } : { layout: layoutOf(next, got.catalog.renamed, got.catalog.phoneOrder), rev: got.rev };
     });
@@ -107,6 +126,7 @@ export function Apps() {
     setBegan(JSON.stringify(start));
     setFrom(got.catalog);
     baseRev.current = got.rev;
+    heldRev.current = undefined;
     // A form waiting to open shows the app as it is now.
     setOpenForm((f) => {
       if (!f || f.isNew) return f;
@@ -196,12 +216,12 @@ export function Apps() {
       if (problem) return setError(problem), problem;
     }
     setSaving(true);
-    const r = await saveLayout(reset || !draft ? null : layoutToSave(draft, matchWide), baseRev.current);
+    const r = await saveLayout(reset || !draft ? null : layoutToSave(draft, matchWide), (reset ? heldRev.current : undefined) ?? baseRev.current);
     setSaving(false);
     let err = r;
     if (r && typeof r === 'object') {
       // Starting over takes a second hold. A draft asks which version to keep.
-      if (reset) baseRev.current = r.clash;
+      if (reset) heldRev.current = r.clash;
       else setClash({ rev: r.clash, matchWide });
       err = reset ? t('Your apps also changed on another device. Hold again to go ahead anyway.') : t('Not saved yet: your apps also changed on another device.');
     }

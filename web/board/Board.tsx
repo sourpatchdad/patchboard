@@ -13,7 +13,7 @@ import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, u
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
-import { type Board as BoardData, type BoardRef, cleanBoardName, DEFAULT_COLUMNS, EMPTY_BOARD, HOME_ID, MIN_COLUMN_PX, noteKey, NUMBERS, phoneOrder, spanOf, STARTERS, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle, knownWidget } from '../../shared/board.ts';
+import { type Board as BoardData, cleanBoardName, DEFAULT_COLUMNS, EMPTY_BOARD, HOME_ID, MIN_COLUMN_PX, noteKey, NUMBERS, phoneOrder, spanOf, STARTERS, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle, knownWidget } from '../../shared/board.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useLongPress } from '../lib/longpress.ts';
 import { NumberView } from './OneNumber.tsx';
@@ -37,12 +37,12 @@ import { CamerasWidget } from './Cameras.tsx';
 import { BookmarksWidget, ClocksWidget, ReleasesWidget, RssWidget, SearchWidget } from './Outside.tsx';
 import { FrameWidget } from './FrameWidget.tsx';
 import { VersionClash } from '../components/VersionClash.tsx';
-import { type Clash, type Loaded, putBoard } from '../lib/boards.ts';
+import { type Clash, type Loaded, addBoard, putBoard, type Tried } from '../lib/boards.ts';
 import { LinkdingWidget } from './LinkdingWidget.tsx';
 import { LeavingWidget } from './LeavingWidget.tsx';
 import { CountdownWidget, MarketsWidget, SkyWidget } from './Kiosk.tsx';
 import { t, tc } from '../lib/i18n.ts';
-import { send, SEND_MS, sendOr } from '../lib/send.ts';
+import { send, sendOr } from '../lib/send.ts';
 import { canTrimHeight } from './fit.ts';
 import { useDragSort } from '../lib/dragsort.ts';
 import type { NutData, StatsData, SystemData, TruenasData, UptimeData, WeatherData } from '../../shared/types.ts';
@@ -775,9 +775,12 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   // and the server refuses one that would undo another device's (VersionClash asks).
   const began = useRef<string | undefined>(undefined);
   useEffect(() => {
+    heldRev.current = undefined;
     if (editing) began.current = rev();
   }, [editing]);
-  const lateCopy = useRef<Set<string> | null>(null);
+  const lateCopy: Tried = useRef(null);
+  /** The newer version a refused Reset or Delete named. Only the second hold uses it: a Save still asks. */
+  const heldRev = useRef<string | undefined>(undefined);
   const [clash, setClash] = useState<(Clash & { mine: BoardData }) | null>(null);
   const [saving, setSaving] = useState(false);
   const saveDraft = async (b: BoardData): Promise<string | null> => {
@@ -790,10 +793,10 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   };
   /** Reset or delete: someone else's newer version takes a second hold. */
   const remove = async (): Promise<string | null> => {
-    const r = await save(null, began.current);
+    const r = await save(null, heldRev.current ?? began.current);
     if (!r || typeof r === 'string') return r;
     if (!r.theirs) return null;
-    began.current = r.theirs.rev;
+    heldRev.current = r.theirs.rev;
     return t('This board also changed on another device. Hold again to go ahead anyway.');
   };
   /** Out of Arrange, or the sheet that was open over the board. */
@@ -1261,7 +1264,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
             settled(clash.theirs ? '' : '/');
           }}
           onBoth={async () => {
-            const made = await addBoard(t('{name}, my version', { name: (clash.mine.name || t('Home')).slice(0, 18) }), clash.mine, snap?.boards, lateCopy);
+            const made = await addBoard(t('{name}, my version', { name: (clash.mine.name || t('Home')).slice(0, 18) }), clash.mine, lateCopy, id);
             if ('error' in made) return made.error;
             show(clash.theirs);
             settled(`/b/${made.id}`);
@@ -1929,29 +1932,13 @@ function ContainerWidget({ name }: { name: string }) {
 }
 
 /** Name a new board and pick what it starts with; it opens once made. */
-/** Add a board. `late` remembers the boards there were before a try that had no answer, so trying again never makes a second one. */
-async function addBoard(name: string, board: BoardData, boards: BoardRef[] | undefined, late: { current: Set<string> | null }): Promise<{ id: string } | { error: string }> {
-  const before = late.current;
-  if (before) {
-    const now = (await fetch('/api/boards', { signal: AbortSignal.timeout(SEND_MS) }).then((r) => r.json()).catch(() => ({}))) as { boards?: BoardRef[] };
-    if (!now.boards) return { error: t("Can't reach Patchboard. Try again.") };
-    const made = now.boards.find((b) => b.name === cleanBoardName(name) && !before.has(b.id));
-    if (made) return { id: made.id };
-  }
-  const known = before ?? new Set((boards ?? []).map((b) => b.id));
-  const sent = await send<{ id: string }>('/api/boards', { body: { ...board, name } });
-  late.current = !sent.ok && sent.late ? known : null;
-  return sent.ok ? { id: sent.data.id } : { error: sent.error };
-}
-
 function NewBoard({ onClose }: { onClose: () => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
   const modal = useModal<HTMLFormElement>(onClose);
   const [name, setName] = useState('');
   const [pick, setPick] = useState('empty');
-  /** The boards there were before a try that had no answer. */
-  const late = useRef<Set<string> | null>(null);
+  const late: Tried = useRef(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const choices = [{ id: 'empty', name: t('Empty'), about: t('Nothing yet. Add the widgets you want.'), board: EMPTY_BOARD }, ...STARTERS.map((st) => ({ ...st, name: t(st.name), about: t(st.about) }))];
@@ -1961,7 +1948,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
     const st = choices.find((c) => c.id === pick) ?? choices[0];
     setBusy(true);
     setError('');
-    const made = await addBoard(clean, forThisServer(st.board, snap), snap?.boards, late);
+    const made = await addBoard(clean, forThisServer(st.board, snap), late);
     setBusy(false);
     if ('error' in made) return setError(made.error);
     onClose();

@@ -1792,5 +1792,7 @@
  "Reconnecting. This is from {time}.": "Reconectando. Isto é de {time}.",
  "Reconnecting. One thing needed you at {time}.": "Reconectando. Às {time}, uma coisa precisava de você.",
  "Reconnecting. {n} things needed you at {time}.": "Reconectando. Às {time}, {n} coisas precisavam de você.",
- "Connected again.": "Conectado novamente."
+ "Connected again.": "Conectado novamente.",
+ "{name} was renamed or removed on another device. Close this and look again.": "{name} foi renomeado ou removido em outro dispositivo. Feche isto e olhe de novo.",
+ "{name} was also changed on another device. Press Done again to save yours over it.": "{name} também foi alterado em outro dispositivo. Toque em Pronto de novo para salvar o seu por cima."
 }
