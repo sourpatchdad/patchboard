@@ -1120,7 +1120,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   useEffect(() => {
     if (!editing || quick || dirty) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.body.classList.contains('is-sorting') || document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.body.classList.contains('is-lifting') || document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
       leave.current();
     };
     window.addEventListener('keydown', onKey);

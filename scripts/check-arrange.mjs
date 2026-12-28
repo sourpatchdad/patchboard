@@ -537,7 +537,7 @@ const PARTS = {
     const clean = async (what) => {
       await quiet(page);
       is(`${what}: nothing moved`, (await order(page)) === was, `${await order(page)} | ${was}`);
-      is(`${what}: nothing is still held`, !(await page.locator('.is-dragging').count()) && !(await page.evaluate(() => document.body.classList.contains('is-sorting'))));
+      is(`${what}: nothing is still held`, !(await page.locator('.is-dragging').count()) && !(await page.evaluate(() => document.body.classList.contains('is-lifting'))));
       is(`${what}: nothing to save`, await page.locator('.board-bar').getByRole('button', { name: 'Cancel' }).count());
     };
     const lift = async (by = 420) => {

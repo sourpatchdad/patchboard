@@ -51,6 +51,7 @@ export function useGlide(box: HTMLElement | null, on: boolean, held: string | nu
     const pass = () => {
       const z = scaleOf(box);
       const quiet = still() || performance.now() < calmUntil;
+      const boxTop = box.getBoundingClientRect().top;
       // Every place is read before anything is set moving: reading after each one starts would
       // have the browser work out the whole page again for every card.
       const go: { el: HTMLElement; id: string; dx: number; dy: number }[] = [];
@@ -60,6 +61,9 @@ export function useGlide(box: HTMLElement | null, on: boolean, held: string | nu
         const old = was.get(id);
         was.set(id, now);
         if (!old || quiet || id === hold.current || (Math.abs(old.x - now.x) < 1 && Math.abs(old.y - now.y) < 1)) continue;
+        // Off the screen before and after: nobody sees it glide, and a full board has many of those.
+        const [first, last] = [boxTop + Math.min(old.y, now.y), boxTop + Math.max(old.y, now.y) + el.offsetHeight * z];
+        if (last < 0 || first > innerHeight) continue;
         // Partway through an earlier glide: go on from where it is drawn.
         const m = running.get(id)?.playState === 'running' ? new DOMMatrix(getComputedStyle(el).transform) : null;
         go.push({ el, id, dx: (old.x - now.x) / z + (m?.e ?? 0), dy: (old.y - now.y) / z + (m?.f ?? 0) });
@@ -153,7 +157,7 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
       held.current = null;
       speed = 0;
       if (!h?.started) return;
-      document.body.classList.remove('is-sorting');
+      document.body.classList.remove('is-lifting');
       const body = bodyOf(h.id);
       const seen = body?.getBoundingClientRect();
       if (cancelled) cb.current.onCancel();
@@ -179,7 +183,7 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
       if (!h.started) {
         if (Math.hypot(e.clientX - h.x, e.clientY - h.y) < 5) return;
         h.started = true;
-        document.body.classList.add('is-sorting');
+        document.body.classList.add('is-lifting');
         flushSync(() => {
           cb.current.onStart?.(h.id);
           setLifted(h.id);
@@ -258,7 +262,7 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('touchmove', touch);
       cancelAnimationFrame(raf);
-      document.body.classList.remove('is-sorting');
+      document.body.classList.remove('is-lifting');
     };
   }, []);
 
