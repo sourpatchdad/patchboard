@@ -1,7 +1,7 @@
 // Does web/board/layout.ts put each card where the browser's grid does? Draws
 // the default Home and every starter in the demo, reads each card's real
 // height, works the board out with place(), and compares the two: columns and
-// tops, to the pixel. At six widths, in all three densities, walls included.
+// tops, to the pixel. A card one row out fails. At six widths, in all three densities, walls included.
 //
 // `--only=home` checks one board.
 
@@ -38,17 +38,19 @@ try {
       id = (await r.json()).id;
       path = `/b/${id}`;
     }
-    const saved = await (await fetch(`${server.base}/api/${name === 'home' ? 'board' : `boards/${id}`}`)).json();
-    const board = saved.board ?? saved;
-    for (const density of DENSITIES) {
-      const context = await browser.newContext({ reducedMotion: 'reduce' });
+    const saved = await (await fetch(`${server.base}/api/boards/${id ?? 'home'}`)).json();
+    const board = saved.board;
+    // The three densities side by side, each view with a time limit: one that hangs fails the check.
+    await Promise.all(DENSITIES.map(async (density) => {
+      const context = await browser.newContext({ reducedMotion: 'reduce', serviceWorkers: 'block' });
+      context.setDefaultTimeout(15_000);
       await context.addInitScript((d) => localStorage.setItem('pb-appearance', JSON.stringify({ density: d })), density);
       const page = await context.newPage();
       for (const [width, height] of WIDTHS) {
         await page.setViewportSize({ width, height });
         await page.goto(server.base + path);
         await page.waitForSelector('.board .cell');
-        await page.waitForTimeout(1500);
+        await page.waitForTimeout(1200);
         const drawn = await page.evaluate(() => {
           const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
           const grid = document.querySelector('.board');
@@ -57,6 +59,7 @@ try {
           return {
             cols: style.gridTemplateColumns.split(' ').length,
             gap: parseFloat(style.columnGap),
+            rows: style.gridTemplateRows.split(' ').map(parseFloat),
             width: from.width / zoom,
             cells: [...grid.querySelectorAll(':scope > .cell')].filter((c) => c.getClientRects().length).map((c) => {
               const r = c.getBoundingClientRect();
@@ -65,11 +68,14 @@ try {
           };
         });
         const got = place(drawn.cells.map((c) => ({ id: c.id, span: c.span, column: board.widgets.find((w) => w.id === c.id)?.column, height: c.rows * ROW_PX })), { cols: drawn.cols, chosen: board.columns ?? 3 });
+        // Chrome rounds a zoomed row down by up to 1/64 px, which adds up over a long board: use the row it drew.
+        const rowPx = drawn.rows.reduce((x, y) => x + y, 0) / drawn.rows.length;
+        if (Math.abs(rowPx - ROW_PX) > 0.05) wrong.push(`${name} at ${width} wide, ${density}: a row is ${rowPx} px, not ${ROW_PX}`);
         const step = (drawn.width + drawn.gap) / drawn.cols;
         seen++;
         for (const [i, p] of got.entries()) {
           const c = drawn.cells[i];
-          const [top, left] = [(p.row - 1) * ROW_PX, (p.column - 1) * step];
+          const [top, left] = [(p.row - 1) * rowPx, (p.column - 1) * step];
           if (Math.abs(top - c.top) > 1 || Math.abs(left - c.left) > 1) {
             wrong.push(`${name} at ${width} wide, ${density}: ${p.id} belongs at ${Math.round(left)},${Math.round(top)} and is at ${Math.round(c.left)},${Math.round(c.top)}`);
             break;
@@ -77,7 +83,8 @@ try {
         }
       }
       await context.close();
-    }
+    }));
+    console.log(`${new Date().toLocaleTimeString('en-US')} ${name}`);
     if (id) await fetch(`${server.base}/api/boards/${id}`, { method: 'DELETE', headers: { 'X-Patchboard': 'action' } });
   }
 } finally {
