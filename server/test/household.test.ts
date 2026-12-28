@@ -155,3 +155,45 @@ test('a household device sees the car and its drawings but never commands it', (
   assert.equal(allows('GET', '/api/car-art/model3-2017/side.webp'), true);
   for (const cmd of ['unlock', 'frunk', 'trunk', 'charge-stop', 'sentry-off', 'limit']) assert.equal(allows('POST', `/api/car/VIN/command/${cmd}`), false, cmd);
 });
+
+test("a newer version's settings go to no household device, and a board that can't be read refuses a save", async () => {
+  const { registerLayout, registerLayoutSettings } = await import('../routes/layout.ts');
+  const { kvGet, kvSet } = await import('../db.ts');
+  const hub = { emitBoards() {}, emitCatalog() {}, pollNow: async () => {} } as unknown as Parameters<typeof registerLayout>[1]['hub'];
+  const app = new Hono();
+  app.use('/api/*', h.householdGuard());
+  registerLayout(app, { hub });
+  registerLayoutSettings(app, { hub });
+  app.get('/join/:token', (c) => (h.joinHousehold(c, c.req.param('token')) ? c.redirect('/') : c.text('no', 404)));
+  const made = h.addHouseholdDevice('Hall');
+  assert.ok('token' in made);
+  const cookie = ((await app.request(`/join/${made.token}`)).headers.get('set-cookie') ?? '').split(';')[0];
+
+  kvSet('board', { version: 1, extra: 'KEEP-ME', widgets: [{ id: 'new-1', type: 'fromthefuture', size: 'm', config: { key: 'KEEP-ME' } }] });
+  kvSet('app-order', { groups: [], apps: {}, extra: 'KEEP-ME' });
+  for (const path of ['/api/boards/home', '/api/app-order']) {
+    assert.match(await (await app.request(path)).text(), /KEEP-ME/, path);
+    const theirs = await app.request(path, { headers: { cookie } });
+    assert.equal(theirs.status, 200);
+    assert.doesNotMatch(await theirs.text(), /KEEP-ME/, path);
+  }
+  const act = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  const plain = JSON.stringify({ groups: ['Media'], apps: {} });
+  assert.equal((await app.request('/api/app-order', { method: 'PUT', headers: act, body: plain })).status, 200);
+  assert.deepEqual(kvGet('app-order'), { groups: ['Media'], apps: {}, extra: 'KEEP-ME' }, 'a save that never saw it keeps it');
+  const odd = { groups: 'no', next: 1 };
+  kvSet('app-order', odd);
+  assert.equal((await app.request('/api/app-order', { method: 'PUT', headers: act, body: plain })).status, 409);
+  assert.deepEqual(kvGet('app-order'), odd);
+
+  const broken = { version: 9, rows: [] };
+  kvSet('board', broken);
+  assert.equal((await app.request('/api/boards/home')).status, 409);
+  const board = JSON.stringify({ widgets: [{ id: 'storage', type: 'storage', size: 'm' }] });
+  assert.equal((await app.request('/api/boards/home', { method: 'PUT', headers: act, body: board })).status, 409);
+  assert.equal((await app.request('/api/boards/home', { method: 'DELETE', headers: act })).status, 409);
+  assert.deepEqual(kvGet('board'), broken);
+  assert.equal((await app.request('/api/boards/home?unreadable=1', { method: 'DELETE', headers: act })).status, 200);
+  assert.equal(kvGet('board') ?? null, null);
+  kvSet('app-order', null);
+});

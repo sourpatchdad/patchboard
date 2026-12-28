@@ -4,7 +4,7 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { NUMBERS, spanOf, viewsOf, WIDGET_INFO, type Widget } from '../../shared/board.ts';
+import { NUMBERS, spanOf, viewsOf, type Widget, widgetInfo } from '../../shared/board.ts';
 import type { WidgetField } from '../../shared/fields.ts';
 import { HA_WIDGETS } from '../../shared/ha.ts';
 import type { FrigateData } from '../../shared/types.ts';
@@ -101,7 +101,7 @@ export function WidgetOptions({
   onColumn?: (n: number | undefined) => void;
 }) {
   const { snap } = useStore();
-  const info = WIDGET_INFO[w.type];
+  const info = widgetInfo(w.type);
   const o = info.options;
   const cfg = w.config ?? {};
   // Apps: the look in effect, this widget's own or the Settings default it follows.

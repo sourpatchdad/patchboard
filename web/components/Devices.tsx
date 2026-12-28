@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { DeviceLook, DeviceView } from '../../shared/types.ts';
-import { type BoardLook, NUMBERS, type Widget, type WidgetType, WIDGET_INFO } from '../../shared/board.ts';
+import { type BoardLook, NUMBERS, type Widget, type WidgetType, widgetInfo, widgetTitle } from '../../shared/board.ts';
 import { DIM_HOURS, dimLabel, MAX_PAGES, ROTATE_SECONDS } from '../../shared/wall.ts';
 import { THEMES } from '../lib/appearance.ts';
 import { copyText } from '../lib/copy.ts';
@@ -49,7 +49,7 @@ function usePlaces(): Place[] {
         const body = r?.ok ? ((await r.json()) as { board?: { widgets: Widget[] } }) : null;
         return (body?.board?.widgets ?? [])
           .filter((w) => w.type !== 'attention' || w.config?.style === 'card')
-          .map((w) => [`/w/${b.id}/${w.id}`, tr('{widget}, from {board}', { widget: w.config?.title || tr(WIDGET_INFO[w.type]?.name ?? w.type), board: b.name }), true, w.type] as Place);
+          .map((w) => [`/w/${b.id}/${w.id}`, tr('{widget}, from {board}', { widget: widgetTitle(w) || tr(widgetInfo(w.type).name), board: b.name }), true, w.type] as Place);
       }),
     ).then((lists) => setWidgets(lists.flat()));
   }, [key]);

@@ -1751,5 +1751,8 @@
  "Can't load this board right now. Nothing on it has changed.": "Dit bord kan nu niet laden. Er is niets aan veranderd.",
  "Can't load the latest version of this board. You can change it once it loads.": "De nieuwste versie van dit bord kan niet laden. Je kunt het wijzigen zodra die geladen is.",
  "This board was saved on another device while you changed it. Discard your changes to see that version.": "Dit bord is op een ander apparaat opgeslagen terwijl je het wijzigde. Gooi je wijzigingen weg om die versie te zien.",
- "Can't load your app settings right now. Nothing in them has changed.": "Je app-instellingen kunnen nu niet laden. Er is niets aan veranderd."
+ "Can't load your app settings right now. Nothing in them has changed.": "Je app-instellingen kunnen nu niet laden. Er is niets aan veranderd.",
+ "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Deze Patchboard kan dit bord niet lezen. Een nieuwere versie heeft het opgeslagen, of de opgeslagen kopie is beschadigd. Er is niets aan veranderd.",
+ "This widget needs a newer Patchboard.": "Deze widget heeft een nieuwere Patchboard nodig.",
+ "Unknown widget": "Onbekende widget"
 }

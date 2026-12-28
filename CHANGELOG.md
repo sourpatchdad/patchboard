@@ -22,6 +22,9 @@
 
 ### Better
 
+- **Going back a version keeps what a newer one saved.** Widgets it
+  doesn't know stay on the board as a plain card, with their settings. A
+  board it can't read keeps its tab and isn't changed.
 - **The demo shows one made-up household throughout.** Its server, car, miners
   and people now have the same names on every page.
 

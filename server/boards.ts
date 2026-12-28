@@ -2,7 +2,7 @@
 // older setup keeps working; the boards added after it live under `boards`,
 // in the order their tabs show.
 
-import { type Board, type BoardRef, BOARD_ID, DEFAULT_BOARD, HOME_ID, MAX_BOARDS, validateBoard, withAttention } from '../shared/board.ts';
+import { type Board, type BoardRef, BOARD_ID, cleanBoardName, DEFAULT_BOARD, EMPTY_BOARD, HOME_ID, MAX_BOARDS, validateBoard, withAttention } from '../shared/board.ts';
 import { frameOrigins } from '../shared/fields.ts';
 import { kvGet, kvSet } from './db.ts';
 import { sealingHeld } from './vault.ts';
@@ -13,36 +13,76 @@ interface Stored {
   board: Board;
 }
 
+/** Said for a board this version can't read: from a newer Patchboard, or damaged. Its saved copy is never touched. */
+export const UNREADABLE = "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.";
+
 function valid(raw: unknown): Board | null {
   const v = raw ? validateBoard(raw) : null;
   return v && 'board' in v ? v.board : null;
 }
 
-function extras(): Stored[] {
+/** A row as stored. Every change below edits this list and writes it back whole, so a row this version can't read stays as it is. */
+interface Row {
+  id?: unknown;
+  board?: unknown;
+}
+
+function rows(): Row[] {
   const raw = kvGet<unknown>('boards');
-  if (!Array.isArray(raw)) return [];
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw new Error("The saved boards can't be read");
+  return raw as Row[];
+}
+
+const addressOf = (r: Row | null): string | null => (typeof r?.id === 'string' && BOARD_ID.test(r.id) && r.id !== HOME_ID ? r.id : null);
+
+function extras(): Stored[] {
   const out: Stored[] = [];
-  for (const s of raw as Partial<Stored>[]) {
-    const board = valid(s?.board);
-    if (typeof s?.id === 'string' && BOARD_ID.test(s.id) && s.id !== HOME_ID && board) out.push({ id: s.id, board });
+  let all: Row[] = [];
+  try {
+    all = rows();
+  } catch {}
+  for (const r of all) {
+    const id = addressOf(r);
+    const board = id && valid(r.board);
+    if (id && board) out.push({ id, board });
   }
   return out;
 }
 
-/** Home's board as saved, or null while it is still the default. */
+/** Home's board as saved, or null while it is still the default. Also null when it can't be read: ask homeUnreadable. */
 export function savedHome(): Board | null {
   const home = valid(kvGet<unknown>('board'));
   return home && withAttention(home);
 }
 
-/** One board, or null for an address that has none. Home is never missing. */
-export function getBoard(id: string): { board: Board; custom: boolean } | null {
+const homeUnreadable = (): boolean => kvGet<unknown>('board') != null && !savedHome();
+
+/**
+ * One board, or null for an address that has none. Home is never missing. A
+ * board that is there but can't be read is `unreadable`, with an empty one in
+ * its place for code that only looks for widgets: never show or save that.
+ */
+export function getBoard(id: string): { board: Board; custom: boolean; unreadable?: true } | null {
   if (id === HOME_ID) {
+    if (homeUnreadable()) return { board: EMPTY_BOARD, custom: true, unreadable: true };
     const saved = savedHome();
     return { board: saved ?? DEFAULT_BOARD, custom: !!saved };
   }
   const found = extras().find((s) => s.id === id);
-  return found ? { board: found.board, custom: true } : null;
+  if (found) return { board: found.board, custom: true };
+  return unreadableIds().includes(id) ? { board: EMPTY_BOARD, custom: true, unreadable: true } : null;
+}
+
+function unreadableIds(): string[] {
+  try {
+    return rows().flatMap((r) => {
+      const id = addressOf(r);
+      return id && !valid(r.board) ? [id] : [];
+    });
+  } catch {
+    return [];
+  }
 }
 
 /** Every saved board, Home first, for the server's own lookups (pinned entities, API widgets). */
@@ -51,9 +91,24 @@ export function savedBoards(): { id: string; board: Board }[] {
   return [...(home ? [{ id: HOME_ID, board: home }] : []), ...extras()];
 }
 
-/** The tabs: each board's address and name. */
+/** The tabs: each board's address and name, those that can't be read too. */
 export function boardList(): BoardRef[] {
-  return [{ id: HOME_ID, name: savedHome()?.name ?? 'Home' }, ...extras().map((s) => ({ id: s.id, name: s.board.name ?? s.id, ...(s.board.wall ? { wall: true } : {}) }))];
+  const read = new Map(extras().map((s) => [s.id, s.board]));
+  let all: Row[] = [];
+  try {
+    all = rows();
+  } catch {}
+  const seen = new Set<string>();
+  const out: BoardRef[] = [{ id: HOME_ID, name: savedHome()?.name ?? 'Home' }];
+  for (const r of all) {
+    const id = addressOf(r);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const board = read.get(id);
+    const name = board ? board.name : cleanBoardName((r.board as { name?: unknown } | null | undefined)?.name);
+    out.push({ id, name: name ?? id, ...(board?.wall ? { wall: true } : {}) });
+  }
+  return out;
 }
 
 /**
@@ -62,17 +117,23 @@ export function boardList(): BoardRef[] {
  */
 export function putBoard(id: string, input: Board): { board: Board } | { error: string } {
   if (!BOARD_ID.test(id)) return { error: 'A board address is lowercase letters, digits and dashes' };
-  const all = extras();
-  const at = all.findIndex((s) => s.id === id);
-  if (id !== HOME_ID && at < 0 && all.length + 1 >= MAX_BOARDS) return { error: `At most ${MAX_BOARDS} boards` };
-  const board = sealBoard(id, id === HOME_ID ? withAttention(input) : input);
   if (id === HOME_ID) {
+    if (homeUnreadable()) return { error: UNREADABLE };
+    const board = sealBoard(id, withAttention(input));
     kvSet('board', board);
     return { board };
   }
-  if (at < 0) all.push({ id, board });
-  else all[at] = { id, board };
-  kvSet('boards', all);
+  let all: Row[];
+  try {
+    all = rows();
+  } catch {
+    return { error: UNREADABLE };
+  }
+  const at = all.findIndex((r) => addressOf(r) === id);
+  if (at >= 0 && !valid(all[at].board)) return { error: UNREADABLE };
+  if (at < 0 && all.length + 1 >= MAX_BOARDS) return { error: `At most ${MAX_BOARDS} boards` };
+  const board = sealBoard(id, input);
+  kvSet('boards', at < 0 ? [...all, { id, board }] : all.map((r, i) => (i === at ? { ...r, board } : r)));
   return { board };
 }
 
@@ -85,9 +146,22 @@ export function sealSavedBoards(): void {
     const sealed = sealBoard(HOME_ID, home);
     if (sealed !== home) kvSet('board', sealed);
   }
-  const all = extras();
-  const sealed = all.map((s) => ({ id: s.id, board: sealBoard(s.id, s.board) }));
-  if (sealed.some((s, i) => s.board !== all[i].board)) kvSet('boards', sealed);
+  let all: Row[];
+  try {
+    all = rows();
+  } catch {
+    return;
+  }
+  let changed = false;
+  const sealed = all.map((r) => {
+    const id = addressOf(r);
+    const board = id && valid(r.board);
+    const safe = id && board ? sealBoard(id, board) : null;
+    if (!safe || safe === board) return r;
+    changed = true;
+    return { ...r, board: safe };
+  });
+  if (changed) kvSet('boards', sealed);
 }
 
 /** Reset Home to the default, or delete another board. False when there was nothing to delete. */
@@ -96,8 +170,13 @@ export function removeBoard(id: string): boolean {
     kvSet('board', null);
     return true;
   }
-  const all = extras();
-  const next = all.filter((s) => s.id !== id);
+  let all: Row[];
+  try {
+    all = rows();
+  } catch {
+    return false;
+  }
+  const next = all.filter((r) => addressOf(r) !== id);
   if (next.length === all.length) return false;
   kvSet('boards', next);
   // Its Notes widgets' text goes with it.

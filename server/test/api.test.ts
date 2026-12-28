@@ -60,3 +60,11 @@ test('MCP: initialize, list tools, call one; notifications get no answer', async
   assert.equal(bad.error.code, -32602);
   assert.equal((await api.request('/mcp')).status, 405);
 });
+
+test('the boards list answers with a widget from a newer Patchboard on it', async () => {
+  kvSet('board', { version: 1, widgets: [{ id: 'new-1', type: 'fromthefuture', size: 'm', config: { title: { en: 'A' } } }] });
+  const res = await api.request('/boards');
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /"type":"fromthefuture","name":"Unknown widget","hasNumber":false/);
+  kvSet('board', null);
+});

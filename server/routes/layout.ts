@@ -4,12 +4,13 @@
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import { kvGet, kvSet, recordAudit } from '../db.ts';
-import { boardList, getBoard, putBoard, removeBoard } from '../boards.ts';
+import { boardList, getBoard, putBoard, removeBoard, UNREADABLE } from '../boards.ts';
+import { householdOf } from '../household.ts';
 import { validateBoard, boardId } from '../../shared/board.ts';
 import { who } from './util.ts';
 import { pinnedEntities } from '../../shared/ha.ts';
 import { config } from '../config.ts';
-import { validateOrder, type AppOrder } from '../../shared/order.ts';
+import { carryUnknown, validateOrder, type AppOrder } from '../../shared/order.ts';
 import { sealOrder } from '../sealwidgets.ts';
 import { setCatalogOrder, getCatalog } from '../catalog.ts';
 import { validatePages, type Pages } from '../../shared/pages.ts';
@@ -45,7 +46,12 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
 
   app.get('/api/boards/:id', (c) => {
     const found = getBoard(c.req.param('id'));
-    return found ? c.json(found) : c.json({ error: 'No such board' }, 404);
+    if (!found) return c.json({ error: 'No such board' }, 404);
+    if (found.unreadable) return c.json({ error: UNREADABLE, unreadable: true }, 409);
+    if (!householdOf(c)) return c.json(found);
+    // What this version doesn't know may hold a key, so a household device doesn't get it.
+    const plain = validateBoard(found.board, false);
+    return 'board' in plain ? c.json({ ...found, board: plain.board }) : c.json({ error: UNREADABLE, unreadable: true }, 409);
   });
 
   // Add a board. The server picks its address from its name.
@@ -70,7 +76,9 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
     const id = c.req.param('id');
     const v = validateBoard(await c.req.json().catch(() => null));
     if ('error' in v) return c.json({ error: v.error }, 400);
-    if (!getBoard(id)) return c.json({ error: 'No such board' }, 404);
+    const now = getBoard(id);
+    if (!now) return c.json({ error: 'No such board' }, 404);
+    if (now.unreadable) return c.json({ error: UNREADABLE, unreadable: true }, 409);
     const put = putBoard(id, v.board);
     if ('error' in put) return c.json({ error: put.error }, 400);
     recordAudit(who(c), 'board.save', id, `${v.board.widgets.length} widgets`);
@@ -82,10 +90,12 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
     return c.json({ board: put.board, custom: true });
   });
 
-  // Home goes back to the default; any other board is deleted.
+  // Home goes back to the default; any other board is deleted. One that can't be
+  // read goes only when the page that says so asks (`?unreadable=1`).
   app.delete('/api/boards/:id', (c) => {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
     const id = c.req.param('id');
+    if (getBoard(id)?.unreadable && c.req.query('unreadable') !== '1') return c.json({ error: UNREADABLE, unreadable: true }, 409);
     if (!removeBoard(id)) return c.json({ error: 'No such board' }, 404);
     recordAudit(who(c), id === 'home' ? 'board.reset' : 'board.delete', id);
     hub.emitBoards(id);
@@ -100,14 +110,26 @@ export function registerLayoutSettings(app: Hono, { hub }: RouteDeps): void {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
     const v = validateOrder(await c.req.json().catch(() => null));
     if ('error' in v) return c.json({ error: v.error }, 400);
-    kvSet('app-order', sealOrder(v.order));
+    const saved = kvGet<AppOrder>('app-order');
+    // Saved by a newer version, or damaged: replacing it would lose it. Starting over (DELETE) is a choice someone makes.
+    if (saved && 'error' in validateOrder(saved)) return c.json({ error: "This Patchboard can't read the saved apps. A newer version saved them, or the saved copy is damaged. Nothing has changed." }, 409);
+    const order = carryUnknown(v.order, saved);
+    const whole = validateOrder(order);
+    if ('error' in whole) return c.json({ error: whole.error }, 400);
+    kvSet('app-order', sealOrder(order));
     setCatalogOrder(v.order);
     hub.emitCatalog();
     recordAudit(who(c), 'apps.order', 'apps', `${v.order.added?.length ?? 0} added, ${v.order.hidden?.length ?? 0} hidden`);
     return c.json({ ok: true });
   });
 
-  app.get('/api/app-order', (c) => c.json(kvGet<AppOrder>('app-order') ?? null));
+  app.get('/api/app-order', (c) => {
+    const saved = kvGet<AppOrder>('app-order') ?? null;
+    if (!saved || !householdOf(c)) return c.json(saved);
+    // As for a board: a household device gets only what this version knows.
+    const plain = validateOrder(saved, false);
+    return c.json('order' in plain ? plain.order : null);
+  });
 
   app.delete('/api/app-order', (c) => {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { boardId, cleanBoardName, DEFAULT_BOARD, EMPTY_BOARD, MAX_BOARDS, validateBoard } from '../../shared/board.ts';
 import { boardList, getBoard, importExtras, putBoard, removeBoard, savedBoards } from '../boards.ts';
-import { kvSet } from '../db.ts';
+import { kvGet, kvSet } from '../db.ts';
 import { sealBoard } from '../sealwidgets.ts';
 import type { Board } from '../../shared/board.ts';
 
@@ -158,4 +158,64 @@ test('Home always keeps Needs attention; another board can drop it', () => {
   assert.deepEqual(getBoard('home')?.board.widgets.map((w) => w.type), ['attention', 'now']);
   removeBoard('media');
   removeBoard('home');
+});
+
+/** A board as a newer Patchboard might save it: a widget and fields this one has never heard of, at every level. */
+const later = (name: string) => ({
+  version: 1,
+  name,
+  columns: 3,
+  density: { rows: [1, 2] },
+  look: { scheme: 'dark', grain: 7 },
+  widgets: [
+    { id: 'attention', type: 'attention', size: 'm' },
+    { id: 'new-1', type: 'fromthefuture', size: 'm', span: 2, pinned: true, config: { title: { en: 'A' }, view: 'orbit', list: [1, null] } },
+    { id: 'storage', type: 'storage', size: 'm', corner: 'round', config: { title: 'Disks', glow: { on: true } } },
+    { id: 'api-1', type: 'json', size: 's', config: { json: JSON.stringify({ retry: 3, title: 'T', url: 'https://api.example.org/n', headers: {}, interval: 60, fields: [{ round: 2, label: 'n', path: 'n', format: 'number' }] }) } },
+  ],
+});
+const parsed = (b: Board) => ({ ...b, widgets: b.widgets.map((w) => (w.type === 'json' ? { ...w, config: JSON.parse(w.config!.json) } : w)) });
+
+test("a newer Patchboard's widgets and settings survive a load and a save", () => {
+  kvSet('board', later('Front'));
+  kvSet('boards', [{ id: 'media', board: later('Media') }]);
+  for (const [id, name] of [['home', 'Front'], ['media', 'Media']]) {
+    const got = getBoard(id)!;
+    assert.equal(got.custom, true);
+    assert.deepEqual(parsed(got.board), parsed(later(name) as unknown as Board), id);
+    const put = putBoard(id, got.board);
+    assert.ok('board' in put);
+    assert.deepEqual(parsed(getBoard(id)!.board), parsed(later(name) as unknown as Board), `${id} saved`);
+  }
+  assert.equal(boardList()[1].name, 'Media');
+  kvSet('board', null);
+  kvSet('boards', null);
+});
+
+test("a board that can't be read keeps its row, its tab and its place through every other change", () => {
+  const broken = { id: 'attic', board: { version: 9, name: 'Attic', rows: [{ any: 'thing' }] }, order: 4 };
+  const odd = { note: 'no address at all' };
+  kvSet('board', null);
+  kvSet('boards', [{ id: 'media', board: later('Media') }, broken, odd]);
+  assert.deepEqual(boardList().map((b) => `${b.id} ${b.name}`), ['home Home', 'media Media', 'attic Attic']);
+  assert.equal(getBoard('attic')?.unreadable, true);
+
+  assert.ok('board' in putBoard('ops', named('Ops')));
+  assert.ok('board' in putBoard('ops', named('Ops 2')));
+  assert.equal(removeBoard('ops'), true);
+  const stored = kvGet<{ id?: string; board?: Board }[]>('boards')!;
+  assert.deepEqual(stored.slice(1), [broken, odd]);
+  assert.deepEqual(parsed(stored[0].board!), parsed(later('Media') as unknown as Board));
+
+  assert.match(errorOf(putBoard('attic', named('Attic'))), /can't read this board/);
+  assert.deepEqual(kvGet<unknown[]>('boards')![1], broken);
+  assert.equal(removeBoard('attic'), true, 'deleting it on purpose works');
+  assert.deepEqual(kvGet<unknown[]>('boards')!.length, 2);
+
+  kvSet('board', { version: 9, rows: [] });
+  assert.equal(getBoard('home')?.unreadable, true, 'not the default');
+  assert.match(errorOf(putBoard('home', DEFAULT_BOARD)), /can't read this board/);
+  assert.deepEqual(kvGet('board'), { version: 9, rows: [] });
+  kvSet('board', null);
+  kvSet('boards', null);
 });

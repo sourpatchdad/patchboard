@@ -4,7 +4,7 @@
 // and nothing here reveals an integration's address or key.
 
 import { Hono } from 'hono';
-import { NUMBERS, WIDGET_INFO, type Widget } from '../shared/board.ts';
+import { NUMBERS, type Widget, widgetInfo, widgetTitle } from '../shared/board.ts';
 import type { Reading } from '../shared/reading.ts';
 import type { Alert, Container, NutData, Snapshot, StatsData, SystemData } from '../shared/types.ts';
 import { boardList, getBoard } from './boards.ts';
@@ -76,17 +76,17 @@ export function boards() {
   return boardList().map((b) => ({
     id: b.id,
     name: b.name,
-    widgets: (getBoard(b.id)?.board.widgets ?? []).map((w) => ({ id: w.id, type: w.type, name: w.config?.title || WIDGET_INFO[w.type].name, hasNumber: !!NUMBERS[w.type] || w.type === 'markets' })),
+    widgets: (getBoard(b.id)?.board.widgets ?? []).map((w) => ({ id: w.id, type: w.type, name: widgetTitle(w) || widgetInfo(w.type).name, hasNumber: !!NUMBERS[w.type] || w.type === 'markets' })),
   }));
 }
 
 async function widget(deps: ApiDeps, board: string, id: string, unit: 'f' | 'c') {
   const w = getBoard(board)?.board.widgets.find((x) => x.id === id);
   if (!w) return { error: `No widget ${id} on board ${board}` };
-  if (!NUMBERS[w.type] && w.type !== 'markets') return { error: `${WIDGET_INFO[w.type].name} has no number to read` };
+  if (!NUMBERS[w.type] && w.type !== 'markets') return { error: `${widgetInfo(w.type).name} has no number to read` };
   const r = await deps.reading(w, unit);
   if (!r) return { error: r === null ? 'Nothing to show yet' : 'Still loading' };
-  return { name: w.config?.title || WIDGET_INFO[w.type].name, value: r.value, detail: r.sub, tone: r.tone ?? null };
+  return { name: widgetTitle(w) || widgetInfo(w.type).name, value: r.value, detail: r.sub, tone: r.tone ?? null };
 }
 
 function findContainers(snap: Snapshot, q: { query?: string; stack?: string; problems?: boolean }) {

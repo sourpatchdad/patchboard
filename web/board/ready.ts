@@ -2,7 +2,7 @@
 // its integration is on. The add drawer offers only ready widgets, and a
 // starting layout drops the ones that would land empty.
 
-import { type Board, WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
+import { type Board, type WidgetType, widgetInfo, knownWidget } from '../../shared/board.ts';
 import { anyOn, sourceOf, WIDGET_SOURCES } from '../../shared/feeds.ts';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
 import type { HomeAssistantData, Snapshot } from '../../shared/types.ts';
@@ -41,11 +41,11 @@ export const KINDS: [string, WidgetType[]][] = [
 /** The widgets a layout would drop here, by name, for a note beside it. */
 export function leftOut(board: Board, snap: Snapshot | null | undefined): string[] {
   const ready = widgetReady(snap);
-  return board.widgets.filter((w) => ready[w.type] === false).map((w) => WIDGET_INFO[w.type].name);
+  return board.widgets.filter((w) => ready[w.type] === false).map((w) => widgetInfo(w.type).name);
 }
 
 /** A starting layout with the widgets that would land empty taken out. */
 export function forThisServer(board: Board, snap: Snapshot | null | undefined): Board {
   const ready = widgetReady(snap);
-  return { ...structuredClone(board), widgets: board.widgets.filter((w) => ready[w.type] !== false && WIDGET_INFO[w.type]) };
+  return { ...structuredClone(board), widgets: board.widgets.filter((w) => ready[w.type] !== false && knownWidget(w.type)) };
 }

@@ -82,3 +82,14 @@ test('a board keeps its own colors, and nothing unsafe in them', () => {
   assert.ok('board' in bad);
   assert.equal(bad.board.look, undefined);
 });
+
+test('what a newer version saved has a limit, said in words, and can be left out', () => {
+  const at = (n: number) => ({ widgets: [{ id: 'x', type: 'fromthefuture', size: 'm', config: { blob: 'x'.repeat(n) } }] });
+  assert.ok('board' in validateBoard(at(200_000)));
+  const over = validateBoard(at(300_000));
+  assert.ok('error' in over);
+  assert.match(over.error, /256 KB/);
+  const plain = validateBoard({ secretish: 'k', look: { grain: 'k' }, widgets: [{ id: 'x', type: 'fromthefuture', size: 'm', more: 'k', config: { key: 'k' } }, { id: 'storage', type: 'storage', size: 'm', config: { title: 'Disks', glow: 'k' } }] }, false);
+  assert.deepEqual(plain, { board: { version: 1, widgets: [{ id: 'x', type: 'fromthefuture', size: 'm' }, { id: 'storage', type: 'storage', size: 'm', config: { title: 'Disks' } }] } });
+  for (const type of ['constructor', '__proto__', 'toString', '', 'a b', 7]) assert.ok('error' in validateBoard({ widgets: [{ id: 'x', type, size: 'm' }] }), String(type));
+});

@@ -1751,5 +1751,8 @@
  "Can't load this board right now. Nothing on it has changed.": "Não é possível carregar este painel agora. Nada nele mudou.",
  "Can't load the latest version of this board. You can change it once it loads.": "Não é possível carregar a versão mais recente deste painel. Você poderá alterá-lo quando ela carregar.",
  "This board was saved on another device while you changed it. Discard your changes to see that version.": "Este painel foi salvo em outro dispositivo enquanto você o alterava. Descarte suas alterações para ver essa versão.",
- "Can't load your app settings right now. Nothing in them has changed.": "Não é possível carregar as configurações dos seus apps agora. Nada nelas mudou."
+ "Can't load your app settings right now. Nothing in them has changed.": "Não é possível carregar as configurações dos seus apps agora. Nada nelas mudou.",
+ "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Este Patchboard não consegue ler este painel. Uma versão mais nova o salvou, ou a cópia salva está danificada. Nada mudou nele.",
+ "This widget needs a newer Patchboard.": "Este widget precisa de um Patchboard mais novo.",
+ "Unknown widget": "Widget desconhecido"
 }

@@ -5,7 +5,7 @@
 // beside it, and Add. A widget whose app isn't connected offers Connect first.
 
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type Board, spanOf, WIDGET_INFO, type Widget, type WidgetType } from '../../shared/board.ts';
+import { type Board, spanOf, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle } from '../../shared/board.ts';
 import { ALSO_READ, sourceOf, WIDGET_SOURCES } from '../../shared/feeds.ts';
 import { HA_WIDGETS } from '../../shared/ha.ts';
 import type { HomeAssistantData, Snapshot, SourceState } from '../../shared/types.ts';
@@ -83,7 +83,7 @@ export function NeedsApp({ w }: { w: Widget }) {
   // One of its apps runs here already: name it, and Connect goes straight to it.
   const here = list.find((i) => running.has(sourceOf(i.id)));
   return (
-    <Section title={w.config?.title || WIDGET_INFO[w.type].name} className="needs-app">
+    <Section title={widgetTitle(w) || widgetInfo(w.type).name} className="needs-app">
       <p className="settings-note">
         {here ? t('{name} is running here.', { name: here.name }) : list.length > 3 ? t('Connect an app to fill this in.') : t('Shows once {apps} is connected.', { apps: appsFor(reads, snap) })} <ConnectOne sources={here ? [sourceOf(here.id)] : reads} label={t('Connect')} />
       </p>
@@ -248,7 +248,7 @@ export function WidgetSheet({
 }) {
   const { snap } = useStore();
   const modal = useModal<HTMLDivElement>(onCancel);
-  const info = WIDGET_INFO[w.type];
+  const info = widgetInfo(w.type);
   const ready = widgetReady(snap)[w.type] !== false;
   const needsPick = w.type === 'container' && !w.config?.container;
   const sources = widgetReads(w.type);

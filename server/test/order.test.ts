@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { applyOrder, keepWideOrder, orderOf, phoneCatalog, renamePhoneOrder, validateOrder } from '../../shared/order.ts';
+import { applyOrder, carryUnknown, keepWideOrder, orderOf, phoneCatalog, renamePhoneOrder, validateOrder } from '../../shared/order.ts';
 import type { Catalog } from '../../shared/types.ts';
 
 const svc = (name: string) => ({ name });
@@ -179,4 +179,28 @@ test('arranging on a phone keeps the wide order, both ways', () => {
   assert.deepEqual(renamePhoneOrder(kept.phone, [{ name: 'Films', from: 'Watch' }])?.groups, ['Infra', 'Films', 'Home']);
   assert.equal(renamePhoneOrder(undefined, []), undefined);
   assert.ok('error' in validateOrder({ groups: [], apps: {}, phone: { groups: [1], apps: {} } }));
+});
+
+test("a newer Patchboard's fields stay in the layout, and out of the catalog", () => {
+  const saved = {
+    groups: ['Media'],
+    apps: { Media: ['Kavita'] },
+    lanes: [1, 2],
+    added: [{ name: 'Kavita', group: 'Media', href: 'https://books.example.org', badge: { n: 1 } }],
+    addedLinks: [{ name: 'Wiki', href: 'https://wiki.example.org', tint: 'red' }],
+    phone: { groups: ['Media'], apps: {}, dock: true },
+  };
+  const v = validateOrder(saved);
+  assert.ok('order' in v);
+  assert.deepEqual(v.order, saved);
+  const plain = validateOrder(saved, false);
+  assert.ok('order' in plain);
+  assert.ok(!/lanes|badge|tint|dock/.test(JSON.stringify(plain.order)));
+  assert.ok(!/lanes|badge|tint|"dock":true/.test(JSON.stringify(applyOrder(cat, v.order))));
+
+  // A page sends back only what it was shown, with a change of its own.
+  const next = validateOrder({ groups: ['Media'], apps: { Media: ['Kavita'] }, added: [{ name: 'Kavita', group: 'Media', href: 'https://new.example.org' }], addedLinks: [{ name: 'Wiki', href: 'https://wiki.example.org' }], phone: { groups: ['Media'], apps: {} } });
+  assert.ok('order' in next);
+  assert.deepEqual(carryUnknown(next.order, v.order), { ...saved, added: [{ ...saved.added[0], href: 'https://new.example.org' }] });
+  assert.ok('error' in validateOrder({ groups: [], apps: {}, blob: 'x'.repeat(300_000) }));
 });

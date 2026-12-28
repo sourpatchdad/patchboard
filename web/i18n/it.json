@@ -1751,5 +1751,8 @@
  "Can't load this board right now. Nothing on it has changed.": "Al momento non si riesce a caricare questa bacheca. Non è cambiato nulla.",
  "Can't load the latest version of this board. You can change it once it loads.": "Non si riesce a caricare l'ultima versione di questa bacheca. Potrai modificarla quando sarà caricata.",
  "This board was saved on another device while you changed it. Discard your changes to see that version.": "Questa bacheca è stata salvata su un altro dispositivo mentre la modificavi. Annulla le tue modifiche per vedere quella versione.",
- "Can't load your app settings right now. Nothing in them has changed.": "Al momento non si riesce a caricare le impostazioni delle tue app. Non è cambiato nulla."
+ "Can't load your app settings right now. Nothing in them has changed.": "Al momento non si riesce a caricare le impostazioni delle tue app. Non è cambiato nulla.",
+ "This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.": "Questo Patchboard non riesce a leggere questa bacheca. L'ha salvata una versione più recente, oppure la copia salvata è danneggiata. Non è cambiato nulla.",
+ "This widget needs a newer Patchboard.": "Questo widget richiede un Patchboard più recente.",
+ "Unknown widget": "Widget sconosciuto"
 }

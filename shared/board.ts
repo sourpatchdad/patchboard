@@ -7,6 +7,7 @@
 import { HA_WIDGETS, parseEntities } from './ha.ts';
 import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, tagField, type WidgetField, zonesField } from './fields.ts';
 import { validateJsonConfig } from './jsonwidget.ts';
+import { KEEP_ERROR, KEEP_MAX, sizeOf, unknownFields } from './keep.ts';
 
 export type WidgetType =
   | 'apps'
@@ -141,11 +142,13 @@ export interface BoardLook {
   accent?: string;
 }
 
+const LOOK_KEYS = new Set(['theme', 'scheme', 'accent']);
+
 /** A board look from untrusted input, or nothing when it sets nothing. */
-export function cleanBoardLook(raw: unknown): BoardLook | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
+export function cleanBoardLook(raw: unknown, keep = true): BoardLook | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
-  const look: BoardLook = {};
+  const look: BoardLook = keep ? { ...unknownFields(r, LOOK_KEYS) } : {};
   if (typeof r.theme === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(r.theme)) look.theme = r.theme;
   if (r.scheme === 'dark' || r.scheme === 'light') look.scheme = r.scheme;
   if (typeof r.accent === 'string' && /^([a-z][a-z0-9-]{0,23}|#[0-9a-f]{6})$/i.test(r.accent)) look.accent = r.accent.toLowerCase();
@@ -508,22 +511,52 @@ export const EMPTY_BOARD: Board = { version: 1, columns: 3, widgets: [{ id: 'att
 const ID = /^[a-z0-9-]{1,40}$/;
 const CONTAINER = /^[\w.-]{1,128}(@[a-z0-9][a-z0-9-]{0,29})?$/;
 
-/** A clean board from untrusted input, or an error message. */
-export function validateBoard(input: unknown): { board: Board } | { error: string } {
+const BOARD_KEYS = new Set(['version', 'name', 'columns', 'fit', 'wall', 'look', 'widgets', 'phone']);
+const WIDGET_KEYS = new Set(['id', 'type', 'size', 'span', 'column', 'config']);
+/** Every setting any widget here takes. One that isn't for this widget is dropped, as before; one no widget knows is a newer version's. */
+const CONFIG_KEYS = new Set(['container', 'json', 'entities', 'title', 'limit', 'style', 'days', 'names', 'view', 'number', ...Object.values(WIDGET_INFO).flatMap((i) => (i.options.fields ?? []).map((f) => f.key))]);
+const TYPE = /^[a-zA-Z0-9-]{1,40}$/;
+
+/** False for a widget a newer Patchboard added. Its card says so, and its settings are only kept. */
+export const knownWidget = (type: string): type is WidgetType => Object.hasOwn(WIDGET_INFO, type);
+
+const UNKNOWN: Info = { name: 'Unknown widget', about: 'This widget needs a newer Patchboard.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { title: false } };
+
+/** What a widget is and takes, a newer version's included. Anything that reads a saved board asks here, not WIDGET_INFO. */
+export const widgetInfo = (type: string): Info => (knownWidget(type) ? WIDGET_INFO[type] : UNKNOWN);
+
+/** The title someone gave a widget, if any. A newer version's widget has none this one can read. */
+export const widgetTitle = (w: Widget): string | undefined => (knownWidget(w.type) ? w.config?.title || undefined : undefined);
+
+/**
+ * A clean board from untrusted input, or an error message. What a newer
+ * Patchboard saved stays on it (shared/keep.ts). With `keep` false that is
+ * left out: this version can't tell whether it holds a key, so a household
+ * device doesn't get it.
+ */
+export function validateBoard(input: unknown, keep = true): { board: Board } | { error: string } {
   const raw = input as { widgets?: unknown; columns?: unknown } | null;
   if (!raw || !Array.isArray(raw.widgets)) return { error: 'Expected { widgets: [...] }' };
   if (raw.widgets.length > 40) return { error: 'At most 40 widgets' };
   const seen = new Set<string>();
   const widgets: Widget[] = [];
+  let kept = 0;
+  const extra = (x: unknown, known: ReadonlySet<string>): Record<string, unknown> => {
+    if (!keep || !x || typeof x !== 'object' || Array.isArray(x)) return {};
+    const more = unknownFields(x, known);
+    kept += sizeOf(more);
+    return more;
+  };
   for (const w of raw.widgets as Partial<Widget>[]) {
     if (!w || typeof w !== 'object') return { error: 'Each widget must be an object' };
-    const info = WIDGET_INFO[w.type as WidgetType];
-    if (!info) return { error: `Unknown widget type ${String(w.type)}` };
+    if (typeof w.type !== 'string' || !TYPE.test(w.type) || w.type in {}) return { error: `Unknown widget type ${String(w.type).slice(0, 40)}` };
+    const info = widgetInfo(w.type);
     if (typeof w.id !== 'string' || !ID.test(w.id) || seen.has(w.id)) return { error: `Bad or duplicate widget id ${String(w.id)}` };
     if (!info.multiple && widgets.some((x) => x.type === w.type)) return { error: `Only one ${info.name} widget` };
     seen.add(w.id);
     const size = info.sizes.includes(w.size as WidgetSize) ? (w.size as WidgetSize) : info.size;
     let config: Record<string, string> | undefined;
+    const more = extra(w, WIDGET_KEYS);
     if (w.type === 'container') {
       const name = (w.config as Record<string, unknown> | undefined)?.container;
       if (typeof name !== 'string' || !CONTAINER.test(name)) return { error: 'A container widget needs a container name' };
@@ -536,28 +569,40 @@ export function validateBoard(input: unknown): { board: Board } | { error: strin
       } catch {
         return { error: 'An API numbers widget needs its settings' };
       }
-      const v = validateJsonConfig(parsed);
+      const v = validateJsonConfig(parsed, keep);
       if ('error' in v) return { error: v.error };
       config = { json: JSON.stringify(v.config) };
+      const plain = validateJsonConfig(parsed, false);
+      if ('config' in plain) kept += config.json.length - JSON.stringify(plain.config).length;
     }
     if (HA_WIDGETS[w.type as WidgetType]) {
       const ids = parseEntities((w.config as Record<string, unknown> | undefined)?.entities as string | undefined, w.type as WidgetType);
       if (ids.length) config = { entities: ids.join(',') };
     }
-    const common = commonOptions(info, w.config, w.type as WidgetType);
-    if (Object.keys(common).length) config = { ...(config ?? {}), ...common };
+    if (!knownWidget(w.type)) {
+      // Its settings as they came, whatever they are.
+      if (keep && w.config !== undefined) {
+        config = w.config;
+        kept += JSON.stringify(w.config).length;
+      }
+    } else {
+      const common = { ...extra(w.config, CONFIG_KEYS), ...commonOptions(info, w.config, w.type) } as Record<string, string>;
+      if (Object.keys(common).length) config = { ...(config ?? {}), ...common };
+    }
     const span = Number.isInteger(w.span) && (w.span as number) >= 1 && (w.span as number) <= 6 ? (w.span as number) : undefined;
     const column = Number.isInteger(w.column) && (w.column as number) >= 1 && (w.column as number) <= 6 ? w.column : undefined;
-    widgets.push({ ...(column ? { column } : {}), id: w.id, type: w.type as WidgetType, size, ...(span ? { span } : {}), ...(config ? { config } : {}) });
+    widgets.push({ ...more, ...(column ? { column } : {}), id: w.id, type: w.type as WidgetType, size, ...(span ? { span } : {}), ...(config ? { config } : {}) });
   }
   const columns = Number.isInteger(raw.columns) && (raw.columns as number) >= 2 && (raw.columns as number) <= 6 ? (raw.columns as number) : undefined;
   const name = cleanBoardName((raw as { name?: unknown }).name);
   const fit = (raw as { fit?: unknown }).fit === true;
   const wall = (raw as { wall?: unknown }).wall === true;
-  const look = cleanBoardLook((raw as { look?: unknown }).look);
+  const look = cleanBoardLook((raw as { look?: unknown }).look, keep);
+  const more = extra(raw, BOARD_KEYS);
+  if (kept + (look ? sizeOf(unknownFields(look, LOOK_KEYS)) : 0) > KEEP_MAX) return { error: KEEP_ERROR };
   const rawPhone = (raw as { phone?: unknown }).phone;
   const phone = Array.isArray(rawPhone) ? [...new Set(rawPhone.filter((x): x is string => typeof x === 'string' && seen.has(x)))] : [];
-  return { board: { version: 1, ...(name ? { name } : {}), ...(columns ? { columns } : {}), ...(fit ? { fit } : {}), ...(wall ? { wall } : {}), ...(look ? { look } : {}), widgets, ...(phone.length ? { phone } : {}) } };
+  return { board: { ...more, version: 1, ...(name ? { name } : {}), ...(columns ? { columns } : {}), ...(fit ? { fit } : {}), ...(wall ? { wall } : {}), ...(look ? { look } : {}), widgets, ...(phone.length ? { phone } : {}) } };
 }
 
 /** The shared settings, kept only when they make sense for this widget. */

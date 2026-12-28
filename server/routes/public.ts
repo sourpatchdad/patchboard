@@ -4,7 +4,7 @@
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import type { Hub } from '../hub.ts';
-import { type Widget, NUMBERS, WIDGET_INFO } from '../../shared/board.ts';
+import { type Widget, NUMBERS, widgetInfo, widgetTitle } from '../../shared/board.ts';
 import { type Reading, historyFor, readingOf } from '../../shared/reading.ts';
 import { config } from '../config.ts';
 import { demoQuotes, quotes } from '../markets.ts';
@@ -103,7 +103,7 @@ export function registerPublic(app: Hono, { hub }: RouteDeps): void {
     const pick = /^([\w-]+)\/([\w-]+)$/.exec(c.req.query('widget') ?? '');
     const widget = pick ? getBoard(pick[1])?.board.widgets.find((x) => x.id === pick[2] && (NUMBERS[x.type] || x.type === 'markets')) : undefined;
     if (pick && !widget) return c.text('No such widget with a number on that board', 404);
-    const pic = widget ? drawNumberPanel(await panelReading(hub, widget, o.f ? 'f' : 'c'), widget.config?.title || WIDGET_INFO[widget.type].name, o) : drawPanel(hub.snapshot(), o);
+    const pic = widget ? drawNumberPanel(await panelReading(hub, widget, o.f ? 'f' : 'c'), widgetTitle(widget) || widgetInfo(widget.type).name, o) : drawPanel(hub.snapshot(), o);
     const body = m[2] === 'png' ? png(pic) : bmp(pic);
     return c.body(new Uint8Array(body), 200, { 'Content-Type': m[2] === 'png' ? 'image/png' : 'image/bmp' });
   });

@@ -8,6 +8,8 @@
 // (${secret64:NAME} sends it base64-encoded, for Basic auth). All resolve only
 // on the server.
 
+import { unknownFields } from './keep.ts';
+
 export type FieldFormat = 'number' | 'percent' | 'bytes' | 'duration' | 'relative' | 'text';
 
 export interface JsonField {
@@ -54,7 +56,11 @@ const str = (v: unknown, max: number) => (typeof v === 'string' && v.length <= m
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined);
 
 /** A clean config from untrusted input, or an error. */
-export function validateJsonConfig(input: unknown): { config: JsonWidgetConfig } | { error: string } {
+const CONFIG_KEYS = new Set(['title', 'url', 'headers', 'interval', 'fields', 'href', 'login']);
+const FIELD_KEYS = new Set(['label', 'path', 'format', 'warn', 'crit', 'scale', 'suffix']);
+
+/** Checked settings, or why not. Fields from a newer version stay (shared/keep.ts) unless `keep` is false. */
+export function validateJsonConfig(input: unknown, keep = true): { config: JsonWidgetConfig } | { error: string } {
   const c = input as Partial<JsonWidgetConfig> | null;
   if (!c || typeof c !== 'object') return { error: 'Expected an object' };
   const url = str(c.url, 500);
@@ -76,7 +82,7 @@ export function validateJsonConfig(input: unknown): { config: JsonWidgetConfig }
     const path = str(f?.path, 200);
     if (!label || !path) return { error: 'Each value needs a label and a path' };
     const format = FORMATS.includes(f.format as FieldFormat) ? (f.format as FieldFormat) : 'number';
-    fields.push({ label, path, format, warn: num(f.warn), crit: num(f.crit), scale: num(f.scale), suffix: str(f.suffix, 12) });
+    fields.push({ ...(keep ? unknownFields(f, FIELD_KEYS) : {}), label, path, format, warn: num(f.warn), crit: num(f.crit), scale: num(f.scale), suffix: str(f.suffix, 12) });
   }
   if (!fields.length) return { error: 'Add at least one value to show' };
   const interval = Math.min(Math.max(num(c.interval) ?? 60, 15), 86_400);
@@ -88,7 +94,7 @@ export function validateJsonConfig(input: unknown): { config: JsonWidgetConfig }
     if (lg.kind !== 'pihole6' || typeof lg.secret !== 'string' || !/^[A-Z0-9_]{1,40}$/.test(lg.secret)) return { error: 'Bad sign-in settings' };
     login = { kind: 'pihole6', secret: lg.secret };
   }
-  return { config: { title, url, headers, interval, fields, href: href && /^https?:\/\//.test(href) ? href : undefined, ...(login ? { login } : {}) } };
+  return { config: { ...(keep ? unknownFields(c, CONFIG_KEYS) : {}), title, url, headers, interval, fields, href: href && /^https?:\/\//.test(href) ? href : undefined, ...(login ? { login } : {}) } };
 }
 
 /** Read a dot path such as "data.items[0].count" out of parsed JSON. */

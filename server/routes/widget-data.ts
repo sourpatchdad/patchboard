@@ -18,7 +18,7 @@ import { frameUrl, framingAllowed } from '../../shared/fields.ts';
 import { PRESETS } from '../../shared/presets.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { WIDGET_INFO } from '../../shared/board.ts';
+import { widgetInfo, widgetTitle } from '../../shared/board.ts';
 import { kvGet } from '../db.ts';
 import { samples } from '../samples.ts';
 
@@ -162,10 +162,10 @@ export function registerWidgetData(app: Hono, { hub }: RouteDeps): void {
     } catch {
       // Not built yet (dev): the fields below are enough to install.
     }
-    const name = (w.config?.title || WIDGET_INFO[w.type]?.name || 'Widget').slice(0, 40);
+    const name = (widgetTitle(w) || widgetInfo(w.type).name || 'Widget').slice(0, 40);
     const at = `/w/${encodeURIComponent(c.req.param('board'))}/${encodeURIComponent(w.id)}`;
     const brand = kvGet<{ name?: string }>('brand')?.name || 'Patchboard';
-    return c.body(JSON.stringify({ ...shipped, id: at, name: `${name}, ${brand}`, short_name: name, description: WIDGET_INFO[w.type]?.about ?? '', start_url: at, scope: at }), 200, {
+    return c.body(JSON.stringify({ ...shipped, id: at, name: `${name}, ${brand}`, short_name: name, description: widgetInfo(w.type).about ?? '', start_url: at, scope: at }), 200, {
       'Content-Type': 'application/manifest+json',
       'Cache-Control': 'no-cache',
     });

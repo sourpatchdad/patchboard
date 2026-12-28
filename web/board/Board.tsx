@@ -13,22 +13,7 @@ import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, u
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeaveGuard } from '../lib/leave.ts';
-import {
-  type Board as BoardData,
-  cleanBoardName,
-  DEFAULT_COLUMNS,
-  EMPTY_BOARD,
-  HOME_ID,
-  MIN_COLUMN_PX,
-  noteKey,
-  NUMBERS,
-  phoneOrder,
-  spanOf,
-  STARTERS,
-  WIDGET_INFO,
-  type Widget,
-  type WidgetType,
-} from '../../shared/board.ts';
+import { type Board as BoardData, cleanBoardName, DEFAULT_COLUMNS, EMPTY_BOARD, HOME_ID, MIN_COLUMN_PX, noteKey, NUMBERS, phoneOrder, spanOf, STARTERS, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle, knownWidget } from '../../shared/board.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useLongPress } from '../lib/longpress.ts';
 import { NumberView } from './OneNumber.tsx';
@@ -130,12 +115,16 @@ export async function warmBoard(id: string): Promise<void> {
 const RETRY_MS = 5_000;
 const LOAD_MS = 20_000;
 
+/** The board is there, and this version can't read it: from a newer Patchboard, or damaged. */
+class Unreadable extends Error {}
+
 /** A board from the server, null where there is none. Anything else an address can answer with (an error, a proxy's page) throws. */
 async function loadBoard(id: string): Promise<{ board: BoardData; custom: boolean } | null> {
   const res = await fetch(`/api/boards/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(LOAD_MS) });
-  const body = (await res.json()) as { board?: BoardData; custom?: boolean; error?: string };
+  const body = (await res.json()) as { board?: BoardData; custom?: boolean; error?: string; unreadable?: boolean };
   // Patchboard says why in JSON. A 404 without that is a proxy's, and Home is never missing.
   if (res.status === 404 && body.error && id !== HOME_ID) return null;
+  if (body.unreadable) throw new Unreadable('unreadable');
   if (!res.ok || !Array.isArray(body.board?.widgets)) throw new Error(String(res.status));
   return { board: body.board, custom: !!body.custom };
 }
@@ -146,6 +135,8 @@ function useBoard(id: string) {
   const [missing, setMissing] = useState(false);
   /** The last load failed: no board to show, or an older version of it. Nothing stands in for it, and nothing is saved until one loads. */
   const [failed, setFailed] = useState(false);
+  /** The server has it and can't read it. */
+  const [unreadable, setUnreadable] = useState(false);
   const ask = useRef<() => Promise<void>>(async () => {});
   // Saved from another device or tab: load it again, without a blank frame.
   const saved = useStore().snap?.boardSaved;
@@ -159,6 +150,7 @@ function useBoard(id: string) {
       setBoard(boardCache.get(id)?.board ?? null);
       setCustom(boardCache.get(id)?.custom ?? false);
       setFailed(false);
+      setUnreadable(false);
     }
     setMissing(false);
     const load = async () => {
@@ -168,13 +160,15 @@ function useBoard(id: string) {
         const got = await loadBoard(id);
         if (mine !== turn) return;
         setFailed(false);
+        setUnreadable(false);
         if (!got) return setMissing(true);
         boardCache.set(id, got);
         setBoard(got.board);
         setCustom(got.custom);
-      } catch {
+      } catch (e) {
         if (mine !== turn) return;
         setFailed(true);
+        setUnreadable(e instanceof Unreadable);
         again = setTimeout(() => void load(), RETRY_MS);
       }
     };
@@ -198,7 +192,7 @@ function useBoard(id: string) {
     } else boardCache.delete(id);
     return null;
   };
-  return { board, custom, missing, failed, retry: () => ask.current(), save };
+  return { board, custom, missing, failed, unreadable, retry: () => ask.current(), save };
 }
 
 /**
@@ -470,7 +464,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
         if (el.getBoundingClientRect().bottom <= lowest + 4 * zoom + 1 && floor - kept > 0 && floor - kept <= 16 * zoom) floor = kept;
       }
       // Weather has no count of its own to set, but its three days can go when a board is too tall.
-      const shown = (x: Widget) => trim[x.id] ?? Number(x.config?.limit ?? WIDGET_INFO[x.type].options.limit?.[0] ?? (x.type === 'weather' ? 3 : 0));
+      const shown = (x: Widget) => trim[x.id] ?? Number(x.config?.limit ?? widgetInfo(x.type).options.limit?.[0] ?? (x.type === 'weather' ? 3 : 0));
       // Restore cuts that bought no height. Fixed headings can make a useful
       // removed row much smaller than the widget average, so measure the gain.
       const cut = lastCut.current;
@@ -544,7 +538,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
           // leaves the same height and only creates empty space.
           .filter((x) => canTrimHeight([...x.c.querySelectorAll('li')].map((item) => item.getBoundingClientRect().top)))
           .map((x) => {
-            const lim = WIDGET_INFO[x.w!.type].options.limit;
+            const lim = widgetInfo(x.w!.type).options.limit;
             const now = shown(x.w!);
             // Rows shown: list items, or for Right now the longest server or client's rows.
             const blocks = [...x.c.querySelectorAll('.now-block')].map((b) => b.querySelectorAll('.stream').length);
@@ -695,7 +689,7 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string): Recor
 export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
-  const { board, custom, missing, failed, retry, save } = useBoard(id);
+  const { board, custom, missing, failed, unreadable, retry, save } = useBoard(id);
   /** Nothing on a board can be changed while the last load of it failed. */
   const canEdit = !!board && !failed && !snap?.readOnly;
   const { homeApps, homeStatusSize } = useAppearance();
@@ -896,7 +890,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
         That board was deleted. <Link to="/">Back to {snap?.boards?.[0]?.name ?? 'Home'}</Link>
       </Empty>
     );
-  if (!shown) return failed ? <BoardFailed retry={retry} /> : <div className="board board-loading" aria-busy="true" />;
+  if (!shown) return failed ? <BoardFailed retry={retry} unreadable={unreadable} remove={snap && !snap.readOnly ? id : undefined} /> : <div className="board board-loading" aria-busy="true" />;
 
   const update = (fn: (w: Widget[]) => Widget[]) => setDraft((d) => (d ? { ...d, widgets: fn(d.widgets) } : d));
   const move = (from: number, to: number) =>
@@ -958,13 +952,13 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
             {notice && !error && <span className="drawer-note">{notice}</span>}
             {undo && !draft.widgets.some((x) => x.id === undo.w.id) && (
               <span className="drawer-note board-undo">
-                {t('{name} removed.', { name: undo.w.config?.title || t(WIDGET_INFO[undo.w.type].name) })}{' '}
+                {t('{name} removed.', { name: widgetTitle(undo.w) || t(widgetInfo(undo.w.type).name) })}{' '}
                 <button
                   type="button"
                   className="text-button"
                   onClick={() => {
                     update((ws) => [...ws.slice(0, undo.at), undo.w, ...ws.slice(undo.at)]);
-                    setSaid(t('{name} is back.', { name: undo.w.config?.title || t(WIDGET_INFO[undo.w.type].name) }));
+                    setSaid(t('{name} is back.', { name: widgetTitle(undo.w) || t(widgetInfo(undo.w.type).name) }));
                     setUndo(null);
                   }}
                 >
@@ -1129,7 +1123,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               if (!peers[from] || !peers[to]) return;
               if (footPhone) movePhone(peers[from].id, peers[to].id);
               else move(shown.widgets.indexOf(peers[from]), shown.widgets.indexOf(peers[to]));
-              const name = w.config?.title || t(WIDGET_INFO[w.type].name);
+              const name = widgetTitle(w) || t(widgetInfo(w.type).name);
               setSaid(t('{name} moved to {n} of {count}.', { name, n: to + 1, count: peers.length }));
               // Focus stays with the widget: the same arrow, or the other one at an end.
               const later = to > from;
@@ -1147,12 +1141,12 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               const next = peers[at + 1] ?? peers[at - 1];
               setUndo({ w, at: draft?.widgets.findIndex((x) => x.id === w.id) ?? 0 });
               update((ws) => ws.filter((x) => x.id !== w.id));
-              setSaid(t('{name} removed.', { name: w.config?.title || t(WIDGET_INFO[w.type].name) }));
+              setSaid(t('{name} removed.', { name: widgetTitle(w) || t(widgetInfo(w.type).name) }));
               setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn') : document.querySelector<HTMLButtonElement>('.board-bar button'))?.focus(), 30);
             }}
             removable={w.type === 'attention' && !home}
             onConfigure={() => (w.type === 'json' ? setJsonEdit(w.id) : setSetting(w.id))}
-            onQuick={!canEdit || editing || w.type === 'json' ? undefined : () => (setError(''), setNotice(''), setDraft(structuredClone(board)), setQuick(true), setSetting(w.id))}
+            onQuick={!canEdit || editing || w.type === 'json' || !knownWidget(w.type) ? undefined : () => (setError(''), setNotice(''), setDraft(structuredClone(board)), setQuick(true), setSetting(w.id))}
             bind={editing ? sort.bind(w.id) : undefined}
             dragging={sort.dragging === w.id}
           >
@@ -1334,7 +1328,7 @@ function Cell(props: {
   const [rows, setRows] = useState(1);
   const [resizing, setResizing] = useState(false);
   const phone = usePhone();
-  const info = WIDGET_INFO[w.type];
+  const info = widgetInfo(w.type);
   // A card keeps the column it was arranged in while every column fits. On a
   // narrower screen (a tablet showing a three-column board in two) the cards
   // flow in their order into whichever column is shortest, instead of every
@@ -1372,7 +1366,7 @@ function Cell(props: {
   return (
     <div
       {...(props.bind ?? {})}
-      className={`cell ${props.dragging ? 'is-dragging' : ''} ${resizing ? 'is-resizing' : ''} ${w.config?.view ? `is-${w.config.view}` : ''}`}
+      className={`cell ${props.dragging ? 'is-dragging' : ''} ${resizing ? 'is-resizing' : ''} ${knownWidget(w.type) && w.config?.view ? `is-${w.config.view}` : ''}`}
       data-span={props.span}
       data-type={w.type}
       data-bare={props.bare ? '' : undefined}
@@ -1387,7 +1381,9 @@ function Cell(props: {
             </span>
             <span className="cell-name">
               {t(info.name)}
-              {w.config?.title
+              {!knownWidget(w.type)
+                ? ''
+                : w.config?.title
                 ? `: ${w.config.title}`
                 : w.config?.container
                   ? `: ${w.config.container}`
@@ -1408,7 +1404,7 @@ function Cell(props: {
             <button type="button" className="cell-btn" disabled={index === count - 1} onClick={() => props.onMove(index, index + 1)} aria-label={t('Move later')}>
               <Arrow to={props.cols === 1 || w.column ? 'down' : 'right'} />
             </button>
-            {props.onConfigure && (
+            {props.onConfigure && knownWidget(w.type) && (
               <button type="button" className="cell-btn cell-settings" onClick={props.onConfigure} aria-label={t('Edit {name}', { name: t(info.name) })} title={t('Edit: name, width, items, look')}>
                 {t('Edit')}
               </button>
@@ -1495,8 +1491,10 @@ const PHONE_ROWS = 5;
 
 /** What a widget's own settings ask of what's inside it. */
 function settingsOf(w: Widget, fitLimit?: number, phone = false) {
+  // A newer version's settings can be anything: nothing here reads them.
+  if (!knownWidget(w.type)) return { title: undefined, limit: undefined, fitted: false, style: undefined, view: undefined, number: undefined, days: undefined };
   let own = fitLimit ?? (w.config?.limit ? Number(w.config.limit) : undefined);
-  if (phone && own === undefined && PHONE_SHORT.has(w.type)) own = Math.min(PHONE_ROWS, WIDGET_INFO[w.type].options?.limit?.[0] ?? PHONE_ROWS);
+  if (phone && own === undefined && PHONE_SHORT.has(w.type)) own = Math.min(PHONE_ROWS, widgetInfo(w.type).options?.limit?.[0] ?? PHONE_ROWS);
   return {
     title: w.config?.title,
     // Compact: the top three, whatever the widget's own count.
@@ -1510,24 +1508,41 @@ function settingsOf(w: Widget, fitLimit?: number, phone = false) {
 }
 
 /** Where a board would be when it didn't load. */
-function BoardFailed({ retry }: { retry: () => Promise<void> }) {
+function BoardFailed({ retry, unreadable, remove }: { retry: () => Promise<void>; unreadable?: boolean; remove?: string }) {
+  const nav = useNavigate();
+  const [error, setError] = useState('');
+  // The one way to be rid of a board this version can't read, and only from here.
+  const drop = async () => {
+    const res = await fetch(`/api/boards/${encodeURIComponent(remove!)}?unreadable=1`, { method: 'DELETE', headers: ACTION }).catch(() => null);
+    if (!res?.ok) return setError(t("Can't reach Patchboard."));
+    if (remove === HOME_ID) await retry();
+    else nav('/');
+  };
   return (
     <div className="board board-loading">
-      <LoadFailed text={t("Can't load this board right now. Nothing on it has changed.")} retry={retry} />
+      <LoadFailed text={unreadable ? t("This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.") : t("Can't load this board right now. Nothing on it has changed.")} retry={retry} />
+      {unreadable && remove && (
+        <p className="settings-note">
+          <HoldButton className="text-button" danger hint={remove === HOME_ID ? t('Hold to reset') : t('Hold to delete')} onConfirm={() => void drop()}>
+            {remove === HOME_ID ? t('Start over') : t('Delete this board')}
+          </HoldButton>
+          {error && <span role="alert"> {error}</span>}
+        </p>
+      )}
     </div>
   );
 }
 
 /** One widget on its own, filling a page: for a small screen that shows only it. */
 export function WidgetAlone({ boardId, widgetId }: { boardId: string; widgetId: string }) {
-  const { board, missing, failed, retry } = useBoard(boardId);
+  const { board, missing, failed, unreadable, retry } = useBoard(boardId);
   const now = useNow(15_000);
   const w = board?.widgets.find((x) => x.id === widgetId);
   useEffect(() => holdBoardLook(board?.look), [JSON.stringify(board?.look ?? null)]);
   if (missing || (board && !w)) return <p className="widget-alone-missing">{t("This widget isn't on its board any more. Pick another in Settings, Devices.")}</p>;
-  if (!w) return failed ? <BoardFailed retry={retry} /> : null;
+  if (!w) return failed ? <BoardFailed retry={retry} unreadable={unreadable} /> : null;
   return (
-    <div className={`widget-alone cell-body ${w.config?.view ? `is-${w.config.view}` : ''}`}>
+    <div className={`widget-alone cell-body ${knownWidget(w.type) && w.config?.view ? `is-${w.config.view}` : ''}`}>
       <WidgetCtx.Provider value={settingsOf(w)}>
         <WidgetBody w={w} board={boardId} now={now} saved />
       </WidgetCtx.Provider>
@@ -1539,10 +1554,17 @@ function WidgetBody({ w, board, now, saved, editing, downloadsOnBoard }: { w: Wi
   const { snap } = useStore();
   const { homeApps, homeStatusSize } = useAppearance();
   if (!snap) return null;
+  // From a newer Patchboard: kept with its settings, and it can be moved or removed.
+  if (!knownWidget(w.type))
+    return (
+      <Section title={t('Unknown widget')} className="unknown-widget">
+        <p className="settings-note">{t('This widget needs a newer Patchboard.')}</p>
+      </Section>
+    );
   // No app it reads is connected: say what it needs, rather than a gap. A household screen can't connect anything.
   if (waitsForApp(w.type, snap)) return snap.readOnly ? null : <NeedsApp w={w} />;
   // One number: every widget in NUMBERS but Markets, which fetches its own prices.
-  if (w.config?.view === 'number' && NUMBERS[w.type] && w.type !== 'markets') return <NumberView w={w} now={now} name={WIDGET_INFO[w.type].name} />;
+  if (w.config?.view === 'number' && NUMBERS[w.type] && w.type !== 'markets') return <NumberView w={w} now={now} name={widgetInfo(w.type).name} />;
   switch (w.type) {
     case 'apps':
       return (w.config?.style || homeApps) === 'patchbay' ? <PatchRow names={w.config?.names === 'show'} groups={pickedGroups(w.config?.groups)} /> : <AppTiles legend groups={pickedGroups(w.config?.groups)} />;
