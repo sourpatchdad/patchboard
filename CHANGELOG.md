@@ -162,6 +162,8 @@
 
 ### Fixed
 
+- **An app in trouble shows its whole name on a phone.** Names stand under their
+  row of icons, so two in trouble side by side no longer cut each other short.
 - **Stacks and Jump to show whole words on a phone.** Sort choices, the reason a
   container stopped and long results were cut. Editing an app shows the whole
   icon name, and Edit apps the whole name of each link.

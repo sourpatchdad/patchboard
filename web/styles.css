@@ -1008,19 +1008,19 @@ h2.status-line {
   vertical-align: 1px;
 }
 
-.jack:is([data-state='down'], [data-state='warn'], [data-state='idle']) .jack-led {
+:is([data-state='down'], [data-state='warn'], [data-state='idle']) .jack-led {
   display: inline-block;
 }
 
-.jack[data-state='warn'] .jack-led {
+[data-state='warn'] .jack-led {
   background: var(--warn);
 }
 
-.jack[data-state='down'] .jack-led {
+[data-state='down'] .jack-led {
   background: var(--crit);
 }
 
-.jack[data-state='idle'] .jack-led {
+[data-state='idle'] .jack-led {
   background: var(--ink-3);
 }
 
@@ -6774,12 +6774,10 @@ body.is-lifting::after {
 
 .patchrow.icons-only .jack:is([data-state='warn'], [data-state='down']) .jack-label {
   display: block;
-  max-width: 84px;
+  max-width: none;
   height: auto;
   padding: 0 var(--s4);
   line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
   text-align: center;
 }
 
@@ -6852,17 +6850,27 @@ body.is-lifting::after {
     min-height: 0;
   }
 
-  /* The name under a troubled icon may run wider than the icon, but never
-     over the name of a troubled neighbor. */
+  /* The names of apps in trouble stand under their row, whole. */
   .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']) .jack-label {
-    flex: none;
-    max-width: 84px;
-    white-space: nowrap;
+    display: none;
   }
 
-  .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']):has(+ .jack:is([data-state='warn'], [data-state='down'])) .jack-label,
-  .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']) + .jack:is([data-state='warn'], [data-state='down']) .jack-label {
-    max-width: 50px;
+  .bay-trouble {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s16);
+    margin: 0;
+    font-size: var(--t-small);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .bay-trouble > [data-state='warn'] {
+    color: var(--warn);
+  }
+
+  .bay-trouble > [data-state='down'] {
+    color: var(--crit);
   }
 }
 
@@ -15583,26 +15591,10 @@ html[data-eink] .check-draw path {
       grid-template-columns: max-content minmax(0, 1fr);
       gap: 10px 28px;
       padding-inline: var(--s20);
-      row-gap: 26px;
     }
 
-    .patchrow.icons-only > .bay:last-child:has(.jack:is([data-state='warn'], [data-state='down'])) {
-      padding-bottom: var(--s12);
-    }
-
-    /* A troubled app's name hangs in the gap under its icon, so every row
-       is the same height whether or not something in it needs you. */
     .patchrow.icons-only:has(> .bay ~ .bay) .bay-jacks {
-      row-gap: 26px;
       margin-left: 0;
-    }
-
-    .patchrow.icons-only:has(> .bay ~ .bay) .jack:is([data-state='warn'], [data-state='down']) .jack-label {
-      position: absolute;
-      top: 44px;
-      left: 50%;
-      translate: -50% 0;
-      white-space: nowrap;
     }
 
     .patchrow.icons-only:has(> .bay ~ .bay) > .bay {
@@ -17622,7 +17614,7 @@ html[data-eink] :is(.ctr[data-state='down'] .ctr-led, .change-stopped .change-te
   background: #000;
 }
 
-html[data-eink] .jack[data-state='down'] .jack-led {
+html[data-eink] [data-state='down'] .jack-led {
   border-radius: 0;
 }
 
@@ -17635,7 +17627,7 @@ html[data-eink] .jack[data-state='idle'] .icon-img {
   opacity: 1;
 }
 
-html[data-eink] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, .jack[data-state='warn'] .jack-led) {
+html[data-eink] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, [data-state='warn'] .jack-led) {
   background: #fff;
   box-shadow: inset 0 0 0 2px #000 !important;
 }
@@ -18790,7 +18782,7 @@ html[data-eink][data-eink-color] :is(.ctr[data-state='down'] .ctr-led, .change-s
   background: var(--crit);
 }
 
-html[data-eink][data-eink-color] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, .jack[data-state='warn'] .jack-led) {
+html[data-eink][data-eink-color] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, [data-state='warn'] .jack-led) {
   box-shadow: inset 0 0 0 2px var(--warn) !important;
 }
 
@@ -22223,15 +22215,6 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
   html .seg {
     row-gap: calc(var(--tap) - 36px);
     padding-block: calc((var(--tap) - 36px) / 2);
-  }
-}
-
-/* Every icon has its name on a tablet, so one in trouble keeps to the line its neighbors are on. */
-@media (hover: none) and (min-width: 761px) {
-  .patchrow.icons-only:has(> .bay ~ .bay) .jack:is([data-state='warn'], [data-state='down']) .jack-label {
-    position: static;
-    translate: none;
-    padding-block: var(--s2);
   }
 }
 
