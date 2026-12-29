@@ -4693,6 +4693,12 @@ details[open] > summary::before,
   line-height: 1.35;
 }
 
+/* What's wrong is said whole, on a second line when it needs one. */
+.tile:is([data-tone='warn'], [data-tone='crit']) .tile-stat {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .tile[data-tone='warn'] .tile-stat {
   color: var(--warn);
 }
@@ -7497,7 +7503,7 @@ a.vw:hover {
 /* ---------- What widgets are made of (components/Rows.tsx) ---------- */
 
 /* A list of things: the name leads, the rest is quieter, one value at the
-   right. A hairline between rows and none around them. */
+   right that never takes more than its share from the name. A hairline between rows and none around them. */
 .rows {
   display: grid;
 }
@@ -7513,7 +7519,7 @@ a.vw:hover {
 
 .row-in {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
   align-items: baseline;
   gap: var(--s2) var(--s12);
   padding: var(--s6) 0;
@@ -7532,7 +7538,7 @@ button.row-in {
 }
 
 .row.has-lead > .row-in {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
 }
 
 .row-lead {
@@ -7542,7 +7548,7 @@ button.row-in {
 
 /* A value and something to press after it. */
 .row-in:has(> .row-value + .row-actions) {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%) auto;
   align-items: center;
 }
 
@@ -7561,6 +7567,7 @@ button.row-in {
 
 .row-main {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--s8);
   min-width: 0;
@@ -7585,18 +7592,10 @@ button.row-in {
   gap: 0;
 }
 
-.is-stacked > .row-sub {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* What's left of the line is the sub's, cut at its end; under the name on a narrow card it has room to finish. */
+/* Beside the name where all of it fits, else whole on a line of its own. */
 .row-sub {
-  flex: 1 1 0;
-  min-width: 4em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--t-small);
   color: var(--ink-3);
 }
@@ -7838,10 +7837,6 @@ button.row-in {
   .row-main {
     display: grid;
     gap: 0;
-  }
-
-  .row-sub {
-    white-space: normal;
   }
 }
 

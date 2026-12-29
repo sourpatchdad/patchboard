@@ -150,6 +150,9 @@
 
 ### Fixed
 
+- **A widget row says everything it has.** A long value no longer squeezes the
+  name beside it, and what didn't fit after the name goes on its own line
+  instead of ending in dots. A trouble line on an app tile does too.
 - **Widgets speak your language all the way through.** What each one shows,
   its options, counts, states, buttons and empty lists stayed in English whatever language you picked.
 - **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.

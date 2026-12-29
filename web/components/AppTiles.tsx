@@ -117,7 +117,7 @@ function Tile({ s, stat, onEdit }: { s: Service; stat: ReturnType<typeof appStat
           </span>
         )}
       </span>
-      <span className="tile-stat">{stat.text}</span>
+      <span className="tile-stat" title={stat.text}>{stat.text}</span>
     </>
   );
   const main =
