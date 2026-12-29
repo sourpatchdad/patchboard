@@ -483,6 +483,8 @@ try {
       await page.goto(server.base);
       await page.locator('.board > .cell').first().waitFor();
       await page.waitForTimeout(900);
+      // Fit takes a step at a time: a card pressed before it is done can move from under the pointer.
+      await page.locator('.board[data-settled]').waitFor({ timeout: 5_000 }).catch(() => {});
       return page;
     };
     let late;

@@ -228,7 +228,7 @@ export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
           usual={o.limit[0]}
           min={o.limit[1]}
           max={o.limit[2]}
-          hint={fitShows !== undefined && fitShows < Number(cfg.limit || o.limit[0]) && t('Fit the window shows {n} right now, to keep the board on one screen.', { n: String(fitShows) })}
+          hint={!!fitShows && fitShows < Number(cfg.limit || o.limit[0]) && t('Fit the window shows {n} right now, to keep the board on one screen.', { n: String(fitShows) })}
           onChange={(v) => set('limit', v)}
         />
       )}
