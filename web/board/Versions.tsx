@@ -6,7 +6,7 @@ import type { Board } from '../../shared/board.ts';
 import type { BoardChange } from '../../shared/boardchange.ts';
 import { LoadFailed } from '../components/LoadFailed.tsx';
 import { Sheet } from '../components/Sheet.tsx';
-import { dayAndTime, sayChanges } from '../lib/changes.ts';
+import { dayAndTime, midDayAndTime, sayChanges } from '../lib/changes.ts';
 import { t } from '../lib/i18n.ts';
 
 interface Listed {
@@ -20,8 +20,12 @@ interface Listed {
 export interface OldVersion {
   at: number;
   board: Board;
+  /** The board as it was found when versions began. */
+  first?: boolean;
 }
 
+/** The first is the board as it was found: when that was saved, nobody knows. */
+const isFirst = (v: Listed) => v.changes[0]?.kind === 'first';
 const at = (board: string, version?: number) => `/api/board-versions/${encodeURIComponent(board)}${version === undefined ? '' : `/${version}`}`;
 
 async function ask<T>(url: string): Promise<{ data: T } | { error: string }> {
@@ -48,7 +52,7 @@ export function Versions({ board, onPick, onClose }: { board: string; onPick: (v
     setOpening(v.id);
     const r = await ask<OldVersion>(at(board, v.id));
     setOpening(0);
-    if ('data' in r) onPick(r.data);
+    if ('data' in r) onPick({ ...r.data, first: isFirst(v) });
     else setError(r.error);
   };
   // Named only when more than one person saves here.
@@ -64,12 +68,11 @@ export function Versions({ board, onPick, onClose }: { board: string; onPick: (v
             <li key={v.id}>
               <button type="button" disabled={v.now} aria-disabled={!!opening || undefined} onClick={() => !opening && void pick(v)}>
                 <strong>
-                  {/* The first is the board as it was found: when it was saved, nobody knows. */}
-                  {v.changes[0]?.kind === 'first' ? t('Before {when}', { when: dayAndTime(v.at) }) : dayAndTime(v.at)}
+                  {isFirst(v) ? sayChanges(v.changes) : dayAndTime(v.at)}
                   {v.now && <span className="gallery-tag">{t('On the board now')}</span>}
                 </strong>
                 <span>
-                  {sayChanges(v.changes)}
+                  {isFirst(v) ? t('Until {when}', { when: midDayAndTime(v.at) }) : sayChanges(v.changes)}
                   {people && v.who ? ` (${v.who})` : ''}
                 </span>
               </button>

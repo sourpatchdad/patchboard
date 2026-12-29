@@ -2310,11 +2310,9 @@
  "Your Patchboard password": "Je Patchboard-wachtwoord",
  "{n} more change": "nog {n} wijziging",
  "{n} more changes": "nog {n} wijzigingen",
- "{when} is on the board. Save to keep it.": "{when} staat op het bord. Sla op om het te houden.",
  "Added {names}": "{names} toegevoegd",
  "All versions": "Alle versies",
  "Arranged it on a smaller screen": "Ingedeeld op een kleiner scherm",
- "Before {when}": "Voor {when}",
  "Before saved versions began": "Voordat er opgeslagen versies waren",
  "Changed Fit the window": "„In het venster passen“ gewijzigd",
  "Changed For a wall screen": "„Voor een wandscherm“ gewijzigd",
@@ -2403,5 +2401,9 @@
  "This screen is set to Large, and stays there.": "Dit scherm staat op Groot en blijft zo.",
  "This browser": "Deze browser",
  "Shared": "Gedeeld",
- "Sign out": "Afmelden"
+ "Sign out": "Afmelden",
+ "That version is on the board. Save to keep it.": "Die versie staat op het bord. Bewaar om hem te houden.",
+ "Until {when}": "Tot {when}",
+ "today, {time}": "vandaag, {time}",
+ "yesterday, {time}": "gisteren, {time}"
 }

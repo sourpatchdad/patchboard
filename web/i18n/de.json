@@ -2310,11 +2310,9 @@
  "Your Patchboard password": "Dein Patchboard-Passwort",
  "{n} more change": "{n} weitere Änderung",
  "{n} more changes": "{n} weitere Änderungen",
- "{when} is on the board. Save to keep it.": "{when} ist auf dem Board. Speichere, um es zu behalten.",
  "Added {names}": "{names} hinzugefügt",
  "All versions": "Alle Versionen",
  "Arranged it on a smaller screen": "Auf einem kleineren Bildschirm angeordnet",
- "Before {when}": "Vor {when}",
  "Before saved versions began": "Bevor es gespeicherte Versionen gab",
  "Changed Fit the window": "„An das Fenster anpassen“ geändert",
  "Changed For a wall screen": "„Für einen Wandbildschirm“ geändert",
@@ -2403,5 +2401,9 @@
  "This screen is set to Large, and stays there.": "Dieser Bildschirm ist auf Groß gestellt und bleibt so.",
  "This browser": "Dieser Browser",
  "Shared": "Gemeinsam",
- "Sign out": "Abmelden"
+ "Sign out": "Abmelden",
+ "That version is on the board. Save to keep it.": "Diese Version ist auf dem Board. Speichere, um sie zu behalten.",
+ "Until {when}": "Bis {when}",
+ "today, {time}": "heute, {time}",
+ "yesterday, {time}": "gestern, {time}"
 }

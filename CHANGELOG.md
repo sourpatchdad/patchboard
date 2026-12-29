@@ -138,9 +138,9 @@
 - **A board can have its own look, header included.** Arrange, More, Look sets its
   colors, headings, density, playback bars and header, and whether the day or the
   server comes first. What you leave alone follows each screen's own setting.
-- **Clocks finds places by city.** Type Dallas or Seoul and pick it. Name each one,
-  drag them into order, or take one out. Your lines of zones still work, under Edit
-  as text.
+- **Clocks finds places by city or country.** Type Dallas or Japan and pick one. Name
+  each, drag them into order, or take one out. Your lines of zones still work, under
+  Edit as text.
 - **Markets knows the top 100 coins by ticker.** Type `HYPE` or `SHIB`. When
   a stock or fund has the same ticker, that still shows the stock: `CAKE` is
   Cheesecake Factory, and `CAKE-COIN` is the coin.
