@@ -6,9 +6,10 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { BackupError, type BackupSource, readHeader, writeBackup } from '../backup-file.ts';
-import { dropUpload, openBackup, receiveBackup } from '../backup.ts';
+import { dropUpload, openBackup, rebuildDatabase, receiveBackup } from '../backup.ts';
 import { config } from '../config.ts';
 import { kvGet, kvSet, SCHEMA } from '../db.ts';
 import { APP_VERSION } from '../hub.ts';
@@ -194,6 +195,31 @@ test('a database that does anything, or is not one, never becomes the live one',
   });
   torn.fill(0xff, 4096 * 6, 4096 * 9);
   await refused(await file(plain(torn)), DAMAGED);
+});
+
+test('every table comes back from a backup, with all of its columns', () => {
+  // A table a restore leaves behind on purpose is named here, with why. Any
+  // other that server/db.ts gains has to be copied in server/backup.ts.
+  const LEFT_BEHIND: Record<string, string> = {};
+  const [from, to] = [join(folder, 'tables-from.db'), join(folder, 'tables-to.db')];
+  const tables = (db: DatabaseSync) => db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").all().map((r) => String(r.name));
+  const source = new DatabaseSync(from);
+  source.exec(SCHEMA);
+  const wrote: Record<string, unknown[]> = {};
+  for (const t of tables(source)) {
+    const columns = source.prepare(`select name, type from pragma_table_info('${t}')`).all();
+    // Words that are also JSON, for the columns that hold some.
+    const value = (type: unknown) => (/int/i.test(String(type)) ? 7 : /real/i.test(String(type)) ? 1.5 : '{}');
+    source.prepare(`insert into ${t} (${columns.map((c) => c.name).join(', ')}) values (${columns.map(() => '?').join(', ')})`).run(...columns.map((c) => value(c.type)));
+    wrote[t] = source.prepare(`select * from ${t}`).all();
+  }
+  source.close();
+  rebuildDatabase(from, to);
+  const made = new DatabaseSync(to, { readOnly: true });
+  const lost = Object.keys(wrote).filter((t) => !(t in LEFT_BEHIND) && !isDeepStrictEqual(made.prepare(`select * from ${t}`).all(), wrote[t]));
+  made.close();
+  assert.ok(Object.keys(wrote).length >= 4, 'it looks at the real tables');
+  assert.deepEqual(lost, [], 'a restore would lose what these hold: copy them in rebuildDatabase (server/backup.ts), or name them in LEFT_BEHIND');
 });
 
 test('a sign-in nobody could use is refused, and who was signed in never comes along', async () => {
