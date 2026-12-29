@@ -20,6 +20,7 @@ import { moved, useDragSort } from '../lib/dragsort.ts';
 import { useUnsaved } from '../lib/leave.ts';
 import { Icon, Arrow } from './ui.tsx';
 import { Button } from './Button.tsx';
+import { msg, t, tc, tx } from '../lib/i18n.ts';
 
 export interface EditGroup {
   key: string;
@@ -124,13 +125,13 @@ export function applyAppEdit(draft: Draft, form: { app: Service; group: string; 
 export function draftProblem(d: Draft): string | null {
   // "Tools" and "tools" are the same group to a reader, so they count as one name.
   const names = d.groups.map((g) => g.name.trim().toLowerCase());
-  if (names.some((n) => !n)) return 'Every group needs a name.';
-  if (new Set(names).size !== names.length) return 'Two groups have the same name.';
+  if (names.some((n) => !n)) return t('Every group needs a name.');
+  if (new Set(names).size !== names.length) return t('Two groups have the same name.');
   return null;
 }
 
 // Short enough to fit a tile; the edit panel says the rest.
-const SOURCE: Record<string, string> = { yaml: 'services.yaml', labels: 'Docker label', ui: 'Added here' };
+const SOURCE: Record<string, string> = { yaml: 'services.yaml', labels: msg('Docker label'), ui: msg('Added here') };
 
 export function EditApps({
   draft,
@@ -155,13 +156,13 @@ export function EditApps({
     const name = link.name.trim();
     let href = link.href.trim();
     if (href && !/^https?:\/\//i.test(href)) href = `https://${href}`;
-    if (!name || !href) return setLinkErr('A link needs a name and an address.');
+    if (!name || !href) return setLinkErr(t('A link needs a name and an address.'));
     try {
       new URL(href);
     } catch {
-      return setLinkErr(`${link.href} isn't an address.`);
+      return setLinkErr(t("{address} isn't an address.", { address: link.href }));
     }
-    if ([...draft.dock, ...draft.hiddenDock].some((b) => b.name.toLowerCase() === name.toLowerCase())) return setLinkErr(`There's already a link called ${name}.`);
+    if ([...draft.dock, ...draft.hiddenDock].some((b) => b.name.toLowerCase() === name.toLowerCase())) return setLinkErr(t("There's already a link called {name}.", { name }));
     set({ dock: [...draft.dock, { name, href, source: 'ui' }] });
     setLink({ name: '', href: '' });
     setLinkErr('');
@@ -241,7 +242,7 @@ export function EditApps({
   };
   const addGroup = () => {
     let n = 1;
-    const label = () => (n === 1 ? 'New group' : `New group ${n}`);
+    const label = () => (n === 1 ? t('New group') : t('New group {n}', { n }));
     while (groups.some((g) => g.name === label())) n++;
     setGroups([...groups, { key: key(), name: label(), services: [] }]);
   };
@@ -260,7 +261,8 @@ export function EditApps({
     // A move re-renders the app in its new place: keep focus on its menu there.
     if (v === 'up' || v === 'down' || v.startsWith('to:')) {
       const to = v.startsWith('to:') ? groups[Number(v.slice(3))]?.name : groups[gi].name;
-      setSaid(v.startsWith('to:') ? `Moved ${s.name} to ${to || 'the unnamed group'}.` : `Moved ${s.name} ${v === 'up' ? 'earlier' : 'later'} in ${to}.`);
+      const words = { name: s.name, group: to || t('Unnamed group') };
+      setSaid(v === 'up' ? t('Moved {name} earlier in {group}.', words) : v === 'down' ? t('Moved {name} later in {group}.', words) : t('Moved {name} to {group}.', words));
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`select[data-app-menu="${CSS.escape(s.name)}"]`)?.focus());
     }
     if (v === 'edit') setForm({ app: s, group: groups[gi].name, isNew: false });
@@ -277,14 +279,14 @@ export function EditApps({
         <section className={`tile-group ${grp.dragging === g.key ? 'is-dragging' : ''}`} key={g.key} aria-label={g.name} {...grp.bind(g.key)}>
           <header className="tile-group-head arrange-head" data-app={`@${g.key}`}>
             <span className="arrange-name">
-              <span className="grip" data-grip="group" title="Drag to move this group" aria-hidden>
+              <span className="grip" data-grip="group" title={t('Drag to move this group')} aria-hidden>
                 ⠿
               </span>
               <input
                 className={`field group-name ${dupes.has(g.name.trim().toLowerCase()) || !g.name.trim() ? 'is-bad' : ''}`}
                 value={g.name}
                 maxLength={60}
-                aria-label={`Group name: ${g.name || 'unnamed'}`}
+                aria-label={t('Group name: {name}', { name: g.name || t('Unnamed group') })}
                 // Hidden apps remember their group by name: a rename takes them along.
                 onChange={(e) =>
                   set({
@@ -295,24 +297,24 @@ export function EditApps({
               />
             </span>
             <span className="arrange-btns">
-              <button type="button" className="cell-btn" disabled={gi === 0} onClick={() => setGroups(moved(groups, gi, gi - 1))} aria-label={`Move ${g.name} up`}>
+              <button type="button" className="cell-btn" disabled={gi === 0} onClick={() => setGroups(moved(groups, gi, gi - 1))} aria-label={t('Move {name} up', { name: g.name })}>
                 <Arrow to="up" />
               </button>
-              <button type="button" className="cell-btn" disabled={gi === groups.length - 1} onClick={() => setGroups(moved(groups, gi, gi + 1))} aria-label={`Move ${g.name} down`}>
+              <button type="button" className="cell-btn" disabled={gi === groups.length - 1} onClick={() => setGroups(moved(groups, gi, gi + 1))} aria-label={t('Move {name} down', { name: g.name })}>
                 <Arrow to="down" />
               </button>
-              <button type="button" className="cell-btn" onClick={() => setPicking(g.name)} aria-label={`Add an app to ${g.name}`} title="Add an app here">
+              <button type="button" className="cell-btn" onClick={() => setPicking(g.name)} aria-label={t('Add an app to {name}', { name: g.name })} title={t('Add an app here')}>
                 +
               </button>
               {g.services.length === 0 && (
-                <button type="button" className="cell-btn cell-remove" onClick={() => setGroups(groups.filter((_, j) => j !== gi))} aria-label={`Remove the empty group ${g.name}`}>
+                <button type="button" className="cell-btn cell-remove" onClick={() => setGroups(groups.filter((_, j) => j !== gi))} aria-label={t('Remove the empty group {name}', { name: g.name })}>
                   ×
                 </button>
               )}
             </span>
           </header>
           <ul className="tile-grid" data-app={`@${g.key}`}>
-            {g.services.length === 0 && <li className="tile-drop">Drag apps here</li>}
+            {g.services.length === 0 && <li className="tile-drop">{t('Drag apps here')}</li>}
             {g.services.map((s, i) => (
               <li key={s.name} className={`tile tile-arrange ${apps.dragging === s.name ? 'is-dragging' : ''}`} data-tone="none" {...apps.bind(s.name)}>
                 <span className="grip tile-grip" data-grip="app" aria-hidden>
@@ -324,14 +326,13 @@ export function EditApps({
                   </span>
                   <span className="tile-name">{s.name}</span>
                   <span className="tile-stat">
-                    {SOURCE[s.source ?? 'yaml']}
-                    {draft.stats[s.name] ? ', live number' : ''}
+                    {draft.stats[s.name] ? t('{source}, live number', { source: t(SOURCE[s.source ?? 'yaml']) }) : t(SOURCE[s.source ?? 'yaml'])}
                   </span>
                 </span>
-                <span className="cell-btn move-to tile-menu" title="Edit, hide or move">
+                <span className="cell-btn move-to tile-menu" title={t('Edit, hide or move')}>
                   ⋯
                   <select
-                    aria-label={`${s.name}: edit, hide or move`}
+                    aria-label={t('{name}: edit, hide or move', { name: s.name })}
                     data-app-menu={s.name}
                     value=""
                     onChange={(e) => action(gi, i, e.target.value)}
@@ -350,16 +351,16 @@ export function EditApps({
                     <option value="" disabled>
                       {s.name}
                     </option>
-                    <option value="edit">{s.source === 'ui' ? 'Edit...' : 'Icon and live number...'}</option>
-                    {s.source === 'ui' ? <option value="delete">Delete</option> : <option value="hide">Hide</option>}
-                    {i > 0 && <option value="up">Move earlier</option>}
-                    {i < g.services.length - 1 && <option value="down">Move later</option>}
+                    <option value="edit">{s.source === 'ui' ? t('Edit...') : t('Icon and live number...')}</option>
+                    {s.source === 'ui' ? <option value="delete">{t('Delete')}</option> : <option value="hide">{t('Hide')}</option>}
+                    {i > 0 && <option value="up">{t('Move earlier')}</option>}
+                    {i < g.services.length - 1 && <option value="down">{t('Move later')}</option>}
                     {groups.length > 1 && (
-                      <optgroup label="Move to">
+                      <optgroup label={t('Move to')}>
                         {groups.map((x, j) =>
                           j === gi ? null : (
                             <option key={x.key} value={`to:${j}`}>
-                              {x.name || 'Unnamed group'}
+                              {x.name || t('Unnamed group')}
                             </option>
                           ),
                         )}
@@ -381,16 +382,16 @@ export function EditApps({
         <span />
         <div className="edit-actions">
           <button type="button" className="button button-quiet" onClick={addGroup}>
-            New group
+            {t('New group')}
           </button>
           <button type="button" className="button button-quiet" onClick={() => setPicking(groups[0]?.name ?? 'Apps')}>
-            Add an app
+            {t('Add an app')}
           </button>
         </div>
       </div>
 
       {adoptable.length > 0 && (
-        <EditSection title="Running here, not listed yet" note="Containers on this server that no app points at. Add one to put it on the board.">
+        <EditSection title={t('Running here, not listed yet')} note={t('Containers on this server that no app points at. Add one to put it on the board.')}>
           {adoptable.map((d) => (
             <li className="tile tile-arrange" data-tone="none" key={d.container}>
               <span className="tile-main">
@@ -403,17 +404,17 @@ export function EditApps({
               <button
                 type="button"
                 className="cell-btn tile-add"
-                aria-label={`Add ${d.name}`}
+                aria-label={t('Add {name}', { name: d.name })}
                 onClick={() => setForm({ app: { name: d.name, icon: d.icon, href: d.href, container: d.container, source: 'ui' }, group: groups[0]?.name ?? 'Apps', isNew: true })}
               >
-                Add
+                {t('Add')}
               </button>
             </li>
           ))}
         </EditSection>
       )}
 
-      <EditSection title="Links" note="Sites that aren't apps on this server: your router, a status page, the bank. They show under Links on Apps.">
+      <EditSection title={t('Links')} note={t("Sites that aren't apps on this server: your router, a status page, the bank. They show under Links on Apps.")}>
         {draft.dock.map((b, i) => (
           <li className="tile tile-arrange" data-tone="none" key={b.name}>
             <span className="tile-main">
@@ -423,14 +424,14 @@ export function EditApps({
               <span className="tile-name">{b.name}</span>
               <span className="tile-stat mono">{hostOf(b.href)}</span>
             </span>
-            <button aria-label={`${b.source === 'ui' ? 'Remove' : 'Hide'} ${b.name}`}
+            <button aria-label={b.source === 'ui' ? t('Remove {name}', { name: b.name }) : t('Hide {name}', { name: b.name })}
               type="button"
               className="cell-btn tile-add"
               onClick={() =>
                 set(b.source === 'ui' ? { dock: draft.dock.filter((_, k) => k !== i) } : { dock: draft.dock.filter((_, k) => k !== i), hiddenDock: [...draft.hiddenDock, b] })
               }
             >
-              {b.source === 'ui' ? 'Remove' : 'Hide'}
+              {b.source === 'ui' ? t('Remove') : t('Hide')}
             </button>
           </li>
         ))}
@@ -441,10 +442,10 @@ export function EditApps({
               addLink();
             }}
           >
-            <input className="field" value={link.name} placeholder="Name" aria-label="Link name" onChange={(e) => setLink({ ...link, name: e.target.value })} />
-            <input className="field mono" value={link.href} placeholder="https://" aria-label="Link address" onChange={(e) => setLink({ ...link, href: e.target.value })} />
+            <input className="field" value={link.name} placeholder={t('Name')} aria-label={t('Link name')} onChange={(e) => setLink({ ...link, name: e.target.value })} />
+            <input className="field mono" value={link.href} placeholder="https://" aria-label={t('Link address')} onChange={(e) => setLink({ ...link, href: e.target.value })} />
             <button type="submit" className="button button-quiet" disabled={!link.name.trim() || !link.href.trim()}>
-              Add link
+              {t('Add link')}
             </button>
             {linkErr && <span className="crit-text" role="alert">{linkErr}</span>}
           </form>
@@ -452,7 +453,7 @@ export function EditApps({
       </EditSection>
 
       {(draft.hidden.length > 0 || draft.hiddenDock.length > 0) && (
-        <EditSection title="Hidden" note="Not shown on Home, Apps or in search. A hidden app's container still raises an alert if it stops.">
+        <EditSection title={t('Hidden')} note={t("Not shown on Home, Apps or in search. A hidden app's container still raises an alert if it stops.")}>
           {draft.hidden.map((h, n) => (
             <li className="tile tile-arrange is-hidden" data-tone="none" key={h.service.name}>
               <span className="tile-main">
@@ -462,8 +463,8 @@ export function EditApps({
                 <span className="tile-name">{h.service.name}</span>
                 <span className="tile-stat">{h.group}</span>
               </span>
-              <button type="button" className="cell-btn tile-add" aria-label={`Show ${h.service.name}`} onClick={() => unhide(n)}>
-                Show
+              <button type="button" className="cell-btn tile-add" aria-label={t('Show {name}', { name: h.service.name })} onClick={() => unhide(n)}>
+                {t('Show')}
               </button>
             </li>
           ))}
@@ -474,14 +475,14 @@ export function EditApps({
                   <Icon name={b.name} icon={b.icon} size={24} />
                 </span>
                 <span className="tile-name">{b.name}</span>
-                <span className="tile-stat">Bookmark</span>
+                <span className="tile-stat">{t('Bookmark')}</span>
               </span>
               <button
                 type="button"
                 className="cell-btn tile-add"
                 onClick={() => set({ hiddenDock: draft.hiddenDock.filter((_, k) => k !== n), dock: [...draft.dock, b] })}
               >
-                Show
+                {t('Show')}
               </button>
             </li>
           ))}
@@ -633,13 +634,13 @@ export function AppForm({
       const f = await shrinkIcon(picked);
       if (f.size > 10 * 1024 * 1024) {
         setBusy(false);
-        return setErr('Icons can be up to 10 MB.');
+        return setErr(t('Icons can be up to 10 MB.'));
       }
       const sent = await send<{ icon: string }>('/api/icons', { body: f, type: f.type || picked.type || 'application/octet-stream', ms: SLOW_MS });
       if (!sent.ok) setErr(sent.error);
       else setV({ ...v, icon: sent.data.icon });
     } catch {
-      setErr('Upload failed. Try again.');
+      setErr(t('Upload failed. Try again.'));
     }
     setBusy(false);
   };
@@ -647,16 +648,16 @@ export function AppForm({
   const done = async () => {
     const name = v.name.trim();
     if (ours) {
-      if (!name) return setErr('Give it a name.');
-      if (taken(name)) return setErr(`There's already an app called ${name}.`);
+      if (!name) return setErr(t('Give it a name.'));
+      if (taken(name)) return setErr(t("There's already an app called {name}.", { name }));
       if (v.href) {
         try {
           if (!['http:', 'https:'].includes(new URL(v.href).protocol)) throw new Error();
         } catch {
-          return setErr('The link needs to start with http:// or https://');
+          return setErr(t('The link needs to start with http:// or https://'));
         }
       }
-      if (!g.trim()) return setErr('Pick a group.');
+      if (!g.trim()) return setErr(t('Pick a group.'));
     }
     let cfg: JsonWidgetConfig | null;
     try {
@@ -670,25 +671,25 @@ export function AppForm({
   };
 
   return (
-    <Sheet title={isNew ? 'Add an app' : ours ? `Edit ${app.name}` : app.name} name={isNew ? 'Add an app' : `Edit ${app.name}`} close="Cancel" onClose={onClose} className="widget-settings">
-      {!ours && <p className="settings-note">This app comes from {app.source === 'labels' ? 'a Docker label' : 'services.yaml'}. Change its name and link there, and its icon and live number here.</p>}
+    <Sheet title={isNew ? t('Add an app') : ours ? t('Edit {name}', { name: app.name }) : app.name} name={isNew ? t('Add an app') : t('Edit {name}', { name: app.name })} close={t('Cancel')} onClose={onClose} className="widget-settings">
+      {!ours && <p className="settings-note">{app.source === 'labels' ? t('This app comes from a Docker label. Change its name and link there, and its icon and live number here.') : t('This app comes from services.yaml. Change its name and link there, and its icon and live number here.')}</p>}
       <div className="ws-form">
         {/* Here to fix it: the connection leads. */}
         {openConnection && <AppConnection app={{ ...v, name: v.name || app.name }} startOpen onChange={() => setConnTick((n) => n + 1)} />}
         {ours && (
           <>
             <label>
-              <span>Name</span>
+              <span>{t('Name')}</span>
               <input className="field" value={v.name} maxLength={60} autoFocus placeholder="Jellyfin" onChange={(e) => setV({ ...v, name: e.target.value })} />
             </label>
             <label>
-              <span>Link, opened when you click it</span>
+              <span>{t('Link, opened when you click it')}</span>
               <input className="field mono" value={v.href ?? ''} placeholder="https://jellyfin.example.com" onChange={(e) => setV({ ...v, href: e.target.value })} />
             </label>
             <label>
-              <span>Container, for its status, logs and actions</span>
+              <span>{t('Container, for its status, logs and actions')}</span>
               <select className="field" value={v.container ?? ''} onChange={(e) => setV({ ...v, container: e.target.value || undefined })}>
-                <option value="">None, only a link</option>
+                <option value="">{t('None, only a link')}</option>
                 {containers.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -697,8 +698,8 @@ export function AppForm({
               </select>
             </label>
             <label>
-              <span>Group</span>
-              <input className="field" list="pb-groups" value={g} placeholder="Pick or type a new one" onChange={(e) => setG(e.target.value)} />
+              <span>{t('Group')}</span>
+              <input className="field" list="pb-groups" value={g} placeholder={t('Pick or type a new one')} onChange={(e) => setG(e.target.value)} />
               <datalist id="pb-groups">
                 {groups.map((x) => (
                   <option key={x} value={x} />
@@ -708,20 +709,20 @@ export function AppForm({
           </>
         )}
         <div className="ws-row">
-          <span>Icon</span>
+          <span>{t('Icon')}</span>
           <div className="icon-pick">
-            <button type="button" className="icon-preview" title="Upload your own icon" aria-label="Upload your own icon" disabled={busy} onClick={() => file.current?.click()}>
+            <button type="button" className="icon-preview" title={t('Upload your own icon')} aria-label={t('Upload your own icon')} disabled={busy} onClick={() => file.current?.click()}>
               <Icon key={v.icon ?? autoIcon} name={v.name || '?'} icon={v.icon || (ours ? autoIcon : app.icon)} size={56} />
             </button>
             <input
               className="field mono"
               value={v.icon ?? ''}
-              placeholder={ours ? `${autoIcon || 'name'} (matched by name)` : 'Leave empty to use the catalog icon'}
-              aria-label="Icon name or URL"
+              placeholder={ours ? t('{icon} (matched by name)', { icon: autoIcon || 'name' }) : t('Leave empty to use the catalog icon')}
+              aria-label={t('Icon name or URL')}
               onChange={(e) => setV({ ...v, icon: e.target.value || undefined })}
             />
-            <Button kind="quiet" busy={busy} working="Uploading..." onClick={() => file.current?.click()}>
-              Upload
+            <Button kind="quiet" busy={busy} working={t('Uploading...')} onClick={() => file.current?.click()}>
+              {tc('Upload', 'button')}
             </Button>
             <input
               ref={file}
@@ -732,7 +733,11 @@ export function AppForm({
             />
           </div>
           <span className="settings-note">
-            A name from <a href="https://dashboardicons.com" target="_blank" rel="noreferrer">dashboard icons</a> or <a href="https://selfh.st/icons/" target="_blank" rel="noreferrer">selfh.st</a> (like <code>jellyfin</code>), any image URL, or your own file.
+            {tx('A name from {one} or {other} (like {example}), any image URL, or your own file.', {
+              one: <a href="https://dashboardicons.com" target="_blank" rel="noreferrer">dashboard icons</a>,
+              other: <a href="https://selfh.st/icons/" target="_blank" rel="noreferrer">selfh.st</a>,
+              example: <code>jellyfin</code>,
+            })}
           </span>
         </div>
         <CertChanged name={app.name} />
@@ -742,7 +747,7 @@ export function AppForm({
       </div>
       <div className="jw-actions">
         <button type="button" className="button board-save" onClick={() => void done()}>
-          {saveLabel ?? (isNew ? 'Add' : 'Apply')}
+          {saveLabel ?? (isNew ? t('Add') : t('Apply'))}
         </button>
         {(err || error) && <span className="crit-text" role="alert">{err || error}</span>}
       </div>

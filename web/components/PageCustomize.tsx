@@ -25,6 +25,8 @@ export interface HideList {
   title: string;
   note?: string;
   items: string[];
+  /** How an item reads, when what's saved isn't what to show. */
+  say?: (item: string) => string;
 }
 
 /** This page's saved settings. */
@@ -98,7 +100,7 @@ function Panel({ page, title, sections, lists, saved, narrow, onClose }: { page:
     });
 
   return (
-    <Sheet title={<>{tr('Customize')}{' '}{title}</>} name={tr('Customize {page}', { page: tr(title) })} close={tr('Cancel')} onClose={onClose} className="widget-settings page-panel">
+    <Sheet title={tr('Customize {page}', { page: tr(title) })} name={tr('Customize {page}', { page: tr(title) })} close={tr('Cancel')} onClose={onClose} className="widget-settings page-panel">
 
       {sections.length > 0 && (
         <>
@@ -156,7 +158,7 @@ function Panel({ page, title, sections, lists, saved, narrow, onClose }: { page:
                 const on = !hides[l.key].has(item);
                 return (
                   <button key={item} type="button" className={`chip ${on ? '' : 'is-off'}`} aria-pressed={on} onClick={() => toggle(l.key, item)}>
-                    {item}
+                    {l.say ? l.say(item) : item}
                   </button>
                 );
               })}
