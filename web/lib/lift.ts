@@ -88,7 +88,7 @@ export function useGlide(box: HTMLElement | null, on: boolean, held: string | nu
 /** What a pointer event says about where it took hold. */
 export interface Press { clientX: number; clientY: number; pointerId: number; pointerType: string }
 
-interface Held { id: string; pointer: number; touch: boolean; x: number; y: number; dx: number; dy: number; started: boolean; moved: { x: number; y: number } | null }
+interface Held { id: string; pointer: number; touch: boolean; x: number; y: number; dx: number; dy: number; started: boolean; /** Not on the board until it was taken: it has to be put back even if it never moved. */ fresh: boolean; moved: { x: number; y: number } | null }
 
 /**
  * `onPoint` reorders for a card drawn with its corner at `at`. `onCancel` puts the order back.
@@ -156,7 +156,10 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
       if (h?.started && !cancelled) flushSync(() => point(h));
       held.current = null;
       speed = 0;
-      if (!h?.started) return;
+      if (!h?.started) {
+        if (h?.fresh) cb.current.onCancel();
+        return;
+      }
       document.body.classList.remove('is-lifting');
       const body = bodyOf(h.id);
       const seen = body?.getBoundingClientRect();
@@ -218,7 +221,7 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
       if (held.current?.touch && e.pointerId !== held.current.pointer) stop(true);
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !held.current?.started) return;
+      if (e.key !== 'Escape' || !(held.current?.started || held.current?.fresh)) return;
       e.preventDefault();
       e.stopPropagation();
       stop(true);
@@ -256,7 +259,7 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
       window.removeEventListener('scroll', scrolled);
       window.removeEventListener('blur', away);
       window.removeEventListener('resize', turned);
-      if (held.current?.started) cb.current.onCancel();
+      if (held.current?.started || held.current?.fresh) cb.current.onCancel();
       held.current = null;
       window.removeEventListener('pointerdown', second, true);
       window.removeEventListener('keydown', key, true);
@@ -270,7 +273,7 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
   const take = (id: string, e: Press, centered = false) => {
     const el = itemOf(id);
     const p = el && boxRef.current && !centered ? placeOf(el, boxRef.current) : null;
-    held.current = { id, pointer: e.pointerId, touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY, dx: p ? e.clientX - p.left : 60, dy: p ? e.clientY - p.top : 24, started: false, moved: null };
+    held.current = { id, pointer: e.pointerId, touch: e.pointerType === 'touch', x: e.clientX, y: e.clientY, dx: p ? e.clientX - p.left : 60, dy: p ? e.clientY - p.top : 24, started: false, fresh: centered, moved: null };
   };
   return { lifted, take };
 }

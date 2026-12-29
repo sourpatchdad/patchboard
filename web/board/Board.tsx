@@ -1017,9 +1017,11 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!board || params.get('arrange') !== '1') return;
-    if (!snap?.readOnly) setDraft(begin(board));
+    // Being arranged already, or a card's settings are open: what was changed stays.
+    const had = draftRef.current;
+    if (!snap?.readOnly) (setViewing(null), setLooking(false), openRef.current('arrange'));
     const back = params.get('back') ?? '';
-    setBackTo(back.startsWith('/settings?') ? back : '');
+    if (!had) setBackTo(back.startsWith('/settings?') ? back : '');
     // From Jump to: "Add widget: 3D printer" opens the drawer at that widget.
     const add = params.get('add');
     if (add && !snap?.readOnly) {
@@ -1030,7 +1032,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     params.delete('back');
     params.delete('add');
     setParams(params, { replace: true });
-  }, [!!board]);
+  }, [!!board, params.get('arrange'), params.get('add')]);
   /** Arranging is over: back to the device it started from, or focus back where it started. */
   const doneArranging = () => {
     setDraft(null);
@@ -1124,6 +1126,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     // Saving would drop an entry that can't be used, so its settings open on it instead.
     const wrong = d.widgets.find(unusableIn);
     if (wrong) {
+      // The entry being typed is left alone until the cursor leaves it.
+      (document.activeElement as HTMLElement | null)?.blur();
       setSetting(wrong.id);
       setTimeout(() => document.querySelector<HTMLElement>('.editor [aria-invalid]')?.focus(), 60);
       return setError(t("Something in {name} can't be used yet. Correct it, or take it out.", { name: nameOf(wrong) }));
@@ -1174,18 +1178,33 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   /** Whether this browser could keep the draft: when it couldn't, closing the tab still asks. */
   const [safe, setSafe] = useState(false);
   useLeaveGuard(dirty, safe ? t("Your changes to this board aren't saved. They wait here, on this device, until you come back.") : t("Your changes to this board aren't saved."), safe);
+  // Escape while looking at a saved version goes back to arranging.
+  useEffect(() => {
+    if (!viewing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role=dialog]')) return;
+      e.preventDefault();
+      setViewing(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewing]);
+  // A card taken off the board, or undone away, takes its settings with it.
+  useEffect(() => {
+    if (setting && !draft?.widgets.some((w) => w.id === setting)) (setSetting(null), setFresh(''));
+  }, [setting, draft]);
   // Escape leaves Arrange when there is nothing to lose, as it closes every sheet.
   const leave = useRef(doneArranging);
   leave.current = doneArranging;
   useEffect(() => {
-    if (!editing || quick || dirty) return;
+    if (!editing || quick || dirty || viewing) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.body.classList.contains('is-lifting') || document.querySelector('[role=dialog]')) return;
       leave.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing, quick, dirty]);
+  }, [editing, quick, dirty, viewing]);
   const shown = viewing?.board ?? draft ?? board;
   // The board's look while it's on screen, and a draft's while arranging. Until it has loaded,
   // the one from the last visit stays (lib/appearance.ts).
@@ -1232,7 +1251,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
    */
   const pinColumns = (ws: Widget[]): Widget[] => {
     // With columns missing here, where a card sits says nothing about the wide layout.
-    if (!boardEl || cols < 2 || cols < chosen) return ws;
+    // Nor in the phone's order, which a small upright tablet shows in two columns.
+    if (!boardEl || footPhone || cols < 2 || cols < chosen) return ws;
     const rect = boardEl.getBoundingClientRect();
     const unit = (rect.width + GAP_PX) / cols;
     return ws.map((w) => {
@@ -1492,7 +1512,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   };
   useEffect(() => {
     if (!editing) (setGone(''), setLooking(false));
-    if (!editing || quickAdd) return;
+    if (!editing || quickAdd || viewing) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('[aria-modal="true"]') || (e.target as HTMLElement).closest('input, textarea')) return;
       const k = e.key.toLowerCase();
@@ -1502,7 +1522,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing, quickAdd]);
+  }, [editing, quickAdd, viewing]);
   if (missing)
     return (
       <Empty>
@@ -1968,6 +1988,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             columns={chosen}
             colWidth={colWidth}
             onScreen={cols}
+            key={addFind}
             initialFind={addFind}
             render={renderWidget}
             carrying={!!carrying}

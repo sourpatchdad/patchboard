@@ -3315,5 +3315,6 @@
  "Teal": "Verde azulado",
  "Violet": "Violeta",
  "None (white)": "Ninguno (blanco)",
- "no data": "sin datos"
+ "no data": "sin datos",
+ "{n} is the most here. Take out {entries}, or others.": "Aquí caben {n} como máximo. Quita {entries}, u otros."
 }

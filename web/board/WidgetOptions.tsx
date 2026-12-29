@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NUMBERS, spanOf, viewsOf, type Widget, widgetInfo, widthsOf } from '../../shared/board.ts';
-import type { WidgetField } from '../../shared/fields.ts';
+import { pastMost, type WidgetField } from '../../shared/fields.ts';
 import { HA_WIDGETS } from '../../shared/ha.ts';
 import type { FrigateData } from '../../shared/types.ts';
 import { useAppearance } from '../lib/appearance.ts';
@@ -62,9 +62,11 @@ const lineAt = (el: HTMLTextAreaElement) => el.value.slice(0, el.selectionStart)
 export function EntriesField({ field: f, value, onChange }: { field: WidgetField; value: string; onChange: (v: string) => void }) {
   const [typing, setTyping] = useState<number | null>(null);
   const settled = value.split('\n').filter((_, i) => i !== typing).join('\n');
+  const named = (list: string[]) => list.map((x) => `"${x}"`).join(', ');
   const wrong = f.unusable!(settled);
+  const extra = pastMost(f, settled);
   return (
-    <Field label={f.label} hint={f.hint} error={wrong.length > 0 && <>{t("Can't use {entries}.", { entries: wrong.map((x) => `"${x}"`).join(', ') })} {f.hint}</>}>
+    <Field label={f.label} hint={f.hint} error={(wrong.length > 0 || extra.length > 0) && <>{wrong.length > 0 && t("Can't use {entries}.", { entries: named(wrong) })} {extra.length > 0 && t('{n} is the most here. Take out {entries}, or others.', { n: f.most!, entries: named(extra) })} {f.hint}</>}>
       {(input) => (
         <textarea
           {...input}
@@ -93,7 +95,11 @@ export interface SizeHere {
 }
 
 /** Entries this widget has that saving would drop. */
-export const unusableIn = (w: Widget): boolean => !!widgetInfo(w.type).options.fields?.some((f) => f.unusable?.(w.config?.[f.key] ?? '').length);
+export const unusableIn = (w: Widget): boolean =>
+  !!widgetInfo(w.type).options.fields?.some((f) => {
+    const typed = w.config?.[f.key] ?? '';
+    return (!f.when || f.when(w.config ?? {})) && !!(f.unusable?.(typed).length || pastMost(f, typed).length);
+  });
 
 export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
   w: Widget;
@@ -179,7 +185,7 @@ export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
           </label>
         ) : f.key === 'zones' ? (
           <ClockList key={f.key} value={cfg.zones ?? ''} onChange={(v) => set('zones', v)} />
-        ) : f.unusable ? (
+        ) : f.unusable && f.multiline ? (
           <EntriesField key={f.key} field={f} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : (
           <Field key={f.key} label={f.label} hint={f.hint} error={cfg[f.key]?.trim() && f.check(cfg[f.key]) === null && <>{t('Nothing here can be used yet.')} {f.hint}</>}>
@@ -236,7 +242,7 @@ export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
           usual={o.limit[0]}
           min={o.limit[1]}
           max={o.limit[2]}
-          hint={fitShows !== undefined && fitShows < Number(cfg.limit || o.limit[0]) && t('Fit the window shows {n} right now, to keep the board on one screen.', { n: String(fitShows) })}
+          hint={!!fitShows && fitShows < Number(cfg.limit || o.limit[0]) && t('Fit the window shows {n} right now, to keep the board on one screen.', { n: String(fitShows) })}
           onChange={(v) => set('limit', v)}
         />
       )}

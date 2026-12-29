@@ -3315,5 +3315,6 @@
  "Teal": "Blauwgroen",
  "Violet": "Violet",
  "None (white)": "Geen (wit)",
- "no data": "geen gegevens"
+ "no data": "geen gegevens",
+ "{n} is the most here. Take out {entries}, or others.": "Meer dan {n} kan hier niet. Haal {entries} weg, of andere."
 }

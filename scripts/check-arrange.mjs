@@ -693,6 +693,20 @@ const PARTS = {
     await wide.locator('.board > .cell').first().waitFor();
     await wide.waitForTimeout(1200);
     is('and it looks the same', (await order(wide)) === was, `${await order(wide)} | ${was}`);
+    // An upright small tablet has the phone's order and room for two columns: a two-column board
+    // whose cards were never placed isn't placed from here.
+    await put({ ...first, columns: 2, widgets: first.widgets.map(({ column: _, ...w }) => w) });
+    const loose = (await (await fetch(api)).json()).board;
+    const mini = await open(744, 1133, true);
+    await mini.getByRole('button', { name: 'Arrange board' }).tap();
+    await quiet(mini);
+    is('744: two columns, in the phone\'s order', (await mini.evaluate(() => document.querySelector('.board').dataset.cols)) === '2' && (await mini.locator('.board-as').count()) === 1);
+    await mini.locator('#w-now').getByRole('button', { name: 'Move earlier' }).tap();
+    await quiet(mini);
+    await mini.locator('.board-bar .board-save').tap();
+    await mini.locator('.is-arranging').waitFor({ state: 'detached' });
+    const kept = (await (await fetch(api)).json()).board;
+    is('744: the wide layout wasn\'t saved over', JSON.stringify(kept.widgets) === JSON.stringify(loose.widgets) && Array.isArray(kept.phone), JSON.stringify(kept.widgets.map((w) => `${w.id} ${w.column}`)));
   },
 
   // Turned and turned back, before, during and with a card in hand.
@@ -805,6 +819,8 @@ try {
       await page.goto(server.base);
       await page.locator('.board > .cell').first().waitFor();
       await page.waitForTimeout(900);
+      // Fit takes a step at a time: a card pressed before it is done can move from under the pointer.
+      await page.locator('.board[data-settled]').waitFor({ timeout: 5_000 }).catch(() => {});
       return page;
     };
     let late;

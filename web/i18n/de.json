@@ -3315,5 +3315,6 @@
  "Teal": "Petrol",
  "Violet": "Violett",
  "None (white)": "Keiner (Weiß)",
- "no data": "keine Daten"
+ "no data": "keine Daten",
+ "{n} is the most here. Take out {entries}, or others.": "Mehr als {n} gehen hier nicht. Nimm {entries} heraus oder andere."
 }

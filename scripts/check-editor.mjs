@@ -41,6 +41,11 @@ const arrange = async (page, tap = false) => {
   await (tap ? b.tap() : b.click());
   await quiet(page);
 };
+/** Presses one of a card's own controls, which a mouse only sees over the card. */
+const key = async (page, at) => {
+  await page.locator(at).focus({ timeout: 2_000 }).catch(() => {});
+  await page.keyboard.press('Enter');
+};
 const more = (page) => page.locator('.board-tools-toggle').click();
 const undo = (page) => page.locator('.board-turn button').first();
 const editor = (page) => page.locator('.editor');
@@ -140,6 +145,15 @@ const PARTS = {
     await quiet(page);
     is('picking one shows it on the board', (await ids(page)) === was, `${await ids(page)} | ${was}`);
     is('and saves nothing', !(await get()).board.widgets.some((w) => w.id === 'changes'));
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    is('Escape goes back to arranging', !(await page.locator('.board-viewing').count()) && (await page.locator('.is-arranging').count()) === 1);
+    if (!(await page.locator('.is-arranging').count())) await arrange(page);
+    if (!(await page.getByRole('button', { name: 'Saved versions' }).isVisible())) await more(page);
+    await page.getByRole('button', { name: 'Saved versions' }).click();
+    await list.nth(1).locator('button').click();
+    await page.locator('.board-viewing').waitFor();
     await page.locator('.board-viewing').getByRole('button', { name: 'Cancel' }).click();
     await quiet(page);
     is('Cancel goes back to the board', (await ids(page)) === now);
@@ -242,6 +256,21 @@ const PARTS = {
     await page.locator('#w-now .cell-settings').focus();
     await page.keyboard.press('Enter');
     is('a name typed is one undo', (await editor(page).getByLabel('Name', { exact: true }).inputValue()) === old);
+  },
+
+  // A card removed with its settings open: Undo brings the card, not the settings.
+  async gone(open) {
+    const page = await open(1440, 900);
+    await arrange(page);
+    await key(page, '#w-now .cell-settings');
+    await editor(page).waitFor();
+    await page.locator('#w-now .cell-remove').focus();
+    await page.keyboard.press('Enter');
+    await quiet(page);
+    is('the settings go with the card', !(await editor(page).count()));
+    await undo(page).click();
+    await quiet(page);
+    is('Undo brings back the card alone', (await ids(page)).includes('now') && !(await editor(page).count()));
   },
 
   // On a phone: Arrange, the card, the change, Save.
@@ -357,6 +386,108 @@ const PARTS = {
     await quiet(page);
     is('Escape leaves the board alone', (await ids(page)) === was.join());
     is('and brings the gallery back', await page.locator('.gallery').first().isVisible());
+  },
+
+  // Let go of before it was really moving: the gallery is back, and the page still answers.
+  async letgo(open) {
+    const picture = async (page) => {
+      await page.getByLabel('Search widgets').fill('notes');
+      await quiet(page);
+      await page.locator('.gallery-card button').filter({ has: page.locator('strong', { hasText: /^\s*Notes\s*$/ }) }).first().click();
+      await page.locator('.size-card').first().waitFor();
+      await quiet(page);
+      return box(page, '.size-card');
+    };
+    const answers = async (page, how, was) => {
+      await quiet(page);
+      is(`${how}: nothing is left in hand`, !(await page.locator('.is-carrying, .is-dragging').count()));
+      is(`${how}: no card was added`, (await ids(page)) === was, await ids(page));
+      is(`${how}: the gallery is in sight`, await page.locator('.gallery').first().evaluate((e) => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o > 0.9; }));
+      await page.locator('.gallery').getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 2_000 }).catch(() => {});
+      await quiet(page);
+      await key(page, '#w-upcoming .cell-remove');
+      await quiet(page);
+      is(`${how}: the page answers`, !(await ids(page)).includes('upcoming'));
+      await undo(page).click({ timeout: 2_000 }).catch(() => {});
+      await quiet(page);
+      is(`${how}: and Undo works`, (await ids(page)) === was, await ids(page));
+    };
+    for (const far of [6, 8]) {
+      const page = await open(1440, 900);
+      const was = await ids(page);
+      await arrange(page);
+      await page.locator('.board-add').click();
+      const s = await picture(page);
+      await page.mouse.move(s.x + 60, s.y + 40);
+      await page.mouse.down();
+      await page.mouse.move(s.x + 60 + far, s.y + 40, { steps: far === 8 ? 2 : 1 });
+      await page.mouse.up();
+      await answers(page, `mouse, ${far} px`, was);
+    }
+    // A held finger can only be sent as the browser's own touch in Chrome.
+    if (engine === 'webkit') return;
+    const page = await open(820, 1180, true);
+    const was = await ids(page);
+    await arrange(page, true);
+    await page.locator('.board-add').click();
+    const s = await picture(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+    await touch('touchStart', { x: s.x + 60, y: s.y + 40 });
+    await page.waitForTimeout(700);
+    is('a finger held has the card', await page.locator('.is-carrying').count());
+    await touch('touchEnd');
+    await answers(page, 'finger', was);
+  },
+
+  // An entry that would be dropped stops Save, and says which it is.
+  async entries(open) {
+    await put({ ...first, widgets: [{ id: 'countdown-1', type: 'countdown', size: 's', config: { events: 'Vacation=2027-03-14' } }, { id: 'frame-1', type: 'frame', size: 's' }, ...first.widgets] });
+    const page = await open(1440, 900);
+    await arrange(page);
+    const before = JSON.stringify((await get()).board);
+    await key(page, '#w-countdown-1 .cell-settings');
+    await editor(page).getByLabel('Days to count to').fill('Vacation=2027-03-14\nTrip=2027-3-5\nMom=June 21');
+    await editor(page).getByRole('button', { name: 'Done' }).click();
+    await page.locator('.board-bar .board-save').click();
+    await quiet(page);
+    is('Save stops', JSON.stringify((await get()).board) === before);
+    const said = await editor(page).textContent({ timeout: 1_500 }).catch(() => '');
+    is('and names each at the field', /"Trip=2027-3-5", "Mom=June 21"/.test(said) && !/"Vacation/.test(said), said.slice(0, 300));
+    is('where the cursor is', /TEXTAREA/.test(await focused(page)), await focused(page));
+    await editor(page).getByLabel('Days to count to').fill('Vacation=2027-03-14', { timeout: 1_500 }).catch(() => {});
+    await editor(page).getByRole('button', { name: 'Done' }).click({ timeout: 1_500 }).catch(() => {});
+    await key(page, '#w-frame-1 .cell-settings');
+    await editor(page).getByLabel('Address').fill('grafana.example.com', { timeout: 1_500 }).catch(() => {});
+    await page.locator('.board-bar .board-save').click({ timeout: 1_500 }).catch(() => {});
+    await quiet(page);
+    is('so does an address that can’t be used', (await page.locator('.is-arranging').count()) && (await editor(page).locator('[aria-invalid]').count()));
+  },
+
+  // From Jump to, with that board already open.
+  async jump(open) {
+    const page = await open(1440, 900);
+    const was = await ids(page);
+    const jump = async (words) => {
+      await page.keyboard.press('Control+k');
+      await page.locator('.palette input, [role=combobox]').first().waitFor();
+      await page.keyboard.type(words);
+      await page.waitForTimeout(300);
+      await page.keyboard.press('Enter');
+      await quiet(page);
+    };
+    await jump('add widget: notes');
+    is('Add widget opens on that widget', (await page.locator('.gallery').count()) && (await page.getByLabel('Search widgets').inputValue().catch(() => '')) === 'Notes');
+    is('and the address is clean', !/arrange|add=/.test(page.url()), page.url());
+    if (await page.locator('.gallery').count()) await page.keyboard.press('Escape');
+    await quiet(page);
+    // Again while arranging: what was changed stays.
+    if (!(await page.locator('.is-arranging').count())) await arrange(page);
+    await key(page, '#w-upcoming .cell-remove');
+    await quiet(page);
+    await jump('add widget: clocks');
+    is('it works twice, over changes', (await page.getByLabel('Search widgets').inputValue().catch(() => '')) === 'Clocks' && !(await ids(page)).includes('upcoming') && was.includes('upcoming'));
+    is('and leaves no address behind', !/arrange|add=/.test(page.url()), page.url());
   },
 
   async clocks(open) {
@@ -483,6 +614,8 @@ try {
       await page.goto(server.base);
       await page.locator('.board > .cell').first().waitFor();
       await page.waitForTimeout(900);
+      // Fit takes a step at a time: a card pressed before it is done can move from under the pointer.
+      await page.locator('.board[data-settled]').waitFor({ timeout: 5_000 }).catch(() => {});
       return page;
     };
     let late;

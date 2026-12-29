@@ -3315,5 +3315,6 @@
  "Teal": "Verde petrolio",
  "Violet": "Viola",
  "None (white)": "Nessuno (bianco)",
- "no data": "nessun dato"
+ "no data": "nessun dato",
+ "{n} is the most here. Take out {entries}, or others.": "Qui il massimo è {n}. Togli {entries}, o altri."
 }
