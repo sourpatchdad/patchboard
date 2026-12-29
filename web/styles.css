@@ -23136,6 +23136,14 @@ button.row-in {
   font-weight: 500;
 }
 
+.row-value.warn-text {
+  color: var(--warn);
+}
+
+.row-value.crit-text {
+  color: var(--crit);
+}
+
 .row-in > .meter,
 .row-why {
   grid-column: 1 / -1;
@@ -23332,11 +23340,18 @@ button.row-in {
   overflow: visible;
 }
 
-/* A narrow card keeps the newest runs. */
-.backups-widget .row-sub > .squares {
-  max-width: 100%;
+/* A narrow card keeps the newest runs, each whole: the newest comes first and
+   is drawn last, and the oldest wrap out of sight. */
+.backups-widget .squares {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  justify-content: flex-end;
+  height: 9px;
   overflow: hidden;
-  justify-content: end;
+}
+
+.backups-widget .sq {
+  width: 9px;
 }
 
 /* ---------- Pictures ----------
@@ -23407,6 +23422,11 @@ button.row-in {
 
 html[data-eink] .picture img {
   animation: none;
+}
+
+/* Under its heading's rule in Settings. */
+#pictures .own-pictures {
+  margin-top: var(--s12);
 }
 
 /* The person's own, to tick. */
@@ -23499,7 +23519,6 @@ html[data-eink] .picture img {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s8) var(--s16);
 }
 
