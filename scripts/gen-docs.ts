@@ -1,12 +1,15 @@
 // Writes the generated parts of the docs from the code they describe, so
 // they can't drift: the integrations and presets tables in
-// docs/INTEGRATIONS.md, and the README's count of integrations.
+// docs/INTEGRATIONS.md, and the README's count of integrations and its list of
+// contributors, who are the people CHANGELOG.md credits.
 // `npm run docs` writes; `npm run docs:check` (CI)
 // fails if anything is out of date.
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { CATEGORIES, INTEGRATIONS } from '../shared/integrations.ts';
 import { PRESETS } from '../shared/presets.ts';
+// @ts-expect-error a plain .mjs script with no types
+import { contributors } from './contributors.mjs';
 
 const check = process.argv.includes('--check');
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
@@ -84,11 +87,16 @@ if (dashes.length) {
 const readme = readFileSync('README.md', 'utf8');
 const counted = /\[\d+ integrations\]\(docs\/INTEGRATIONS\.md\)/;
 if (!counted.test(readme)) throw new Error('README.md: no "[N integrations](docs/INTEGRATIONS.md)" link to keep in step');
-const readmeAfter = readme.replace(counted, `[${INTEGRATIONS.length} integrations](docs/INTEGRATIONS.md)`);
+const people = /(<!-- generated:contributors -->)[\s\S]*?(<!-- \/generated -->)/;
+if (!people.test(readme)) throw new Error('README.md: no <!-- generated:contributors --> block');
+const { code: coders, ideas } = contributors(readFileSync('CHANGELOG.md', 'utf8')) as { code: string[]; ideas: string[] };
+const named = [['Code contributions', coders], ['Ideas, feedback and bug reports', ideas]] as const;
+const thanks = named.flatMap(([what, names]) => (names.length ? [`**${what}**\n\n${names.map((name) => `[@${name}](https://github.com/${name})`).join(' · ')}\n`] : [])).join('\n');
+const readmeAfter = readme.replace(counted, `[${INTEGRATIONS.length} integrations](docs/INTEGRATIONS.md)`).replace(people, `$1\n${thanks}$2`);
 
 if (check) {
   if (after !== before || readmeAfter !== readme) {
-    console.error(`${after !== before ? path : 'README.md'} is out of date with shared/integrations.ts or shared/presets.ts. Run: npm run docs`);
+    console.error(`${after !== before ? path : 'README.md'} is out of date with ${after !== before ? 'shared/integrations.ts or shared/presets.ts' : 'shared/integrations.ts or the contributors in CHANGELOG.md'}. Run: npm run docs`);
     process.exit(1);
   }
   console.log('docs up to date');

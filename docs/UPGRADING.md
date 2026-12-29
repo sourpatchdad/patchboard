@@ -7,12 +7,10 @@ environment variables stay the same. It updates like any other version, from
 
 ## Before you update
 
-Make a backup, because going back needs one from before.
-
-- **On 1.38 or later:** Settings, Connections, Backup makes a full backup in
-  one file. Keep its passphrase somewhere other than the server.
-- **On 1.37 or earlier:** stop Patchboard and
-  [copy the data folder](BACKUP.md#copying-the-data-folder).
+Make a backup, because going back needs one from before. Stop Patchboard and
+[copy the data folder](BACKUP.md#copying-the-data-folder). The setup file in
+Settings is smaller and isn't enough. From 2.0 on, Settings, Connections,
+Backup also makes a full backup in one file.
 
 Note the version you run now. It is at the bottom left of Home.
 
@@ -54,15 +52,12 @@ backup in place and names the old version in the Compose file.
 
 An older version also starts on data 2.0 has used, with these limits:
 
-- **1.37 is the oldest version to go back to without a backup.** It shows a
-  widget it doesn't know as a plain card and keeps its settings.
-- **1.36 and earlier can't read a board with a new widget,** such as Pictures or
-  Backups. Home shows the default board instead, and any other board is missing
-  from the tabs. Both come back when you update, as long as you save no board
-  in between.
+- **1.x can't read a board with a new widget,** such as Pictures or Backups.
+  Home shows the default board instead, and any other board is missing from the
+  tabs. Both come back when you update, as long as you save no board in between.
 - **Trakt** has to be connected again on 1.35.0.
 - **An upright tablet's own arrangement** is dropped when a board is saved on
-  1.36 or earlier.
+  1.x.
 - **Saved versions** of a board stay in the data folder and are back after you
   update again.
 

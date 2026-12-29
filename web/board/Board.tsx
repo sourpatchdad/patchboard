@@ -2730,10 +2730,14 @@ function WidgetContent({ w, board, now, saved, editing, downloadsOnBoard }: Body
  * Skip to content) keeps where it went.
  */
 function backToArrange(): void {
+  let moved = false;
+  const key = () => (moved = true);
+  document.addEventListener('keydown', key, true);
   setTimeout(() => {
+    document.removeEventListener('keydown', key, true);
     const at = document.activeElement;
-    // Safari leaves focus on the page's main region after a press on a button.
-    if (at && at !== document.body && at.id !== 'main-content' && at.isConnected) return;
+    // Safari leaves focus on the page's main region after a press on a button. So does Skip to content, by key.
+    if (at && at !== document.body && (moved || at.id !== 'main-content') && at.isConnected) return;
     (document.querySelector<HTMLElement>('.board-act-arrange') ?? document.querySelector<HTMLElement>('.board-foot .board-customize'))?.focus({ preventScroll: true });
   }, 50);
 }
