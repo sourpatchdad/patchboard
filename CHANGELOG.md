@@ -141,6 +141,9 @@
 - **Clocks finds places by city.** Type Dallas or Seoul and pick it. Name each one,
   drag them into order, or take one out. Your lines of zones still work, under Edit
   as text.
+- **Markets knows the top 100 coins by ticker.** Type `HYPE` or `SHIB`. When
+  a stock or fund has the same ticker, that still shows the stock: `CAKE` is
+  Cheesecake Factory, and `CAKE-COIN` is the coin.
 
 ### Fixed
 
@@ -207,6 +210,9 @@
 - **Arranging on a tablet leaves the wide layout alone.** A screen with room for fewer
   columns now keeps its own order, sides and widths, and shows them exactly as you
   saved them. Lists also keep their length while you arrange.
+- **Markets prices XNO as the Nano coin.** `XNO` used to fall through to a
+  stock lookup, which has no such ticker, so the line never showed a price.
+  Thanks to dhyabi2 (#48).
 
 ### Behind the scenes
 
