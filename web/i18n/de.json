@@ -2160,6 +2160,6 @@
  "Stopped {when}": "Gestoppt {when}",
  "Stopped by you": "Von dir gestoppt",
  "Stopped, exit code {code}, {when}": "Gestoppt, Exit-Code {code}, {when}",
- "Up {time}": "Läuft seit {time}",
+ "Up {time}": "{time} in Betrieb",
  "Up under a minute": "Läuft seit weniger als einer Minute"
 }
