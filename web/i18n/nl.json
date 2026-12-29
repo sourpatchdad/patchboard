@@ -2153,5 +2153,13 @@
  "Pool used, last 30 days": "Poolgebruik, laatste 30 dagen",
  "recovered": "hersteld",
  "{name} last answered {ago}.": "{name} antwoordde {ago} voor het laatst.",
- "Update {name}": "{name} bijwerken"
+ "Update {name}": "{name} bijwerken",
+ "{n} of {of} running": "{n} van {of} draaien",
+ "{n} running": "{n} draaien",
+ "Keeps restarting": "Blijft herstarten",
+ "Stopped {when}": "Gestopt {when}",
+ "Stopped by you": "Door jou gestopt",
+ "Stopped, exit code {code}, {when}": "Gestopt, exitcode {code}, {when}",
+ "Up {time}": "Draait {time}",
+ "Up under a minute": "Draait korter dan een minuut"
 }

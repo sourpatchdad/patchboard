@@ -2153,5 +2153,13 @@
  "Pool used, last 30 days": "Uso do pool, últimos 30 dias",
  "recovered": "recuperou",
  "{name} last answered {ago}.": "{name} respondeu pela última vez {ago}.",
- "Update {name}": "Atualizar {name}"
+ "Update {name}": "Atualizar {name}",
+ "{n} of {of} running": "{n} de {of} rodando",
+ "{n} running": "{n} rodando",
+ "Keeps restarting": "Fica reiniciando",
+ "Stopped {when}": "Parado {when}",
+ "Stopped by you": "Parado por você",
+ "Stopped, exit code {code}, {when}": "Parado, código de saída {code}, {when}",
+ "Up {time}": "No ar há {time}",
+ "Up under a minute": "No ar há menos de um minuto"
 }

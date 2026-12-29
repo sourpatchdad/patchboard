@@ -155,8 +155,9 @@
   slow connection they said so for a moment, with everything connected.
 - **Release notes no longer push a container's page down.** Their line is there from
   the start, and says so when an image has none.
-- **Monitor's feed speaks your language.** What a container did shows in it, and what
-  you muted stays muted.
+- **Containers say how they are in your language.** "Up 6 days" and "2 of 3 running"
+  were always English, and so was the Monitor's feed. What
+  you muted there stays muted.
 - **A container you update stays in the list of updates.** Its row says Updated where
   the button was. It used to vanish the moment it finished.
 

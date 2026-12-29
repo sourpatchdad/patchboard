@@ -589,13 +589,11 @@ function HostContainers({ host, containers, error }: { host: string; containers:
         <ul className="host-ctrs">
           {sorted.map((c) => {
             const led = LED_OF[ctrState(c)];
-            // One line each: "Up 3 days (healthy)" reads as "3 days", trouble keeps Docker's words.
-            const short = c.state === 'running' && c.health !== 'unhealthy' ? c.status.replace(/^Up\s+/, '').replace(/\s*\((healthy|health: starting)\)$/, '') : isMeant(standingOf(c)) ? statusLine(c) : c.status;
             return (
               <li key={c.id} title={c.status}>
                 <Led state={led} label={c.state} />
                 <Link to={`/c/${c.name}`} className="ident">{c.name.replace(`@${host}`, '')}</Link>
-                <span className={`ctr-status num ${led === 'crit' ? 'crit-text' : led === 'warn' ? 'warn-text' : ''}`}>{short}</span>
+                <span className={`ctr-status num ${led === 'crit' ? 'crit-text' : led === 'warn' ? 'warn-text' : ''}`}>{statusLine(c)}</span>
               </li>
             );
           })}

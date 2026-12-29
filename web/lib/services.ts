@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { isMeant, loopingIn, type Purposes, purposes, type Standing, standing, tally, type Why } from '../../shared/stopped.ts';
+import { spanLong, whenLong } from './format.ts';
+import { msg, t, tn } from './i18n.ts';
 import type { ChecksData, Container, Service, ServiceCheck, Snapshot } from '../../shared/types.ts';
 
 export type JackState = 'up' | 'warn' | 'down' | 'idle' | 'none';
@@ -75,11 +77,12 @@ export const fleet = (list: Container[]) => tally(list, meant);
 /** "12 of 13 running, 2 stopped on purpose". Those stopped on purpose aren't missing from the 13. */
 export function fleetText(list: Container[]): string {
   const { running, of, meant: off } = fleet(list);
-  return `${running === of ? `${running} running` : `${running} of ${of} running`}${off ? `, ${off} stopped on purpose` : ''}`;
+  const up = running === of ? t('{n} running', { n: running }) : t('{n} of {of} running', { n: running, of });
+  return off ? `${up}, ${t('{n} stopped on purpose', { n: off })}` : up;
 }
 
 /** One word for each kind of stop that was meant. */
-export const MEANT_TEXT: Record<Why, string> = { ignored: 'Ignored', parked: 'Stopped by you', scheduled: 'Finished' };
+export const MEANT_TEXT: Record<Why, string> = { ignored: msg('Ignored'), parked: msg('Stopped by you'), scheduled: msg('Finished') };
 
 export function jackState(s: Service, containers: Map<string, Container>, ck?: ServiceCheck): JackState {
   const failing = !!ck && !ck.ok && ck.fails >= 2;
@@ -157,9 +160,19 @@ export function shortStatus(c: Container): string {
 /** One wording for a container's state in every list: Stacks, Logs, a board card. */
 export function statusLine(c: Container): string {
   const how = standingOf(c);
-  if (isMeant(how)) return MEANT_TEXT[how];
-  if (keepsRestarting(c)) return 'Keeps restarting';
-  return c.state === 'running' && c.health !== 'unhealthy' ? `Up ${shortStatus(c)}` : shortStatus(c);
+  if (isMeant(how)) return t(MEANT_TEXT[how]);
+  if (keepsRestarting(c)) return t('Keeps restarting');
+  return ownWords(c.state === 'running' && c.health !== 'unhealthy' ? `Up ${shortStatus(c)}` : shortStatus(c));
+}
+
+/** Docker's "Up 6 days" and "Stopped, exit code 1, 2 hours ago", in this browser's language. What it doesn't know stays as Docker wrote it. */
+function ownWords(s: string): string {
+  const m = /^(Up|Stopped)(?:, exit code (\d+),)? (?:(\d+) (second|minute|hour|day|week|month|year)s?|under a minute)( ago)?$/.exec(s);
+  if (!m) return s;
+  const [, how, code, n = '1', unit = 'minute'] = m;
+  if (how === 'Up') return m[3] ? t('Up {time}', { time: spanLong(Number(n), unit) }) : t('Up under a minute');
+  const when = whenLong(Number(n), unit);
+  return code ? t('Stopped, exit code {code}, {when}', { code, when }) : t('Stopped {when}', { when });
 }
 
 export function isExternal(href?: string): boolean {
