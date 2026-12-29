@@ -9480,7 +9480,7 @@ a.date:hover {
   .server .detail-grid {
     display: block;
     column-count: 3;
-    column-gap: var(--s24);
+    column-gap: var(--s20);
     margin-top: 0;
   }
 
@@ -9521,7 +9521,7 @@ a.date:hover {
 
   .server :is(.pool-words, .forecast-line, .detail-note) {
     font-size: var(--t-small);
-    margin-block: var(--s4);
+    margin-block: var(--s2);
   }
 
   /* History lines keep their shape at a sliver of their height. */
@@ -9645,7 +9645,7 @@ a.date:hover {
   }
 
   .server #nas-alerts li {
-    padding: var(--s4) 0;
+    padding: var(--s2) 0;
   }
 
   .server .nas-text {
