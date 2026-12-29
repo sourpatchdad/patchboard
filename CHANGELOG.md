@@ -162,8 +162,9 @@
 
 ### Fixed
 
-- **Widgets speak your language all the way through.** What each one shows,
-  its options, counts, states, buttons and a tile's live number stayed in English whatever language you picked.
+- **Your language reaches the whole app.** Widgets and their options, Edit
+  apps, Jump to, Help, What's new and pull to refresh still said much in
+  English whatever language you picked. Jump to finds things in both.
 - **A shopping list says when something wasn't added.** The reason vanished as the list loaded again, and what you typed went with it. Both stay now.
 - **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
 - **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.

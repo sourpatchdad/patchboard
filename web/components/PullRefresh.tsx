@@ -4,6 +4,7 @@
 // go past the line and the page reloads, which also picks up a new version.
 
 import { useEffect, useState } from 'react';
+import { t } from '../lib/i18n.ts';
 import { unsaved } from '../lib/leave.ts';
 
 /** Slide the page under the top bar; the ring sits in the gap. */
@@ -90,7 +91,7 @@ export function PullRefresh() {
   if (!pull && !going) return null;
   const p = going ? 1 : Math.min(1, pull / LINE);
   return (
-    <div className="ptr" style={{ transform: `translate(-50%, ${(going ? LINE : pull) / 2}px)` }} role="status" aria-label={going ? 'Refreshing' : p >= 1 ? 'Release to refresh' : 'Pull to refresh'}>
+    <div className="ptr" style={{ transform: `translate(-50%, ${(going ? LINE : pull) / 2}px)` }} role="status" aria-label={going ? t('Refreshing') : p >= 1 ? t('Release to refresh') : t('Pull to refresh')}>
       <span className={`ptr-ring ${p >= 1 ? 'is-ready' : ''} ${going ? 'is-going' : ''}`} style={{ ['--p' as string]: p }} />
     </div>
   );

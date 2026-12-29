@@ -158,7 +158,7 @@ export function SignIn() {
         )}
         {hostsMsg && <span className={hostsMsg.bad ? 'crit-text' : 'signin-saved'}>{hostsMsg.text}</span>}
       </div>
-      <p className="settings-note">{tr('IP addresses and home names like nas.local always work.')}{s.hostsLocked && ' Set in the environment, so it changes there.'}</p>
+      <p className="settings-note">{tr('IP addresses and home names like nas.local always work.')}{s.hostsLocked && ` ${tr('Set in the environment, so it changes there.')}`}</p>
 
       {hook && (
         <div className="signin-hook">

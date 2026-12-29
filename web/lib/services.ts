@@ -31,6 +31,13 @@ export function stackKey(project: string | undefined, host?: string): string {
   return host ? `${p} on ${host}` : p;
 }
 
+/** The same in the reader's language. The key itself stays English: it is saved, and it is the address. */
+export function stackLabel(key: string): string {
+  const [, name, host] = /^(\S+)(?: on (.+))?$/.exec(key) ?? [, key];
+  const said = name === 'Standalone' ? t('Standalone') : name!;
+  return host ? t('{name} on {host}', { name: said, host }) : said;
+}
+
 export function containerMap(snap: Snapshot | null): Map<string, Container> {
   const list = (snap?.sources.docker?.data as { containers: Container[] } | null)?.containers ?? [];
   return new Map(list.map((c) => [c.name, c]));

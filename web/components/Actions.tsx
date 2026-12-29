@@ -185,7 +185,7 @@ export function IgnoreDevice({ name, id, ignored }: { name: string; id: string; 
         type="button"
         className="text-button alert-ignore"
         disabled={busy}
-        title={ignored ? `Report ${name} again while it is offline` : 'Off on purpose: no alert until it is online again'}
+        title={ignored ? t('Report {name} again while it is offline', { name }) : t('Off on purpose: no alert until it is online again')}
         onClick={() => void send({ ignore: !ignored })}
       >
         {ignored ? t('Report again') : t('Ignore')}
