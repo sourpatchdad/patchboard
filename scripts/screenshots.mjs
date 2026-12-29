@@ -466,6 +466,8 @@ try {
   await page.evaluate(() => scrollTo(0, 0));
   await settle(page, 600);
   await shoot(page, 'customize');
+  // A card's controls show under the pointer.
+  await page.locator('#w-feeds').hover();
   await page.getByRole('button', { name: 'Edit Reading' }).click();
   await settle(page, 600);
   await shoot(page, 'widget-settings');
