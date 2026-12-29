@@ -15205,8 +15205,7 @@ html[data-eink] .check-draw path {
 }
 
 /* Downloads: each client's items sit under its own line. */
-.dl-group + .dl-group,
-.dl-group + .dl-stuck {
+.dl-group + .dl-group {
   margin-top: var(--s16);
 }
 
@@ -17380,6 +17379,11 @@ html.wall-swipe body {
 
 .board:is([data-tight='3'], [data-tight='4']) .cell[data-type='downloads'] .dl-list:not(.dl-stuck):not(:has(.dl-row:is(.is-errored, .is-stalled))) {
   display: none;
+}
+
+/* With their rows folded away the headings read as one short list. */
+.board:is([data-tight='3'], [data-tight='4']) .cell[data-type='downloads'] .dl-group + :is(.dl-group, .rows-head) {
+  margin-top: var(--s4);
 }
 
 /* 4: an upright tablet's one column is wide enough for two: Right now's
