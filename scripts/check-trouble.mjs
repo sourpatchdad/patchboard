@@ -115,7 +115,7 @@ const PARTS = {
     for (const [name, wants] of [
       [NAME, { marks: ['down', 'warn'], says: /Down for .* in all/ }],
       ['tautulli', { marks: ['off'], says: /No problems while Patchboard was watching/, rows: /Stopped from Patchboard/ }],
-      ['frigate', { marks: ['down', 'warn'], says: /Down for 1 h in all/, rows: /Kept restarting/ }],
+      ['frigate', { marks: ['down', 'warn'], says: /Down for 1\sh in all/, rows: /Kept restarting/ }],
     ])
       for (const screen of ['phone', 'desktop'])
         await step(`${screen}: 30 days of ${name}`, async () => {
@@ -223,7 +223,7 @@ const PARTS = {
           const at = await mine.boundingBox();
           await button.focus();
           await page.keyboard.down('Enter');
-          await mine.locator('[role=status]').waitFor();
+          await mine.locator('.row-update-note').waitFor();
           await page.keyboard.up('Enter');
           await shot(page, `updating-${screen}`);
           await mine.getByText('Updated', { exact: true }).waitFor({ timeout: 30_000 });

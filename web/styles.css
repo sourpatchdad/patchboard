@@ -727,6 +727,22 @@ a.ident:hover {
   }
 }
 
+/* Their names start where every other page's does, in line with the top bar. */
+@media (min-width: 761px) {
+  :is(.logs-list, .reader-list) {
+    padding-left: var(--s12);
+  }
+
+  :is(.ctr, .entry) {
+    margin-left: calc(0px - var(--s12));
+    padding-left: var(--s32);
+  }
+
+  .entry {
+    width: calc(100% + var(--s12));
+  }
+}
+
 /* A pane beside its list needs no way back while the list is in view. */
 :is(.reader, .logs-head) > .page-back {
   display: none;
@@ -2195,9 +2211,8 @@ input[type='checkbox'] {
 
 .ctr {
   display: grid;
-  /* The name first, whole; the status takes what is left and ends in an
-     ellipsis, since the log pane beside it says it in full. */
-  grid-template-columns: 8px minmax(0, max-content) minmax(0, 1fr);
+  /* The name first, whole. A state too long to stand beside it goes under it. */
+  grid-template-columns: 8px minmax(0, 1fr);
   column-gap: var(--s12);
   align-items: baseline;
   padding: 5px var(--s20);
@@ -2263,7 +2278,17 @@ input[type='checkbox'] {
   background: var(--crit);
 }
 
+.ctr-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--s12);
+  min-width: 0;
+}
+
 .ctr-name {
+  max-width: 100%;
   font: 500 var(--t-field)/1.5 var(--f-body);
   color: var(--ink);
   overflow: hidden;
@@ -2274,10 +2299,6 @@ input[type='checkbox'] {
 .ctr-status {
   font-size: var(--t-small);
   color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: right;
 }
 
 .logs-pane {
@@ -4867,6 +4888,19 @@ details[open] > summary::before,
   margin-top: 36px;
 }
 
+.apps-page .section > .tile-shelf {
+  margin-top: var(--s12);
+}
+
+/* The page about apps never cuts one's name or state: a long one takes a second line. */
+.apps-page :is(.tile-name, .tile-stat) {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 .discovered .tile-name {
   color: var(--ink);
 }
@@ -4911,6 +4945,11 @@ details[open] > summary::before,
 
   .tile-more {
     display: none;
+  }
+
+  /* On the page's own edge, as its name and Also connected are. */
+  .apps-page .tiles {
+    margin-inline: 0;
   }
 
   .home .tiles {
@@ -5237,6 +5276,12 @@ details[open] > summary::before,
   .srow .srow-status {
     grid-column: 1;
     grid-row: 2;
+    white-space: normal;
+  }
+
+  /* Stopped, it has no numbers: its state takes their place. */
+  .srow .srow-num:empty {
+    display: none;
   }
 
   .srow .srow-num:nth-child(4) {
@@ -5316,6 +5361,10 @@ details[open] > summary::before,
 @media (max-width: 1080px) {
   .tile-legend {
     padding-left: 10px;
+  }
+
+  .apps-page :is(.tile-legend, .tile-group-head) {
+    padding-inline: 0;
   }
 }
 
@@ -8594,7 +8643,7 @@ html[data-eink] .settings-list a[aria-current] {
 }
 
 .alert-ignore {
-  font-size: var(--t-meta);
+  font-size: var(--t-small);
   white-space: nowrap;
   padding-top: var(--s2);
 }
@@ -8614,7 +8663,7 @@ html[data-eink] .settings-list a[aria-current] {
 }
 
 .ignore-ask:has(.ignore-how) .text-button {
-  font-size: var(--t-meta);
+  font-size: var(--t-small);
 }
 
 .ignore-how {
@@ -12580,10 +12629,13 @@ p.update-notes {
 }
 
 /* Its size is set before a line has come, so nothing under it moves. */
+/* Six whole lines: the room above and below them is a border, so the edge never cuts a line in half. */
 .story-log {
   height: 126px;
+  height: calc(6lh + 2 * var(--s8));
   margin-top: var(--s8);
-  padding: var(--s8) var(--s12);
+  padding: 0 var(--s12);
+  border-block: var(--s8) solid var(--term-bg);
   border-radius: var(--radius);
 }
 
@@ -14324,11 +14376,21 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   white-space: nowrap;
 }
 
+:is(.srow-act, .detail-state-row) .alert-ignore {
+  padding-top: 0;
+  font-size: var(--act-fs);
+}
+
 /* On a wide screen every row's action takes the same room, so CPU and
    memory stay in one column whatever the row is doing. */
 @media (min-width: 720px) {
   .srow-act {
-    width: 15em;
+    width: 236px;
+  }
+
+  /* With an action on every row, the heads and each stack's totals stand over the same columns. */
+  .stacks.has-acts :is(.stack-cols, .stack-head) {
+    padding-right: calc(236px + var(--s24));
   }
 }
 
@@ -14729,7 +14791,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    padding-bottom: var(--s2);
+    padding: 14px var(--s16) var(--s2);
   }
 
   .feeds-cats .chip {
@@ -16761,7 +16823,7 @@ a.jack .jack-socket {
 
 .mon-lines li {
   display: grid;
-  grid-template-columns: 5.4em minmax(0, 7.5em) minmax(0, 1fr) auto;
+  grid-template-columns: 5.4em minmax(0, 9em) minmax(0, 1fr) auto;
   gap: var(--s8);
   padding: 1px 0;
   white-space: nowrap;
@@ -16949,6 +17011,29 @@ a.jack .jack-socket {
 
   .mon-lines {
     max-height: 60vh;
+  }
+
+  /* When and who on one line, what it said whole under them. */
+  .mon-lines li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 var(--s12);
+    padding: var(--s4) 0;
+  }
+
+  .mon-lines .mon-text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .mon-note {
+    white-space: normal;
+  }
+
+  .mon-waffle li {
+    font-size: var(--t-small);
+    line-height: 20px;
   }
 }
 
@@ -19463,10 +19548,9 @@ html[data-eink] .dlp-loading::after {
   list-style: none;
 }
 
-/* What's playing and what's been asked for are short rows: on a wide screen
-   they keep a width where the action sits near its title, not a screen away. */
-:is(.media-page, .requests-page, .blocking-page) .lib-list,
-.library-page :is(.dlp-list, .lib-list:not(.lib-two)) {
+/* Rows keep a width where the action sits near its title, not a screen away. */
+.lib-list,
+.library-page .dlp-list {
   max-width: 960px;
 }
 
@@ -19652,16 +19736,19 @@ a.lib-title:hover {
 }
 
 @media (max-width: 760px) {
-  /* The buttons drop under the poster and title and take the whole width,
-     so nothing leaves an empty strip under the poster. */
+  /* The buttons stand under the title, beside the foot of the poster. */
   .lib-row {
     grid-template-columns: 48px minmax(0, 1fr);
     align-items: start;
     column-gap: var(--s12);
   }
 
+  .lib-row > .poster {
+    grid-row: 1 / span 2;
+  }
+
   .lib-actions {
-    grid-column: 1 / -1;
+    grid-column: 2;
     justify-content: flex-start;
   }
 
@@ -19676,6 +19763,10 @@ a.lib-title:hover {
     grid-template-columns: 48px minmax(0, 1fr) auto;
     row-gap: 0;
     padding: 10px 0;
+  }
+
+  .lib-collection .lib-row > .poster {
+    grid-row: 1;
   }
 
   .lib-collection .lib-body {
@@ -20138,12 +20229,16 @@ html[data-eink] .media-lib-row {
   overflow-wrap: anywhere;
 }
 
-/* Blocking a query is the blocker doing its job, so the reason is plain
-   ink: a shade stronger than the row's other details, and no warning color. */
 /* One line a query on a wide screen: the domain, then who asked, when and why in columns. */
 @media (min-width: 900px) {
   .blk-log .lib-row {
     padding-block: var(--s6);
+  }
+
+  /* As wide with no button, or a longer word, as with any other: the columns stay in line. */
+  .blk-log .lib-actions {
+    min-width: 88px;
+    min-height: 28px;
   }
 
   .blk-log .lib-body {
@@ -20165,6 +20260,8 @@ html[data-eink] .media-lib-row {
   }
 }
 
+/* Blocking a query is the blocker doing its job, so the reason is plain
+   ink: a shade stronger than the row's other details, and no warning color. */
 .blk-why {
   color: var(--ink);
 }
