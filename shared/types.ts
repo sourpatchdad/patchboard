@@ -1172,6 +1172,8 @@ export interface KumaMonitor {
   uptime24?: number;
   /** When the current state began, as far back as the beats go. */
   since?: number;
+  /** A job: when it last ran, or last checked in. */
+  last?: number;
   /** Kuma's message for the last beat, when it isn't up. */
   msg?: string;
   /** A job that checked in on time and said it failed, rather than one that went quiet. */
@@ -2025,6 +2027,8 @@ export interface Snapshot {
   limits?: Limits;
   /** What each page shows (its Customize button). */
   pages?: import('./pages.ts').Pages;
+  /** The menu's order, and the pages it leaves out. */
+  menu?: import('./menu.ts').Menu;
   /** This Patchboard: its version, and its own container's name when it runs in Docker. */
   self?: { version: string; container: string | null; check?: SelfCheck };
   /** The name in the header and the tab. */
@@ -2058,6 +2062,7 @@ export type ServerEvent =
   | { type: 'updates'; updates: Record<string, ImageUpdate>; held?: string[] }
   | { type: 'catalog'; catalog: Catalog }
   | { type: 'pages'; pages: import('./pages.ts').Pages }
+  | { type: 'menu'; menu: import('./menu.ts').Menu }
   | { type: 'brand'; brand: Brand }
   | { type: 'boards'; boards: import('./board.ts').BoardRef[]; changed?: string }
   | { type: 'feedMutes'; mutes: FeedMute[] }

@@ -62,6 +62,7 @@ import { registerAssets, registerIcons } from './routes/assets.ts';
 import { registerCar } from './routes/car.ts';
 import { registerServerInfo } from './routes/server-info.ts';
 import { registerImages } from './routes/images.ts';
+import { registerPictures } from './routes/pictures.ts';
 import { registerPublic, panelReading } from './routes/public.ts';
 
 loadSavedSettings();
@@ -191,7 +192,7 @@ app.use('/api/*', limitBodies());
 const deps: RouteDeps = { hub, restart: () => setTimeout(() => stop('restoring, so stopping for Docker to start it again', 75), 500) };
 registerFirstRun(app, deps);
 // The read-only API for scripts and AI tools (server/api.ts), and its keys.
-app.route('/api/v1', apiRoutes({ snapshot: () => hub.snapshot(), reading: (w, unit) => panelReading(hub, w, unit) }));
+app.route('/api/v1', apiRoutes({ snapshot: () => hub.snapshot(), reading: (w, unit) => panelReading(hub, w, unit, null) }));
 registerAuth(app, deps);
 registerHousehold(app, deps);
 registerWidgetData(app, deps);
@@ -215,6 +216,7 @@ registerCar(app, deps);
 registerIcons(app, deps);
 registerServerInfo(app, deps);
 registerImages(app, deps);
+registerPictures(app, deps);
 registerPublic(app, deps);
 // Static client and SPA fallback.
 const indexPath = join(config.staticDir, 'index.html');
@@ -248,7 +250,11 @@ const httpServer = serve({ fetch: app.fetch, port: config.port, ...(config.liste
   console.log(`patchboard: listening on :${info.port}`);
   // Up on the restored data, so it stays.
   const restored = confirmRestore();
-  if (restored) recordAudit(restored.who, restored.kind === 'backup' ? 'backup.restored' : 'backup.put-back', 'patchboard', restored.made);
+  try {
+    if (restored) recordAudit(restored.who, restored.kind === 'backup' ? 'backup.restored' : 'backup.put-back', 'patchboard', restored.made);
+  } catch (e) {
+    console.error("restore: it's done, but couldn't be noted in Activity:", (e as Error).name);
+  }
   if (!config.demo) tidyWork();
 });
 

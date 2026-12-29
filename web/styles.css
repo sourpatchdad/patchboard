@@ -25,6 +25,8 @@
   --t-field: 15px;
   --t-head: 18px;
   --t-section: 22px;
+  --t-page: 28px;
+  --t-figure: 40px;
 
   /* Space inside and between things. */
   --s2: 2px;
@@ -132,8 +134,6 @@
 .wordmark,
 .fatal h1,
 .page-title,
-.clock,
-.temp,
 .status-line,
 .section-head h2,
 .poster-type span,
@@ -160,7 +160,7 @@ body {
   text-size-adjust: 100%;
   background: var(--bg);
   color: var(--ink);
-  font: 400 15.5px/1.5 var(--f-body);
+  font: 400 var(--t-field)/1.5 var(--f-body);
   /* Every figure the same width, so a number that changes never nudges its neighbors. */
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -303,7 +303,7 @@ ol {
 }
 
 kbd {
-  font: 400 11.5px/1.5 var(--f-mono);
+  font: 400 var(--t-small)/1.5 var(--f-mono);
   padding: 0 var(--s6);
   border: 1px solid var(--line);
   border-bottom-width: 2px;
@@ -338,6 +338,30 @@ time,
 .num {
   font-size: max(11px, 0.92em);
   font-variant-numeric: tabular-nums;
+}
+
+/* Code in a sentence matches the words around it: same color and weight, and a
+   touch smaller, since these letters are wider. A version or an image tag is
+   read, not typed, so it's in the text face. */
+:where(code, pre, samp) {
+  font-family: var(--f-mono);
+}
+
+:where(code, samp):where(:not(.ident, .ep, .mono, .as-text, pre code)) {
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.as-text {
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* In a widget an age or a number is the size of the line it is in. */
+:where(.cell-body) :is(.ep, time, .num) {
+  font-size: inherit;
 }
 
 small {
@@ -386,7 +410,7 @@ a.ident:hover {
   display: flex;
   align-items: center;
   gap: 9px;
-  font: var(--display-weight) 21px/1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1 var(--f-display);
   color: var(--head);
   text-decoration: none;
   /* A name of your own stays on one line; pages that don't fit go under More. */
@@ -526,7 +550,7 @@ a.ident:hover {
   border: 1px solid var(--line);
   background: var(--raised);
   color: var(--ink-3);
-  font-size: 14.5px;
+  font-size: var(--t-field);
   cursor: pointer;
 }
 
@@ -546,7 +570,7 @@ a.ident:hover {
 }
 
 .fatal h1 {
-  font: var(--display-weight) 32px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-page)/1.1 var(--f-display);
   color: var(--head);
   margin-bottom: 10px;
 }
@@ -574,7 +598,7 @@ a.ident:hover {
 }
 
 .page-title {
-  font: var(--display-weight) var(--t-page, 28px)/1.15 var(--f-display);
+  font: var(--display-weight) var(--t-page)/1.15 var(--f-display);
   color: var(--head);
 }
 
@@ -701,6 +725,22 @@ a.ident:hover {
   }
 }
 
+/* Their names start where every other page's does, in line with the top bar. */
+@media (min-width: 761px) {
+  :is(.logs-list, .reader-list) {
+    padding-left: var(--s12);
+  }
+
+  :is(.ctr, .entry) {
+    margin-left: calc(0px - var(--s12));
+    padding-left: var(--s32);
+  }
+
+  .entry {
+    width: calc(100% + var(--s12));
+  }
+}
+
 /* A pane beside its list needs no way back while the list is in view. */
 :is(.reader, .logs-head) > .page-back {
   display: none;
@@ -736,72 +776,6 @@ a.ident:hover {
   padding: var(--s4) 0 var(--s32);
 }
 
-.masthead-time {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.clock {
-  font: var(--clock-weight) 96px/0.8 var(--f-display);
-  color: var(--head);
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.clock small {
-  font: 400 var(--t-field)/1 var(--f-body);
-  color: var(--ink-3);
-  margin-left: 10px;
-  letter-spacing: 0;
-  vertical-align: 0.15em;
-  font-variant-numeric: tabular-nums;
-}
-
-.date {
-  font-size: 16px;
-  color: var(--ink-2);
-}
-
-.masthead-weather {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: end;
-  column-gap: 14px;
-  row-gap: var(--s12);
-}
-
-.temp {
-  font: var(--display-weight) 54px/0.8 var(--f-display);
-  color: var(--head);
-}
-
-.weather-text {
-  color: var(--ink-2);
-  font-size: var(--t-field);
-  line-height: 1.4;
-}
-
-.forecast {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 22px;
-  font-size: 13.5px;
-  color: var(--ink-3);
-}
-
-.forecast li {
-  display: flex;
-  gap: 7px;
-  align-items: baseline;
-}
-
-.forecast strong {
-  font: 400 12.5px var(--f-body);
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-
 .masthead-status {
   display: flex;
   flex-direction: column;
@@ -813,7 +787,7 @@ a.ident:hover {
   display: flex;
   align-items: center;
   gap: var(--s12);
-  font: var(--display-weight) 26px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-page)/1.1 var(--f-display);
   color: var(--head);
 }
 
@@ -890,7 +864,7 @@ a.ident:hover {
 .head-alert-since {
   flex: none;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 .head-alert-more .text-button {
@@ -1006,19 +980,19 @@ h2.status-line {
   vertical-align: 1px;
 }
 
-.jack:is([data-state='down'], [data-state='warn'], [data-state='idle']) .jack-led {
+:is([data-state='down'], [data-state='warn'], [data-state='idle']) .jack-led {
   display: inline-block;
 }
 
-.jack[data-state='warn'] .jack-led {
+[data-state='warn'] .jack-led {
   background: var(--warn);
 }
 
-.jack[data-state='down'] .jack-led {
+[data-state='down'] .jack-led {
   background: var(--crit);
 }
 
-.jack[data-state='idle'] .jack-led {
+[data-state='idle'] .jack-led {
   background: var(--ink-3);
 }
 
@@ -1037,7 +1011,7 @@ h2.status-line {
 .jack-label {
   height: 20px;
   padding: 0 var(--s4);
-  font: 400 var(--t-meta)/20px var(--f-body);
+  font: 400 var(--t-meta)/var(--t-section) var(--f-body);
   letter-spacing: -0.02em;
   color: var(--ink-3);
   white-space: nowrap;
@@ -1247,6 +1221,10 @@ a.jack:focus-visible {
 
 .mail-time {
   color: var(--ink-3);
+}
+
+.mail li:last-child > div {
+  border-bottom: 0;
 }
 
 .mail li > a:hover .mail-subject,
@@ -1539,6 +1517,7 @@ a.jack:focus-visible {
 
 .changes time {
   color: var(--ink-3);
+  font-size: var(--t-small);
   flex-shrink: 0;
 }
 
@@ -1598,7 +1577,7 @@ a.jack:focus-visible {
 }
 
 .poster-type span {
-  font: var(--display-weight) 19px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-head)/1.1 var(--f-display);
 }
 
 .poster-type + .poster-title {
@@ -1618,6 +1597,7 @@ a.jack:focus-visible {
 .poster-sub {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: var(--s2) var(--s8);
   font-size: var(--t-small);
   color: var(--ink-3);
@@ -1728,7 +1708,7 @@ a.jack:focus-visible {
 }
 
 .ask h2 {
-  font-size: 17px;
+  font-size: var(--t-head);
   overflow-wrap: anywhere;
 }
 
@@ -1763,7 +1743,7 @@ a.jack:focus-visible {
   border-bottom: 1px solid var(--line);
   background: transparent;
   color: var(--head);
-  font: 400 19px/1.3 var(--f-body);
+  font: 400 var(--t-head)/1.3 var(--f-body);
   outline: none;
 }
 
@@ -1810,6 +1790,16 @@ html[data-eink] .palette-item[aria-selected='true'] {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* On a phone a name takes a second line before it is cut. */
+@media (max-width: 760px) {
+  .palette-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
 }
 
 .palette-hint {
@@ -1998,13 +1988,13 @@ input[type='checkbox'] {
 
 .reader-feed {
   margin: 0 0 14px;
-  font: 400 12.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 .reader-head h1 {
-  font: var(--display-weight) var(--t-figure, 40px)/1.08 var(--f-display);
+  font: var(--display-weight) var(--t-figure)/1.08 var(--f-display);
   color: var(--head);
   margin-bottom: 18px;
   text-wrap: balance;
@@ -2012,7 +2002,7 @@ input[type='checkbox'] {
 
 .prose {
   max-width: 66ch;
-  font-size: 17.5px;
+  font-size: var(--t-head);
   line-height: 1.7;
 }
 
@@ -2057,11 +2047,11 @@ input[type='checkbox'] {
 }
 
 .prose h2 {
-  font-size: 28px;
+  font-size: var(--t-page);
 }
 
 .prose h3 {
-  font-size: 23px;
+  font-size: var(--t-section);
 }
 
 .prose img,
@@ -2083,17 +2073,52 @@ input[type='checkbox'] {
 }
 
 .prose pre,
-.prose code {
-  font-family: var(--f-mono);
-  font-size: 0.86em;
+.code-block pre {
+  margin: 0;
+  padding: var(--s12) 14px;
+  background: var(--term-bg);
+  border-radius: var(--radius);
+  font: 400 var(--t-small)/1.6 var(--f-mono);
+  overflow-x: auto;
 }
 
-.prose pre {
-  background: var(--raised);
-  border: 1px solid var(--line);
-  padding: 14px var(--s16);
-  border-radius: var(--radius);
-  overflow-x: auto;
+.prose > pre {
+  margin: 0 0 1.15em;
+}
+
+/* Commands and settings to paste, with Copy beside them. One line wraps between words, never inside one; a file keeps its lines. What is still too wide scrolls. */
+.code-block {
+  position: relative;
+  margin: var(--s8) 0 var(--s12);
+}
+
+.code-block pre {
+  padding-right: 76px;
+}
+
+.code-block.is-line pre {
+  white-space: pre-line;
+}
+
+.code-block.is-line code {
+  overflow-wrap: normal;
+}
+
+.code-block .copy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 var(--t-small)/1.4 var(--f-body);
+  cursor: pointer;
+}
+
+.code-block .copy:hover {
+  color: var(--head);
 }
 
 .reader-empty {
@@ -2118,9 +2143,8 @@ input[type='checkbox'] {
 
 .ctr {
   display: grid;
-  /* The name first, whole; the status takes what is left and ends in an
-     ellipsis, since the log pane beside it says it in full. */
-  grid-template-columns: 8px minmax(0, max-content) minmax(0, 1fr);
+  /* The name first, whole. A state too long to stand beside it goes under it. */
+  grid-template-columns: 8px minmax(0, 1fr);
   column-gap: var(--s12);
   align-items: baseline;
   padding: 5px var(--s20);
@@ -2186,8 +2210,18 @@ input[type='checkbox'] {
   background: var(--crit);
 }
 
+.ctr-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--s12);
+  min-width: 0;
+}
+
 .ctr-name {
-  font: 500 14.5px/1.5 var(--f-body);
+  max-width: 100%;
+  font: 500 var(--t-field)/1.5 var(--f-body);
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2195,12 +2229,8 @@ input[type='checkbox'] {
 }
 
 .ctr-status {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: right;
 }
 
 .logs-pane {
@@ -2257,7 +2287,7 @@ input[type='checkbox'] {
   overflow: auto;
   padding: 14px var(--s24) var(--s24);
   background: var(--term-bg);
-  font: 400 12.5px/1.65 var(--f-mono);
+  font: 400 var(--t-small)/1.65 var(--f-mono);
   color: var(--ink-2);
 }
 
@@ -2349,7 +2379,7 @@ input[type='checkbox'] {
 
   .nav-link {
     justify-content: center;
-    font-size: 13.5px;
+    font-size: var(--t-body);
   }
 
   .nav-link::after {
@@ -2369,7 +2399,7 @@ input[type='checkbox'] {
     min-width: 16px;
     height: 16px;
     padding: 0 4.5px;
-    font-size: 10.5px;
+    font-size: var(--t-micro);
     background: color-mix(in oklab, var(--ink) 16%, var(--raised));
     box-shadow: 0 0 0 2px var(--raised);
   }
@@ -2478,7 +2508,7 @@ input[type='checkbox'] {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font: 600 17px/var(--topbar-h) var(--f-display);
+    font: 600 var(--t-head)/var(--topbar-h) var(--f-display);
     letter-spacing: -0.01em;
     color: var(--head);
     opacity: 0;
@@ -2528,35 +2558,10 @@ input[type='checkbox'] {
     padding: var(--s20) var(--s16) calc(var(--tabbar-h) + 88px);
   }
 
-  /* A phone's first screen is for what needs you: a compact clock, the
-     status line, then the weather on one short line. */
   .masthead {
     grid-template-columns: 1fr;
     gap: var(--s12);
     padding-bottom: var(--s16);
-  }
-
-  .masthead-time {
-    flex-direction: row;
-    align-items: baseline;
-    gap: var(--s12);
-    flex-wrap: wrap;
-  }
-
-  .clock {
-    font-size: 44px;
-  }
-
-  .date {
-    font-size: 14.5px;
-  }
-
-  .temp {
-    font-size: 30px;
-  }
-
-  .forecast {
-    gap: var(--s12);
   }
 
   .masthead-status {
@@ -2565,7 +2570,7 @@ input[type='checkbox'] {
   }
 
   .status-line {
-    font-size: 20px;
+    font-size: var(--t-section);
   }
 
   .masthead > * {
@@ -2706,11 +2711,11 @@ input[type='checkbox'] {
   }
 
   .reader-head h1 {
-    font-size: var(--t-page, 28px);
+    font-size: var(--t-page);
   }
 
   .prose {
-    font-size: 17px;
+    font-size: var(--t-head);
   }
 
   .logs-head {
@@ -2892,7 +2897,16 @@ ul.plain {
   padding-left: 18px;
   list-style: disc;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--t-body);
+}
+
+/* Under what a backup holds: what comes back with it. */
+.ledger + .setup-preview-after {
+  margin-top: var(--s12);
+}
+
+.backup-file + .ledger {
+  margin-top: var(--s8);
 }
 
 /* A trusted certificate that changed: what happened, and the one way past it. */
@@ -2903,7 +2917,7 @@ ul.plain {
   gap: var(--s6);
   margin-top: var(--s6);
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--t-body);
 }
 
 .cert-changed p {
@@ -3018,7 +3032,7 @@ ul.plain {
 }
 
 .metric-num {
-  font: 500 26px/1 var(--f-body);
+  font: 500 var(--t-page)/1 var(--f-body);
   letter-spacing: -0.03em;
   color: var(--head);
   font-variant-numeric: tabular-nums;
@@ -3133,7 +3147,7 @@ a.vitals {
 .mount-src {
   grid-column: 1 / -1;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   overflow-wrap: anywhere;
   margin-bottom: var(--s4);
 }
@@ -3255,42 +3269,6 @@ details[open] > summary::before,
   font-size: var(--t-field);
 }
 
-.rb-body pre {
-  position: relative;
-  margin: var(--s12) 0;
-  padding: 14px var(--s16);
-  padding-right: 76px;
-  background: var(--term-bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow-x: auto;
-  font: 400 var(--t-small)/1.6 var(--f-mono);
-}
-
-.rb-body pre code {
-  font: inherit;
-  background: none;
-  padding: 0;
-}
-
-.rb-body .copy {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 3px var(--s8);
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  background: var(--raised);
-  color: var(--ink-3);
-  font: 500 11.5px/1.4 var(--f-body);
-  cursor: pointer;
-}
-
-.rb-body .copy:hover {
-  color: var(--head);
-  border-color: var(--ink-3);
-}
-
 /* When something is wrong, the runbook leads, framed in the trouble color. */
 .runbook-urgent .rb {
   border: 1px solid color-mix(in srgb, var(--crit) 45%, var(--line));
@@ -3299,10 +3277,6 @@ details[open] > summary::before,
 }
 
 /* ---------- Stacks ---------- */
-
-.stacks .page-lede {
-  margin-bottom: var(--s20);
-}
 
 .stack-cols,
 .srow {
@@ -3314,7 +3288,7 @@ details[open] > summary::before,
 
 .stack-cols {
   padding: 0 var(--s12) var(--s6);
-  font: 400 11.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -3337,7 +3311,7 @@ details[open] > summary::before,
 }
 
 .stack-head h2 {
-  font: var(--display-weight) 21px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.1 var(--f-display);
   color: var(--head);
 }
 
@@ -3347,7 +3321,7 @@ details[open] > summary::before,
   grid-template-columns: 72px 88px;
   column-gap: var(--s16);
   text-align: right;
-  font: 400 12.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -3379,7 +3353,7 @@ details[open] > summary::before,
 }
 
 .srow-name {
-  font: 500 14.5px/1.4 var(--f-body);
+  font: 500 var(--t-field)/1.4 var(--f-body);
   color: var(--head);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3446,7 +3420,7 @@ details[open] > summary::before,
 .forecast-line {
   margin: 14px 0 10px;
   color: var(--ink-2);
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .server .section > .ledger {
@@ -3543,7 +3517,7 @@ details[open] > summary::before,
 }
 
 .nas-level {
-  font-size: 11.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -3643,6 +3617,8 @@ details[open] > summary::before,
     grid-row: 2;
     padding-left: 28px;
     font-size: var(--t-small);
+    /* Why it stopped is read whole here: a phone has nothing to hover. */
+    white-space: normal;
   }
 
   .srow .srow-num {
@@ -3670,7 +3646,7 @@ details[open] > summary::before,
   }
 
   .big-num {
-    font-size: 44px;
+    font-size: var(--t-figure);
   }
 
   .disks li {
@@ -4022,7 +3998,7 @@ details[open] > summary::before,
 
 .settings-note {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
   margin-top: 10px;
   /* About 75 characters a line: a note wider than that is hard to track back from. */
   max-width: 58ch;
@@ -4069,7 +4045,7 @@ details[open] > summary::before,
 /* ---------- Checks, backups, overnight ---------- */
 
 .overnight {
-  font-size: 13.5px;
+  font-size: var(--t-body);
   color: var(--ink-3);
   text-decoration: none;
   margin-top: -8px;
@@ -4095,7 +4071,7 @@ details[open] > summary::before,
 .backup-summary {
   margin: 0 0 var(--s8);
   color: var(--ink-2);
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .backup-summary strong {
@@ -4239,7 +4215,7 @@ details[open] > summary::before,
 }
 
 .shortcuts h2 {
-  font: var(--display-weight) 20px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.1 var(--f-display);
   color: var(--head);
   margin-bottom: var(--s12);
 }
@@ -4309,7 +4285,7 @@ details[open] > summary::before,
   align-items: baseline;
   gap: 10px;
   color: var(--ink-3);
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .update-steps li[data-status='running'],
@@ -4352,7 +4328,7 @@ details[open] > summary::before,
 }
 
 .update-note-text {
-  font: 400 12.5px/1.4 var(--f-body);
+  font: 400 var(--t-small)/1.4 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -4360,7 +4336,7 @@ details[open] > summary::before,
 .update-log summary {
   cursor: pointer;
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
   padding: var(--s6) 0;
 }
 
@@ -4390,7 +4366,7 @@ details[open] > summary::before,
 
 .rel-main,
 .rel > a,
-.mail li > a,
+.mail li > :is(a, div),
 .feedlist a,
 .stream-line,
 .alert > a,
@@ -4510,7 +4486,7 @@ details[open] > summary::before,
 
   .nav-link {
     padding: 0 var(--s6);
-    font-size: 13.5px;
+    font-size: var(--t-body);
   }
 
   .topbar-label {
@@ -4535,6 +4511,11 @@ details[open] > summary::before,
   .topbar-end .pill {
     font-size: var(--t-micro);
     padding: var(--s4) var(--s6);
+  }
+
+  /* A lost line is the news: what the device is waits, so search stays on the screen. */
+  .topbar-end:has(.live) .pill {
+    display: none;
   }
 
   /* Search opens as a sheet at the top, clear of the keyboard. */
@@ -4576,7 +4557,7 @@ details[open] > summary::before,
 }
 
 .tile-group-trouble {
-  font: 400 11.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--warn);
   font-variant-numeric: tabular-nums;
 }
@@ -4662,7 +4643,7 @@ details[open] > summary::before,
 }
 
 .tile-name {
-  font-size: 14.5px;
+  font-size: var(--t-field);
   font-weight: 500;
   color: var(--head);
   overflow: hidden;
@@ -4693,6 +4674,12 @@ details[open] > summary::before,
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 1.35;
+}
+
+/* What's wrong is said whole, on a second line when it needs one. */
+.tile:is([data-tone='warn'], [data-tone='crit']) .tile-stat {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .tile[data-tone='warn'] .tile-stat {
@@ -4753,8 +4740,13 @@ details[open] > summary::before,
   color: var(--head);
 }
 
-/* No hover on a touch screen: the pencil stays in view. */
+/* No hover on a touch screen: the pencil stays in view, and the arrow that
+   only a pointer brings up takes no room beside it. */
 @media (pointer: coarse) {
+  .tile-more {
+    display: none;
+  }
+
   .tile-edit {
     opacity: 1;
     width: var(--tap);
@@ -4808,6 +4800,19 @@ details[open] > summary::before,
   margin-top: 36px;
 }
 
+.apps-page .section > .tile-shelf {
+  margin-top: var(--s12);
+}
+
+/* The page about apps never cuts one's name or state: a long one takes a second line. */
+.apps-page .tile :is(.tile-name, .tile-stat) {
+  display: block;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 .discovered .tile-name {
   color: var(--ink);
 }
@@ -4852,6 +4857,11 @@ details[open] > summary::before,
 
   .tile-more {
     display: none;
+  }
+
+  /* On the page's own edge, as its name and Also connected are. */
+  .apps-page .tiles {
+    margin-inline: 0;
   }
 
   .home .tiles {
@@ -5178,6 +5188,12 @@ details[open] > summary::before,
   .srow .srow-status {
     grid-column: 1;
     grid-row: 2;
+    white-space: normal;
+  }
+
+  /* Stopped, it has no numbers: its state takes their place. */
+  .srow .srow-num:empty {
+    display: none;
   }
 
   .srow .srow-num:nth-child(4) {
@@ -5204,7 +5220,7 @@ details[open] > summary::before,
   gap: var(--s6) 22px;
   margin: var(--s4) 0 0;
   padding-left: calc(11rem + 24px);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -5215,7 +5231,7 @@ details[open] > summary::before,
 }
 
 .tile-legend code {
-  font: 400 11.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
@@ -5257,6 +5273,10 @@ details[open] > summary::before,
 @media (max-width: 1080px) {
   .tile-legend {
     padding-left: 10px;
+  }
+
+  .apps-page :is(.tile-legend, .tile-group-head) {
+    padding-inline: 0;
   }
 }
 
@@ -5517,7 +5537,7 @@ button:has(> .arrow:only-child) {
 }
 
 .drawer-head h2 {
-  font: var(--display-weight) 20px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.1 var(--f-display);
   color: var(--head);
 }
 
@@ -5555,7 +5575,7 @@ button:has(> .arrow:only-child) {
 
 .drawer-list span {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
 }
 
 /* Server widget */
@@ -5589,18 +5609,10 @@ button:has(> .arrow:only-child) {
   margin-top: var(--s4);
 }
 
-/* Container widget */
+/* Container widget: the board's card is its card. */
 .cw {
   display: grid;
   gap: 10px;
-  padding: 14px;
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-  box-shadow: var(--card-edge);
-}
-
-.cw.is-down {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 55%, var(--line-soft));
 }
 
 .cw-head {
@@ -5621,13 +5633,11 @@ button:has(> .arrow:only-child) {
 .cw-name {
   font-weight: 600;
   color: var(--head);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .cw-state {
-  font: 400 var(--t-meta)/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -5740,7 +5750,7 @@ button:has(> .arrow:only-child) {
 
 .audit time {
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 /* A phone leads with what happened and ends the line with when. Who did it
@@ -5765,7 +5775,7 @@ button:has(> .arrow:only-child) {
   .audit-who {
     grid-row: 2;
     grid-column: 1 / -1;
-    font-size: 12.5px;
+    font-size: var(--t-small);
     color: var(--ink-3);
   }
 
@@ -5775,13 +5785,6 @@ button:has(> .arrow:only-child) {
 }
 
 /* ---------- API numbers widget ---------- */
-
-.jw {
-  padding: 14px var(--s16);
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-  box-shadow: var(--card-edge);
-}
 
 .jw-values {
   display: grid;
@@ -6249,7 +6252,7 @@ button:has(> .arrow:only-child) {
 }
 
 .board-start h2 {
-  font: var(--display-weight) 20px/1.2 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.2 var(--f-display);
   color: var(--head);
 }
 
@@ -6366,7 +6369,7 @@ button:has(> .arrow:only-child) {
   padding: 1px var(--s6);
   border-radius: var(--radius-sm);
   box-shadow: inset 0 0 0 1px var(--line);
-  font: 500 12.5px/1.4 var(--f-body);
+  font: 500 var(--t-small)/1.4 var(--f-body);
   color: var(--ink-3);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -6415,7 +6418,7 @@ button:has(> .arrow:only-child) {
   border-radius: var(--radius-sm);
   background: var(--raised);
   box-shadow: inset 0 0 0 1px var(--line);
-  font: 500 12.5px/1.4 var(--f-mono);
+  font: 500 var(--t-small)/1.4 var(--f-mono);
   color: var(--ink-2);
 }
 
@@ -6475,7 +6478,7 @@ button:has(> .arrow:only-child) {
   min-width: 0;
   margin: 0;
   padding: var(--s4) var(--s8);
-  font: 400 12.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6493,7 +6496,7 @@ button:has(> .arrow:only-child) {
   border: 1px dashed var(--line);
   border-radius: var(--radius);
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
 }
 
 /* A native select laid over the dots: the phone's own picker opens. */
@@ -6656,10 +6659,17 @@ body.is-lifting::after {
 
 .cell-settings {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 /* ---------- Editing apps ---------- */
+
+/* Cards with a worded button need room for the name beside it. */
+@media (min-width: 761px) {
+  .edit-section .tile-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
 
 .tiles-arranging .tile-arrange {
   display: flex;
@@ -6694,7 +6704,7 @@ body.is-lifting::after {
 
 .tile-add {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   padding: 5px 10px;
 }
 
@@ -6722,6 +6732,17 @@ body.is-lifting::after {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
+}
+
+/* On a phone the name gets the row, and the button goes under it. */
+@media (max-width: 760px) {
+  .icon-pick {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .icon-pick > .icon-preview {
+    grid-row: span 2;
+  }
 }
 
 .icon-preview {
@@ -6760,12 +6781,10 @@ body.is-lifting::after {
 
 .patchrow.icons-only .jack:is([data-state='warn'], [data-state='down']) .jack-label {
   display: block;
-  max-width: 84px;
+  max-width: none;
   height: auto;
   padding: 0 var(--s4);
   line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
   text-align: center;
 }
 
@@ -6838,17 +6857,27 @@ body.is-lifting::after {
     min-height: 0;
   }
 
-  /* The name under a troubled icon may run wider than the icon, but never
-     over the name of a troubled neighbor. */
+  /* The names of apps in trouble stand under their row, whole. */
   .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']) .jack-label {
-    flex: none;
-    max-width: 84px;
-    white-space: nowrap;
+    display: none;
   }
 
-  .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']):has(+ .jack:is([data-state='warn'], [data-state='down'])) .jack-label,
-  .patchrow.icons-only .bay-jacks .jack:is([data-state='warn'], [data-state='down']) + .jack:is([data-state='warn'], [data-state='down']) .jack-label {
-    max-width: 50px;
+  .bay-trouble {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s16);
+    margin: 0;
+    font-size: var(--t-small);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .bay-trouble > [data-state='warn'] {
+    color: var(--warn);
+  }
+
+  .bay-trouble > [data-state='down'] {
+    color: var(--crit);
   }
 }
 
@@ -7332,7 +7361,7 @@ html[data-eink] .tab-row {
   margin-bottom: auto;
 }
 
-.cell:not([data-type='apps']):not([data-type='json']) .cell-body,
+.cell:not([data-type='apps']) .cell-body,
 .ws-preview.is-card {
   padding: var(--s16) var(--s20) 18px;
   border-radius: var(--radius-md);
@@ -7340,7 +7369,7 @@ html[data-eink] .tab-row {
 }
 
 /* Read from across a room, a card keeps its edge. */
-html[data-wall] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+html[data-wall] .cell:not([data-type='apps']) .cell-body {
   box-shadow: var(--card-edge);
 }
 
@@ -7412,8 +7441,8 @@ html:not([data-eink]) :is(.cell .cell-body, .ws-preview) :is(li:last-child, :is(
 
 }
 
-/* Narrow widgets: the inbox puts the subject under the sender. */
-@container (max-width: 420px) {
+/* Without room for both, the inbox puts the subject under the sender. */
+@container (max-width: 520px) {
   .mail li > :is(a, div) {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: var(--s2);
@@ -7423,7 +7452,9 @@ html:not([data-eink]) :is(.cell .cell-body, .ws-preview) :is(li:last-child, :is(
     grid-column: 1 / -1;
     grid-row: 2;
   }
+}
 
+@container (max-width: 420px) {
   .vw-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -7513,7 +7544,7 @@ a.vw:hover {
 /* ---------- What widgets are made of (components/Rows.tsx) ---------- */
 
 /* A list of things: the name leads, the rest is quieter, one value at the
-   right. A hairline between rows and none around them. */
+   right that never takes more than its share from the name. A hairline between rows and none around them. */
 .rows {
   display: grid;
 }
@@ -7529,7 +7560,7 @@ a.vw:hover {
 
 .row-in {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
   align-items: baseline;
   gap: var(--s2) var(--s12);
   padding: var(--s6) 0;
@@ -7548,7 +7579,7 @@ button.row-in {
 }
 
 .row.has-lead > .row-in {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(50%);
 }
 
 .row-lead {
@@ -7558,7 +7589,7 @@ button.row-in {
 
 /* A value and something to press after it. */
 .row-in:has(> .row-value + .row-actions) {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%) auto;
   align-items: center;
 }
 
@@ -7577,6 +7608,7 @@ button.row-in {
 
 .row-main {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--s8);
   min-width: 0;
@@ -7601,18 +7633,10 @@ button.row-in {
   gap: 0;
 }
 
-.is-stacked > .row-sub {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* What's left of the line is the sub's, cut at its end; under the name on a narrow card it has room to finish. */
+/* Beside the name where all of it fits, else whole on a line of its own. */
 .row-sub {
-  flex: 1 1 0;
-  min-width: 4em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--t-small);
   color: var(--ink-3);
 }
@@ -7629,6 +7653,23 @@ button.row-in {
 .row-value.warn-text,
 .row-value.crit-text {
   font-weight: 500;
+}
+
+.row-value.warn-text {
+  color: var(--warn);
+}
+
+.row-value.crit-text {
+  color: var(--crit);
+}
+
+.row-value time {
+  font-size: inherit;
+}
+
+/* A row with a line of its own words under it keeps them off the next one. */
+.row:not(:last-child):has(> .note) {
+  padding-bottom: var(--s8);
 }
 
 .row-in > .meter,
@@ -7784,7 +7825,7 @@ button.row-in {
 }
 
 .figure.is-lead .figure-value {
-  font-size: 40px;
+  font-size: var(--t-figure);
   letter-spacing: -0.03em;
 }
 
@@ -7854,10 +7895,6 @@ button.row-in {
   .row-main {
     display: grid;
     gap: 0;
-  }
-
-  .row-sub {
-    white-space: normal;
   }
 }
 
@@ -7976,7 +8013,7 @@ button.row-in {
 .weather-cond {
   display: grid;
   gap: var(--s4);
-  font-size: 20px;
+  font-size: var(--t-section);
   color: var(--head);
 }
 
@@ -7994,7 +8031,7 @@ button.row-in {
 }
 
 .weather-facts dt {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -8006,7 +8043,7 @@ button.row-in {
 }
 
 .weather-facts small {
-  font: 400 12.5px var(--f-body);
+  font: 400 var(--t-small) var(--f-body);
   color: var(--ink-3);
 }
 
@@ -8045,7 +8082,7 @@ button.row-in {
   display: none;
   width: 0;
   height: 0;
-  font: 500 12.5px/1 var(--f-body);
+  font: 500 var(--t-small)/1 var(--f-body);
   color: var(--head);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -8099,7 +8136,7 @@ button.row-in {
   position: absolute;
   display: none;
   transform: translateX(-50%);
-  font: 400 11.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -8144,7 +8181,7 @@ button.row-in {
 }
 
 .week-rain {
-  font: 400 12.5px var(--f-body);
+  font: 400 var(--t-small) var(--f-body);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -8191,7 +8228,7 @@ button.row-in {
 }
 
 .week-extra {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -8249,7 +8286,7 @@ button.row-in {
   }
 
   .weather-facts dd {
-    font-size: 16px;
+    font-size: var(--t-field);
   }
 
   .weather-facts .fact-sun {
@@ -8526,7 +8563,7 @@ html[data-eink] .settings-list a[aria-current] {
 }
 
 .alert-ignore {
-  font-size: var(--t-meta);
+  font-size: var(--t-small);
   white-space: nowrap;
   padding-top: var(--s2);
 }
@@ -8546,7 +8583,7 @@ html[data-eink] .settings-list a[aria-current] {
 }
 
 .ignore-ask:has(.ignore-how) .text-button {
-  font-size: var(--t-meta);
+  font-size: var(--t-small);
 }
 
 .ignore-how {
@@ -8604,7 +8641,7 @@ html[data-eink] .settings-list a[aria-current] {
 }
 
 .nas-vol-pct {
-  font: var(--display-weight) 26px/1 var(--f-display);
+  font: var(--display-weight) var(--t-page)/1 var(--f-display);
   color: var(--head);
 }
 
@@ -8759,7 +8796,7 @@ html[data-eink] .settings-list a[aria-current] {
 }
 
 .ww-temp {
-  font: var(--display-weight) 44px/0.9 var(--f-display);
+  font: var(--display-weight) var(--t-figure)/0.9 var(--f-display);
   color: var(--head);
 }
 
@@ -8982,7 +9019,7 @@ a.date:hover {
 }
 
 .integration-adds small {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -8992,7 +9029,7 @@ a.date:hover {
   justify-self: start;
   margin: 0;
   text-align: left;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -9020,7 +9057,7 @@ a.date:hover {
 }
 
 .int-feeds-more {
-  font: 500 12.5px/1.4 var(--f-body);
+  font: 500 var(--t-small)/1.4 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -9034,7 +9071,7 @@ a.date:hover {
 }
 
 .integration-status {
-  font: 400 12.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   text-align: right;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -9053,7 +9090,7 @@ a.date:hover {
 }
 
 .integration-env code {
-  font-size: 11.5px;
+  font-size: var(--t-small);
   white-space: nowrap;
 }
 
@@ -9127,7 +9164,7 @@ a.date:hover {
   display: flex;
   justify-content: space-between;
   margin: 0 0 var(--s4);
-  font: 400 12.5px/1.2 var(--f-body);
+  font: 400 var(--t-small)/1.2 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -9473,11 +9510,11 @@ a.date:hover {
   }
 
   .server .pool-figure .big-num {
-    font-size: var(--t-page, 28px);
+    font-size: var(--t-page);
   }
 
   .server :is(.pool-words, .forecast-line, .detail-note) {
-    font-size: 11.5px;
+    font-size: var(--t-small);
     margin-block: 3px;
   }
 
@@ -9769,9 +9806,11 @@ a.date:hover {
 }
 
 /* Type: a tile for each face, set in that face. */
+/* As many beside each other as leave a name its room. */
 .font-tiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 104px));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  max-width: 552px;
   gap: var(--s8);
   padding-top: 14px;
 }
@@ -9787,7 +9826,7 @@ a.date:hover {
   border-radius: var(--radius-lg);
   background: var(--raised);
   color: var(--ink-2);
-  font: 400 11.5px/1.2 var(--f-body);
+  font: 400 var(--t-small)/1.2 var(--f-body);
   text-align: center;
   cursor: pointer;
 }
@@ -9819,8 +9858,16 @@ a.date:hover {
 
 /* The narrowest phones: a long word in a name still fits its tile. */
 @media (max-width: 380px) {
+  .apps-page .tile-main {
+    column-gap: var(--s8);
+  }
+
+  .apps-page .tile-name {
+    font-size: var(--t-body);
+  }
+
   .font-tile {
-    font-size: 10.5px;
+    font-size: var(--t-micro);
     letter-spacing: -0.02em;
   }
 }
@@ -10092,7 +10139,7 @@ button.ha-act:hover {
 }
 
 .car-pct {
-  font: 400 40px/1 var(--f-body);
+  font: 400 var(--t-figure)/1 var(--f-body);
   letter-spacing: -0.03em;
   color: var(--head);
   font-variant-numeric: tabular-nums;
@@ -10283,14 +10330,14 @@ button.ha-act:hover {
 }
 
 .car-num {
-  font: 400 17px var(--f-body);
+  font: 400 var(--t-head) var(--f-body);
   fill: var(--head);
   font-variant-numeric: tabular-nums;
 }
 
 /* The side view is wide and drawn small: its numbers are set larger to match. */
 .car-side .car-num {
-  font-size: 24px;
+  font-size: var(--t-section);
 }
 
 .car-side .car-pos {
@@ -10298,7 +10345,7 @@ button.ha-act:hover {
 }
 
 .car-pos {
-  font: 400 10px var(--f-body);
+  font: 400 var(--t-micro) var(--f-body);
   fill: var(--ink-3);
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
@@ -11454,11 +11501,6 @@ html[data-eink] .car-callout.is-soft .car-num {
     font-size: var(--t-head);
     letter-spacing: -0.01em;
   }
-
-  /* A long title keeps its words together; the count and action wrap instead. */
-  .section-head h2 {
-    white-space: nowrap;
-  }
 }
 
 .feeds-cats {
@@ -11648,7 +11690,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 
   .edition-lead-title {
-    font: 600 17px/1.26 var(--f-display);
+    font: 600 var(--t-head)/1.26 var(--f-display);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -11802,7 +11844,7 @@ html[data-eink] .car-callout.is-soft .car-num {
 
   .tile-shelf .tile-name,
   .discovered .tile-name {
-    font-size: 13.5px;
+    font-size: var(--t-body);
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -11907,7 +11949,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   .integration-adds {
     grid-column: 1 / -1;
     grid-row: 2;
-    font-size: 13.5px;
+    font-size: var(--t-body);
     color: var(--ink-3);
   }
 
@@ -11956,12 +11998,12 @@ html[data-eink] .car-callout.is-soft .car-num {
 .setup-field em {
   font-style: normal;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 .setup-name {
   grid-column: 2;
-  font-size: 11.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
   background: none;
   padding: 0;
@@ -12063,7 +12105,7 @@ p.update-notes {
 }
 
 .update-note-day {
-  font: 400 12.5px/1.4 var(--f-body);
+  font: 400 var(--t-small)/1.4 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -12089,13 +12131,13 @@ p.update-notes {
 
 .uh-when,
 .uh-took {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
 .uh-images {
   margin-left: var(--s8);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 
@@ -12112,7 +12154,7 @@ p.update-notes {
 /* How long a finished update step took. */
 .update-took {
   margin-left: var(--s8);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -12137,14 +12179,14 @@ p.update-notes {
 }
 
 .setup-auto small {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
 /* The address filled in from the app running here. */
 .setup-found {
   grid-column: 2;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -12172,7 +12214,7 @@ p.update-notes {
 
 .setup-remove {
   margin-left: auto;
-  font-size: 13.5px;
+  font-size: var(--t-body);
   color: var(--ink-2);
 }
 
@@ -12204,7 +12246,7 @@ p.update-notes {
     justify-content: center;
     gap: 3px;
     padding: 0;
-    font-size: 11.5px;
+    font-size: var(--t-small);
     font-weight: 500;
     letter-spacing: 0.01em;
   }
@@ -12251,7 +12293,7 @@ p.update-notes {
   .integration-adds {
     grid-column: 1;
     grid-row: 2;
-    font-size: 13.5px;
+    font-size: var(--t-body);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -12317,6 +12359,11 @@ p.update-notes {
 
   :is(.dlp-actions, .lib-actions, .dlp-client-actions, .lib-season-actions) {
     column-gap: 14px;
+  }
+
+  /* "1 h" is narrower than a finger: its room is on the free side. */
+  .dlp-pause .text-button {
+    min-width: var(--tap);
   }
 
   /* Stacked alert links share the gap between them instead of overlapping. */
@@ -12402,7 +12449,7 @@ p.update-notes {
 
   .sort-seg button {
     padding: var(--s6) var(--s6);
-    font-size: 12.5px;
+    font-size: var(--t-small);
     line-height: 1.15;
     white-space: nowrap;
   }
@@ -12515,10 +12562,13 @@ p.update-notes {
 }
 
 /* Its size is set before a line has come, so nothing under it moves. */
+/* Six whole lines: the room above and below them is a border, so the edge never cuts a line in half. */
 .story-log {
   height: 126px;
+  height: calc(6lh + 2 * var(--s8));
   margin-top: var(--s8);
-  padding: var(--s8) var(--s12);
+  padding: 0 var(--s12);
+  border-block: var(--s8) solid var(--term-bg);
   border-radius: var(--radius);
 }
 
@@ -12831,9 +12881,11 @@ html[data-eink] .route-error-text {
   white-space: nowrap;
 }
 
+/* Whole pixels, so every digit stops on the same line as the one beside it. */
 .roll-digit {
   display: inline-block;
   height: 1.15em;
+  height: round(1.15em, 1px);
   line-height: 1.15;
   overflow: hidden;
 }
@@ -12846,6 +12898,7 @@ html[data-eink] .route-error-text {
 
 .roll-reel > span {
   height: 1.15em;
+  height: round(1.15em, 1px);
 }
 
 .roll-ch {
@@ -13162,7 +13215,7 @@ html[data-eink] .route-error-text {
 .hp-import textarea {
   /* YAML is all indentation: keep it monospaced. */
   font-family: var(--f-mono);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   line-height: 1.5;
   resize: vertical;
 }
@@ -13234,7 +13287,7 @@ html[data-eink] .route-error-text {
 
 .threshold-label {
   color: var(--head);
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .threshold-input {
@@ -13257,13 +13310,13 @@ html[data-eink] .route-error-text {
 
 .threshold-unit {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
   white-space: nowrap;
 }
 
 .threshold-hint {
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   line-height: 1.45;
 }
 
@@ -13548,7 +13601,7 @@ html[data-eink] .route-error-text {
   margin-top: 0;
   /* Under the title, past the light. */
   padding-left: 18px;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   font-weight: 400;
   line-height: 1.35;
   color: var(--ink-3);
@@ -13588,68 +13641,6 @@ html[data-eink] .route-error-text {
   }
 }
 
-/* Home starts with the server's state. Weather and time share a compact row. */
-.masthead.home-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--s20) var(--s48);
-  padding: var(--s4) 0 var(--s16);
-}
-
-.home-header:empty { display: none; }
-.home-header > * { min-width: 0; }
-.home-header > .header-server:first-child,
-.home-header > .masthead-time:first-child { padding-left: 0; border-left: 0; }
-.home-header .masthead-status {
-  flex: 0 1 auto;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--s16);
-  grid-row: auto;
-  max-width: 520px;
-}
-.home-header .status-copy { display: grid; gap: var(--s4); min-width: 0; }
-.home-header .status-line { font-size: 24px; line-height: 1.25; }
-.home-header.status-small .status-line { font-size: 19px; }
-.home-header.status-large .status-line { font-size: 28px; }
-.home-header .head-alerts { display: flex; flex-wrap: wrap; align-items: baseline; max-width: none; margin: 0; gap: 5px var(--s12); font-size: var(--t-small); line-height: 1.35; }
-.home-header .head-alert > a,
-.home-header .head-alert > :is(span, button) {
-  justify-content: flex-start;
-  text-align: left;
-}
-.home-header .overnight { text-align: left; line-height: 1.4; margin-top: 0; }
-.home-header .masthead-time { align-items: flex-end; gap: var(--s6); padding-left: var(--s20); border-left: 1px solid var(--line-soft); }
-.home-header .clock { font-size: 48px; line-height: 1; white-space: nowrap; }
-.home-header.clock-small .clock { font-size: 32px; }
-.home-header.clock-large .clock { font-size: 68px; }
-.home-header .clock small { font-size: var(--t-micro); margin-left: var(--s6); }
-.home-header .date { font-size: var(--t-small); white-space: nowrap; }
-.home-header.clock-small .date { font-size: var(--t-micro); }
-.home-header .header-weather {
-  display: grid;
-  color: inherit;
-  text-decoration: none;
-  border-radius: var(--radius-lg);
-  transition: background-color var(--dur-1) ease;
-  grid-template-columns: fit-content(260px) minmax(130px, 1fr);
-  align-items: center;
-  flex: 0 1 400px;
-  max-width: 400px;
-  gap: var(--s6) var(--s16);
-  margin: 0;
-  padding: var(--s8) var(--s12);
-  border: 1px solid var(--line-soft);
-  background: var(--raised);
-}
-.home-header .header-weather:hover { background: var(--surface); }
-.header-weather-now { display: flex; align-items: center; gap: var(--s12); min-width: 0; }
-.home-header .temp { font-size: 38px; line-height: 1; white-space: nowrap; }
-.home-header .weather-text { display: grid; gap: var(--s2); min-width: 0; font-size: var(--t-meta); white-space: normal; overflow-wrap: anywhere; }
-.header-weather .weather-text strong { color: var(--head); font-size: var(--t-small); font-weight: 500; }
-.header-weather .weather-text small { color: var(--ink-3); font-size: var(--t-micro); }
 .header-weather-chart { min-width: 0; display: grid; gap: 3px; }
 .header-chart-caption,
 .header-hour-labels { display: flex; justify-content: space-between; gap: var(--s8); color: var(--ink-3); font: 400 var(--t-micro)/1.4 var(--f-body); font-variant-numeric: tabular-nums; }
@@ -13660,39 +13651,10 @@ html[data-eink] .route-error-text {
 .header-forecast { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; list-style: none; padding: 0; }
 .header-forecast li { display: grid; gap: 3px; font-size: var(--t-micro); color: var(--ink-3); }
 .header-forecast strong { color: var(--ink-2); font: 400 var(--t-body)/1.2 var(--f-body); font-variant-numeric: tabular-nums; }
-.home-header .masthead-alert { grid-column: 1 / -1; font-size: var(--t-meta); color: var(--warn); }
 .header-options { display: grid; gap: 14px; }
 .header-options > div { display: grid; gap: var(--s6); }
 .header-options > div > span { font-size: var(--t-small); color: var(--ink-2); }
 .header-options .seg { justify-self: start; flex-wrap: wrap; }
-
-@media (max-width: 760px) {
-  .masthead.home-header { gap: 28px; padding: 0 0 var(--s6); }
-  .home-header .masthead-status { flex-basis: 100%; align-items: flex-start; gap: var(--s12); }
-  .home-header .status-line { font-size: var(--t-section); }
-  .home-header.status-large .status-line { font-size: 26px; }
-  .home-header .head-alerts { display: grid; gap: 10px; font-size: var(--t-small); }
-  .home-header .masthead-time { flex-direction: row; align-items: baseline; gap: var(--s12); flex-wrap: wrap; padding-left: 0; border-left: 0; }
-  .home-header .clock { font-size: 36px; }
-  .home-header.clock-large .clock { font-size: 48px; }
-  .home-header .date { white-space: normal; }
-  .home-header.clock-small .masthead-time { flex-direction: column; align-items: flex-start; gap: var(--s4); }
-  .home-header .header-weather { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) minmax(120px, 1fr); gap: var(--s8) var(--s12); }
-  .home-header .temp { font-size: 32px; }
-  .header-weather-now { gap: var(--s8); }
-}
-
-@media (max-width: 359px) {
-  .home-header .header-weather { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* Header metrics use the existing snapshot, and each opens its own detail. */
-.header-server { display: flex; flex-wrap: wrap; gap: var(--s16); padding-left: var(--s20); border-left: 1px solid var(--line-soft); }
-.header-server-metric { display: grid; gap: 5px; color: inherit; text-decoration: none; }
-.header-server-metric:hover .header-server-value { text-decoration: underline; text-underline-offset: 4px; }
-.header-server-value { font: 400 24px/1.1 var(--f-body); color: var(--head); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.header-server-label { color: var(--ink-3); font-size: var(--t-micro); }
-@media (max-width: 760px) { .header-server { padding-left: 0; border-left: 0; } }
 
 /* Playback colors identify a service, while state stays explicit in the text. */
 .playback[data-service='plex'] { --playback-accent: var(--media-plex); }
@@ -13739,7 +13701,7 @@ html[data-eink] .route-error-text {
 .playback-preview-body { display: flex; align-items: start; gap: 14px; margin-bottom: 14px; }
 .playback-preview .poster { flex: none; width: 68px; height: 102px; border-radius: var(--radius); object-fit: cover; }
 .playback-preview-copy { display: grid; gap: var(--s6); min-width: 0; font-size: var(--t-small); line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
-.playback-preview-copy strong { color: var(--head); font-size: 16px; line-height: 1.25; }
+.playback-preview-copy strong { color: var(--head); font-size: var(--t-field); line-height: 1.25; }
 .playback-timing { display: flex; justify-content: space-between; gap: var(--s12); margin-top: var(--s8); color: var(--ink-2); font: 400 var(--t-meta)/1.4 var(--f-body); font-variant-numeric: tabular-nums; }
 .playback-timing strong { font-weight: 500; color: var(--head); }
 .playback-remaining { margin: var(--s6) 0 0; font-size: var(--t-meta); color: var(--ink-3); }
@@ -13764,29 +13726,6 @@ html[data-eink] .route-error-text {
 /* Fit tightens spacing between sources before it shortens their lists. */
 .board[data-fit='true'] .now-block { padding-block: var(--s8); }
 
-/* The three blocks can't be moved like cards, so they stand on the page
-   itself. A box appears for trouble alone, so it says something. */
-.header-board-vitals { flex: 1 1 480px; min-width: min(100%, 480px); }
-.header-board-vitals .section { margin-bottom: 0; }
-html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; border-bottom: 0; }
-.header-board-vitals .section-head h2 { font-size: 16px; }
-
-/* Four numbers, or five with a UPS: one row of equal columns. */
-.header-board-vitals .vw-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-top: var(--s6); gap: var(--s24); }
-.header-board-vitals .vw { min-width: 0; }
-.header-board-vitals .vw-label { font-size: var(--t-micro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.header-board-vitals .spark { height: 16px; }
-.home-header .masthead-status { flex: 1 1 400px; max-width: 552px; }
-@media (min-width: 1280px) {
-  .home-header.is-quiet .masthead-status { flex: 0 0 auto; max-width: none; }
-  .home-header.is-quiet .status-line { white-space: nowrap; }
-}
-@media (max-width: 1279px) {
-  .home-header .masthead-status { flex-basis: 100%; max-width: none; }
-}
-@media (max-width: 760px) {
-  .header-board-vitals { flex-basis: 100%; min-width: 0; }
-}
 .header-switches { display: flex; flex-wrap: wrap; gap: var(--s16) 28px; margin-block: var(--s20) var(--s12); }
 .header-options-details { margin-block: var(--s16); }
 .header-options-details > summary { cursor: pointer; color: var(--ink-2); }
@@ -13889,9 +13828,8 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
   border-top: 1px solid var(--line-soft);
 }
 
-.whats-new-earlier .prose {
+.whats-new-earlier .notes {
   padding: 0 0 14px 18px;
-  font-size: 14.5px;
 }
 
 .whats-new-body {
@@ -13907,10 +13845,14 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
   border-top: 1px solid var(--line-soft);
 }
 
-.whats-new-release h3 {
-  margin: var(--s12) 0 var(--s6);
-  font: 600 16px/1.3 var(--f-body);
+.whats-new-release > h3 {
+  margin: var(--s12) 0 var(--s8);
+  font: 600 var(--t-head)/1.3 var(--f-body);
   color: var(--head);
+}
+
+.whats-new-release > h3 .sr-only + .whats-new-date {
+  margin-left: 0;
 }
 
 .whats-new-date {
@@ -13920,19 +13862,38 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
   font-variant-numeric: tabular-nums;
 }
 
-.whats-new-release .prose {
-  font-size: 14.5px;
+/* Release notes: full-strength text, a line apart, with each heading nearer to
+   what it heads than to what came before. */
+.notes {
+  font-size: var(--t-field);
+  line-height: 1.6;
+  color: var(--ink);
 }
 
-/* New, Better, Fixed: a quiet label over each group, not a second title. */
-.whats-new-release .prose h4 {
-  margin: 14px 0 var(--s4);
-  font: 600 12.5px/1.3 var(--f-body);
-  color: var(--ink-2);
+.notes :is(p, ul, ol) {
+  margin-bottom: 0.8em;
 }
 
-.whats-new-release .prose h4:first-child {
-  margin-top: var(--s4);
+.notes li + li {
+  margin-top: 0.6em;
+}
+
+.notes strong {
+  font-weight: 600;
+  color: var(--head);
+}
+
+.notes :is(h3, h4) {
+  margin: 1.6em 0 0.4em;
+  font: 600 var(--t-head)/1.3 var(--f-body);
+}
+
+.notes h4 {
+  font-size: var(--t-field);
+}
+
+.notes > :first-child {
+  margin-top: 0;
 }
 
 .whats-new-foot {
@@ -13948,7 +13909,15 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
 
 .whats-new-foot .settings-note {
   margin: 0;
-  flex: 1 1 280px;
+}
+
+.whats-new-how {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.whats-new-how .code-block {
+  margin-bottom: 0;
 }
 
 /* Arrange the same visible board: controls float without changing card geometry. */
@@ -14127,7 +14096,7 @@ html[data-eink] .cell.is-dragging::after { background: none; }
 .upcoming-brief .agenda-compact .rel-main { grid-area: 1 / 1 / 3 / 2; display: grid; }
 .upcoming-brief .agenda-compact .rel-title { font-weight: 600; color: var(--head); line-height: 1.4; }
 .upcoming-brief .agenda-compact .rel-sub { display: block; margin-left: 0; font-size: var(--t-small); line-height: 1.4; }
-.upcoming-brief .agenda-compact :is(.rel-title, .rel-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.upcoming-brief .agenda-compact .rel-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .upcoming-brief .agenda-compact .rel-time { grid-area: 1 / 2; padding-top: 1px; text-align: right; }
 .upcoming-brief .agenda-compact .rel-src { display: none; }
 .upcoming-brief .agenda-compact .has-file .rel-src { display: block; grid-area: 2 / 2; text-align: right; }
@@ -14136,15 +14105,6 @@ html[data-eink] .cell.is-dragging::after { background: none; }
 .upcoming-brief .agenda-compact .rel.is-missing .rel-search { top: auto; bottom: 3px; }
 html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) { margin-top: 0; }
 html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :is(h2, h3) { padding-top: var(--s8); }
-
-
-.header-board-vitals:empty { display: none; }
-/* Uptime beside the title is for the phone's one-row card only. */
-.header-board-vitals .section-count { display: none; }
-
-@media (max-width: 480px) {
-  .header-board-vitals .section-count { display: inline; }
-}
 .feeds-brief .feed-meta time { margin-left: auto; }
 
 @media (max-width: 760px) { .upcoming-brief .agenda-compact .rel > a { min-height: var(--tap); align-content: center; } }
@@ -14153,7 +14113,8 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 
 /* System colors keep usage graphics and card grouping legible in high contrast. */
 @media (forced-colors: active) {
-  .section, .home-header > .masthead-status, .header-context {
+  .section,
+  .home-header.has-box > .masthead-status {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }
@@ -14231,11 +14192,96 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   white-space: nowrap;
 }
 
+:is(.srow-act, .detail-state-row) .alert-ignore {
+  padding-top: 0;
+  font-size: var(--act-fs);
+}
+
+@media (max-width: 760px) {
+  .stack-rows li.has-act > .srow {
+    flex-basis: 220px;
+  }
+}
+
 /* On a wide screen every row's action takes the same room, so CPU and
    memory stay in one column whatever the row is doing. */
-@media (min-width: 720px) {
+@media (min-width: 761px) {
   .srow-act {
-    width: 15em;
+    width: 236px;
+  }
+
+  /* With an action on every row, the heads and each stack's totals stand over the same columns. */
+  .stacks.has-acts :is(.stack-cols, .stack-head) {
+    padding-right: calc(236px + var(--s24));
+  }
+}
+
+/* A middling window keeps a narrower name column, so a state is read whole
+   beside it, and under it in a row that also holds an action. */
+@media (min-width: 1024px) and (max-width: 1359px) {
+  .stack-cols,
+  .srow {
+    grid-template-columns: minmax(0, 18rem) 165px minmax(0, 1fr) 72px 88px;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .has-act > .srow .srow-status {
+    grid-area: 2 / 1;
+    padding-left: 28px;
+    white-space: normal;
+  }
+
+  .has-act > .srow > :is(.squares, .srow-num) {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* On a tablet every state stands under its name. */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .stack-cols,
+  .srow {
+    grid-template-columns: minmax(0, 1fr) 165px 72px 88px;
+  }
+
+  .stack-cols span:nth-child(3) {
+    display: none;
+  }
+
+  .srow .srow-status {
+    grid-area: 2 / 1;
+    padding-left: 28px;
+    white-space: normal;
+  }
+
+  .srow > .squares {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .srow .srow-num {
+    grid-row: 1 / span 2;
+  }
+
+  /* A stopped container has no numbers, so Start stands in their columns. */
+  .stacks:not(.has-acts) .has-act > .srow:has(.srow-num:empty) {
+    grid-template-columns: minmax(0, 1fr) 165px;
+  }
+
+  .stacks:not(.has-acts) .has-act .srow-num:empty {
+    display: none;
+  }
+
+  .stacks:not(.has-acts) .srow-act {
+    width: 180px;
+  }
+
+  /* The list of updates gives the history's room to the name. */
+  .has-acts :is(.stack-cols, .srow) {
+    grid-template-columns: minmax(0, 1fr) 72px 88px;
+  }
+
+  .has-acts :is(.srow > .squares, .stack-cols span:nth-child(2)) {
+    display: none;
   }
 }
 
@@ -14253,6 +14299,8 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   position: absolute;
   top: 6px;
   right: 0;
+  /* Its reach past the row answers before the next row does. */
+  z-index: 1;
 }
 
 /* With a poster the title spans the row, so Search takes the empty spot
@@ -14280,6 +14328,13 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   color: var(--ink);
   text-decoration: none;
   min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .bm,
+  .cw-head {
+    min-height: var(--tap);
+  }
 }
 
 .bm span {
@@ -14522,7 +14577,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
     width: auto;
     padding: 0 10px;
     font-weight: 500;
-    font-size: 14.5px;
+    font-size: var(--t-field);
     text-decoration: none;
   }
 
@@ -14570,7 +14625,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
     border-bottom: 1px solid var(--line-soft);
     background: none;
     color: var(--head);
-    font: 500 17px/1.2 var(--f-body);
+    font: 500 var(--t-head)/1.2 var(--f-body);
     text-align: left;
     text-decoration: none;
     cursor: pointer;
@@ -14629,7 +14684,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    padding-bottom: var(--s2);
+    padding: 14px var(--s16) var(--s2);
   }
 
   .feeds-cats .chip {
@@ -14714,6 +14769,13 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   overflow-wrap: anywhere;
 }
 
+/* A finger's room above and below the link; the lines stay where they are. */
+@media (pointer: coarse) {
+  .section-error a {
+    padding-block: var(--s12);
+  }
+}
+
 .feeds-clear {
   align-self: center;
 }
@@ -14794,6 +14856,11 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 /* Widget heads: the light sits before the name, like a panel indicator. */
 .section-head .led {
   margin-right: -2px;
+}
+
+/* A title longer than its card takes another line, and its light stays beside the first. */
+.section-head .led + h2 {
+  max-width: calc(100% - var(--s24));
 }
 
 .now-block h3 .led {
@@ -14925,24 +14992,6 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 
   .patchrow.icons-only .bay-jacks .jack {
     min-width: 64px;
-  }
-}
-
-/* Phone header: the server's numbers in one row, so the apps and Right now
-   start on the first screen. Labels wrap; nothing is cut. */
-@media (max-width: 760px) {
-  .header-board-vitals .vw-grid {
-    gap: 10px;
-  }
-
-  .header-board-vitals .vw-num {
-    font-size: 19px;
-  }
-
-  .header-board-vitals .vw-label {
-    white-space: normal;
-    overflow: visible;
-    line-height: 1.25;
   }
 }
 
@@ -15136,7 +15185,6 @@ html[data-eink] .check-draw path {
 }
 
 /* Header weather: its small lines at 12px, the floor for reading text. */
-.header-weather .weather-text small,
 .header-forecast li {
   font-size: var(--t-meta);
 }
@@ -15174,8 +15222,7 @@ html[data-eink] .check-draw path {
 }
 
 /* Downloads: each client's items sit under its own line. */
-.dl-group + .dl-group,
-.dl-group + .dl-stuck {
+.dl-group + .dl-group {
   margin-top: var(--s16);
 }
 
@@ -15183,89 +15230,6 @@ html[data-eink] .check-draw path {
 @media (hover: hover) {
   .hold:disabled::after {
     opacity: 0;
-  }
-}
-
-/* The narrowest phones: the header's server numbers three to a row, a step
-   smaller, so the card stays a glance and the board starts on the first screen. */
-@media (max-width: 480px) {
-  .header-board-vitals .vw-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-flow: row;
-    gap: var(--s12) 14px;
-    padding-top: var(--s6);
-  }
-
-  /* One row, every number with its bar under it. Uptime has no bar and
-     nothing to compare, so it moves up beside the title instead of sitting
-     alone on a second row. */
-  .header-board-vitals .vw-grid {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: var(--s12);
-  }
-
-  .header-board-vitals .vw-uptime {
-    display: none;
-  }
-
-  .header-board-vitals .vw-grid .vw-num,
-  .header-board-vitals .vw-grid:has(> .vw:nth-child(5)) .vw-num {
-    font-size: 17px;
-  }
-
-  .header-board-vitals .vw-label {
-    font-size: var(--t-micro);
-  }
-
-  .header-board-vitals .spark {
-    height: 12px;
-  }
-}
-
-/* A phone's Server card: four readings, each centered over the same thin
-   bar. The bars are plain ink, so the only color on the card is trouble. */
-.vw-flat,
-.vw-short {
-  display: none;
-}
-
-@media (max-width: 760px) {
-  .header-board-vitals .vw {
-    justify-items: center;
-    text-align: center;
-  }
-
-  .header-board-vitals .vw :is(.spark-wrap, .spark, .split, .vw-long:has(+ .vw-short)) {
-    display: none;
-  }
-
-  .header-board-vitals .vw-short {
-    display: inline;
-  }
-
-  .header-board-vitals .vw-flat {
-    display: block;
-    justify-self: stretch;
-  }
-
-  .header-board-vitals .vw .meter {
-    justify-self: stretch;
-    margin-top: 5px;
-  }
-}
-
-/* Not under a forced palette, which draws every bar in the system's own ink. */
-@media (max-width: 760px) and (forced-colors: none) {
-  html:not([data-eink]) .header-board-vitals .vw .meter {
-    height: 3px;
-    background: var(--line);
-    box-shadow: none;
-  }
-
-  html:not([data-eink]) .header-board-vitals .vw .meter-ok > span {
-    background: var(--ink-2);
   }
 }
 
@@ -15491,7 +15455,7 @@ html[data-eink] .check-draw path {
    Details and Logs at the end of its row. */
 .palette-group {
   padding: var(--s12) var(--s12) var(--s4);
-  font: 500 11.5px/1 var(--f-body);
+  font: 500 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -15513,7 +15477,7 @@ html[data-eink] .check-draw path {
   padding: 3px var(--s8);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-2);
   cursor: pointer;
 }
@@ -15579,26 +15543,10 @@ html[data-eink] .check-draw path {
       grid-template-columns: max-content minmax(0, 1fr);
       gap: 10px 28px;
       padding-inline: var(--s20);
-      row-gap: 26px;
     }
 
-    .patchrow.icons-only > .bay:last-child:has(.jack:is([data-state='warn'], [data-state='down'])) {
-      padding-bottom: var(--s12);
-    }
-
-    /* A troubled app's name hangs in the gap under its icon, so every row
-       is the same height whether or not something in it needs you. */
     .patchrow.icons-only:has(> .bay ~ .bay) .bay-jacks {
-      row-gap: 26px;
       margin-left: 0;
-    }
-
-    .patchrow.icons-only:has(> .bay ~ .bay) .jack:is([data-state='warn'], [data-state='down']) .jack-label {
-      position: absolute;
-      top: 44px;
-      left: 50%;
-      translate: -50% 0;
-      white-space: nowrap;
     }
 
     .patchrow.icons-only:has(> .bay ~ .bay) > .bay {
@@ -15611,7 +15559,7 @@ html[data-eink] .check-draw path {
     .patchrow.icons-only:has(> .bay ~ .bay) .bay-name {
       padding-left: 0;
       line-height: var(--tap);
-      font-size: 12.5px;
+      font-size: var(--t-small);
       color: var(--ink-2);
     }
   }
@@ -15898,7 +15846,7 @@ button.cam {
 .cam-live .cam-step {
   min-width: var(--tap);
   min-height: var(--tap);
-  font-size: 28px;
+  font-size: var(--t-page);
   line-height: 1;
 }
 
@@ -16516,7 +16464,7 @@ a.jack .jack-socket {
 }
 
 .monitor :is(.heat-hours span, .heat-day) {
-  font-size: 10px;
+  font-size: var(--t-micro);
 }
 
 .monitor .heat .hq {
@@ -16672,7 +16620,7 @@ a.jack .jack-socket {
 
 .mon-lines li {
   display: grid;
-  grid-template-columns: 5.4em minmax(0, 7.5em) minmax(0, 1fr) auto;
+  grid-template-columns: 5.4em minmax(0, 9em) minmax(0, 1fr) auto;
   gap: var(--s8);
   padding: 1px 0;
   white-space: nowrap;
@@ -16741,7 +16689,7 @@ a.jack .jack-socket {
   }
 
   .mon-big {
-    font-size: 40px;
+    font-size: var(--t-figure);
   }
 
   .mon-charts {
@@ -16861,6 +16809,29 @@ a.jack .jack-socket {
   .mon-lines {
     max-height: 60vh;
   }
+
+  /* When and who on one line, what it said whole under them. */
+  .mon-lines li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 var(--s12);
+    padding: var(--s4) 0;
+  }
+
+  .mon-lines .mon-text {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .mon-note {
+    white-space: normal;
+  }
+
+  .mon-waffle li {
+    font-size: var(--t-small);
+    line-height: 20px;
+  }
 }
 
 /* A household device's night hours: a black veil over everything. The
@@ -16976,10 +16947,8 @@ html.wall-swipe body {
 }
 
 .market-name {
-  overflow: hidden;
   color: var(--ink);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .market-price {
@@ -17015,6 +16984,22 @@ html.wall-swipe body {
 .market-why {
   font-size: var(--t-small);
   color: var(--ink-3);
+}
+
+/* A narrow card puts the change under the price, so the name keeps its room. */
+@container (max-width: 380px) {
+  .markets:not(.markets-big) .market:not(.market-failed) {
+    grid-template-columns: minmax(0, 1fr) minmax(48px, 22%) minmax(9ch, auto);
+    row-gap: 0;
+  }
+
+  .markets:not(.markets-big) .market:not(.market-failed) :is(.market-name, .market-line) {
+    grid-row: 1 / span 2;
+  }
+
+  .markets:not(.markets-big) .market-change {
+    grid-column: 3;
+  }
 }
 
 /* Big numbers: a tile per line, the price large, for across the room. */
@@ -17111,6 +17096,24 @@ html.wall-swipe body {
   height: 56px;
 }
 
+/* A narrow card: the day's times keep their line, and the moon goes under them when both don't fit. */
+@container (max-width: 380px) {
+  .cell:not([data-filled]) .sky-body {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .cell:not([data-filled]) .sky-sun {
+    grid-template-columns: max-content max-content;
+  }
+
+  .cell:not([data-filled]) .sky-change {
+    width: 0;
+    min-width: 100%;
+  }
+}
+
 .moon-dark {
   fill: var(--line);
 }
@@ -17158,7 +17161,7 @@ html.wall-swipe body {
 }
 
 .count-days {
-  font: 600 26px/1 var(--f-body);
+  font: 600 var(--t-page)/1 var(--f-body);
   font-variant-numeric: tabular-nums;
   color: var(--head);
   text-align: right;
@@ -17255,7 +17258,7 @@ html.wall-swipe body {
   --row-gap: 12px;
 }
 
-.board[data-tight] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+.board[data-tight] .cell:not([data-type='apps']) .cell-body {
   padding: 10px 14px var(--s12);
 }
 
@@ -17287,7 +17290,7 @@ html.wall-swipe body {
   --row-gap: 14px;
 }
 
-.board[data-snug] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+.board[data-snug] .cell:not([data-type='apps']) .cell-body {
   padding-block: var(--s12) var(--s8);
 }
 
@@ -17333,6 +17336,11 @@ html.wall-swipe body {
 
 .board:is([data-tight='3'], [data-tight='4']) .cell[data-type='downloads'] .dl-list:not(.dl-stuck):not(:has(.dl-row:is(.is-errored, .is-stalled))) {
   display: none;
+}
+
+/* With their rows folded away the headings read as one short list. */
+.board:is([data-tight='3'], [data-tight='4']) .cell[data-type='downloads'] .dl-group + :is(.dl-group, .rows-head) {
+  margin-top: var(--s4);
 }
 
 /* 4: an upright tablet's one column is wide enough for two: Right now's
@@ -17455,9 +17463,9 @@ html[data-household][data-wall] main {
 }
 
 .region-picks {
-  /* Two even columns, so the three selects share their edges. */
+  /* Two even columns where both can say what is picked, so the three selects share their edges. */
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 10px var(--s16);
   padding-top: 14px;
 }
@@ -17469,12 +17477,6 @@ html[data-household][data-wall] main {
 /* The third has the longest words: it takes the row. */
 .region-picks label:nth-child(3) {
   grid-column: 1 / -1;
-}
-
-@media (max-width: 760px) {
-  .region-picks {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .look-col .section > .check:first-child,
@@ -17618,7 +17620,7 @@ html[data-eink] :is(.ctr[data-state='down'] .ctr-led, .change-stopped .change-te
   background: #000;
 }
 
-html[data-eink] .jack[data-state='down'] .jack-led {
+html[data-eink] [data-state='down'] .jack-led {
   border-radius: 0;
 }
 
@@ -17631,7 +17633,7 @@ html[data-eink] .jack[data-state='idle'] .icon-img {
   opacity: 1;
 }
 
-html[data-eink] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, .jack[data-state='warn'] .jack-led) {
+html[data-eink] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, [data-state='warn'] .jack-led) {
   background: #fff;
   box-shadow: inset 0 0 0 2px #000 !important;
 }
@@ -17651,7 +17653,7 @@ html[data-eink] .font-tile[aria-pressed='true'] {
 
 /* Cards are paper on paper here, so their inset would only push content off
    the page's edge: widgets line up with every other page instead. */
-html[data-eink] :is(.cell:not([data-type='apps']):not([data-type='json']) .cell-body, .ws-preview.is-card, .home-header > .masthead-status, .header-board-vitals > .section, .cal-day, .agenda-day, .patchrow) {
+html[data-eink] :is(.cell:not([data-type='apps']) .cell-body, .ws-preview.is-card, .home-header > .masthead-status, .cal-day, .agenda-day, .patchrow) {
   padding-inline: 0;
 }
 
@@ -17915,7 +17917,7 @@ html.wall-swipe .widget-page {
 
 .device-part h3 {
   margin-bottom: 10px;
-  font: var(--display-weight) 17px/1.2 var(--f-display);
+  font: var(--display-weight) var(--t-head)/1.2 var(--f-display);
   color: var(--head);
 }
 
@@ -18001,7 +18003,7 @@ html.wall-swipe .widget-page {
 
 .device-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: var(--s12) var(--s16);
 }
 
@@ -18257,6 +18259,7 @@ html.wall-swipe .widget-page {
 
 .people-list li {
   display: grid;
+  align-content: start;
   justify-items: center;
   gap: var(--s4);
   text-align: center;
@@ -18388,16 +18391,6 @@ html[data-eink] .sq-none {
 .ledger dd .text-button {
   white-space: normal;
   text-align: left;
-}
-
-/* Five readings (with a UPS) in the header card: a step smaller, so the
-   numbers keep their gap. */
-.header-board-vitals .vw-grid:has(> .vw:nth-child(5)) {
-  container-type: inline-size;
-}
-
-.header-board-vitals .vw-grid:has(> .vw:nth-child(5)) .vw-num {
-  font-size: clamp(16px, 3.8cqi, 24px);
 }
 
 /* A line that may wrap between its parts but never inside one. */
@@ -18786,7 +18779,7 @@ html[data-eink][data-eink-color] :is(.ctr[data-state='down'] .ctr-led, .change-s
   background: var(--crit);
 }
 
-html[data-eink][data-eink-color] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, .jack[data-state='warn'] .jack-led) {
+html[data-eink][data-eink-color] :is(.ctr[data-state='warn'] .ctr-led, .change-unhealthy .change-text::before, .ctr-link[data-state='warn'] .dot, [data-state='warn'] .jack-led) {
   box-shadow: inset 0 0 0 2px var(--warn) !important;
 }
 
@@ -19316,9 +19309,10 @@ html[data-eink] .dlp-loading::after {
   }
 
   /* Ad blocking: what to show on the left, which of it on the right, so two
-     sets of buttons never read as one row with two picked. */
-  .page-toolbar.blk-toolbar > .seg + .seg {
-    margin-left: auto;
+     sets of buttons never read as one row with two picked. With no room for
+     both, the second starts its own row at the left. */
+  .page-toolbar.blk-toolbar > .seg:first-child {
+    margin-right: auto;
   }
 }
 
@@ -19347,17 +19341,41 @@ html[data-eink] .dlp-loading::after {
   list-style: none;
 }
 
-/* What's playing and what's been asked for are short rows: on a wide screen
-   they keep a width where the action sits near its title, not a screen away. */
-:is(.media-page, .requests-page) .lib-list {
+/* Rows keep a width where the action sits near its title, not a screen away. */
+.lib-list,
+.library-page .dlp-list {
   max-width: 960px;
+}
+
+/* With room for two of those widths, titles with a picture go two abreast:
+   the same distance from name to button, and half the scroll. */
+@media (min-width: 1240px) {
+  .lib-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s48);
+    max-width: none;
+  }
+
+  .lib-two > * {
+    align-content: start;
+  }
+
+  .lib-two > .lib-gone {
+    align-content: center;
+  }
 }
 
 /* Library and Downloads keep the same measure, toolbars included, so a
    row's buttons sit beside its title on a wide screen and the controls
    above the list end where the list does. */
-:is(.library-page, .downloads-page) > * {
+.downloads-page > *,
+.blocking-page > :not(.blk-lists) {
   max-width: 960px;
+}
+
+.library-page > * {
+  max-width: 1600px;
 }
 
 /* Poster, then what it is, then what you can do. */
@@ -19511,16 +19529,19 @@ a.lib-title:hover {
 }
 
 @media (max-width: 760px) {
-  /* The buttons drop under the poster and title and take the whole width,
-     so nothing leaves an empty strip under the poster. */
+  /* The buttons stand under the title, beside the foot of the poster. */
   .lib-row {
     grid-template-columns: 48px minmax(0, 1fr);
     align-items: start;
     column-gap: var(--s12);
   }
 
+  .lib-row > .poster {
+    grid-row: 1 / span 2;
+  }
+
   .lib-actions {
-    grid-column: 1 / -1;
+    grid-column: 2;
     justify-content: flex-start;
   }
 
@@ -19535,6 +19556,10 @@ a.lib-title:hover {
     grid-template-columns: 48px minmax(0, 1fr) auto;
     row-gap: 0;
     padding: 10px 0;
+  }
+
+  .lib-collection .lib-row > .poster {
+    grid-row: 1;
   }
 
   .lib-collection .lib-body {
@@ -19614,7 +19639,7 @@ a.lib-title:hover {
   border: 1px solid var(--line);
   border-radius: 6px;
   box-shadow: var(--float-shadow);
-  font: 500 11.5px/1.2 var(--f-body);
+  font: 500 var(--t-small)/1.2 var(--f-body);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
@@ -19671,7 +19696,7 @@ a.lib-title:hover {
    Scan waits quietly at its end. */
 .media-server-name {
   margin: 14px 0 var(--s6);
-  font: 400 12.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--ink-3);
 }
 
@@ -19995,6 +20020,37 @@ html[data-eink] .media-lib-row {
 
 .blk-domain {
   overflow-wrap: anywhere;
+}
+
+/* One line a query on a wide screen: the domain, then who asked, when and why in columns. */
+@media (min-width: 900px) {
+  .blk-log .lib-row {
+    padding-block: var(--s6);
+  }
+
+  /* As wide with no button, or a longer word, as with any other: the columns stay in line. */
+  .blk-log .lib-actions {
+    min-width: 88px;
+    min-height: 28px;
+  }
+
+  .blk-log .lib-body {
+    grid-template-columns: minmax(0, 1fr) 420px;
+    align-items: baseline;
+    column-gap: var(--s16);
+  }
+
+  .blk-log .dlp-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 76px 176px;
+  }
+
+  .blk-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--s48);
+    max-width: 1376px;
+  }
 }
 
 /* Blocking a query is the blocker doing its job, so the reason is plain
@@ -20552,223 +20608,6 @@ html[data-eink] .wd-icon .wd-sun path {
   height: 38rem;
 }
 
-/* ---------- Today: time and weather in one header card ----------
-   Set the way a phone's lock screen sets them: the time and the temperature
-   on one line at the card's two edges, in the same face, the date and the sky
-   under them, then today's low to high with a dot for now (the bar the
-   Weather page draws for each day). The whole card opens Weather. */
-.home-header .today {
-  flex: 0 0 224px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'clock temp'
-    'date sky'
-    'more more'
-    'alert alert';
-  align-content: center;
-  align-items: baseline;
-  gap: var(--s4) var(--s12);
-  margin-left: auto;
-  color: inherit;
-  text-decoration: none;
-}
-.home-header.clock-medium .today { flex-basis: 244px; }
-.home-header.clock-large .today { flex-basis: 276px; }
-a.today:hover .weather-text { color: var(--head); }
-/* The day first: it takes the start of the row, and what follows it keeps its order. */
-.home-header.day-first .today { margin-left: 0; }
-.home-header .today.no-clock { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'temp sky' 'more more' 'alert alert'; }
-.home-header .today.no-weather { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'clock' 'date'; }
-
-.home-header .today .clock,
-.home-header .today .temp {
-  font: var(--clock-weight) 34px/1 var(--f-display);
-  letter-spacing: -0.02em;
-  color: var(--head);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.home-header .today .clock { grid-area: clock; }
-.home-header.clock-medium .today .clock { font-size: 42px; }
-.home-header.clock-large .today .clock { font-size: 54px; }
-.home-header .today .clock small { margin-left: var(--s4); font: 500 var(--t-meta)/1 var(--f-body); letter-spacing: 0; color: var(--ink-3); vertical-align: baseline; }
-.home-header .today .temp { grid-area: temp; justify-self: end; }
-.home-header .today.no-clock .temp { justify-self: start; }
-
-.home-header .today .date,
-.home-header .today .weather-text {
-  font-size: var(--t-small);
-  line-height: 1.3;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.home-header .today .date { grid-area: date; }
-/* The sky drawn ahead of the temperature: a phone's card only. */
-.today-sky,
-.today-hours { display: none; }
-.home-header .today .weather-text { grid-area: sky; display: block; justify-self: end; text-align: right; }
-.home-header .today.no-clock .weather-text { justify-self: start; text-align: left; }
-
-/* Today's low and high either side of the bar; the dot is now. */
-.today-range {
-  grid-area: more;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s8);
-  margin-top: var(--s8);
-  font: 400 var(--t-meta)/1 var(--f-body);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.today-range .week-range { height: 4px; }
-.today-range .week-range b { top: -3px; width: 10px; height: 10px; margin-left: -5px; box-shadow: 0 0 0 2px var(--bg); }
-.today .header-weather-chart,
-.today .header-forecast { grid-area: more; margin-top: var(--s6); }
-.home-header .today .masthead-alert {
-  grid-area: alert;
-  display: flex;
-  align-items: center;
-  gap: var(--s6);
-  margin-top: var(--s6);
-  font-size: var(--t-meta);
-  line-height: 1.3;
-  color: var(--warn);
-}
-.home-header .today .masthead-alert::before {
-  content: '';
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-/* A phone: the card takes the width, the figures grow, nothing else moves. */
-@media (max-width: 760px) {
-  .home-header .today { flex-basis: 100%; }
-  .home-header .today .clock,
-  .home-header .today .temp { font-size: 40px; }
-  .home-header.clock-large .today .clock { font-size: 52px; }
-  .home-header .today .date,
-  .home-header .today .weather-text { font-size: var(--t-body); }
-
-  /* With both on a phone the card is the weather: the date is a small line over the sky,
-     the temperature and today's range, and the Current view sets the next
-     hours under them, a figure every three. */
-  .home-header .today:not(.no-clock, .no-weather) {
-    grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 132px);
-    grid-template-areas:
-      'date date date date'
-      'lead temp sky sky'
-      'more more more more'
-      'alert alert alert alert';
-    align-items: center;
-    gap: var(--s6) var(--s8);
-  }
-
-  .home-header .today.is-current:not(.no-clock, .no-weather) {
-    grid-template-areas:
-      'date date date date'
-      'lead temp sky more'
-      'hours hours hours hours'
-      'alert alert alert alert';
-  }
-
-  .home-header .today:not(.no-clock, .no-weather) .today-hours {
-    grid-area: hours;
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    margin: var(--s6) 0 0;
-    padding: 10px 0 0;
-    border-top: 1px solid var(--line-soft);
-    list-style: none;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .today-hours li {
-    display: grid;
-    justify-items: center;
-    gap: var(--s2);
-    font: 400 11.5px/1.3 var(--f-body);
-    color: var(--ink-3);
-    white-space: nowrap;
-  }
-
-  .today-hours b {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--head);
-  }
-
-  /* A phone shows the time itself, so the card never does: with the
-     weather off it is the date alone, one quiet line. */
-  .home-header .today .clock {
-    display: none;
-  }
-
-  .home-header .today.no-weather .date {
-    font-size: var(--t-body);
-  }
-
-  .home-header .today:not(.no-clock, .no-weather) .date {
-    font-size: 12.5px;
-    color: var(--ink-3);
-  }
-
-  .home-header .today:not(.no-clock, .no-weather) .today-sky {
-    display: block;
-    grid-area: lead;
-  }
-
-  .home-header .today:not(.no-clock, .no-weather) .today-sky .sky-icon {
-    display: block;
-    width: 22px;
-    height: 22px;
-    margin: 0;
-    stroke-width: 1.5;
-  }
-
-  html:not([data-eink]) .home-header .today:not(.no-clock, .no-weather) .today-sky .sky-icon {
-    stroke: var(--ink-2);
-  }
-
-  .home-header .today:not(.no-clock, .no-weather) .weather-text .sky-icon {
-    display: none;
-  }
-
-  .home-header .today:not(.no-clock, .no-weather) .temp {
-    justify-self: start;
-    font-size: 24px;
-    line-height: 1;
-  }
-
-  html:not([data-eink]) .home-header .today:not(.no-clock, .no-weather) .temp {
-    font-weight: 600;
-  }
-
-  .home-header .today:not(.no-clock, .no-weather) .weather-text {
-    justify-self: start;
-    max-width: 100%;
-    text-align: left;
-  }
-
-  .home-header .today.is-current .today-range {
-    margin-top: 0;
-  }
-}
-
-/* The narrowest phones: the range gives the sky's words some of its room. */
-@media (max-width: 360px) {
-  .home-header .today.is-current:not(.no-clock, .no-weather) {
-    grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 104px);
-  }
-}
-
-
 /* A filled wall card that shows one thing (the sun and moon, a countdown):
    the space under its title becomes the room, and the thing grows into it,
    sized by the room's height, instead of floating small in the middle of a
@@ -20832,11 +20671,11 @@ html[data-eink] {
 }
 
 /* The serif is drawn tight already; the display tracking would crowd it. */
-html[data-eink] :is(h1, h2, .wordmark, .status-line, .clock, .temp, .big-num, .weather-big, .ww-temp, .clock-time) {
+html[data-eink] :is(h1, h2, .wordmark, .status-line, .clock, .big-num, .weather-big, .ww-temp, .clock-time) {
   letter-spacing: 0;
 }
 
-html[data-eink] :is(.vw-num, .metric-num, .count-days, .sky-sun dd, .weather-facts dd, .header-server-value, .one-number-value, .markets-big .market-price) {
+html[data-eink] :is(.vw-num, .hs-value, .hs-big b, .metric-num, .count-days, .sky-sun dd, .weather-facts dd, .one-number-value, .markets-big .market-price) {
   font-family: var(--f-display);
   font-weight: 400;
   letter-spacing: 0;
@@ -20876,8 +20715,7 @@ html[data-eink] .spark-now {
 
 /* A day's range: a hairline for the week's span, a solid bar from low to
    high, an open ring where the temperature is now. */
-html[data-eink] .week-range,
-html[data-eink] .today-range .week-range {
+html[data-eink] .week-range {
   height: 9px;
   border-radius: 0;
   background: linear-gradient(#000, #000) 0 50% / 100% 1px no-repeat;
@@ -20890,8 +20728,7 @@ html[data-eink] .week-range i {
   background: #000;
 }
 
-html[data-eink] .week-range b,
-html[data-eink] .today-range .week-range b {
+html[data-eink] .week-range b {
   top: -1px;
   box-sizing: border-box;
   width: 11px;
@@ -20939,23 +20776,9 @@ html[data-eink] .weather-alert {
   background: none;
 }
 
-/* The header's weather alert: plain ink, its dot a ring as warnings are elsewhere. */
-html[data-eink] .today .masthead-alert::before {
-  box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  border: 2px solid #000;
-  background: #fff;
-}
-
 /* A form under a ruled heading keeps clear of the rule. */
 html[data-eink] .section > .brand-row {
   margin-top: 14px;
-}
-
-/* The Today card is part of the page here, so it lines up with the page's edge. */
-html[data-eink] .home-header .today {
-  padding-inline: 0;
 }
 
 /* ---------- Quiet row actions ----------
@@ -21111,7 +20934,7 @@ html[data-eink] .home-header .today {
     border: 0;
     border-radius: var(--radius-md, 10px);
     background: var(--surface);
-    font-size: 16px;
+    font-size: var(--t-field);
   }
 
   .more-sheet nav > .more-link.active {
@@ -21134,7 +20957,7 @@ html[data-eink] .home-header .today {
     padding: 0 14px;
     border: 0;
     color: var(--ink-2);
-    font: 400 14.5px/1.2 var(--f-body);
+    font: 400 var(--t-field)/1.2 var(--f-body);
   }
 
   .more-close {
@@ -21240,19 +21063,25 @@ html[data-eink] .home-header .today {
     }
   }
 
-  /* Sort choices share one row, each as wide as its word needs. */
+  /* Sort choices share one row, each as wide as its word needs, and take a
+     second row before one is cut. */
   .sort-seg,
   .sort-seg:has(> :nth-child(3):last-child) {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .sort-seg button,
   .page-toolbar > .sort-seg > button {
     flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+
+  /* Four don't fit the narrowest phones: two rows of two. */
+  @media (max-width: 380px) {
+    .page-toolbar > .sort-seg:has(> :nth-child(4)) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   /* A page's views fill the row while they fit, and slide once they don't. */
@@ -21381,7 +21210,7 @@ html[data-name='off'] .topbar .wordmark {
     max-width: none;
     min-width: 0;
     transform: none;
-    font-size: 17px;
+    font-size: var(--t-head);
   }
 
   /* With no name to hold, the bar is as short as a phone's own: room for a
@@ -21641,7 +21470,7 @@ ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.ale
 
 .batch-title {
   margin: 0;
-  font: var(--display-weight) 20px/1.2 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.2 var(--f-display);
   letter-spacing: var(--display-tracking);
   color: var(--head);
 }
@@ -21929,14 +21758,8 @@ html:not([data-eink]) .home-header > .masthead-status.tone-crit { box-shadow: in
 html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 34%, transparent); }
 /* Start is something to press, so it wears the accent. */
 .home-header .head-alert .alert-start { color: var(--accent); }
-/* Each problem reads as its own item, not a run-on line. */
-@media (min-width: 761px) {
-  .home-header .head-alerts { column-gap: 22px; }
-}
 /* On touch each problem is a row to press, and so are its Start and Ignore. */
 @media (pointer: coarse) {
-  .home-header .status-copy,
-  .home-header .head-alerts { gap: 0 var(--s24); }
   .home-header .head-alert { display: flex; align-items: center; gap: 0 var(--s8); }
   .home-header .head-alert > :is(a, button),
   .home-header .head-alert-more .text-button { display: inline-flex; align-items: center; align-content: center; min-width: var(--tap); min-height: var(--tap); margin: 0; padding-block: 0; }
@@ -21964,7 +21787,7 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
 @media (max-width: 760px) {
   .is-editing .board-bar:has(.board-bar-tools.is-open) { max-height: 62dvh; }
 }
-.board-foot-hint { margin: var(--s2) 0 0; text-align: center; font-size: 12.5px; color: var(--ink-3); }
+.board-foot-hint { margin: var(--s2) 0 0; text-align: center; font-size: var(--t-small); color: var(--ink-3); }
 /* Arrange's More panel in three groups: layout, colors, starting over. A rule divides them. */
 .board-tools-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px var(--s16); min-width: 0; }
 .board-tools-group + .board-tools-group { padding-left: var(--s16); border-left: 1px solid var(--line); }
@@ -22064,7 +21887,7 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
     position: relative;
   }
 
-  :is(.button, .chip, .cell-remove, .seg button, .demo-pill, .mon-host, .mon-mute, .lib-title, .text-button.lib-open, .app-feeds-list a)::after,
+  :is(.button, .chip, .cell-remove, .seg button, .demo-pill, .mon-host, .mon-mute, a.lib-title, .text-button.lib-open, .app-feeds-list a)::after,
   .patchrow.icons-only .jack::before {
     content: '';
     position: absolute;
@@ -22166,40 +21989,400 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
   }
 }
 
-/* Every icon has its name on a tablet, so one in trouble keeps to the line its neighbors are on. */
-@media (hover: none) and (min-width: 761px) {
-  .patchrow.icons-only:has(> .bay ~ .bay) .jack:is([data-state='warn'], [data-state='down']) .jack-label {
-    position: static;
-    translate: none;
-    padding-block: var(--s2);
-  }
-}
-
 /* An upright tablet holds nine apps to a row, which a group of nine needs. */
 @media (hover: none) and (min-width: 761px) and (max-width: 819px) {
   .patchrow.icons-only .bay-jacks .jack { min-width: 58px; }
   .patchrow.icons-only .bay-jacks { gap: var(--s8) var(--s2); }
 }
 
+/* The row under a card's title reaches up as far as this reaches down. */
+@media (pointer: coarse) {
+  .cell .section-action { z-index: 1; }
+}
+
+/* ---------- Backups ---------- */
+.backups-widget .row-sub:has(> .squares) {
+  align-self: center;
+  overflow: visible;
+}
+
+/* A narrow card keeps the newest runs, each whole: the newest comes first and
+   is drawn last, and the oldest wrap out of sight. */
+.backups-widget .squares {
+  display: flex;
+  flex-flow: row-reverse wrap;
+  justify-content: flex-end;
+  height: 9px;
+  overflow: hidden;
+}
+
+.backups-widget .sq {
+  width: 9px;
+}
+
+/* ---------- Pictures ----------
+   One at a time in a frame of a set height. The one before stays under the new
+   one while that comes in, so the card never blinks. */
+.picture {
+  position: relative;
+  display: block;
+  height: 22rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+}
+
+.frame-short .picture {
+  height: 12rem;
+}
+
+.frame-tall .picture {
+  height: 38rem;
+}
+
+.picture > button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.picture > button:focus-visible {
+  outline-offset: -3px;
+}
+
+.picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: picture-in var(--dur-3) ease;
+}
+
+/* Cutting this one to fit would lose too much of it. */
+.picture img.is-whole {
+  object-fit: contain;
+  background: var(--raised);
+}
+
+.picture img.picture-under {
+  animation: none;
+}
+
+@keyframes picture-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picture img {
+    animation: none;
+  }
+}
+
+html[data-eink] .picture img {
+  animation: none;
+}
+
+/* Under its heading's rule in Settings. */
+#pictures .own-pictures {
+  margin-top: var(--s12);
+}
+
+/* The person's own, to tick. */
+.own-pictures {
+  display: grid;
+  gap: var(--s8);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.own-pictures legend {
+  padding: 0;
+  margin-bottom: var(--s6);
+  font-size: var(--t-body);
+  color: var(--ink-2);
+}
+
+.own-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--s8);
+}
+
+/* Rows as tall as their pictures: with a limit on the height they would close up and overlap. */
+.own-grid.is-short {
+  grid-auto-rows: max-content;
+  max-height: 23rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s4);
+  margin: calc(-1 * var(--s4));
+}
+
+.own-pictures :is(.own-picture, .own-add) {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.own-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--raised);
+}
+
+.own-pictures .own-picture input {
+  position: absolute;
+  top: var(--s6);
+  right: var(--s6);
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.own-picture:has(input:checked) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.own-pictures .own-add {
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  border: 1px dashed var(--line);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.own-add > span[aria-hidden] {
+  font-size: var(--t-section);
+  line-height: 1;
+}
+
+.own-add:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+.own-pictures :is(.own-picture, .own-add):focus-within:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.own-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s16);
+}
+
+.own-foot p {
+  margin: 0;
+}
+
+/* ---------- Home's header ----------
+   One surface in three regions: how things are, the server, the day. Nothing
+   has a box but trouble. Every region has the same two lines, and the readings
+   a rule under them (--l1, --l2, --rule). A big figure sits on its line's own
+   baseline (line-height 0), so baselines match whatever size a figure is.
+   Room is the header's own width, not the window's. */
+.home-header {
+  --l1: 28px;
+  --l2: 20px;
+  --rule: 14px;
+  --between: clamp(56px, 4.4vw, 104px);
+  --big: 28px;
+  container: head / inline-size;
+}
+.home-header.clock-medium { --big: 34px; }
+.home-header.clock-large { --big: 42px; }
+.masthead.home-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s24) var(--between); padding: var(--s8) 0 var(--s16); }
+.home-header:empty { display: none; }
+.home-header > * { position: relative; min-width: 0; }
+.home-header > * + *::before { content: ''; position: absolute; left: calc(var(--between) / -2); top: 5px; height: 56px; border-left: 1px solid var(--line); }
+
+/* How things are. Every size stands on the figures' baseline. */
+.home-header > .masthead-status,
+.home-header.is-quiet > .masthead-status { display: block; flex: 0 1 auto; max-width: 440px; }
+.home-header .status-copy { display: grid; gap: 0 var(--s24); min-width: 0; }
+.home-header .status-line { font: 600 var(--t-section)/var(--l1) var(--f-display); letter-spacing: -0.02em; }
+.home-header.status-small .status-line { padding-top: 1px; font-size: var(--t-head); }
+.home-header.status-large .status-line { margin-top: -5px; font-size: var(--t-page); line-height: 34px; }
+.home-header .head-alerts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s24); max-width: none; margin: 0; font-size: var(--t-small); line-height: var(--l2); }
+.home-header .head-alert > :is(a, span, button) { justify-content: flex-start; text-align: left; }
+.home-header .overnight { margin-top: 0; font-size: var(--t-small); line-height: var(--l2); text-align: left; }
+
+/* Trouble: the box ends its region by itself, and the rest comes down to its lines. */
+.home-header.has-box > .masthead-status + *::before { display: none; }
+.home-header.has-box > * + *::before { top: 13px; }
+html:not([data-eink]) .home-header.has-box > :not(.masthead-status) { padding-top: var(--s8); }
+/* What more there is belongs to the count, so it stands on that line. */
+.home-header.has-box { --more: 108px; }
+:root:lang(de) .home-header.has-box { --more: 138px; }
+.home-header.has-box .status-copy { position: relative; }
+.home-header.has-box .status-copy:has(.head-alert-more) .status-line { padding-right: var(--more); }
+.home-header.has-box .head-alert-more { display: contents; }
+.home-header.has-box .head-alert-more .text-button { position: absolute; top: 0; right: 0; margin: 0; line-height: var(--l1); white-space: nowrap; }
+.home-header.has-box .head-alert-more .text-button::after { inset: 0 -6px; }
+/* The rest opens under the box, over the board, and hides none of what is in it. */
+.home-header:has(.head-alert-pop) { position: relative; z-index: 30; }
+.home-header.has-box .head-alert-pop { top: calc(100% + 14px); left: 0; right: 0; width: auto; min-width: 0; max-width: none; margin: 0; }
+
+/* The server: its name, then readings that share the room up to a reading's most. None gets
+   narrower than its own words, and when they don't all fit the region takes a line of its own. */
+.home-header > .hs-server { flex: 1 1 0; min-width: min-content; }
+.hs-server { display: flex; gap: clamp(24px, 2.4vw, 56px); }
+.hs-more { flex: none; display: grid; align-content: start; color: var(--head); text-decoration: none; }
+/* The name stands on the figures' own baseline. */
+.hs-name { font: 600 var(--t-section)/var(--l1) var(--f-body); white-space: nowrap; }
+.hs-name b { font: 600 var(--t-body)/0 var(--f-body); }
+.hs-more small { font: 400 var(--t-small)/var(--l2) var(--f-body); color: var(--ink-3); white-space: nowrap; }
+.hs-go { width: 6px; height: 9px; margin-left: 7px; color: var(--ink-3); vertical-align: 0.06em; }
+:is(.hs-more, .hs-weather):hover .hs-go { color: var(--accent); }
+.hs-readings { flex: 1; min-width: min-content; display: flex; justify-content: space-between; gap: clamp(24px, 2vw, 48px); }
+/* Fewer than four stand together at the usual distance, and what is over stays before the clock. */
+.hs-readings:not(:has(> :nth-child(4))) { justify-content: flex-start; }
+.hs-reading { flex: 1 1 0; display: grid; align-content: start; min-width: min-content; max-width: max(350px, 15cqi); color: inherit; text-decoration: none; }
+.hs-value { font: 500 var(--t-section)/var(--l1) var(--f-body); letter-spacing: -0.03em; color: var(--head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A rolling figure stands a pixel high in its line; the words and the clock beside it don't. */
+.hs-value.roll { position: relative; top: 1px; height: var(--l1); }
+.hs-value.warn-text { color: var(--warn); }
+.hs-value.crit-text { color: var(--crit); }
+.hs-label { font: 400 var(--t-small)/var(--l2) var(--f-body); color: var(--ink-2); white-space: nowrap; }
+a.hs-reading:hover .hs-label,
+a.hs-weather:hover .hs-sub { color: var(--head); }
+/* A history, a breakdown or a level: always the same room, standing on the same rule.
+   The accent is a shade quieter, because these stand on the page all day. */
+.hs-line { --quiet: color-mix(in srgb, var(--accent) 84%, var(--bg)); display: flex; align-items: flex-end; width: 0; min-width: 100%; height: var(--rule); margin-top: var(--s4); }
+.hs-line > * { --accent: var(--quiet); flex: 1; min-width: 0; margin: 0; }
+.hs-line .spark-now { box-shadow: none; }
+.hs-line .spark-base { stroke: transparent; }
+.hs-flat,
+.hs-short { display: none; }
+
+/* The day: the clock and the weather, each whole without the other. */
+.hs-day { flex: none; display: grid; grid-template-columns: auto auto; column-gap: var(--s32); margin-left: auto; }
+.hs-day:is(.no-clock, .no-weather) { grid-template-columns: auto; }
+.home-header.day-first .hs-day { margin-left: 0; }
+.hs-clock,
+.hs-weather { display: grid; align-content: start; color: inherit; text-decoration: none; }
+.hs-big { display: block; font: 500 var(--t-section)/var(--l1) var(--f-body); letter-spacing: -0.03em; color: var(--head); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hs-big b { font-size: var(--big); font-weight: inherit; line-height: 0; }
+.hs-big small { margin-left: 0.3em; font: 500 var(--t-meta)/0 var(--f-body); letter-spacing: 0; color: var(--ink-3); }
+.hs-sub { font: 400 var(--t-small)/var(--l2) var(--f-body); color: var(--ink-2); white-space: nowrap; }
+.hs-range { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hs-big .sky-icon { display: inline-block; width: 24px; height: 24px; margin: -8px var(--s8) 0 0; vertical-align: -2px; stroke: var(--ink-2); stroke-width: 1.5; }
+/* An alert takes the rule's line under the sky, so the header keeps its height. */
+.hs-alert { font: 500 var(--t-small)/var(--l2) var(--f-body); color: var(--warn); }
+.hs-alert::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 0.12em; }
+.hs-more-weather { grid-column: 1 / -1; margin-top: var(--s8); }
+.hs-hours { display: none; }
+
+@container head (max-width: 1480px) {
+  .hs-reading .hs-long { display: none; }
+  .hs-reading .hs-short { display: inline; }
+  .hs-readings { gap: var(--s16); }
+  .hs-day { column-gap: var(--s24); }
+}
+
+@media (max-width: 1400px) {
+  .home-header { --between: var(--s48); }
+}
+
+@media (min-width: 1200px) {
+  .home-header.is-quiet > .masthead-status { flex-shrink: 0; max-width: none; }
+  .home-header.is-quiet .status-line { white-space: nowrap; }
+}
+
+/* A narrower window: how things are has its own line, and the other two share one. */
+@media (max-width: 1199px) {
+  .home-header > .masthead-status,
+  .home-header.is-quiet > .masthead-status { flex: 1 0 100%; max-width: none; }
+  .home-header > .masthead-status + *::before { display: none; }
+}
+
+/* A finger's room for the count reaches up over the box's edge, so the first problem's
+   button under it keeps its own. The word itself stays on the first line. */
+@media (pointer: coarse) {
+  .home-header.has-box .head-alert-more .text-button { top: calc(var(--l1) - var(--tap)); align-items: flex-end; }
+}
+
+/* A phone: one column. It shows the time itself, so the clock leaves and the date stays. */
+@media (max-width: 760px) {
+  .masthead.home-header { gap: 10px; padding: 0 0 var(--s16); }
+  .home-header > * { flex: 1 0 100%; }
+  .home-header > * + *::before { display: none; }
+  html:not([data-eink]) .home-header.has-box > :not(.masthead-status) { padding-top: 0; }
+  .home-header .head-alerts { display: grid; }
+  .hs-server { display: grid; gap: 0; }
+  .hs-more { display: flex; align-items: baseline; gap: var(--s12); height: var(--tap); padding-top: var(--s8); }
+  .hs-readings { gap: var(--s12); }
+  .hs-value { font-size: var(--t-head); line-height: 24px; }
+  .hs-value.roll { height: 24px; }
+  .hs-label { font-size: var(--t-meta); line-height: 18px; }
+  .hs-line { height: 4px; margin-top: var(--s6); }
+  .hs-line :is(.spark-wrap, .spark) { display: none; }
+  .hs-line > .hs-flat { display: block; }
+  .hs-day { grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); margin: var(--s8) 0 0; }
+  .home-header.day-first .hs-day { margin-top: 0; }
+  .hs-clock .hs-big { display: none; }
+  .hs-weather { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s12); }
+  /* The whole of it opens the forecast, and the arrow ends the line. */
+  .hs-weather::after { content: ''; position: absolute; inset: 0; }
+  .hs-weather .hs-big { display: contents; }
+  .hs-weather .hs-big b { margin-left: calc(var(--s8) - var(--s12)); font-size: var(--t-section); font-weight: 600; line-height: var(--l1); letter-spacing: -0.03em; }
+  .hs-weather .hs-big .sky-icon { align-self: center; margin: 0; }
+  .hs-weather .hs-go { order: 9; align-self: center; margin-left: auto; }
+  .hs-weather .hs-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* An alert takes the empty end of the date's line. */
+  .hs-alert { position: absolute; top: 0; right: 0; max-width: calc(100% - 84px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .no-clock.has-alert .hs-alert { position: static; flex: 1 0 100%; order: 10; max-width: 100%; }
+  .has-alert .hs-clock .hs-long { display: none; }
+  .has-alert .hs-clock .hs-short { display: inline; }
+  .hs-hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: var(--s8) 0 0; padding: 10px 0 0; border-top: 1px solid var(--line-soft); list-style: none; font-variant-numeric: tabular-nums; }
+  .hs-hours li { display: grid; justify-items: center; gap: var(--s2); font: 400 var(--t-small)/1.3 var(--f-body); color: var(--ink-3); white-space: nowrap; }
+  .hs-hours b { font-size: var(--t-body); font-weight: 600; color: var(--head); }
+}
+
+/* Paper: ink, no box, and a warning's dot is a ring as it is elsewhere. */
+html[data-eink] .hs-line { --quiet: var(--head); }
+html[data-eink] .hs-big .sky-icon { width: 24px; height: 24px; margin-right: var(--s8); vertical-align: -2px; }
+html[data-eink] .hs-go { color: var(--head); }
+html[data-eink] .hs-alert::before { box-sizing: border-box; width: 8px; height: 8px; border: 2px solid var(--head); background: var(--bg); }
+
 /* A phone on its side has room for what needs you and the board, not the whole header.
    Touch only: a desktop at 200% is as short, and keeps everything. */
 @media (max-height: 500px) and (min-width: 561px) and (pointer: coarse) {
   .main { padding-top: var(--s8); }
   .masthead.home-header { flex-wrap: nowrap; align-items: baseline; gap: var(--s24); padding: 0 0 var(--s2); }
-  .home-header .masthead-status { flex: 1 1 auto; min-width: 0; max-width: none; }
-  .home-header .status-line { font-size: 19px; }
-  .home-header :is(.overnight, .header-board-vitals),
-  .header-board-vitals { display: none; }
-  .home-header .today,
-  .home-header .today:not(.no-clock, .no-weather) { flex: none; display: flex; align-items: baseline; gap: var(--s8); }
-  .home-header .today .temp { order: 1; font-size: 22px; }
-  .home-header .today .weather-text { order: 2; }
-  .home-header .today :is(.date, .today-range, .clock, .today-sky, .today-hours, .header-weather-chart, .header-forecast),
-  .home-header .today:not(.no-clock, .no-weather) :is(.today-sky, .today-hours) { display: none; }
+  .home-header > .masthead-status,
+  .home-header.is-quiet > .masthead-status { flex: 1 1 auto; max-width: none; }
+  .home-header .status-line { font-size: var(--t-head); }
+  .home-header > *::before,
+  .home-header :is(.overnight, .hs-server, .hs-clock, .hs-hours, .hs-more-weather, .hs-range, .hs-go) { display: none; }
+  .home-header .hs-day { flex: none; display: block; margin: 0 0 0 auto; }
+  .home-header .hs-weather { display: flex; align-items: baseline; gap: var(--s8); }
+  .home-header .hs-alert { position: static; }
+  /* The warning says the sky, so its words leave the room to what needs you. */
+  .home-header .has-alert .hs-sub { display: none; }
   .board-tabs-row { margin-bottom: var(--s4); }
 }
 
-/* The row under a card's title reaches up as far as this reaches down. */
-@media (pointer: coarse) {
-  .cell .section-action { z-index: 1; }
+@media (forced-colors: active) {
+  .hs-weather .sky-icon,
+  .hs-go { color: LinkText; }
 }

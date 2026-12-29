@@ -8,7 +8,7 @@ import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { ago, agoLong } from '../lib/format.ts';
 import { useStore } from '../lib/store.tsx';
 import { iconUrl } from '../lib/services.ts';
-import { t } from '../lib/i18n.ts';
+import { msg, t } from '../lib/i18n.ts';
 
 export function Section(props: {
   title: string;
@@ -77,14 +77,14 @@ export function Section(props: {
 
 export type LedState = 'ok' | 'warn' | 'crit' | 'idle';
 
-const LED_WORDS: Record<LedState, string> = { ok: 'live', warn: 'stale', crit: 'not reachable', idle: 'idle' };
+const LED_WORDS: Record<LedState, string> = { ok: msg('live'), warn: msg('stale'), crit: msg('not reachable'), idle: msg('idle') };
 
 /**
  * A light in a patch-panel socket: a quiet glow while live, amber when
  * stale, red when down, dark when idle. The one status mark across Patchboard.
  */
 export function Led({ state, label }: { state: LedState; label?: string }) {
-  return label ? <span className="led" data-state={state} role="img" aria-label={`${label}: ${LED_WORDS[state]}`} /> : <span className="led" data-state={state} aria-hidden />;
+  return label ? <span className="led" data-state={state} role="img" aria-label={`${label}: ${t(LED_WORDS[state])}`} /> : <span className="led" data-state={state} aria-hidden />;
 }
 
 /** Mono is the label layer: identifiers like container names get it. */
@@ -93,9 +93,19 @@ export function Ident({ children }: { children: ReactNode }) {
 }
 
 /** "S02E06 Dead Reckoning": the episode code in mono, the title in the body face. */
+const RELEASES = new Set([msg('Digital release'), msg('Physical release'), msg('In cinemas')]);
+
+/** The line under a title in the reader's language: a movie's kind of release, or a run of episodes. */
+export function episodeText(text?: string): string | undefined {
+  if (text && RELEASES.has(text)) return t(text);
+  const run = /^(S\d+E\d+) to (S\d+E\d+)$/.exec(text ?? '');
+  return run ? t('{from} to {to}', { from: run[1], to: run[2] }) : text;
+}
+
 export function Episode({ text }: { text?: string }) {
-  const m = /^(S\d+E\d+)\s*(.*)$/.exec(text ?? '');
-  if (!m) return <>{text}</>;
+  const said = episodeText(text);
+  const m = /^(S\d+E\d+)\s*(.*)$/.exec(said ?? '');
+  if (!m) return <>{said}</>;
   return (
     <>
       <code className="ep">{m[1]}</code>

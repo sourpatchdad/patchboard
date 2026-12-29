@@ -17,9 +17,9 @@ import { Result } from '../components/Result.tsx';
 import { Figure, Figures, Gauge, Gauges, More, Note, Row, Rows, RowsHead, Silent, Unread } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
 import { ConnectOne } from '../components/ConnectOne.tsx';
-import { t as tr, tn } from '../lib/i18n.ts';
+import { msg, t as tr, tc, tn } from '../lib/i18n.ts';
 import { useAppearance } from '../lib/appearance.ts';
-import { ago, agoLong, dayLabel, deg, pct, plural, size, uptime } from '../lib/format.ts';
+import { ago, agoLong, dayLabel, dec, deg, pct, size, speed, uptime } from '../lib/format.ts';
 import { storageLevel, useLimits, useSource, useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
@@ -36,40 +36,41 @@ const OPENING = new Set(['door', 'window', 'garage_door', 'opening', 'garage']);
 export function haDisplay(e: HaEntity): { text: string; tone?: 'warn' | 'muted'; on?: boolean } {
   const domain = e.id.split('.')[0];
   const s = e.state;
-  if (s === 'unavailable' || s === 'unknown') return { text: 'Unavailable', tone: 'muted' };
+  if (s === 'unavailable' || s === 'unknown') return { text: tr('Unavailable'), tone: 'muted' };
   switch (domain) {
     case 'binary_sensor':
-      if (OPENING.has(e.deviceClass ?? '')) return s === 'on' ? { text: 'Open', tone: 'warn' } : { text: 'Closed' };
-      if (e.deviceClass === 'motion' || e.deviceClass === 'occupancy') return { text: s === 'on' ? 'Motion' : 'Clear' };
-      if (e.deviceClass === 'moisture') return s === 'on' ? { text: 'Wet', tone: 'warn' } : { text: 'Dry' };
-      return { text: s === 'on' ? 'On' : 'Off' };
+      if (OPENING.has(e.deviceClass ?? '')) return s === 'on' ? { text: tc('Open', 'state'), tone: 'warn' } : { text: tr('Closed') };
+      if (e.deviceClass === 'motion' || e.deviceClass === 'occupancy') return { text: s === 'on' ? tr('Motion') : tc('Clear', 'motion') };
+      if (e.deviceClass === 'moisture') return s === 'on' ? { text: tr('Wet'), tone: 'warn' } : { text: tr('Dry') };
+      return { text: s === 'on' ? tr('On') : tr('Off') };
     case 'sensor': {
       const n = Number(s);
       const value = Number.isFinite(n) ? String(Math.round(n * 10) / 10) : s;
       return { text: e.unit ? `${value}${e.unit === '%' || e.unit.startsWith('°') ? '' : ' '}${e.unit}` : value };
     }
     case 'lock':
-      return s === 'locked' ? { text: 'Locked' } : { text: s === 'unlocked' ? 'Unlocked' : cap(s), tone: 'warn' };
+      return s === 'locked' ? { text: tr('Locked') } : { text: s === 'unlocked' ? tr('Unlocked') : cap(s), tone: 'warn' };
     case 'cover':
-      return s === 'closed' ? { text: 'Closed' } : { text: cap(s), tone: 'warn' };
+      return s === 'closed' ? { text: tr('Closed') } : { text: cap(s), tone: 'warn' };
     case 'person':
     case 'device_tracker':
-      return { text: s === 'home' ? 'Home' : s === 'not_home' ? 'Away' : cap(s) };
+      return { text: s === 'home' ? tc('Home', 'person') : s === 'not_home' ? tr('Away') : cap(s) };
     case 'scene':
       return { text: '' };
     case 'script':
-      return { text: s === 'on' ? 'Running' : '' };
+      return { text: s === 'on' ? tr('Running') : '' };
     case 'automation':
-      return { text: s === 'on' ? 'Enabled' : 'Disabled', on: s === 'on' };
+      return { text: s === 'on' ? tr('Enabled') : tr('Disabled'), on: s === 'on' };
     case 'light':
     case 'switch':
     case 'fan':
     case 'input_boolean':
-      return { text: s === 'on' ? 'On' : 'Off', on: s === 'on' };
+      return { text: s === 'on' ? tr('On') : tr('Off'), on: s === 'on' };
   }
   return { text: cap(s) };
 }
 
+const num = (n: number) => n.toLocaleString(locale());
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
 
 export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
@@ -96,7 +97,7 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
     <Section title="Home" source={state} className="ha">
       {ids.length === 0 ? (
         <Empty>
-          Nothing picked yet. <SetupLink>Pick lights, switches and scenes</SetupLink>
+          {tr('Nothing picked yet.')} <SetupLink>{tr('Pick lights, switches and scenes')}</SetupLink>
         </Empty>
       ) : (
         <ul className="ha-grid">
@@ -106,7 +107,7 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
               return (
                 <li key={id} className="ha-tile is-muted">
                   <span className="ha-name">{id}</span>
-                  <span className="ha-state">Save the board to load it</span>
+                  <span className="ha-state">{tr('Save the board to load it.')}</span>
                 </li>
               );
             }
@@ -117,7 +118,7 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
               <>
                 <span className="ha-name">{e.name}</span>
                 {action === 'run' ? (
-                  <span className="ha-state ha-run">{busy === id ? 'Running' : d.text || 'Run'}</span>
+                  <span className="ha-state ha-run">{busy === id ? tr('Running') : d.text || tr('Run')}</span>
                 ) : (
                   <span className={`ha-state ${d.tone ? `is-${d.tone}` : ''}`}>
                     {d.text}
@@ -134,7 +135,7 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
                     className="ha-act"
                     disabled={busy === id}
                     aria-pressed={action === 'toggle' ? !!d.on : undefined}
-                    title={action === 'toggle' ? `Turn ${d.on ? 'off' : 'on'}` : 'Run'}
+                    title={action === 'toggle' ? (d.on ? tr('Turn off') : tr('Turn on')) : tr('Run')}
                     onClick={() => void act(id, action)}
                   >
                     {body}
@@ -153,17 +154,17 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
 }
 
 const HA_KINDS: [string, string][] = [
-  ['light', 'Lights'],
-  ['switch', 'Switches'],
-  ['scene', 'Scenes'],
-  ['script', 'Scripts'],
-  ['climate', 'Climate'],
-  ['fan', 'Fans'],
-  ['cover', 'Covers'],
-  ['lock', 'Locks'],
-  ['sensor', 'Sensors'],
-  ['binary_sensor', 'Binary sensors'],
-  ['automation', 'Automations'],
+  ['light', msg('Lights')],
+  ['switch', msg('Switches')],
+  ['scene', msg('Scenes')],
+  ['script', msg('Scripts')],
+  ['climate', msg('Climate')],
+  ['fan', msg('Fans')],
+  ['cover', msg('Covers')],
+  ['lock', msg('Locks')],
+  ['sensor', msg('Sensors')],
+  ['binary_sensor', msg('Binary sensors')],
+  ['automation', msg('Automations')],
 ];
 
 /** The widget's settings: search every entity and tick the ones to show. */
@@ -199,24 +200,24 @@ export function HaPicker({ value, onChange, type = 'homeassistant' }: { value: s
   return (
     <div className="ha-picker">
       <span>
-        {rule.max === 1 ? 'Pick one' : `Entities, ${picked.length} of ${rule.max}`}
+        {rule.max === 1 ? tr('Pick one') : tr('Entities, {n} of {max}', { n: picked.length, max: rule.max })}
       </span>
       {error ? (
         <p className="settings-note crit-text">{error}</p>
       ) : (
         <>
-          <input className="field" type="search" placeholder="Search lights, sensors, scenes" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="field" type="search" placeholder={tr('Search lights, sensors, scenes')} value={q} onChange={(e) => setQ(e.target.value)} />
           {kinds.length > 1 && (
-            <div className="hide-chips ha-kinds" role="group" aria-label="Kind">
+            <div className="hide-chips ha-kinds" role="group" aria-label={tr('Kind')}>
               {kinds.map(([d, label]) => (
                 <button key={d} type="button" className="chip" aria-pressed={kind === d} onClick={() => setKind(kind === d ? '' : d)}>
-                  {label}
+                  {tr(label)}
                 </button>
               ))}
             </div>
           )}
           <ul className="ha-pick-list">
-            {!all && <li className="settings-note">Loading entities</li>}
+            {!all && <li className="settings-note">{tr('Loading entities')}</li>}
             {shown.map((e) => (
               <li key={e.id}>
                 <label>
@@ -227,10 +228,10 @@ export function HaPicker({ value, onChange, type = 'homeassistant' }: { value: s
               </li>
             ))}
           </ul>
-          {matches.length > 80 && <p className="settings-note">Showing 80 of {matches.length.toLocaleString(locale())}. Search or pick a kind to narrow it.</p>}
-          {type === 'homeassistant' && <p className="settings-note">Lights, switches, fans and automations toggle; scenes and scripts run. Locks, garage doors and alarms show their state only.</p>}
-          {type === 'shades' && <p className="settings-note">Blinds, shades, curtains, awnings and shutters open, stop and close. Garage doors, gates and doors show their state only.</p>}
-          {type === 'rooms' && <p className="settings-note">Pick a temperature sensor for each room. Humidity and other number sensors work too.</p>}
+          {matches.length > 80 && <p className="settings-note">{tr('Showing 80 of {n}. Search or pick a kind to narrow it.', { n: num(matches.length) })}</p>}
+          {type === 'homeassistant' && <p className="settings-note">{tr('Lights, switches, fans and automations toggle; scenes and scripts run. Locks, garage doors and alarms show their state only.')}</p>}
+          {type === 'shades' && <p className="settings-note">{tr('Blinds, shades, curtains, awnings and shutters open, stop and close. Garage doors, gates and doors show their state only.')}</p>}
+          {type === 'rooms' && <p className="settings-note">{tr('Pick a temperature sensor for each room. Humidity and other number sensors work too.')}</p>}
         </>
       )}
     </div>
@@ -289,12 +290,12 @@ export function WakeWidget() {
 // ---------- Uptime Kuma ----------
 
 const KUMA_ORDER: Record<KumaState, number> = { down: 0, pending: 1, maintenance: 2, unknown: 3, up: 4 };
-const KUMA_WORDS: Record<KumaState, string> = { up: 'Up', down: 'Down', pending: 'Retrying', maintenance: 'Maintenance', unknown: 'No checks yet' };
+const KUMA_WORDS: Record<KumaState, string> = { up: msg('Up'), down: msg('Down'), pending: msg('Retrying'), maintenance: msg('Maintenance'), unknown: msg('No checks yet') };
 
 function Beats({ m }: { m: KumaMonitor }) {
   const bad = m.beats.filter((b) => b === 'down').length;
   return (
-    <span className="beats" role="img" aria-label={`${m.name}, last ${m.beats.length} checks: ${bad ? `${bad} down` : 'all up'}`}>
+    <span className="beats" role="img" aria-label={`${m.name}, ${tr('last {n} checks', { n: m.beats.length })}: ${bad ? tr('{n} down', { n: bad }) : tr('all up')}`}>
       {m.beats.map((b, i) => (
         <i key={i} className={`beat beat-${b}`} />
       ))}
@@ -319,12 +320,13 @@ export function UptimeWidget({ now }: { now: number }) {
   const up = sorted.filter((m) => m.status === 'up').length;
   const rest = sorted.slice(limit);
   const restDown = rest.filter((m) => m.status !== 'up').length;
+  const restSaid = restDown ? tr('{n} more, {down} not up', { n: rest.length, down: restDown }) : tr('{n} more, all up', { n: rest.length });
   const word = (m: KumaMonitor) =>
-    m.status === 'up' ? (m.uptime24 != null ? `${m.uptime24 % 1 ? m.uptime24.toFixed(1) : m.uptime24}%` : m.ping != null ? `${m.ping} ms` : 'Up') : String(m.id).startsWith('hc-') && m.status === 'pending' ? 'Late' : KUMA_WORDS[m.status];
+    m.status === 'up' ? (m.uptime24 != null ? `${m.uptime24 % 1 ? dec(m.uptime24, 1) : m.uptime24}%` : m.ping != null ? `${m.ping} ms` : tr('Up')) : String(m.id).startsWith('hc-') && m.status === 'pending' ? tr('Late') : tr(KUMA_WORDS[m.status]);
   return (
-    <Section title="Uptime" count={down ? `${down} down` : sorted.length ? `${up} of ${sorted.length} up` : undefined} source={state} action={data.link ? { label: 'Open', href: data.link } : undefined}>
+    <Section title="Uptime" count={down ? tr('{n} down', { n: down }) : sorted.length ? tr('{n} of {total} up', { n: up, total: sorted.length }) : undefined} source={state} action={data.link ? { label: 'Open', href: data.link } : undefined}>
       {sorted.length === 0 ? (
-        <Empty>No monitors yet. Add some in Uptime Kuma, Gatus or Healthchecks.</Empty>
+        <Empty>{tr('No monitors yet. Add some in Uptime Kuma, Gatus or Healthchecks.')}</Empty>
       ) : (
         <Rows>
           {sorted.slice(0, limit).map((m) => (
@@ -340,7 +342,7 @@ export function UptimeWidget({ now }: { now: number }) {
                 </>
               }
               tone={m.status === 'down' ? 'crit' : m.status === 'pending' ? 'warn' : undefined}
-              why={m.status !== 'up' && (m.msg || m.since) ? [m.msg, m.since ? `since ${ago(m.since, now)}` : ''].filter(Boolean).join(', ') : undefined}
+              why={m.status !== 'up' && (m.msg || m.since) ? [m.msg, m.since ? agoLong(m.since, now) : ''].filter(Boolean).join(', ') : undefined}
             />
           ))}
         </Rows>
@@ -349,10 +351,10 @@ export function UptimeWidget({ now }: { now: number }) {
         <Note>
           {data.link ? (
             <a href={data.link} target="_blank" rel="noreferrer">
-              {rest.length} more{restDown ? `, ${restDown} not up` : ', all up'}
+              {restSaid}
             </a>
           ) : (
-            `${rest.length} more${restDown ? `, ${restDown} not up` : ', all up'}`
+            restSaid
           )}
         </Note>
       )}
@@ -398,28 +400,28 @@ function Blocker({ id, label, showName, now }: { id: 'pihole' | 'adguard'; label
     <>
       {showName && <RowsHead>{label}</RowsHead>}
       <Figures>
-        <Figure lead value={`${data.pct}%`} unit="blocked" />
-        <Figure value={data.blocked.toLocaleString(locale())} unit={`of ${data.queries.toLocaleString(locale())} queries today`} />
+        <Figure lead value={`${dec(data.pct, data.pct % 1 ? 1 : 0)}%`} unit={tr('blocked')} />
+        <Figure value={data.blocked.toLocaleString(locale())} unit={tr('of {n} queries today', { n: num(data.queries) })} />
       </Figures>
       {data.protecting ? (
-        data.listSize ? <Note>On, {data.listSize.toLocaleString(locale())} domains on the lists</Note> : <Note>On</Note>
+        data.listSize ? <Note>{tr('On, {n} domains on the lists', { n: num(data.listSize) })}</Note> : <Note>{tr('On')}</Note>
       ) : (
-        <Note tone="warn">{data.resumesAt ? `Paused, back on in ${left >= 60 ? `${Math.round(left / 60)} h` : `${left} min`}` : 'Off, with no timer'}</Note>
+        <Note tone="warn">{data.resumesAt ? tr('Paused, back on in {time}', { time: left >= 60 ? `${Math.round(left / 60)} h` : `${left} min` }) : tr('Off, with no timer')}</Note>
       )}
       {!snap?.readOnly && (
         <div className="row-actions dns-actions">
           {data.protecting ? (
             <>
-              <span className="row-aside">Pause</span>
-              {([['pause-5', '5 min', '5 minutes'], ['pause-30', '30 min', '30 minutes'], ['pause-60', '1 h', 'an hour']] as const).map(([action, word, long]) => (
-                <Button key={action} kind="word" disabled={busy} aria-label={`Pause ${label} for ${long}`} onClick={() => void act(action)}>
+              <span className="row-aside">{tr('Pause')}</span>
+              {([['pause-5', '5 min', tr('Pause {name} for 5 minutes', { name: label })], ['pause-30', '30 min', tr('Pause {name} for 30 minutes', { name: label })], ['pause-60', '1 h', tr('Pause {name} for an hour', { name: label })]] as const).map(([action, word, long]) => (
+                <Button key={action} kind="word" disabled={busy} aria-label={long} onClick={() => void act(action)}>
                   {word}
                 </Button>
               ))}
             </>
           ) : (
             <Button kind="word" disabled={busy} onClick={() => void act('resume')}>
-              Turn back on
+              {tr('Turn back on')}
             </Button>
           )}
         </div>
@@ -458,19 +460,18 @@ export function SpeedWidget({ now }: { now: number }) {
   return (
     <Section title="Internet" source={state}>
       {!l ? (
-        <Empty>{failed ? tr('The first speed test failed. Speedtest Tracker tries again on its schedule.') : 'No speed tests yet. Speedtest Tracker runs them on its schedule.'}</Empty>
+        <Empty>{failed ? tr('The first speed test failed. Speedtest Tracker tries again on its schedule.') : tr('No speed tests yet. Speedtest Tracker runs them on its schedule.')}</Empty>
       ) : (
         <>
           <Figures>
-            <Figure lead value={Math.round(l.down)} unit="Mbps down" tone={l.healthy === false ? 'warn' : undefined} />
-            <Figure value={Math.round(l.up)} unit="up" />
+            <Figure lead value={Math.round(l.down)} unit={tr('Mbps down')} tone={l.healthy === false ? 'warn' : undefined} />
+            <Figure value={Math.round(l.up)} unit={tc('up', 'speed')} />
             {l.ping != null && <Figure value={Math.round(l.ping)} unit="ms ping" />}
           </Figures>
-          <Spark data={data.runs.map((r) => [r.at, r.down] as [number, number])} height={28} format={(v) => `${Math.round(v)} Mbps`} label="Download speed, last 24 hours" />
-          {failed && <Note tone="warn">The last test failed.</Note>}
+          <Spark data={data.runs.map((r) => [r.at, r.down] as [number, number])} height={28} format={(v) => `${Math.round(v)} Mbps`} label={tr('Download speed, last 24 hours')} />
+          {failed && <Note tone="warn">{tr('The last test failed.')}</Note>}
           <Note>
-            Tested {agoLong(l.at, now)}{l.server ? ` against ${l.server}` : ''}
-            {l.loss ? `, ${l.loss}% packet loss` : ''}
+            {[l.server ? tr('Tested {ago} against {server}', { ago: agoLong(l.at, now), server: l.server }) : tr('Tested {ago}', { ago: agoLong(l.at, now) }), l.loss ? tr('{n}% packet loss', { n: l.loss }) : ''].filter(Boolean).join(', ')}
           </Note>
         </>
       )}
@@ -494,11 +495,12 @@ export function CalendarWidget({ now }: { now: number }) {
   // day it's showing in; the grouping below uses the same day, so it can't vanish.
   const shownDay = (e: (typeof upcoming)[number]) => dayKey(Math.max(e.start, now));
   const days = [...new Set(upcoming.map(shownDay))];
-  const time = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', hour12: !clock24 }).replace(':00', '');
+  // "7 PM" on the hour, but always "19:00" on a 24-hour clock: a bare 19 isn't a time.
+  const time = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', hour12: !clock24 }).replace(clock24 ? '' : ':00', '');
   return (
     <Section title="Calendar" source={state} className="cal-widget">
       {!upcoming.length ? (
-        <Empty>{data.failed ? tr("Nothing in the calendars that loaded.") : 'Nothing on the calendar.'}</Empty>
+        <Empty>{data.failed ? tr("Nothing in the calendars that loaded.") : tr('Nothing on the calendar.')}</Empty>
       ) : (
         <div className="calw-days">
           {days.map((k) => (
@@ -510,7 +512,7 @@ export function CalendarWidget({ now }: { now: number }) {
                   .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start)
                   .map((e) => (
                     <li key={e.id}>
-                      <span className="calw-time">{e.allDay ? 'All day' : time(e.start)}</span>
+                      <span className="calw-time">{e.allDay ? tr('All day') : time(e.start)}</span>
                       <span className="calw-main">
                         <span className="calw-title">{e.title}</span>
                         {(e.location || (calendars.size > 1 && e.calendar)) && <span className="calw-where">{[e.location, calendars.size > 1 ? e.calendar : ''].filter(Boolean).join(', ')}</span>}
@@ -543,8 +545,8 @@ export function BooksWidget() {
   if (set.length === 1 && !lists.length) return <Unread title="Books" source={set[0].state!} />;
   const one = set.length === 1 ? lists[0] : undefined;
   return (
-    <Section title="Books" source={set.length === 1 ? set[0].state : undefined} count={lists.some((d) => d.books.length) ? 'reading now' : undefined} action={one ? { label: `Open ${one.source}`, href: one.webUrl } : undefined}>
-      {lists.length > 0 && lists.every((d) => !d.books.length) && <Empty>{one && one.source !== 'Kavita' && one.source !== 'Komga' ? 'Nothing on the currently-reading shelf.' : 'Nothing in progress.'}</Empty>}
+    <Section title="Books" source={set.length === 1 ? set[0].state : undefined} count={lists.some((d) => d.books.length) ? tr('reading now') : undefined} action={one ? { label: tr('Open {name}', { name: one.source }), href: one.webUrl } : undefined}>
+      {lists.length > 0 && lists.every((d) => !d.books.length) && <Empty>{one && one.source !== 'Kavita' && one.source !== 'Komga' ? tr('Nothing on the currently-reading shelf.') : tr('Nothing in progress.')}</Empty>}
       {lists.map(
         (d) =>
           d.books.length > 0 && (
@@ -582,7 +584,8 @@ export function BooksWidget() {
 
 // ---------- Notes ----------
 
-const SAMPLE_NOTE = ['Groceries', '- [ ] Milk', '- [x] Coffee', '- [ ] Furnace filter', 'Guest Wi-Fi: on the fridge'].join('\n');
+/** What a note looks like, in the reader's language. */
+const sampleNote = () => [tr('Groceries'), `- [ ] ${tr('Milk')}`, `- [x] ${tr('Coffee')}`, `- [ ] ${tr('Furnace filter')}`, tr('Guest Wi-Fi: on the fridge')].join('\n');
 
 /** A shared note. Lines starting "- [ ]" or "- [x]" are checkboxes you can tick. */
 export function NotesWidget({ id }: { id: string }) {
@@ -598,7 +601,7 @@ export function NotesWidget({ id }: { id: string }) {
   useUnsaved(editing && draft !== text);
   const { preview } = useWidget();
   // A preview with nothing written yet shows what a note looks like, not an empty one.
-  const own = (text: string) => text || (preview ? SAMPLE_NOTE : '');
+  const own = (text: string) => text || (preview ? sampleNote() : '');
   const show = (n: { text: string; at: number } | undefined) => {
     setText(own(n?.text ?? ''));
     setAt(n?.at ?? 0);
@@ -664,22 +667,22 @@ export function NotesWidget({ id }: { id: string }) {
     show(res.data);
   };
   return (
-    <Section title="Notes" className="notes" action={readOnly || editing ? undefined : { label: text ? 'Edit' : 'Write', onClick: () => (setDraft(text), setEditing(true)) }}>
+    <Section title="Notes" className="notes" action={readOnly || editing ? undefined : { label: text ? tr('Edit') : tr('Write'), onClick: () => (setDraft(text), setEditing(true)) }}>
       {editing ? (
         <div className="notes-edit">
-          <textarea className="field" value={draft} rows={Math.min(14, Math.max(4, draft.split('\n').length + 1))} onChange={(e) => setDraft(e.target.value)} placeholder={'Groceries\n- [ ] milk\n- [ ] coffee'} autoFocus />
+          <textarea className="field" value={draft} rows={Math.min(14, Math.max(4, draft.split('\n').length + 1))} onChange={(e) => setDraft(e.target.value)} placeholder={`${tr('Groceries')}\n- [ ] ${tr('Milk')}\n- [ ] ${tr('Coffee')}`} autoFocus />
           <div className="notes-actions">
-            <Button onClick={() => void save(draft).then((ok) => ok && setEditing(false))}>Save</Button>
+            <Button onClick={() => void save(draft).then((ok) => ok && setEditing(false))}>{tr('Save')}</Button>
             <Button kind="word" onClick={() => setEditing(false)}>
-              Cancel
+              {tr('Cancel')}
             </Button>
             {err && <span className="warn-text" role="alert">{err}</span>}
           </div>
         </div>
       ) : !text.trim() ? (
-        <Empty>Nothing here yet. A shopping list, the Wi-Fi password for guests, who feeds the cat.</Empty>
+        <Empty>{tr('Nothing here yet. A shopping list, the Wi-Fi password for guests, who feeds the cat.')}</Empty>
       ) : (
-        <ul className="ticks notes-lines">
+        <ul className="ticks">
           {text.split('\n').map((l, i) => {
             const box = /^\s*- \[( |x)\]\s?(.*)$/i.exec(l);
             if (box)
@@ -724,13 +727,13 @@ export function NetworkWidget({ now }: { now: number }) {
       {unifi.data && (
         <>
           <Figures>
-            <Figure lead value={unifi.data.clients} unit={unifi.data.clients === 1 ? 'client' : 'clients'} />
-            <Figure value={`${unifi.data.devices.length - off.length}/${unifi.data.devices.length}`} unit="devices online" tone={off.some((d) => !quiet.includes(`unifi-${d.id}`)) ? 'warn' : undefined} />
+            <Figure lead value={unifi.data.clients} unit={unifi.data.clients === 1 ? tr('client') : tr('clients')} />
+            <Figure value={`${unifi.data.devices.length - off.length}/${unifi.data.devices.length}`} unit={tr('devices online')} tone={off.some((d) => !quiet.includes(`unifi-${d.id}`)) ? 'warn' : undefined} />
           </Figures>
           <Rows>
             {off.slice(0, limit).map((d) => {
               const ignored = quiet.includes(`unifi-${d.id}`);
-              return <Row key={d.id} name={d.name} value={ignored ? 'Offline, ignored' : 'Offline'} tone={ignored ? undefined : 'warn'} muted={ignored} />;
+              return <Row key={d.id} name={d.name} value={ignored ? tr('Offline, ignored') : tr('Offline')} tone={ignored ? undefined : 'warn'} muted={ignored} />;
             })}
             {unifi.data.health && <UnifiHealthRows h={unifi.data.health} now={now} />}
           </Rows>
@@ -747,9 +750,9 @@ export function NetworkWidget({ now }: { now: number }) {
                 <Row
                   key={d.id}
                   name={d.name}
-                  sub={d.online && d.update ? 'Update available' : undefined}
+                  sub={d.online && d.update ? tr('Update available') : undefined}
                   title={d.os}
-                  value={expired ? 'Key expired' : soon(d) ? `Key expires in ${plural(Math.max(1, days!), 'day')}` : d.online ? 'Online' : d.lastSeen ? `Seen ${agoLong(d.lastSeen, now)}` : 'Offline'}
+                  value={expired ? tr('Key expired') : soon(d) ? tn(Math.max(1, days!), 'Key expires in {n} day', 'Key expires in {n} days') : d.online ? tr('Online') : d.lastSeen ? tr('Seen {ago}', { ago: agoLong(d.lastSeen, now) }) : tr('Offline')}
                   tone={expired ? 'crit' : soon(d) ? 'warn' : undefined}
                   muted={!d.online && !expired && !soon(d)}
                 />
@@ -768,24 +771,24 @@ function UnifiHealthRows({ h, now }: { h: NonNullable<UnifiData['health']>; now:
   const mbps = (bytesPerSec?: number) => {
     if (bytesPerSec == null) return '?';
     const m = (bytesPerSec * 8) / 1e6;
-    return m >= 10 ? String(Math.round(m)) : m.toFixed(1);
+    return m >= 10 ? String(Math.round(m)) : dec(m, 1);
   };
-  const PARTS: Record<string, string> = { www: 'Internet', wan: 'WAN', wlan: 'Wi-Fi', lan: 'LAN', vpn: 'VPN' };
+  const PARTS: Record<string, string> = { www: tr('Internet'), wan: 'WAN', wlan: 'Wi-Fi', lan: 'LAN', vpn: 'VPN' };
   const www = h.status.find((s) => s.part === 'www')?.status;
   const bad = h.status.filter((s) => s.status !== 'ok' && s.part !== 'www');
   return (
     <>
       <Row
-        name="Internet"
-        sub={[h.latencyMs != null ? `${h.latencyMs} ms` : '', h.uptimeSec != null ? `up ${uptime(h.uptimeSec)}` : ''].filter(Boolean).join(', ')}
-        value={www === 'ok' ? 'Online' : www === 'error' ? 'Down' : www === 'warning' ? 'Trouble' : 'No reading'}
+        name={tr('Internet')}
+        sub={[h.latencyMs != null ? `${h.latencyMs} ms` : '', h.uptimeSec != null ? tr('up {time}', { time: uptime(h.uptimeSec) }) : ''].filter(Boolean).join(', ')}
+        value={www === 'ok' ? tr('Online') : www === 'error' ? tr('Down') : www === 'warning' ? tr('Trouble') : tr('No reading')}
         tone={www === 'error' ? 'crit' : www === 'warning' ? 'warn' : undefined}
       />
-      {(h.isp || h.wanIp) && <Row name={h.isp ?? 'Address'} value={h.wanIp} />}
-      {(h.downBps != null || h.upBps != null) && <Row name="Right now" value={`${mbps(h.downBps)} down, ${mbps(h.upBps)} up Mbps`} />}
-      {h.speedtest && <Row name="Speed test" sub={h.speedtest.at ? agoLong(h.speedtest.at, now) : undefined} value={`${Math.round(h.speedtest.down)} down, ${Math.round(h.speedtest.up)} up Mbps`} />}
+      {(h.isp || h.wanIp) && <Row name={h.isp ?? tr('Address')} value={h.wanIp} />}
+      {(h.downBps != null || h.upBps != null) && <Row name={tr('Right now')} value={tr('{down} down, {up} up Mbps', { down: mbps(h.downBps), up: mbps(h.upBps) })} />}
+      {h.speedtest && <Row name={tr('Speed test')} sub={h.speedtest.at ? agoLong(h.speedtest.at, now) : undefined} value={tr('{down} down, {up} up Mbps', { down: Math.round(h.speedtest.down), up: Math.round(h.speedtest.up) })} />}
       {bad.map((s) => (
-        <Row key={s.part} name={PARTS[s.part] ?? s.part} value={s.status === 'error' ? 'Down' : s.status === 'warning' ? 'Trouble' : cap(s.status)} tone={s.status === 'error' ? 'crit' : 'warn'} />
+        <Row key={s.part} name={PARTS[s.part] ?? s.part} value={s.status === 'error' ? tr('Down') : s.status === 'warning' ? tr('Trouble') : cap(s.status)} tone={s.status === 'error' ? 'crit' : 'warn'} />
       ))}
     </>
   );
@@ -803,7 +806,7 @@ export function DockerHostsWidget() {
   const rank = (e: PortainerData['envs'][number]) => (!e.up ? 0 : e.unhealthy ? 1 : 2);
   const envs = [...data.envs].sort((a, b) => rank(a) - rank(b));
   return (
-    <Section title="Docker hosts" source={state} count={`${total} running`} action={{ label: 'Open Portainer', href: data.webUrl }}>
+    <Section title="Docker hosts" source={state} count={tr('{n} running', { n: total })} action={{ label: 'Open Portainer', href: data.webUrl }}>
       {!envs.length && <Empty>{tr('Portainer has no environments yet.')}</Empty>}
       <Rows>
         {envs.slice(0, limit).map((e) => (
@@ -811,8 +814,8 @@ export function DockerHostsWidget() {
             key={e.id}
             name={e.name}
             title={e.docker ? `Docker ${e.docker}` : undefined}
-            sub={e.up ? [plural(e.stacks, 'stack'), e.stopped ? `${e.stopped} stopped` : ''].filter(Boolean).join(', ') : undefined}
-            value={!e.up ? 'Down' : e.unhealthy ? `${e.unhealthy} unhealthy` : `${e.running} running`}
+            sub={e.up ? [tn(e.stacks, '{n} stack', '{n} stacks'), e.stopped ? tr('{n} stopped', { n: e.stopped }) : ''].filter(Boolean).join(', ') : undefined}
+            value={!e.up ? tr('Down') : e.unhealthy ? tr('{n} unhealthy', { n: e.unhealthy }) : tr('{n} running', { n: e.running })}
             tone={!e.up ? 'crit' : e.unhealthy ? 'warn' : undefined}
           />
         ))}
@@ -857,10 +860,10 @@ export function StorageWidget() {
                   <Row
                     key={v.name}
                     name={v.name}
-                    sub={`${size(Math.max(0, v.total - v.used))} free of ${size(v.total)}`}
+                    sub={tr('{free} free of {total}', { free: size(Math.max(0, v.total - v.used)), total: size(v.total) })}
                     value={`${Math.round(used)}%`}
                     tone={bad === 'ok' ? undefined : bad}
-                    meter={{ value: used, level: bad, label: `${n.name}: ${v.name} storage used` }}
+                    meter={{ value: used, level: bad, label: `${n.name}: ${tr('{name} storage used', { name: v.name })}` }}
                   />
                 );
               })}
@@ -870,7 +873,7 @@ export function StorageWidget() {
               {disks.slice(0, limit).map((d) => (
                 <li key={d.name} title={[d.model, d.detail].filter(Boolean).join(', ')}>
                   <span className="nas-disk">{d.name}</span>
-                  <span className={d.status === 'failed' ? 'crit-text' : d.status === 'warn' ? 'warn-text' : undefined}>{d.status !== 'ok' ? (d.detail ?? 'Trouble') : d.tempC != null ? `${deg(d.tempC, unit)}°` : 'Asleep'}</span>
+                  <span className={d.status === 'failed' ? 'crit-text' : d.status === 'warn' ? 'warn-text' : undefined}>{d.status !== 'ok' ? (d.detail ?? tr('Trouble')) : d.tempC != null ? `${deg(d.tempC, unit)}°` : tr('Asleep')}</span>
                 </li>
               ))}
             </ul>
@@ -892,24 +895,24 @@ export function PowerWidget() {
   const out = data.ups.some((u) => u.onBattery);
   const mins = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} m` : `${Math.round(s / 60)} min`);
   return (
-    <Section title="Power" source={state} count={data.ups.length ? (out ? 'On battery' : 'On mains') : undefined}>
+    <Section title="Power" source={state} count={data.ups.length ? (out ? tr('On battery') : tr('On mains')) : undefined}>
       {!data.ups.length ? (
-        <Empty>NUT knows no UPS yet.</Empty>
+        <Empty>{tr('NUT knows no UPS yet.')}</Empty>
       ) : (
         <Rows>
           {data.ups.map((u) => {
             const low = u.charge != null && u.charge < 30 ? 'crit' : u.charge != null && u.charge < 60 ? 'warn' : 'ok';
-            const word = u.lowBattery ? 'Battery nearly empty' : u.onBattery ? 'On battery' : u.replaceBattery ? 'Replace battery' : '';
+            const word = u.lowBattery ? tr('Battery nearly empty') : u.onBattery ? tr('On battery') : u.replaceBattery ? tr('Replace battery') : '';
             const charge = u.charge != null ? `${Math.round(u.charge)}%` : '';
             return (
               <Row
                 key={u.name}
                 name={u.name}
                 title={u.model}
-                sub={[word ? charge : u.charging ? 'Charging' : '', u.runtimeSec != null ? `${mins(u.runtimeSec)} left` : '', u.loadPct != null ? `${Math.round(u.loadPct)}% load${u.watts ? `, ${u.watts} W` : ''}` : ''].filter(Boolean).join(', ')}
+                sub={[word ? charge : u.charging ? tr('Charging') : '', u.runtimeSec != null ? tr('{time} left', { time: mins(u.runtimeSec) }) : '', u.loadPct != null ? `${tr('{n}% load', { n: Math.round(u.loadPct) })}${u.watts ? `, ${u.watts} W` : ''}` : ''].filter(Boolean).join(', ')}
                 value={word || charge}
                 tone={u.onBattery || u.lowBattery ? 'crit' : u.replaceBattery ? 'warn' : undefined}
-                meter={u.charge != null ? { value: u.charge, level: low, label: `${u.name} battery charge` } : undefined}
+                meter={u.charge != null ? { value: u.charge, level: low, label: tr('{name} battery charge', { name: u.name }) } : undefined}
               />
             );
           })}
@@ -936,31 +939,31 @@ export function HostsWidget() {
   const level = (p: number) => (p >= 90 ? 'crit' : p >= 75 ? 'warn' : 'ok');
   const worst = (h: GlancesData['hosts'][number]) => (h.ok ? Math.max(h.cpuPct, h.memPct, h.disks[0]?.pct ?? 0) : 999);
   const list = [...hosts].sort((a, b) => worst(b) - worst(a));
-  const rate = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : `${Math.round(b / 1e3)} KB/s`);
   const down = hosts.filter((h) => !h.ok).length;
   return (
-    <Section title="Hosts" source={state} count={down ? `${down} not answering` : plural(hosts.length, 'host')}>
+    <Section title="Hosts" source={state} count={down ? tr('{n} not answering', { n: down }) : tn(hosts.length, '{n} host', '{n} hosts')}>
+      {!hosts.length && <Empty>{tr('No hosts yet.')}</Empty>}
       <Rows>
         {list.slice(0, limit).map((h) => (
           <Row
             key={h.url}
             name={h.name}
             href={h.url}
-            title={[h.os, h.uptime ? `up ${h.uptime}` : ''].filter(Boolean).join(', ')}
-            value={h.ok ? [`↓ ${rate(h.rx)}`, h.tempC != null ? `${deg(h.tempC, unit)}°` : ''].filter(Boolean).join('  ') : 'Not answering'}
+            title={[h.os, h.uptime ? tr('up {time}', { time: h.uptime }) : ''].filter(Boolean).join(', ')}
+            value={h.ok ? [`↓ ${speed(h.rx)}`, h.tempC != null ? `${deg(h.tempC, unit)}°` : ''].filter(Boolean).join('  ') : tr('Not answering')}
             tone={h.ok ? undefined : 'crit'}
           >
             {h.ok && (
               <Gauges>
-                <Gauge label="CPU" value={`${Math.round(h.cpuPct)}%`} at={h.cpuPct} level={level(h.cpuPct)} name={`${h.name} CPU usage`} />
-                <Gauge label={tr('Memory')} value={`${Math.round(h.memPct)}%`} at={h.memPct} level={level(h.memPct)} name={`${h.name} memory usage`} />
+                <Gauge label="CPU" value={`${Math.round(h.cpuPct)}%`} at={h.cpuPct} level={level(h.cpuPct)} name={tr('{name} CPU usage', { name: h.name })} />
+                <Gauge label={tr('Memory')} value={`${Math.round(h.memPct)}%`} at={h.memPct} level={level(h.memPct)} name={tr('{name} memory usage', { name: h.name })} />
                 {h.disks[0] && (
                   <Gauge
                     label={h.disks[0].mount === '/' ? tr('Disk') : h.disks[0].mount.split('/').pop()!}
                     value={`${Math.round(h.disks[0].pct)}%`}
                     at={h.disks[0].pct}
                     level={level(h.disks[0].pct)}
-                    name={`${h.name}: ${h.disks[0].mount} storage used`}
+                    name={`${h.name}: ${tr('{name} storage used', { name: h.disks[0].mount })}`}
                   />
                 )}
               </Gauges>
@@ -986,9 +989,9 @@ export function DrivesWidget({ now }: { now: number }) {
   const list = [...data.drives].sort((a, b) => rank[a.status] - rank[b.status]);
   const bad = data.drives.filter((d) => d.status !== 'ok').length;
   const last = Math.max(0, ...data.drives.map((d) => d.checkedAt ?? 0));
-  const years = (h: number) => (h >= 8766 ? `${(h / 8766).toFixed(1)} years` : plural(Math.round(h / 24), 'day'));
+  const years = (h: number) => (h >= 8766 ? tr('{n} years', { n: (h / 8766).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) : tn(Math.round(h / 24), '{n} day', '{n} days'));
   return (
-    <Section title="Drives" source={state} count={bad ? `${bad} need${bad === 1 ? 's' : ''} you` : data.drives.length ? `${data.drives.length} healthy` : undefined} action={{ label: 'Open Scrutiny', href: data.webUrl }}>
+    <Section title="Drives" source={state} count={bad ? tn(bad, '{n} needs you', '{n} need you') : data.drives.length ? tr('{n} healthy', { n: data.drives.length }) : undefined} action={{ label: 'Open Scrutiny', href: data.webUrl }}>
       {!list.length && <Empty>{tr('Scrutiny has no drives yet.')}</Empty>}
       <Rows>
         {list.slice(0, limit).map((d) => (
@@ -997,13 +1000,13 @@ export function DrivesWidget({ now }: { now: number }) {
             name={d.name}
             title={[d.model, d.host].filter(Boolean).join(', ')}
             sub={[d.model, d.hours != null ? years(d.hours) : '', d.status !== 'ok' && d.temp != null ? `${deg(d.temp, unit)}°` : ''].filter(Boolean).join(', ')}
-            value={d.status === 'failed' ? 'SMART failed' : d.status === 'warn' ? 'Wearing out' : d.temp != null ? `${deg(d.temp, unit)}°` : undefined}
+            value={d.status === 'failed' ? tr('SMART failed') : d.status === 'warn' ? tr('Wearing out') : d.temp != null ? `${deg(d.temp, unit)}°` : undefined}
             tone={d.status === 'failed' ? 'crit' : d.status === 'warn' ? 'warn' : undefined}
           />
         ))}
       </Rows>
       <More n={list.length - limit} where="Scrutiny" href={data.webUrl} />
-      {last > 0 && <Note>Checked {agoLong(last, now)}</Note>}
+      {last > 0 && <Note>{tr('Checked {ago}', { ago: agoLong(last, now) })}</Note>}
     </Section>
   );
 }
@@ -1027,13 +1030,13 @@ export function SyncWidget({ now }: { now: number }) {
   const bad = folders.filter((f) => f.state === 'error' || f.state === 'failing').length + devices.filter(quiet).length;
   const syncing = folders.filter((f) => f.state === 'syncing').length;
   const word = (f: SyncFolder) =>
-    f.state === 'error' ? 'Stopped' : f.state === 'failing' ? `${f.failing} can't sync` : f.state === 'syncing' ? `${f.pct}%` : f.state === 'paused' ? 'Paused' : 'Up to date';
+    f.state === 'error' ? tr('Stopped') : f.state === 'failing' ? tr("{n} can't sync", { n: f.failing }) : f.state === 'syncing' ? `${f.pct}%` : f.state === 'paused' ? tr('Paused') : tr('Up to date');
   const on = devices.filter((d) => d.connected).length;
   return (
     <Section
       title="Sync"
       source={state}
-      count={bad ? `${bad} need${bad === 1 ? 's' : ''} you` : syncing ? `${syncing} syncing` : folders.length ? 'All in sync' : undefined}
+      count={bad ? tn(bad, '{n} needs you', '{n} need you') : syncing ? tr('{n} syncing', { n: syncing }) : folders.length ? tr('All in sync') : undefined}
       action={{ label: 'Open Syncthing', href: data.webUrl }}
     >
       {!folders.length && <Empty>{tr('Syncthing shares no folders yet.')}</Empty>}
@@ -1047,7 +1050,7 @@ export function SyncWidget({ now }: { now: number }) {
             tone={f.state === 'error' ? 'crit' : f.state === 'failing' ? 'warn' : undefined}
             why={f.state === 'error' || f.state === 'failing' ? f.error : undefined}
             muted={f.state === 'paused'}
-            meter={f.state === 'syncing' ? { value: f.pct, label: `${f.label}, ${f.pct}% synced` } : undefined}
+            meter={f.state === 'syncing' ? { value: f.pct, label: tr('{name}, {n}% synced', { name: f.label, n: f.pct }) } : undefined}
           />
         ))}
       </Rows>
@@ -1061,7 +1064,7 @@ export function SyncWidget({ now }: { now: number }) {
               <Row
                 key={d.id}
                 name={d.name}
-                value={d.paused ? 'Paused' : d.connected ? 'Connected' : d.lastSeen ? `Seen ${agoLong(d.lastSeen, now)}` : 'Never connected'}
+                value={d.paused ? tr('Paused') : d.connected ? tr('Connected') : d.lastSeen ? tr('Seen {ago}', { ago: agoLong(d.lastSeen, now) }) : tr('Never connected')}
                 tone={quiet(d) ? 'warn' : undefined}
                 muted={!quiet(d) && !d.connected}
               />
@@ -1092,7 +1095,7 @@ export function ProxmoxWidget({ now: _now }: { now: number }) {
     setMsg(null);
     try {
       await post(`/api/proxmox/${vmid}/${action}`);
-      setMsg({ vmid, was: action === 'reboot' ? undefined : was, text: action === 'start' ? `Starting ${name}.` : action === 'reboot' ? `Rebooting ${name}.` : `Shutting ${name} down.` });
+      setMsg({ vmid, was: action === 'reboot' ? undefined : was, text: action === 'start' ? tr('Starting {name}.', { name }) : action === 'reboot' ? tr('Rebooting {name}.', { name }) : tr('Shutting {name} down.', { name }) });
     } catch (e) {
       setMsg({ vmid, text: (e as Error).message, bad: true });
     } finally {
@@ -1103,22 +1106,23 @@ export function ProxmoxWidget({ now: _now }: { now: number }) {
   const running = data.guests.filter((g) => g.running);
   const stopped = data.guests.filter((g) => !g.running);
   const shown = [...running, ...stopped].slice(0, limit);
+  const guestSaid = (g: (typeof data.guests)[number]) => (g.running ? tr('Up {time} on {node}', { time: uptime(g.uptime), node: g.node }) : tr('Stopped, on {node}', { node: g.node }));
   const level = (v: number) => (v >= 0.9 ? 'crit' : v >= 0.75 ? 'warn' : 'ok');
   return (
     <Section
       title="Proxmox"
       source={state}
       className="pve"
-      count={`${running.length} running${stopped.length ? `, ${stopped.length} stopped` : ''}`}
+      count={[tr('{n} running', { n: running.length }), stopped.length ? tr('{n} stopped', { n: stopped.length }) : ''].filter(Boolean).join(', ')}
       action={{ label: 'Open Proxmox', href: data.webUrl }}
     >
       <Rows label={tr('Nodes')}>
         {data.nodes.map((n) => (
-          <Row key={n.name} name={n.name} value={n.online ? undefined : 'Offline'} tone={n.online ? undefined : 'crit'}>
+          <Row key={n.name} name={n.name} value={n.online ? undefined : tr('Offline')} tone={n.online ? undefined : 'crit'}>
             {n.online && (
               <Gauges>
-                <Gauge label="CPU" value={pct(n.cpu * 100)} at={n.cpu * 100} level={level(n.cpu)} name={`${n.name} CPU usage`} />
-                <Gauge label={`of ${size(n.maxmem)}`} value={size(n.mem)} at={n.maxmem ? (n.mem / n.maxmem) * 100 : 0} level={level(n.maxmem ? n.mem / n.maxmem : 0)} name={`${n.name} memory usage`} />
+                <Gauge label="CPU" value={pct(n.cpu * 100)} at={n.cpu * 100} level={level(n.cpu)} name={tr('{name} CPU usage', { name: n.name })} />
+                <Gauge label={tr('of {n}', { n: size(n.maxmem) })} value={size(n.mem)} at={n.maxmem ? (n.mem / n.maxmem) * 100 : 0} level={level(n.maxmem ? n.mem / n.maxmem : 0)} name={tr('{name} memory usage', { name: n.name })} />
               </Gauges>
             )}
           </Row>
@@ -1134,8 +1138,8 @@ export function ProxmoxWidget({ now: _now }: { now: number }) {
               key={g.vmid}
               name={g.name}
               sub={`${g.kind === 'lxc' ? 'CT' : 'VM'} ${g.vmid}`}
-              title={g.running ? `Up ${uptime(g.uptime)} on ${g.node}` : `Stopped, on ${g.node}`}
-              value={g.running ? `${size(g.mem)}  ${pct(g.cpu * 100)}` : 'Stopped'}
+              title={guestSaid(g)}
+              value={g.running ? `${size(g.mem)}  ${pct(g.cpu * 100)}` : tr('Stopped')}
               muted={!g.running}
               open={open === g.vmid}
               onPress={readOnly ? undefined : () => (setOpen(open === g.vmid ? null : g.vmid), setMsg(null))}
@@ -1144,19 +1148,19 @@ export function ProxmoxWidget({ now: _now }: { now: number }) {
                 <>
                   <div className="row-actions">
                     <span className="row-sub">
-                      {g.running ? `Up ${uptime(g.uptime)}` : 'Stopped'} on {g.node}
+                      {guestSaid(g)}
                     </span>
                     {!g.running ? (
                       <Button kind="word" disabled={busy} onClick={() => void act(g.vmid, g.name, g.running, 'start')}>
-                        Start
+                        {tr('Start')}
                       </Button>
                     ) : (
                       <>
-                        <HoldButton className="text-button" disabled={busy} hint="Hold to reboot" onConfirm={() => void act(g.vmid, g.name, g.running, 'reboot')}>
-                          Reboot
+                        <HoldButton className="text-button" disabled={busy} hint={tr('Hold to reboot')} onConfirm={() => void act(g.vmid, g.name, g.running, 'reboot')}>
+                          {tr('Reboot')}
                         </HoldButton>
-                        <HoldButton className="text-button" danger disabled={busy} hint="Hold to shut down" onConfirm={() => void act(g.vmid, g.name, g.running, 'shutdown')}>
-                          Shut down
+                        <HoldButton className="text-button" danger disabled={busy} hint={tr('Hold to shut down')} onConfirm={() => void act(g.vmid, g.name, g.running, 'shutdown')}>
+                          {tr('Shut down')}
                         </HoldButton>
                       </>
                     )}
@@ -1178,21 +1182,21 @@ export function ProxmoxWidget({ now: _now }: { now: number }) {
 
 /** Immich's queue names, as people say them. */
 export const QUEUE_NAMES: Record<string, string> = {
-  thumbnailGeneration: 'thumbnails',
-  metadataExtraction: 'metadata',
-  videoConversion: 'video encoding',
-  faceDetection: 'face detection',
-  facialRecognition: 'face recognition',
-  smartSearch: 'smart search',
-  duplicateDetection: 'duplicate check',
-  storageTemplateMigration: 'storage moves',
-  library: 'library scan',
-  sidecar: 'sidecar files',
-  migration: 'migration',
-  backgroundTask: 'cleanup',
-  search: 'search index',
-  notifications: 'notifications',
-  ocr: 'text recognition',
+  thumbnailGeneration: msg('thumbnails'),
+  metadataExtraction: msg('metadata'),
+  videoConversion: msg('video encoding'),
+  faceDetection: msg('face detection'),
+  facialRecognition: msg('face recognition'),
+  smartSearch: msg('smart search'),
+  duplicateDetection: msg('duplicate check'),
+  storageTemplateMigration: msg('storage moves'),
+  library: msg('library scan'),
+  sidecar: msg('sidecar files'),
+  migration: msg('migration'),
+  backgroundTask: msg('cleanup'),
+  search: msg('search index'),
+  notifications: msg('notifications'),
+  ocr: msg('text recognition'),
 };
 
 export function PhotosWidget() {
@@ -1202,25 +1206,25 @@ export function PhotosWidget() {
   const busy = data.queues.filter((q) => q.active + q.waiting > 0).sort((a, b) => b.active + b.waiting - (a.active + a.waiting));
   const failed = data.queues.reduce((n, q) => n + q.failed, 0);
   const paused = data.queues.filter((q) => q.paused);
-  const name = (q: string) => cap(QUEUE_NAMES[q] ?? q);
+  const name = (q: string) => cap(QUEUE_NAMES[q] ? tr(QUEUE_NAMES[q]) : q);
   return (
     <Section title="Photos" source={state} action={{ label: 'Open Immich', href: data.webUrl }}>
       <Figures>
-        <Figure lead value={data.photos.toLocaleString(locale())} unit="photos" />
-        <Figure value={data.videos.toLocaleString(locale())} unit="videos" />
+        <Figure lead value={data.photos.toLocaleString(locale())} unit={tr('photos')} />
+        <Figure value={data.videos.toLocaleString(locale())} unit={tr('videos')} />
         <Figure value={size(data.usage)} />
       </Figures>
       {(busy.length > 0 || failed > 0 || paused.length > 0) && (
         <Rows>
           {failed > 0 && <Row name={tr('Failed jobs')} value={failed.toLocaleString(locale())} tone="warn" href={`${data.webUrl}/admin/jobs-status`} />}
           {busy.slice(0, 3).map((q) => (
-            <Row key={q.name} name={name(q.name)} value={`${(q.active + q.waiting).toLocaleString(locale())} to go`} />
+            <Row key={q.name} name={name(q.name)} value={tr('{n} to go', { n: num(q.active + q.waiting) })} />
           ))}
-          {paused.length > 0 && <Row name="Paused" sub={paused.map((q) => QUEUE_NAMES[q.name] ?? q.name).join(', ')} muted />}
+          {paused.length > 0 && <Row name={tr('Paused')} sub={paused.map((q) => (QUEUE_NAMES[q.name] ? tr(QUEUE_NAMES[q.name]) : q.name)).join(', ')} muted />}
         </Rows>
       )}
       <Note>
-        {[busy.length ? '' : 'Nothing processing', data.version ? `Immich ${data.version}` : ''].filter(Boolean).join('. ')}
+        {[busy.length ? '' : tr('Nothing processing'), data.version ? `Immich ${data.version}` : ''].filter(Boolean).join('. ')}
       </Note>
     </Section>
   );
@@ -1229,10 +1233,10 @@ export function PhotosWidget() {
 // ---------- Overseerr and Jellyseerr requests, and ReadMeABook's audiobooks ----------
 
 function seasonsText(s: number[]): string {
-  if (s.length === 1) return `Season ${s[0]}`;
+  if (s.length === 1) return tr('Season {n}', { n: s[0] });
   const sorted = [...s].sort((a, b) => a - b);
   const run = sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
-  return run ? `Seasons ${sorted[0]} to ${sorted[sorted.length - 1]}` : `${s.length} seasons`;
+  return run ? tr('Seasons {from} to {to}', { from: sorted[0], to: sorted[sorted.length - 1] }) : tr('{n} seasons', { n: s.length });
 }
 
 /** A request's poster, small; a plain block where there is none, so the names line up. */
@@ -1243,9 +1247,9 @@ function Art({ src }: { src?: string }) {
 
 /** Where an audiobook request stands, in a few words. */
 function bookState(b: BookRequest): string {
-  if (b.status === 'awaiting_approval') return 'waiting for approval';
-  if (b.progress != null) return `${b.progress}% downloaded`;
-  return b.status === 'downloading' ? 'downloading' : b.status === 'searching' || b.status === 'awaiting_search' ? 'searching' : b.status === 'processing' ? 'processing' : 'waiting';
+  if (b.status === 'awaiting_approval') return tr('waiting for approval');
+  if (b.progress != null) return tr('{n}% downloaded', { n: b.progress });
+  return b.status === 'downloading' ? tr('downloading') : b.status === 'searching' || b.status === 'awaiting_search' ? tr('searching') : b.status === 'processing' ? tr('processing') : tr('waiting');
 }
 
 export function RequestsWidget({ now }: { now: number }) {
@@ -1280,11 +1284,11 @@ export function RequestsWidget({ now }: { now: number }) {
   async function act(id: number, action: 'approve' | 'decline') {
     setBusy(id);
     setError(null);
-    const title = data?.requests.find((r) => r.id === id)?.title ?? 'The request';
+    const title = data?.requests.find((r) => r.id === id)?.title ?? tr('The request');
     try {
       await post(`/api/requests/${id}/${action}`);
       setDoneBook(false);
-      setDone(action === 'approve' ? `Approved ${title}. It's on the way.` : `Declined ${title}.`);
+      setDone(action === 'approve' ? tr('Approved {title}. It’s on the way.', { title }) : tr('Declined {title}.', { title }));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -1319,13 +1323,13 @@ export function RequestsWidget({ now }: { now: number }) {
   return (
     <Section
       title="Requests"
-      count={pending ? `${pending} waiting` : undefined}
+      count={pending ? tr('{n} waiting', { n: pending }) : undefined}
       source={source}
       className="requests"
       action={data ? (snap?.household ? undefined : { label: 'All requests', to: '/requests' }) : rmab.data ? { label: 'Open ReadMeABook', href: booksUrl } : undefined}
     >
       {shown.length === 0 && coming.length === 0 && books.length === 0 ? (
-        (data || rmab.data) && <Empty>Nothing waiting for approval.</Empty>
+        (data || rmab.data) && <Empty>{tr('Nothing waiting for approval.')}</Empty>
       ) : shown.length === 0 ? null : (
         <Rows>
           {shown.map((r) => (
@@ -1340,11 +1344,11 @@ export function RequestsWidget({ now }: { now: number }) {
               actions={
                 snap?.readOnly ? undefined : (
                   <>
-                    <Button kind="word" disabled={busy === r.id} aria-label={`Approve ${r.title}`} onClick={() => void act(r.id, 'approve')}>
-                      Approve
+                    <Button kind="word" disabled={busy === r.id} aria-label={tr('Approve {title}', { title: r.title })} onClick={() => void act(r.id, 'approve')}>
+                      {tr('Approve')}
                     </Button>
-                    <HoldButton className="text-button" danger disabled={busy === r.id} label={`Decline ${r.title}`} hint="Hold to decline" onConfirm={() => void act(r.id, 'decline')}>
-                      Decline
+                    <HoldButton className="text-button" danger disabled={busy === r.id} label={tr('Decline {title}', { title: r.title })} hint={tr('Hold to decline')} onConfirm={() => void act(r.id, 'decline')}>
+                      {tr('Decline')}
                     </HoldButton>
                   </>
                 )
@@ -1355,7 +1359,7 @@ export function RequestsWidget({ now }: { now: number }) {
       )}
       {data && data.pending > shown.length && (
         <Note>
-          {snap?.household ? `${data.pending - shown.length} more waiting in Overseerr` : <Link to="/requests">{data.pending - shown.length} more waiting</Link>}
+          {snap?.household ? tr('{n} more waiting in Overseerr', { n: data.pending - shown.length }) : <Link to="/requests">{tr('{n} more waiting', { n: data.pending - shown.length })}</Link>}
         </Note>
       )}
       {done && !(doneBook && booksShown.length > 0) && (
@@ -1365,7 +1369,7 @@ export function RequestsWidget({ now }: { now: number }) {
       )}
       {coming.length > 0 && (
         <>
-          <RowsHead aside={data && data.processing > coming.length ? data.processing : undefined}>On the way</RowsHead>
+          <RowsHead aside={data && data.processing > coming.length ? data.processing : undefined}>{tr('On the way')}</RowsHead>
           <Rows>
             {comingShown.map((r) => (
               <Row key={r.id} name={r.title} aside={r.year} href={r.href} stacked sub={[r.by, agoLong(r.at, now), r.seasons ? seasonsText(r.seasons) : null].filter(Boolean).join(', ')} />
@@ -1386,7 +1390,7 @@ export function RequestsWidget({ now }: { now: number }) {
               )
             }
           >
-            Audiobooks
+            {tr('Audiobooks')}
           </RowsHead>
           {done && doneBook && (
             <p className="req-done" role="status" tabIndex={-1} id="req-done">
@@ -1399,9 +1403,9 @@ export function RequestsWidget({ now }: { now: number }) {
               <Row
                 key={b.id}
                 name={b.title}
-                aside={b.author ? `by ${b.author}` : undefined}
+                aside={b.author ? tr('by {name}', { name: b.author }) : undefined}
                 href={booksUrl}
-                sub={[b.by, agoLong(b.at, now), b.ebook ? 'ebook' : null].filter(Boolean).join(', ')}
+                sub={[b.by, agoLong(b.at, now), b.ebook ? tr('ebook') : null].filter(Boolean).join(', ')}
                 stacked
                 actions={
                   <>
@@ -1419,9 +1423,9 @@ export function RequestsWidget({ now }: { now: number }) {
               <Row
                 key={b.id}
                 name={b.title}
-                aside={b.author ? `by ${b.author}` : undefined}
+                aside={b.author ? tr('by {name}', { name: b.author }) : undefined}
                 href={booksUrl}
-                sub={[b.by, agoLong(b.at, now), b.ebook ? 'ebook' : null, bookState(b)].filter(Boolean).join(', ')}
+                sub={[b.by, agoLong(b.at, now), b.ebook ? tr('ebook') : null, bookState(b)].filter(Boolean).join(', ')}
                 stacked
               />
             ))}

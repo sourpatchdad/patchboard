@@ -6,7 +6,7 @@
 
 import { useStaleText } from '../components/Stale.tsx';
 import { isMeant } from '../../shared/stopped.ts';
-import { fleet, fleetText, standingOf, statusLine } from '../lib/services.ts';
+import { containerDid, fleet, fleetText, standingOf, statusLine } from '../lib/services.ts';
 import { readingTime, useChartTip } from '../components/ChartTip.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
@@ -18,7 +18,7 @@ import { alertAge, alertTitle, needsYou } from '../lib/attention.ts';
 import { useFollowOpens, useNightDim } from '../lib/household.ts';
 import { WallPages } from '../components/WallPages.tsx';
 import { EINK_MS, einkOn, useEink } from '../lib/eink.ts';
-import { msg, t as tr, tn } from '../lib/i18n.ts';
+import { msg, t as tr, tc, tn } from '../lib/i18n.ts';
 import { pct, size, speed, temp } from '../lib/format.ts';
 import { useLimits, useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
@@ -66,7 +66,7 @@ export function Monitor() {
   const problems = useProblemFeed();
   const [muting, setMuting] = useState(false);
 
-  useEffect(() => setPageName('Monitor'), []);
+  useEffect(() => setPageName(tc('Monitor', 'page')), []);
   useFollowOpens();
   useNightDim();
   // The Monitor's color: set per household device in Settings, or ?tint= in the address.
@@ -91,7 +91,7 @@ export function Monitor() {
         level: c.kind === 'container.stopped' || c.kind === 'container.unhealthy' ? 'warn' : 'event',
         who: c.subject,
         text: c.detail ? `${EVENT_WORDS[c.kind]}: ${c.detail}` : EVENT_WORDS[c.kind],
-        said: c.detail ? `${tr(EVENT_WORDS[c.kind])}: ${c.detail}` : tr(EVENT_WORDS[c.kind]),
+        said: c.detail ? `${containerDid(EVENT_WORDS[c.kind])}: ${c.detail}` : containerDid(EVENT_WORDS[c.kind]),
       })),
     [snap?.changes],
   );
@@ -446,12 +446,12 @@ function LiveChart({ lines, max, label, thin, format }: { lines: { points: Serie
 function Fleet({ containers, updates }: { containers: Container[]; updates: Record<string, unknown> }) {
   const sorted = [...containers].sort((a, b) => (a.project ?? '~').localeCompare(b.project ?? '~') || a.name.localeCompare(b.name));
   return (
-    <div className="mon-fleet" role="img" aria-label={`${containers.length} containers: ${fleetText(containers)}`}>
+    <div className="mon-fleet" role="img" aria-label={tr('{n} containers: {state}', { n: containers.length, state: fleetText(containers) })}>
       {sorted.map((c) => {
         const how = standingOf(c);
         // Gray only when nobody needs to look: running and fine, or stopped on purpose.
         const state = c.health === 'unhealthy' || how === 'down' ? 'is-crit' : how === 'running' ? 'is-up' : 'is-off';
-        return <i key={c.name} className={`${state} ${updates[c.name] ? 'has-update' : ''}`} title={`${c.name}: ${isMeant(how) ? statusLine(c).toLowerCase() : (c.health ?? c.state)}${updates[c.name] ? ', update waiting' : ''}`} />;
+        return <i key={c.name} className={`${state} ${updates[c.name] ? 'has-update' : ''}`} title={`${c.name}: ${isMeant(how) ? statusLine(c).toLowerCase() : (c.health ?? c.state)}${updates[c.name] ? `, ${tr('update waiting')}` : ''}`} />;
       })}
     </div>
   );
@@ -469,7 +469,7 @@ function BackupWaffle({ runs }: { runs: BackupRun[] }) {
       {labels.map((label) => (
         <li key={label}>
           <span className="mon-clip">{label.toLowerCase()}</span>
-          <span className="mon-squares" role="img" aria-label={`${label}: ${nights.filter((r) => r.items.some((i) => i.label === label && !i.ok)).length} failures in ${nights.length} nights`}>
+          <span className="mon-squares" role="img" aria-label={tr('{name}: {n} failures in {nights} nights', { name: label, n: nights.filter((r) => r.items.some((i) => i.label === label && !i.ok)).length, nights: nights.length })}>
             {nights.map((r) => {
               const it = r.items.find((i) => i.label === label);
               return <i key={r.startedAt} className={!it ? 'is-none' : it.ok ? 'is-up' : 'is-crit'} />;

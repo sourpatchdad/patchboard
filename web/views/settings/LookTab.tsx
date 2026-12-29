@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HoldButton } from '../../components/Hold.tsx';
 import { Section } from '../../components/ui.tsx';
 import { BrandName } from '../../components/BrandName.tsx';
+import { MenuPages } from '../../components/MenuPages.tsx';
 import { PhoneTabs } from '../../components/PhoneTabs.tsx';
 import { AppIconSection } from '../../components/AppIcon.tsx';
 import { Segmented } from '../../components/Segmented.tsx';
@@ -140,6 +141,7 @@ export function LookTab() {
       <AppIconSection />
       </div>
       <div className="look-col">
+      <MenuPages />
       <PhoneTabs />
       </div>
       <div className="look-col">

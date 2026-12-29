@@ -8,8 +8,8 @@ import { Empty } from '../components/ui.tsx';
 import { t, tn } from '../lib/i18n.ts';
 import { dayLabel, dayOffset } from '../lib/format.ts';
 import { useUrlChoice } from '../lib/url.ts';
-import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
-import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { answered, Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
+import { PageSkeleton, Unanswered } from '../components/PageSkeleton.tsx';
 import { CustomizePage } from '../components/PageCustomize.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 import { useNow, useStore } from '../lib/store.tsx';
@@ -17,6 +17,7 @@ import { groupDrops, ReleaseRow, useReleases } from './Home.tsx';
 import { locale } from '../lib/region.ts';
 
 type Kind = 'all' | 'episode' | 'movie';
+const CALENDARS = ['sonarr', 'radarr', 'trakt'];
 
 export function Upcoming() {
   const now = useNow();
@@ -45,10 +46,11 @@ export function Upcoming() {
   if (!snap) return <PageSkeleton className="upcoming-page" title={t('Upcoming')} about />;
   if (!any)
     return (
-      <NotSetUp className="upcoming-page" title={t('Upcoming')} sources={['sonarr', 'radarr', 'trakt']}>
+      <NotSetUp className="upcoming-page" title={t('Upcoming')} sources={CALENDARS}>
         {t('Sonarr, Radarr and Trakt are not set up.')}
       </NotSetUp>
     );
+  if (!answered(snap, CALENDARS)) return <Unanswered className="upcoming-page" title={t('Upcoming')} sources={CALENDARS} about />;
   return (
     <div className="page upcoming-page">
       <PageHead title={t('Upcoming')} about={ahead.length > 0 ? tn(thisWeek, '{n} release this week, {all} in two weeks', '{n} releases this week, {all} in two weeks', { all: groupDrops(shown).length }) : ''}>
@@ -61,7 +63,7 @@ export function Upcoming() {
           ]}
         />
       </PageHead>
-      <Behind sources={['sonarr', 'radarr', 'trakt']} />
+      <Behind sources={CALENDARS} />
       {ahead.length > 0 && (
         <div className="page-toolbar">
           <Segmented<Kind>

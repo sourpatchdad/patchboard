@@ -1,7 +1,7 @@
 // A number with minus and plus beside it. It takes typing too: the arrow keys
 // step by one, with Shift by ten, and a number that can't be used says why.
 
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { t } from '../lib/i18n.ts';
 import { Button } from './Button.tsx';
 
@@ -18,7 +18,14 @@ export function Stepper({ label, value, usual, min, max, hint, onChange }: {
 }) {
   const id = useId();
   const [text, setText] = useState(value);
-  useEffect(() => setText(value), [value]);
+  // What is typed here stays as typed, whatever is saved from it. A value from elsewhere, such as Undo, replaces it.
+  const typed = useRef(false);
+  useEffect(() => {
+    if (!typed.current) setText(value);
+  }, [value]);
+  useEffect(() => {
+    typed.current = false;
+  });
   const n = Number(text);
   const wrong = !!text && !(Number.isInteger(n) && n >= min && n <= max);
   const now = text && !wrong ? n : usual;
@@ -45,6 +52,7 @@ export function Stepper({ label, value, usual, min, max, hint, onChange }: {
           value={text}
           placeholder={String(usual)}
           onChange={(e) => {
+            typed.current = true;
             setText(e.target.value);
             onChange(e.target.value.trim());
           }}

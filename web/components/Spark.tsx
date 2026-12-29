@@ -2,6 +2,7 @@
 // "is this climbing?". Point at it to read a value and when.
 
 import type { Series } from '../../shared/types.ts';
+import { t as tr } from '../lib/i18n.ts';
 import { plainNumber, readingTime, useChartTip } from './ChartTip.tsx';
 
 export function Spark({
@@ -33,7 +34,7 @@ export function Spark({
     return { x: xs[i], y: yOf(v) / height, text: format(v), when: readingTime(t, t1 - t0) };
   });
   if (!ok) {
-    return <div className="spark spark-empty" style={{ height }} role="img" aria-label={`${label}: not enough history yet`} />;
+    return <div className="spark spark-empty" style={{ height }} role="img" aria-label={`${label}: ${tr('not enough history yet')}`} />;
   }
   const pts = data.map(([t, v]) => `${(xOf(t) * 100).toFixed(2)},${yOf(v).toFixed(2)}`).join(' ');
   return (
@@ -90,7 +91,7 @@ export function Lines({ lines, height = 40, label, format = plainNumber }: { lin
     }
     return low ? { x: xs[i], y: yOf(low.v) / height, text: `${low.label} ${format(low.v)}`, when: readingTime(at, t1 - t0) } : null;
   });
-  if (!ok) return <div className="spark spark-empty" style={{ height }} role="img" aria-label={`${label}: not enough history yet`} />;
+  if (!ok) return <div className="spark spark-empty" style={{ height }} role="img" aria-label={`${label}: ${tr('not enough history yet')}`} />;
   return (
     <span className={`spark-wrap ${tip.on ? 'is-pointed' : ''}`} style={{ height }} {...tip.handlers}>
       <svg className="spark spark-lines" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" style={{ height }} role="img" aria-label={label}>

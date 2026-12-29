@@ -60,7 +60,7 @@ export function Editor({ w, alone, fresh, phone, columns, size, fitShows, change
         </>
       )}
     >
-      {fresh && <p className="settings-note">{info.about}</p>}
+      {fresh && <p className="settings-note">{t(info.about)}</p>}
       {waitsForApp(w.type, snap) && (
         <p className="ws-needs">
           {providersFor(reads, snap).list.length > 3 ? t('Connect an app and this shows your own.') : t('Needs {name}. Connect it and this shows your own.', { name: appsFor(reads, snap) })} <ConnectOne sources={reads} label={t('Connect')} />

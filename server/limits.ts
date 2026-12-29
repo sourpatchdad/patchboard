@@ -23,6 +23,8 @@ export const DEFAULT_BODY_MAX = 2 * MB;
 const LARGER: { method: string; path: RegExp; max: number }[] = [
   // An uploaded icon, sent as is: up to ICON_MAX, 10 MB.
   { method: 'POST', path: /^\/api\/icons$/, max: 11 * MB },
+  // One picture for the Pictures widget, sent as is: up to PICTURE_MAX, 5 MB.
+  { method: 'POST', path: /^\/api\/pictures$/, max: 6 * MB },
   // The app icon, drawn by the browser at every size and sent as JSON.
   { method: 'PUT', path: /^\/api\/app-icon$/, max: 4 * MB },
   // A .torrent or .nzb file of up to 10 MB, as base64 in JSON.

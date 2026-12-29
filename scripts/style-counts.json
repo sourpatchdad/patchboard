@@ -1,11 +1,11 @@
 {
-  "type sizes": 352,
-  "spaces": 713,
-  "corners": 52,
-  "durations": 55,
-  "colors": 117,
-  "!important": 46,
-  "raw buttons": 262,
+  "type sizes": 75,
+  "spaces": 648,
+  "corners": 50,
+  "durations": 53,
+  "colors": 115,
+  "!important": 45,
+  "raw buttons": 179,
   "hand-built dialogs": 5,
   "browser dialogs": 0
 }

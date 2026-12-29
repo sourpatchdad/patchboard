@@ -6,7 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Stream } from '../../shared/types.ts';
 import type { MediaService } from '../lib/themes.ts';
-import { Episode, Meter, Poster } from './ui.tsx';
+import { Episode, episodeText, Meter, Poster } from './ui.tsx';
 import { HoldButton } from './Hold.tsx';
 import { useStore } from '../lib/store.tsx';
 import { t as tr } from '../lib/i18n.ts';
@@ -98,8 +98,8 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
   const progress = Number.isFinite(s.progress) && s.progress >= 0 ? Math.min(100, s.progress) : null;
   // "26 min left" beside who's watching, as a download says it; it counts down with the bar.
   const remaining = s.positionSec != null && s.durationSec ? s.durationSec - s.positionSec : null;
-  const left = remaining == null ? '' : remaining < 60 ? 'ending' : eta(remaining);
-  const state = s.state === 'paused' ? 'Paused' : s.state === 'buffering' ? 'Buffering' : 'Playing';
+  const left = remaining == null ? '' : remaining < 60 ? tr('ending') : eta(remaining);
+  const state = s.state === 'paused' ? tr('Paused') : s.state === 'buffering' ? tr('Buffering') : tr('Playing');
   const cancelLeave = () => clearTimeout(leave.current);
   const close = (focus = false) => {
     if (focus) dismissedPointer = pointer.current;
@@ -169,7 +169,7 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
         ref={trigger}
         type="button"
         className="playback-trigger"
-        aria-label={`${label}: ${s.title}${s.user ? `, ${s.user}` : ''}${s.state !== 'playing' ? `, ${s.state}` : left ? `, ${left}` : ''}${progress !== null ? `, ${Math.round(progress)} percent` : ''}. Show playback details`}
+        aria-label={`${label}: ${[s.title, s.user, s.state !== 'playing' ? state.toLowerCase() : left, progress !== null ? `${Math.round(progress)}%` : ''].filter(Boolean).join(', ')}. ${tr('Show playback details')}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -216,10 +216,10 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
               <span className="stream-title">{s.title}{s.subtitle && <span className="stream-sub"> <Episode text={s.subtitle} /></span>}</span>
               <span className="stream-user">
                 {/* A household device may not be told who: the rest of the line stands without it. */}
-                {[s.user, s.state !== 'playing' ? s.state : left, s.transcode && 'transcoding'].filter(Boolean).join(', ')}
+                {[s.user, s.state !== 'playing' ? state.toLowerCase() : left, s.transcode && tr('transcoding')].filter(Boolean).join(', ')}
               </span>
             </span>
-            {progress !== null && <Meter label={`${s.title} playback progress`} value={progress} />}
+            {progress !== null && <Meter label={tr('{title} playback progress', { title: s.title })} value={progress} />}
           </>
         )}
       </button>
@@ -228,7 +228,7 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
           ref={card}
           id={id}
           role="dialog"
-          aria-label={`${label} playback details`}
+          aria-label={tr('{name} playback details', { name: label })}
           className="playback-preview playback"
           data-service={service}
           style={place}
@@ -258,30 +258,30 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
         >
           <header className="playback-preview-head">
             <span className="playback-service">{label}</span>
-            <button type="button" className="text-button" onClick={() => close(true)}>Close</button>
+            <button type="button" className="text-button" onClick={() => close(true)}>{tr('Close')}</button>
           </header>
           <div className="playback-preview-body">
             <Poster title={s.title} thumb={s.thumb} small />
             <div className="playback-preview-copy">
               <strong>{s.title}</strong>
-              {s.subtitle && <span>{s.subtitle}</span>}
+              {s.subtitle && <span>{episodeText(s.subtitle)}</span>}
               {s.user && <span>{s.user}</span>}
-              <span className={s.state === 'playing' ? undefined : 'warn-text'}>{state} · {s.transcode ? 'Transcoding' : 'Direct playback'}</span>
+              <span className={s.state === 'playing' ? undefined : 'warn-text'}>{state} · {s.transcode ? tr('Transcoding') : tr('Direct playback')}</span>
             </div>
           </div>
           {progress !== null && <>
-            <Meter label={`${s.title} playback progress`} value={progress} />
+            <Meter label={tr('{title} playback progress', { title: s.title })} value={progress} />
             <div className="playback-timing">
-              <span>{s.positionSec != null && s.durationSec != null ? `${elapsed(s.positionSec)} / ${elapsed(s.durationSec)}` : 'Playback progress'}</span>
+              <span>{s.positionSec != null && s.durationSec != null ? `${elapsed(s.positionSec)} / ${elapsed(s.durationSec)}` : tr('Playback progress')}</span>
               <strong>{Math.round(progress)}%</strong>
             </div>
           </>}
-          {progress === null && <p className="settings-note">This service does not report playback position.{s.durationSec != null && ` Length ${elapsed(s.durationSec)}.`}</p>}
-          {s.positionSec != null && s.durationSec != null && <p className="playback-remaining">{elapsed(Math.max(0, s.durationSec - s.positionSec))} remaining{s.state === 'paused' ? ', paused' : ''}</p>}
+          {progress === null && <p className="settings-note">{tr('This service does not report playback position.')}{s.durationSec != null && ` ${tr('Length {time}.', { time: elapsed(s.durationSec) })}`}</p>}
+          {s.positionSec != null && s.durationSec != null && <p className="playback-remaining">{tr('{time} left', { time: elapsed(Math.max(0, s.durationSec - s.positionSec)) })}{s.state === 'paused' ? `, ${state.toLowerCase()}` : ''}</p>}
           {(href || (appHref && touch) || canStop) && (
             <div className="playback-actions">
               {appHref && touch && <a className="section-action playback-open" href={appHref}>{tr('Open in the {app} app', { app: label })}</a>}
-              {href && <a className="section-action playback-open" href={href} target="_blank" rel="noreferrer">Open {label}</a>}
+              {href && <a className="section-action playback-open" href={href} target="_blank" rel="noreferrer">{tr('Open {name}', { name: label })}</a>}
               {canStop && <StopStream url={stop!} s={s} onDone={() => close()} />}
             </div>
           )}

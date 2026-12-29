@@ -13,7 +13,7 @@ import { useJson } from '../lib/api.ts';
 import { t, tn } from '../lib/i18n.ts';
 import { pct, plural, size } from '../lib/format.ts';
 import { containerIcon, iconAsks } from '../../shared/container-icon.ts';
-import { containerMap, ctrState, fleet, fleetText, keepsRestarting, serviceFor, stackKey, statusLine, type JackState, useKnownIcons } from '../lib/services.ts';
+import { containerMap, ctrState, fleet, fleetText, keepsRestarting, serviceFor, stackKey, stackLabel, statusLine, stoppedText, type JackState, useKnownIcons } from '../lib/services.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
@@ -133,13 +133,13 @@ export function Stacks() {
   };
 
   return (
-    <div className="page stacks">
+    <div className={`page stacks${onlyUpdates && canUpdate ? ' has-acts' : ''}`}>
       <PageHead
         title={t('Stacks')}
         about={
           <>
             <span>{tn(groups.size, '{running} of {of} running in {n} stack', '{running} of {of} running in {n} stacks', { running, of })}</span>
-            {meant > 0 && <span>{t('{n} stopped on purpose', { n: meant })}</span>}
+            {meant > 0 && <span>{stoppedText(meant)}</span>}
             {stats && <span>{t('{cpu} CPU, {memory} memory', { cpu: pct(totalCpu), memory: size(totalMem) })}</span>}
             {hiddenCount > 0 && <span>{tn(hiddenCount, '{n} stack hidden', '{n} stacks hidden')}</span>}
           </>
@@ -148,7 +148,7 @@ export function Stacks() {
         <CustomizePage
           page="stacks"
           title="Stacks"
-          lists={[{ key: 'hideStacks', title: 'Stacks', note: 'Tap a stack to hide it from this page. Its containers still raise alerts.', items: stackNames }]}
+          lists={[{ key: 'hideStacks', title: t('Stacks'), note: t('Tap a stack to hide it from this page. Its containers still raise alerts.'), items: stackNames, say: stackLabel }]}
         />
       </PageHead>
       <div className="page-toolbar">
@@ -174,7 +174,7 @@ export function Stacks() {
       {!run.batch && run.error && <p className="crit-text" role="alert">{run.error}</p>}
       {/* A breadcrumb to a stack you've hidden says so, instead of landing nowhere. */}
       {hash && hiddenStacks.has(decodeURIComponent(hash.slice(1))) && (
-        <p className="update-notice">{t('{name} is hidden on this page. Customize shows it again.', { name: decodeURIComponent(hash.slice(1)) })}</p>
+        <p className="update-notice">{t('{name} is hidden on this page. Customize shows it again.', { name: stackLabel(decodeURIComponent(hash.slice(1))) })}</p>
       )}
       <div className="stack-cols" aria-hidden>
         <span />
@@ -192,7 +192,7 @@ export function Stacks() {
         return (
           <section className={`stack ${quiet ? 'is-quiet' : ''} ${isOpen ? 'is-open' : 'is-shut'}`} key={project} id={`stack-${project}`}>
             <header className="stack-head">
-              <h2>{project}</h2>
+              <h2>{stackLabel(project)}</h2>
               <span className="section-count">{fleetText(list)}</span>
               {stats && list.some((c) => s[c.name]) && (
                 <span className="stack-load">
@@ -207,7 +207,7 @@ export function Stacks() {
                 onClick={() => setFlipped((prev) => new Map(prev).set(project, !isOpen))}
               >
                 <span className="stack-toggle-word">{isOpen ? t('Hide') : t('Show')}</span>
-                <span className="sr-only"> {project}</span>
+                <span className="sr-only"> {stackLabel(project)}</span>
                 <svg className="stack-toggle-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
                   <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>

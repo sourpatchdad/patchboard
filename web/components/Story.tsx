@@ -42,7 +42,7 @@ const ASKED: Record<string, string> = {
 
 function entryText(e: HistoryEntry): string {
   if (e.what === 'unwatched') return t("Patchboard wasn't watching");
-  if (e.what === 'asked') return t(ASKED[e.detail ?? ''] ?? 'Command sent');
+  if (e.what === 'asked') return t(ASKED[e.detail ?? ''] ?? msg('Command sent'));
   if (e.what === 'restarted') return e.detail === 'updated' ? t('Updated') : t('Restarted');
   if (e.what === 'sick') return t('Failed its health check');
   if (e.what === 'looping') return t('Kept restarting');

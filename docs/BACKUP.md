@@ -16,7 +16,7 @@ characters or more. The file comes down as
 **What the file holds.** Boards and tablet and phone layouts, apps, notes,
 connections with their keys, saved secrets, sign-in and its password's hash,
 where alerts go, household devices, API keys, uploaded icons, the server's own
-icon, and all history. The key that opens the saved keys goes along, so the
+icon, your pictures for the Pictures widget, and all history. The key that opens the saved keys goes along, so the
 file works on any server. That is also why it is dangerous: whoever has the
 file and its passphrase can use your apps as you do.
 
@@ -49,13 +49,15 @@ first sheet takes the file too.
    yourself and the restore finishes then.
 
 A file that is damaged, cut short, from a newer Patchboard or not a backup is
-refused, and nothing changes. If Patchboard doesn't start on what was
-restored, the next start puts back everything that was there, and the page
-says so.
+refused, and nothing changes. Patchboard checks the files again as it
+restarts, before it moves any. If they were damaged in between, it leaves
+everything as it is. If it doesn't start on what was restored, the next start
+puts back everything that was there. The page says so each time.
 
 What was there before stays in the data folder, as `before-restore-` and a
-code. The Backup page can go back to it or delete it. It holds keys like the
-rest of the folder does. Only the newest one is kept.
+code. The Backup page can go back to it or delete it. If sign-in was off
+then, going back turns it off, and the page says so first. It holds keys like
+the rest of the folder does. Only the newest one is kept.
 
 - **Sign-in.** The backup's own password is asked for afterward. If the
   backup has none and this server does, this server's stays. A sign-in set in
@@ -79,13 +81,14 @@ or keeping a copy of it. It is not a way back from a lost disk.
 |---|---|---|
 | Boards and their widgets, with their phone and tablet layouts | Yes | Yes |
 | Apps: groups, order, hidden apps, icons by name, live numbers | Yes | Yes |
-| What each page shows | Yes | Yes |
+| What each page shows, and the menu's order | Yes | Yes |
 | Notes widgets' text | Yes | Yes |
 | Alert thresholds set in Settings | Yes | Yes, encrypted |
 | The server's name | Yes | Yes |
 | Connections: addresses and keys for each app | No | Yes, encrypted |
 | Saved secrets, and keys typed into API numbers widgets | No, only `${secret:NAME}` references | Yes, encrypted |
 | Uploaded app icons and the server's own icon | No, only references | Yes |
+| Your pictures | No, only which ones a widget shows | Yes |
 | Sign-in set in Settings, its password and webhook token | No | Yes, encrypted |
 | Where alerts go: Discord, email, ntfy and the rest | No | Yes, encrypted |
 | Trakt's sign-in | No | Yes, encrypted |
@@ -114,6 +117,7 @@ one. Inside it:
 | `secret.key` | The key that encrypts connections, secrets, sign-in and Trakt's sign-in | See [Without the key](#without-the-key) |
 | `icons/` | App icons you uploaded | Those apps show a letter |
 | `app-icon/` | The server's own icon | The Patchboard icon shows |
+| `pictures/` | The pictures you added for the Pictures widget | The widget says there are none |
 | `boards-before-2.0.json` | Your boards, apps and notes as they were before 2.0 | Nothing; it is there in case you go back |
 | `icon-cache/` | Icons downloaded from the icon sites | Nothing; Patchboard downloads them again |
 | `restore/` | Work in progress and the result of the last restore | Nothing |

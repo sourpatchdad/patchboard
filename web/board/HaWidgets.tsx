@@ -15,7 +15,7 @@ import { Result } from '../components/Result.tsx';
 import { Figure, Figures, More, Row, Rows, Unread } from '../components/Rows.tsx';
 import { Arrow, Empty, Section } from '../components/ui.tsx';
 import { agoLong } from '../lib/format.ts';
-import { t } from '../lib/i18n.ts';
+import { msg, t, tc } from '../lib/i18n.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
@@ -44,15 +44,17 @@ export function ListWidget({ entities }: { entities?: string }) {
   const id = ids[0];
   const [items, setItems] = useState<TodoItem[] | null>(null);
   const [error, setError] = useState('');
+  /** A change that wasn't made. It stays until the next one: the list loading again doesn't answer it. */
+  const [failed, setFailed] = useState('');
   const [text, setText] = useState('');
   const load = useCallback(async () => {
     if (!id) return;
     const res = await fetch(`/api/ha/todo/${encodeURIComponent(id)}`).catch(() => null);
-    const body = res ? ((await res.json().catch(() => ({}))) as { items?: TodoItem[]; error?: string }) : { error: "Can't reach Patchboard" };
+    const body = res ? ((await res.json().catch(() => ({}))) as { items?: TodoItem[]; error?: string }) : { error: t("Can't reach Patchboard") };
     if (res?.ok) {
       setItems(body.items ?? []);
       setError('');
-    } else setError(body.error ?? 'The list did not load');
+    } else setError(body.error ?? t("The list didn't load"));
   }, [id]);
   useEffect(() => {
     void load();
@@ -64,8 +66,10 @@ export function ListWidget({ entities }: { entities?: string }) {
     setItems((l) => l && (body.add ? [{ uid: `new-${Date.now()}`, summary: body.add, done: false }, ...l] : l.map((i) => (i.uid === body.done ? { ...i, done: true } : i.uid === body.undo ? { ...i, done: false } : i))));
     try {
       await send(`/api/ha/todo/${encodeURIComponent(id!)}`, body);
+      setFailed('');
     } catch (err) {
-      setError((err as Error).message);
+      setFailed((err as Error).message);
+      if (body.add) setText((now) => now || body.add!);
     }
     void load();
   };
@@ -77,27 +81,27 @@ export function ListWidget({ entities }: { entities?: string }) {
     void change({ add: v });
   };
   if (!state) return null;
-  const name = found[0]?.name ?? 'List';
+  const name = found[0]?.name ?? t('List');
   const open = (items ?? []).filter((i) => !i.done);
   const done = (items ?? []).filter((i) => i.done);
   return (
-    <Section title={name} className="ha-list" count={items ? (open.length ? `${open.length} to go` : 'all done') : undefined}>
+    <Section title={name} className="ha-list" count={items ? (open.length ? t('{n} to go', { n: open.length }) : t('all done')) : undefined}>
       {!id ? (
         <Empty>
-          No list picked yet. <SetupLink>Pick a Home Assistant list</SetupLink>
+          {t('No list picked yet.')} <SetupLink>{t('Pick a Home Assistant list')}</SetupLink>
         </Empty>
       ) : (
         <>
           {canAct && (
             <form className="ha-list-add" onSubmit={add}>
-              <input className="field" value={text} maxLength={200} placeholder={`Add to ${name}`} aria-label={`Add to ${name}`} onChange={(e) => setText(e.target.value)} />
+              <input className="field" value={text} maxLength={200} placeholder={t('Add to {name}', { name })} aria-label={t('Add to {name}', { name })} onChange={(e) => setText(e.target.value)} />
               <Button type="submit" disabled={!text.trim()}>
-                Add
+                {t('Add')}
               </Button>
             </form>
           )}
           {!items && !error && <Empty>{t('Loading')}</Empty>}
-          {items && open.length === 0 && <Empty>Nothing left on it.</Empty>}
+          {items && open.length === 0 && <Empty>{t('Nothing left on it.')}</Empty>}
           <ul className="ticks">
             {open.slice(0, limit).map((i) => (
               <li key={i.uid}>
@@ -111,7 +115,7 @@ export function ListWidget({ entities }: { entities?: string }) {
           <More n={open.length - limit} where="Home Assistant" />
           {done.length > 0 && (
             <details className="ha-list-done">
-              <summary>{done.length} done</summary>
+              <summary>{t('{n} done', { n: done.length })}</summary>
               <ul className="ticks">
                 {done.slice(0, 8).map((i) => (
                   <li key={i.uid} className="is-done">
@@ -126,15 +130,15 @@ export function ListWidget({ entities }: { entities?: string }) {
           )}
         </>
       )}
-      <Result failed={error} />
+      <Result failed={failed || error} />
     </Section>
   );
 }
 
 // ---------- Thermostat ----------
 
-const MODE_WORDS: Record<string, string> = { heat: 'Heat', cool: 'Cool', heat_cool: 'Heat and cool', auto: 'Auto', dry: 'Dry', fan_only: 'Fan', off: 'Off' };
-const ACTION_WORDS: Record<string, string> = { heating: 'Heating', cooling: 'Cooling', idle: 'Idle', drying: 'Drying', fan: 'Fan running', off: 'Off', preheating: 'Preheating' };
+const MODE_WORDS: Record<string, string> = { heat: msg('Heat'), cool: msg('Cool'), heat_cool: msg('Heat and cool'), auto: msg('Auto'), dry: msg('Dry'), fan_only: msg('Fan'), off: msg('Off') };
+const ACTION_WORDS: Record<string, string> = { heating: msg('Heating'), cooling: msg('Cooling'), idle: msg('Idle'), drying: msg('Drying'), fan: msg('Fan running'), off: msg('Off'), preheating: msg('Preheating') };
 
 /** One thermostat: the temperature inside, what it's set to with minus and plus, and what it's doing. */
 export function ThermostatWidget({ entities }: { entities?: string }) {
@@ -157,8 +161,8 @@ export function ThermostatWidget({ entities }: { entities?: string }) {
   if (ids.length && !loaded) return <Unread title="Thermostat" source={state} />;
   if (!ids.length || !e || e.state === 'unavailable' || e.state === 'unknown') {
     return (
-      <Section title={e?.name ?? 'Thermostat'} source={state} className="thermostat">
-        <Empty>{e ? t("{name} isn't answering.", { name: e.name }) : ids.length ? 'Save the board to load it.' : <>No thermostat picked yet. <SetupLink>Pick one</SetupLink></>}</Empty>
+      <Section title={e?.name ?? t('Thermostat')} source={state} className="thermostat">
+        <Empty>{e ? t("{name} isn't answering.", { name: e.name }) : ids.length ? t('Save the board to load it.') : <>{t('No thermostat picked yet.')} <SetupLink>{t('Pick one')}</SetupLink></>}</Empty>
       </Section>
     );
   }
@@ -177,14 +181,14 @@ export function ThermostatWidget({ entities }: { entities?: string }) {
     <Section title={e.name} source={state} className="thermostat">
       <div className="thermo">
         <Figures>
-          <Figure lead value={a.current != null ? `${Math.round(a.current)}${unit}` : '–'} unit={a.action ? (ACTION_WORDS[a.action] ?? a.action) : 'inside'} />
+          <Figure lead value={a.current != null ? `${Math.round(a.current)}${unit}` : '–'} unit={a.action ? t(ACTION_WORDS[a.action] ?? a.action) : t('inside')} />
         </Figures>
         <div className="thermo-set">
-          <span className="thermo-mode">{off || target == null ? (MODE_WORDS[e.state] ?? e.state) : `${MODE_WORDS[e.state] ?? e.state} to`}</span>
+          <span className="thermo-mode">{off || target == null ? t(MODE_WORDS[e.state] ?? e.state) : t('{mode} to', { mode: t(MODE_WORDS[e.state] ?? e.state) })}</span>
           {!off && target != null && (
-            <div className="thermo-target" role="group" aria-label={`${e.name} set to`}>
+            <div className="thermo-target" role="group" aria-label={t('{name} set to', { name: e.name })}>
               {canAct && (
-                <button type="button" className="thermo-btn" aria-label="Lower" onClick={() => nudge(-step)}>
+                <button type="button" className="thermo-btn" aria-label={t('Lower')} onClick={() => nudge(-step)}>
                   −
                 </button>
               )}
@@ -193,7 +197,7 @@ export function ThermostatWidget({ entities }: { entities?: string }) {
                 {unit}
               </span>
               {canAct && (
-                <button type="button" className="thermo-btn" aria-label="Raise" onClick={() => nudge(step)}>
+                <button type="button" className="thermo-btn" aria-label={t('Raise')} onClick={() => nudge(step)}>
                   +
                 </button>
               )}
@@ -231,33 +235,35 @@ export function ShadesWidget({ entities }: { entities?: string }) {
     <Section title="Shades" source={state} className="shades">
       {!ids.length ? (
         <Empty>
-          No shades picked yet. <SetupLink>Pick blinds and shades</SetupLink>
+          {t('No shades picked yet.')} <SetupLink>{t('Pick blinds and shades')}</SetupLink>
         </Empty>
+      ) : !found.length ? (
+        <Empty>{t('Save the board to load it.')}</Empty>
       ) : (
         <Rows>
           {found.map((e) => {
             const gone = e.state === 'unavailable' || e.state === 'unknown';
             const pos = gone ? undefined : (e.attrs?.position ?? (e.state === 'open' ? 100 : e.state === 'closed' ? 0 : undefined));
             const movable = canAct && !gone && SHADES.has(e.deviceClass ?? '');
-            const words = gone ? 'Unavailable' : pos === 0 ? 'Closed' : pos === 100 ? 'Open' : pos != null ? `${pos}% open` : cap(e.state);
+            const words = gone ? t('Unavailable') : pos === 0 ? t('Closed') : pos === 100 ? tc('Open', 'state') : pos != null ? t('{n}% open', { n: pos }) : cap(e.state);
             return (
               <Row
                 key={e.id}
                 name={e.name}
                 muted={gone}
                 // Moving: what it's doing leads, and how far it is follows.
-                value={e.state === 'opening' || e.state === 'closing' ? `${cap(e.state)}${pos != null ? `, ${pos}%` : ''}` : words}
-                meter={pos != null ? { value: pos, label: `${e.name}, ${pos}% open` } : undefined}
+                value={e.state === 'opening' || e.state === 'closing' ? `${e.state === 'opening' ? t('Opening') : t('Closing')}${pos != null ? `, ${pos}%` : ''}` : words}
+                meter={pos != null ? { value: pos, label: `${e.name}, ${t('{n}% open', { n: pos })}` } : undefined}
                 end={
                   movable ? (
                     <>
-                      <button type="button" className="step-btn" disabled={busy === e.id || pos === 100} aria-label={`Open ${e.name}`} onClick={() => void act(e.id, 'open')}>
+                      <button type="button" className="step-btn" disabled={busy === e.id || pos === 100} aria-label={t('Open {name}', { name: e.name })} onClick={() => void act(e.id, 'open')}>
                         <Arrow to="up" />
                       </button>
-                      <button type="button" className="step-btn" disabled={busy === e.id} aria-label={`Stop ${e.name}`} onClick={() => void act(e.id, 'stop')}>
+                      <button type="button" className="step-btn" disabled={busy === e.id} aria-label={t('Stop {name}', { name: e.name })} onClick={() => void act(e.id, 'stop')}>
                         <i className="stop-mark" aria-hidden />
                       </button>
-                      <button type="button" className="step-btn" disabled={busy === e.id || pos === 0} aria-label={`Close ${e.name}`} onClick={() => void act(e.id, 'close')}>
+                      <button type="button" className="step-btn" disabled={busy === e.id || pos === 0} aria-label={t('Close {name}', { name: e.name })} onClick={() => void act(e.id, 'close')}>
                         <Arrow to="down" />
                       </button>
                     </>
@@ -310,11 +316,13 @@ export function RoomsWidget({ entities }: { entities?: string }) {
   const lo = all.length ? Math.min(...all) : 0;
   const hi = all.length ? Math.max(...all) : 1;
   return (
-    <Section title="Rooms" source={state} className="rooms" count={all.length ? 'last 24 hours' : undefined}>
+    <Section title="Rooms" source={state} className="rooms" count={all.length ? t('last 24 hours') : undefined}>
       {!ids.length ? (
         <Empty>
-          No rooms picked yet. <SetupLink>Pick temperature sensors</SetupLink>
+          {t('No rooms picked yet.')} <SetupLink>{t('Pick temperature sensors')}</SetupLink>
         </Empty>
+      ) : !found.length ? (
+        <Empty>{t('Save the board to load it.')}</Empty>
       ) : (
         <Rows>
           {found.map((e) => {
@@ -322,9 +330,9 @@ export function RoomsWidget({ entities }: { entities?: string }) {
             const known = e.state !== '' && Number.isFinite(reading);
             const day = cells[e.id].filter((v): v is number => v != null);
             return (
-              <Row key={e.id} name={e.name} value={known ? `${Math.round(reading * 10) / 10}${e.unit ?? ''}` : 'Unavailable'} muted={!known}>
+              <Row key={e.id} name={e.name} value={known ? `${Math.round(reading * 10) / 10}${e.unit ?? ''}` : t('Unavailable')} muted={!known}>
                 {day.length > 0 && (
-                  <span className="room-strip" role="img" aria-label={`${e.name}, last 24 hours: from ${Math.min(...day)} to ${Math.max(...day)}${e.unit ?? ''}`}>
+                  <span className="room-strip" role="img" aria-label={t('{name}, last 24 hours: from {low} to {high}', { name: e.name, low: Math.min(...day), high: `${Math.max(...day)}${e.unit ?? ''}` })}>
                     {cells[e.id].map((v, i) => (
                       <i key={i} style={v == null ? undefined : { background: warmth(v, lo, hi) }} title={v == null ? undefined : `${v}${e.unit ?? ''}`} />
                     ))}
@@ -390,16 +398,16 @@ export function ChoresWidget({ board, id, config, now }: { board: string; id: st
     .sort((a, b) => Number(b.due) - Number(a.due) || (b.days ?? 1e9) - (a.days ?? 1e9));
   const dueCount = rows.filter((r) => r.due).length;
   return (
-    <Section title="Chores" className="chores" count={list.length ? (dueCount ? `${dueCount} due` : 'all done') : undefined}>
+    <Section title="Chores" className="chores" count={list.length ? (dueCount ? t('{n} due', { n: dueCount }) : t('all done')) : undefined}>
       {!list.length ? (
         <Empty>
-          No chores yet. <SetupLink>Add chores</SetupLink>
+          {t('No chores yet.')} <SetupLink>{t('Add chores')}</SetupLink>
         </Empty>
       ) : (
         <Rows>
           {rows.map((r) => {
-            const when = r.days == null ? 'Not done yet' : r.days === 0 ? 'Done today' : r.days === 1 ? 'Done yesterday' : `Done ${r.days} days ago`;
-            const every = r.every ? `every ${r.every === 1 ? 'day' : r.every === 7 ? 'week' : `${r.every} days`}` : '';
+            const when = r.days == null ? t('Not done yet') : r.days === 0 ? t('Done today') : r.days === 1 ? t('Done yesterday') : t('Done {n} days ago', { n: r.days });
+            const every = !r.every ? '' : r.every === 1 ? t('every day') : r.every === 7 ? t('every week') : t('every {n} days', { n: r.every });
             return (
               <Row
                 key={r.name}
@@ -413,8 +421,8 @@ export function ChoresWidget({ board, id, config, now }: { board: string; id: st
                 }
                 end={
                   canAct && r.days !== 0 ? (
-                    <Button disabled={done == null} aria-label={`Mark ${r.name} done`} onClick={() => void mark(r.name)}>
-                      Done
+                    <Button disabled={done == null} aria-label={t('Mark {name} done', { name: r.name })} onClick={() => void mark(r.name)}>
+                      {tc('Done', 'chore')}
                     </Button>
                   ) : undefined
                 }
@@ -426,9 +434,9 @@ export function ChoresWidget({ board, id, config, now }: { board: string; id: st
       <div className="result" role="status">
         {undo && (
           <p className="note">
-            {undo.name} marked done.{' '}
+            {t('{name} marked done.', { name: undo.name })}{' '}
             <Button kind="word" onClick={() => void mark(undo.name, undo.at)}>
-              Undo
+              {t('Undo')}
             </Button>
           </p>
         )}
@@ -447,15 +455,17 @@ export function PeopleWidget({ entities, now }: { entities?: string; now: number
   if (ids.length && !loaded) return <Unread title="People" source={state} />;
   const home = found.filter((p) => p.state === 'home').length;
   return (
-    <Section title="People" source={state} className="people" count={found.length ? `${home} of ${found.length} home` : undefined}>
+    <Section title="People" source={state} className="people" count={found.length ? t('{n} of {total} home', { n: home, total: found.length }) : undefined}>
       {!ids.length ? (
         <Empty>
-          No one picked yet. <SetupLink>Pick people from Home Assistant</SetupLink>
+          {t('No one picked yet.')} <SetupLink>{t('Pick people from Home Assistant')}</SetupLink>
         </Empty>
+      ) : !found.length ? (
+        <Empty>{t('Save the board to load it.')}</Empty>
       ) : (
         <ul className="people-list">
           {found.map((p) => {
-            const at = p.state === 'home' ? 'Home' : p.state === 'not_home' ? 'Away' : p.state === 'unknown' || p.state === 'unavailable' ? 'Unknown' : p.state;
+            const at = p.state === 'home' ? tc('Home', 'person') : p.state === 'not_home' ? t('Away') : p.state === 'unknown' || p.state === 'unavailable' ? t('Unknown') : p.state;
             return (
               <li key={p.id} className={p.state === 'home' ? 'is-home' : undefined}>
                 <span className="person-badge" aria-hidden="true">

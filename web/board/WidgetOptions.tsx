@@ -14,6 +14,7 @@ import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { HaPicker } from './HomeWidgets.tsx';
 import { Field } from '../components/Field.tsx';
+import { AlbumField, OwnPictures } from '../components/OwnPictures.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 import { Stepper } from '../components/Stepper.tsx';
 import { ClockList } from './ClockList.tsx';
@@ -46,6 +47,9 @@ export function PickField({ label, hint, names, value, onChange }: { label: stri
     </fieldset>
   );
 }
+
+/** A field with its label, hint and choices in the reader's language. */
+export const inWords = (f: WidgetField): WidgetField => ({ ...f, label: t(f.label), hint: f.hint && t(f.hint), choices: f.choices?.map(([v, label]) => [v, t(label)]) });
 
 /** The line of a text box the cursor is on. */
 const lineAt = (el: HTMLTextAreaElement) => el.value.slice(0, el.selectionStart).split('\n').length - 1;
@@ -155,8 +159,12 @@ export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
       )}
       {w.type === 'json' && <JsonOptions json={cfg.json} onChange={(json) => set('json', json)} />}
       {/* Icons always take the room they need: how many tiles stand side by side is only for tiles. */}
-      {(o.fields ?? []).filter((f) => f.key !== 'across' || appsLook === 'tiles').map((f) =>
-        f.pick ? (
+      {(o.fields ?? []).filter((f) => (f.key !== 'across' || appsLook === 'tiles') && (!f.when || f.when(cfg))).map(inWords).map((f) =>
+        f.pick === 'pictures' ? (
+          <OwnPictures key={f.key} label={f.label} hint={f.hint} picked={(cfg[f.key] ?? '').split('\n').filter(Boolean)} onPick={(files) => set(f.key, files.join('\n'))} />
+        ) : f.pick === 'album' ? (
+          <AlbumField key={f.key} label={f.label} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
+        ) : f.pick ? (
           <PickField key={f.key} label={f.label} hint={f.hint} names={names(f.pick)} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : f.choices ? (
           <label key={f.key}>
@@ -192,7 +200,7 @@ export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
           <select className="field" value={cfg.number ?? NUMBERS[w.type]![0][0]} onChange={(e) => set('number', e.target.value)}>
             {NUMBERS[w.type]!.map(([v, label]) => (
               <option key={v} value={v}>
-                {label}
+                {t(label)}
               </option>
             ))}
           </select>
@@ -203,7 +211,7 @@ export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
           <span>{t('Look')}</span>
           <Segmented
             label={t('Look')}
-            options={o.styles.map(([v, label]) => [v, v === '' && w.type === 'apps' ? `${label} (${homeApps === 'patchbay' ? t('icons') : t('tiles')})` : label] as const)}
+            options={o.styles.map(([v, label]) => [v, v === '' && w.type === 'apps' ? `${t(label)} (${homeApps === 'patchbay' ? t('icons') : t('tiles')})` : t(label)] as const)}
             value={cfg.style ?? ''}
             onChange={(v) => set('style', v)}
           />

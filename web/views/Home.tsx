@@ -3,9 +3,8 @@
 
 import { StaleLine, useStaleText } from '../components/Stale.tsx';
 import { sendOr } from '../lib/send.ts';
-import { SkyIcon } from '../components/SkyIcon.tsx';
-import { useChartTip } from '../components/ChartTip.tsx';
 import { AlertActions, IgnoreDevice, useStarted } from '../components/Actions.tsx';
+import { HeaderDay } from '../components/HeaderDay.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
@@ -30,9 +29,9 @@ import type {
   WeatherData,
   UnifiData,
 } from '../../shared/types.ts';
-import { Board, cachedWidgetTypes, type OpenBoard, Vitals } from '../board/Board.tsx';
+import { Board, cachedWidgetTypes, type OpenBoard } from '../board/Board.tsx';
 import { getShown, useShown } from '../lib/appearance.ts';
-import { Ago, Empty, Episode, Ident, Led, Meter, Poster, Section, WithSubject } from '../components/ui.tsx';
+import { Ago, Empty, Episode, episodeText, Ident, Led, Meter, Poster, Section, WithSubject } from '../components/ui.tsx';
 import {
   count,
   agoLong,
@@ -43,11 +42,10 @@ import {
   dayOffset,
   eta,
   isDateOnly,
-  plural,
   speed,
   weatherText,
 } from '../lib/format.ts';
-import { containerMap, ctrState, isExternal } from '../lib/services.ts';
+import { containerDid, containerMap, ctrState, isExternal } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
@@ -56,7 +54,7 @@ import { Button } from '../components/Button.tsx';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { Guard } from '../components/Guard.tsx';
 import { locale } from '../lib/region.ts';
-import { t, tc, tn, tx } from '../lib/i18n.ts';
+import { msg, t, tc, tn, tx } from '../lib/i18n.ts';
 
 export function Home() {
   const { snap } = useStore();
@@ -181,11 +179,22 @@ function FirstRunSheet() {
 function BoardTabs({ open }: { open: OpenBoard | null }) {
   const { snap } = useStore();
   const boards = (snap?.boards ?? []).filter((b) => !b.wall);
+  const row = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  // More tabs than a phone holds: the open board's own comes into view.
+  useEffect(() => {
+    const nav = row.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (!nav || !tab) return;
+    const by = tab.getBoundingClientRect();
+    const room = nav.getBoundingClientRect();
+    if (by.left < room.left || by.right > room.right) nav.scrollLeft += by.left - room.left - (room.width - by.width) / 2;
+  }, [pathname, boards.length]);
   if (boards.length < 2 && snap?.readOnly) return null;
   return (
     <div className="board-tabs-row">
       {boards.length > 1 && (
-        <nav className="board-tabs" aria-label={t('Boards')}>
+        <nav className="board-tabs" ref={row} aria-label={t('Boards')}>
           {boards.map((b) => (
             <NavLink key={b.id} to={b.id === HOME_ID ? '/' : `/b/${b.id}`} end className="board-tab">
               {b.name}
@@ -207,7 +216,7 @@ function BoardTabs({ open }: { open: OpenBoard | null }) {
 function HomeSkeleton() {
   return (
     <div className="home" aria-busy="true">
-      <div className="masthead skeleton" style={{ height: 120 }} />
+      <div className="masthead skeleton" style={{ height: 92 }} />
       <div className="patchrow patchrow-loading" />
     </div>
   );
@@ -217,17 +226,6 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
   const { snap } = useStore();
   const { data: weather } = useSource<WeatherData>('weather');
   const { clock24, temp: unit, homeClockSize, homeStatusSize, homeWeather, homeServer, dayFirst } = useShown();
-  const d = new Date(now);
-  // The time and its AM or PM apart, in whatever words the region uses for them.
-  const parts = new Intl.DateTimeFormat(locale(), { hour: clock24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !clock24 }).formatToParts(d);
-  const time = parts
-    .filter((p) => p.type !== 'dayPeriod')
-    .map((p) => p.value)
-    .join('')
-    .trim();
-  const meridiem = parts.find((p) => p.type === 'dayPeriod')?.value;
-  const date = d.toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' });
-
   const alerts = snap!.alerts.filter((a) => a.level !== 'info');
   const running = [...containerMap(snap).values()].filter((c) => c.state === 'running').length;
   const dockerOk = !!snap!.sources.docker?.ok;
@@ -264,90 +262,21 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
   }
   if (homeStatusSize === 'hidden' && homeServer === 'hidden' && homeClockSize === 'hidden' && (!weather || weatherOnBoard || homeWeather === 'hidden')) return <StaleLine />;
 
-  // Time and weather share one card, the way a phone's lock screen sets them:
-  // the time and the temperature on one line at its two edges, the date and
-  // the sky under them, then today's range with a dot for now, the same bar
-  // the Weather page draws for each day. On a phone, which shows the time
-  // itself, the styles drop the clock and the card is the date over the
-  // weather, with the next hours under it.
   const showClock = homeClockSize !== 'hidden';
   const showWeather = !!weather && !weatherOnBoard && homeWeather !== 'hidden';
-  const todayClass = `header-context today is-${homeWeather}${showClock ? '' : ' no-clock'}${showWeather ? '' : ' no-weather'}`;
-  const lo = weather?.days[0]?.low ?? weather?.tempNow ?? 0;
-  const hi = weather?.days[0]?.high ?? weather?.tempNow ?? 0;
-  const nowAt = hi > lo ? Math.min(100, Math.max(0, ((weather!.tempNow - lo) / (hi - lo)) * 100)) : 50;
-  const today = (
-    <>
-      {showClock && (
-        <>
-          <span className="clock">
-            <span className="clock-digits">{time}</span>
-            {meridiem && <small>{meridiem}</small>}
-          </span>
-          <span className="date">{date}</span>
-        </>
-      )}
-      {showWeather && (
-        <>
-          {showClock && <span className="today-sky" aria-hidden><SkyIcon code={weather!.codeNow} day={weather!.isDay !== false} /></span>}
-          <span className="temp">{deg(weather!.tempNow, unit)}°</span>
-          <span className="weather-text">
-            <SkyIcon code={weather!.codeNow} day={weather!.isDay !== false} />
-            {weatherText(weather!.codeNow)}
-          </span>
-          {homeWeather === 'current' && (
-            <span className="today-range" aria-label={t('Today {low}° to {high}°', { low: deg(lo, unit), high: deg(hi, unit) })}>
-              <span aria-hidden>{deg(lo, unit)}°</span>
-              <span className="week-range" aria-hidden>
-                <i style={{ left: 0, right: 0 }} />
-                <b style={{ left: `${nowAt}%` }} />
-              </span>
-              <span aria-hidden>{deg(hi, unit)}°</span>
-            </span>
-          )}
-          {homeWeather === 'current' && showClock && (weather!.hours?.length ?? 0) > 15 && (
-            // A phone's card only: the day ahead, a figure every three hours.
-            <ol className="today-hours" aria-label={t('Next 24 hours')}>
-              {[0, 3, 6, 9, 12, 15].map((i) => weather!.hours![i]).map((h, i) => (
-                <li key={h.time}>
-                  <span>{i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</span>
-                  <b>{deg(h.temp, unit)}°</b>
-                </li>
-              ))}
-            </ol>
-          )}
-          {homeWeather === 'hourly' && (weather!.hours?.length ?? 0) > 1 && <HeaderWeatherChart weather={weather!} clock24={clock24} unit={unit} />}
-          {homeWeather === 'summary' && (
-            <ol className="header-forecast" aria-label={t('Next three days')}>
-              {weather!.days.slice(1, 4).map((w) => (
-                <li key={w.date}>
-                  <span>{new Date(`${w.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
-                  <strong>{deg(w.high, unit)}°</strong>
-                  <span>{weatherText(w.code)}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {(weather!.alerts ?? []).length > 0 && <span className="masthead-alert">{weather!.alerts![0].event}</span>}
-        </>
-      )}
-    </>
+  const day = (showClock || showWeather) && (
+    <HeaderDay now={now} clock={showClock} weather={showWeather ? weather! : null} view={homeWeather === 'hidden' ? 'current' : homeWeather} clock24={clock24} unit={unit} />
   );
-
-  const day = (showClock || showWeather) && (showWeather ? (
-    <Link to="/weather" className={todayClass} title={t('{place}: the hourly forecast and weather alerts', { place: weather!.label })}>
-      {today}
-    </Link>
-  ) : (
-    <div className={todayClass}>{today}</div>
-  ));
+  const showStatus = homeStatusSize !== 'hidden' && (shows !== 'none' || !!stale);
+  // Trouble has a box, and its lines start lower than the page's: the rest of the header comes down to them.
+  const boxed = showStatus && (status.tone === 'crit' || status.tone === 'warn');
 
   return (
     <>
     {homeStatusSize === 'hidden' && <StaleLine />}
-    <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' && !house ? ' is-quiet' : ''}${house ? ' is-house' : ''}${dayFirst && (showClock || showWeather) ? ' day-first' : ''}`}>
+    <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' && !house ? ' is-quiet' : ''}${house ? ' is-house' : ''}${boxed ? ' has-box' : ''}${dayFirst && day ? ' day-first' : ''}`}>
       {dayFirst && day}
-      {homeStatusSize !== 'hidden' && (shows !== 'none' || stale) && <div className={`masthead-status tone-${status.tone}`}>
+      {showStatus && <div className={`masthead-status tone-${status.tone}`}>
         <div className="status-copy">
           {!attentionCard && !alerts.length ? (
             <Link className="status-line is-quiet" to={quietTo}>{status.text}</Link>
@@ -369,46 +298,10 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
           <Overnight now={now} />
         </div>
       </div>}
-      {homeServer === 'card' ? <div className="header-board-vitals"><Vitals compact /></div>
-        : homeServer !== 'hidden' && <HeaderServer storage={homeServer === 'full'} />}
+      {homeServer !== 'hidden' && <HeaderServer />}
       {!dayFirst && day}
     </header>
     </>
-  );
-}
-
-/** The next twelve hours: temperature above the chance-of-rain bars. */
-function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; clock24: boolean; unit: 'f' | 'c' | 'both' }) {
-  const hours = (weather.hours ?? []).slice(0, 12);
-  const low = Math.min(...hours.map((h) => h.temp));
-  const high = Math.max(...hours.map((h) => h.temp));
-  const y = (v: number) => 29 - ((v - low) / Math.max(2, high - low)) * 24;
-  const x = (i: number) => 4 + (i / Math.max(1, hours.length - 1)) * 192;
-  const points = hours.map((h, i) => `${x(i)},${y(h.temp)}`).join(' ');
-  const rain = Math.max(...hours.map((h) => h.precipPct));
-  const xs = hours.map((_, i) => x(i) / 200);
-  const tip = useChartTip(xs, (i) => ({
-    x: xs[i],
-    y: y(hours[i].temp) / 50,
-    text: hours[i].precipPct ? t('{temp}°, {rain}% rain', { temp: deg(hours[i].temp, unit), rain: hours[i].precipPct }) : `${deg(hours[i].temp, unit)}°`,
-    when: i === 0 ? t('Now') : new Date(hours[i].time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }),
-  }));
-  return (
-    <span className="header-weather-chart">
-      <span className="header-chart-caption"><span>Next {hours.length} hours · °{unit === 'c' ? 'C' : 'F'}</span><span>Rain {rain}%</span></span>
-      <span className="header-chart-plot" {...tip.handlers}>
-        <svg viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label={`Temperature ${deg(low, unit)} to ${deg(high, unit)} degrees. Chance of rain up to ${rain} percent.`}>
-          {hours.map((h, i) => <rect key={h.time} className="header-rain" x={x(i) - 2} y={49 - h.precipPct * 0.16} width="4" height={Math.max(0.5, h.precipPct * 0.16)} />)}
-          <polyline className="header-temperature" points={points} vectorEffect="non-scaling-stroke" />
-        </svg>
-        {tip.overlay}
-      </span>
-      <span className="header-hour-labels">
-        {hours.filter((_, i) => i === 0 || i === Math.floor(hours.length / 2) || i === hours.length - 1).map((h, i) => (
-          <span key={h.time}><b>{deg(h.temp, unit)}°</b> {i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 })}</span>
-        ))}
-      </span>
-    </span>
   );
 }
 
@@ -537,15 +430,15 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
     );
   };
   return (
-    <ul className="head-alerts" aria-label="Needs attention">
+    <ul className="head-alerts" aria-label={t('Needs attention')}>
       {list.slice(0, SHOWN).map(row)}
       {hidden.length > 0 && (
         <li className="head-alert-more">
           <button ref={opener} type="button" className="text-button" aria-expanded={all} aria-controls="head-alert-rest" onClick={() => setAll(!all)}>
-            {all ? 'Close' : more}
+            {all ? t('Close') : more}
           </button>
           {all && (
-            <ul ref={pop} id="head-alert-rest" className="head-alert-pop" aria-label="The rest that need you">
+            <ul ref={pop} id="head-alert-rest" className="head-alert-pop" aria-label={t('The rest that need you')}>
               {hidden.map(row)}
             </ul>
           )}
@@ -692,7 +585,7 @@ export function Inbox({ now }: { now: number }) {
     <Section
       title="Inbox"
       className="inbox"
-      count={data ? (data.unread ? `${count(data.unread)} unread` : 'Nothing unread') : undefined}
+      count={data ? (data.unread ? t('{n} unread', { n: count(data.unread) }) : t('Nothing unread')) : undefined}
       action={data && webmail ? { label: 'Open Fastmail', href: webmail } : undefined}
       source={state}
     >
@@ -717,7 +610,7 @@ export function Inbox({ now }: { now: number }) {
           ))}
         </ul>
       ) : (
-        !data && state.error ? null : <Empty>{data ? 'Nothing in the inbox.' : t('Waiting for {name}.', { name: 'Fastmail' })}</Empty>
+        !data && state.error ? null : <Empty>{data ? t('Nothing in the inbox.') : t('Waiting for {name}.', { name: 'Fastmail' })}</Empty>
       )}
     </Section>
   );
@@ -733,7 +626,7 @@ export function FeedsBrief({ now }: { now: number }) {
     <Section
       title="Reading"
       className="feeds-brief"
-      count={data ? `${count(data.unread)} unread` : undefined}
+      count={data ? t('{n} unread', { n: count(data.unread) }) : undefined}
       action={data?.unread ? { label: 'Open Reading', to: '/reading' } : undefined}
       source={state}
     >
@@ -755,7 +648,7 @@ export function FeedsBrief({ now }: { now: number }) {
           ))}
         </ul>
       ) : (
-        !data && state.error ? null : <Empty>{data ? "You're caught up on feeds." : t('Waiting for {name}.', { name: 'Miniflux' })}</Empty>
+        !data && state.error ? null : <Empty>{data ? t("You're caught up on feeds.") : t('Waiting for {name}.', { name: 'Miniflux' })}</Empty>
       )}
     </Section>
   );
@@ -803,21 +696,14 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
       {idle.length > 0 && (
         <div className="now-block">
           <h3 className="now-idle">
-            Nobody is watching{' '}
-            {idle.map((m, i) => (
-              <span key={m.id}>
-                {i > 0 && (i === idle.length - 1 ? ' or ' : ', ')}
-                <AppLink container={m.container}>{m.label}</AppLink>
-              </span>
-            ))}
-            .
+            {tx('Nobody is watching {names}.', { names: <OneOf apps={idle} /> })}
           </h3>
         </div>
       )}
       {watching.map((m) => (
         <div className="now-block" key={m.id}>
           <h3>
-            <AppLink container={m.container}>{`${plural(m.data.streams.length, 'stream')} on ${m.label}`}</AppLink>
+            <AppLink container={m.container}>{tn(m.data.streams.length, '{n} stream on {name}', '{n} streams on {name}', { name: m.label })}</AppLink>
           </h3>
           {/* Folded: the titles in a line, each still opening its details. */}
           {compact && (
@@ -836,7 +722,7 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
           {/* Fit or a small limit cut the list: say so, and lead to the rest. */}
           {!compact && m.data.streams.length > limit && (
             <p className="now-foot now-more">
-              <AppLink container={m.container}>{m.data.streams.length - limit} more on {m.label}</AppLink>
+              <AppLink container={m.container}>{t('{n} more on {name}', { n: m.data.streams.length - limit, name: m.label })}</AppLink>
             </p>
           )}
         </div>
@@ -845,7 +731,7 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
       {listening.map((l) => (
         <div className="now-block" key={l.id}>
           <h3>
-            <AppLink container={l.id}>{l.data!.streams.length === 1 ? '1 person' : `${l.data!.streams.length} people`} listening on {l.label}</AppLink>
+            <AppLink container={l.id}>{tn(l.data!.streams.length, '{n} person listening on {name}', '{n} people listening on {name}', { name: l.label })}</AppLink>
           </h3>
           {compact && (
             <p className="now-foot now-compact">
@@ -867,23 +753,15 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
         <div className="now-block">
           {idleClients.length > 0 && (
             <h3 className="now-idle">
-              Nothing downloading in{' '}
-              {idleClients.map((d, i) => (
-                <span key={d.id}>
-                  {i > 0 && (i === idleClients.length - 1 ? ' or ' : ', ')}
-                  <AppLink container={d.container}>{d.label}</AppLink>
-                </span>
-              ))}
-              .
+              {tx('Nothing downloading in {names}.', { names: <OneOf apps={idleClients} /> })}
             </h3>
           )}
           {/* Seeding still uses the line, so its Pause stays; one line says both. */}
           {seedingClients.map((d) => (
             <p className="now-foot now-seed" key={d.id}>
               <span>
-                <AppLink container={d.container}>{d.label}</AppLink> is seeding {d.data.seeding}
-                {d.data.up ? ` at ${speed(d.data.up)}` : ''}
-                {d.data.stalled ? `, ${d.data.stalled} stalled` : ''}, nothing downloading
+                {tx('{name} is seeding {n}', { name: <AppLink container={d.container}>{d.label}</AppLink>, n: d.data.seeding })}
+                {[d.data.up ? t('uploading at {speed}', { speed: speed(d.data.up) }) : '', d.data.stalled ? t('{n} stalled', { n: d.data.stalled }) : '', t('nothing downloading')].filter(Boolean).map((x) => `, ${x}`).join('')}
               </span>
               <PauseButton client={d} />
             </p>
@@ -899,41 +777,40 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
               {d.data.errored.length > 0 && <Led state="crit" />}
               <AppLink container={d.container}>
                 {d.data.paused
-                  ? `${d.label} is paused`
+                  ? t('{name} is paused', { name: d.label })
                   : d.data.downloading
-                    ? `Downloading ${d.data.downloading} in ${d.label} at ${speed(d.data.down)}`
-                    : `Nothing downloading in ${d.label}`}
+                    ? t('Downloading {n} in {name} at {speed}', { n: d.data.downloading, name: d.label, speed: speed(d.data.down) })
+                    : t('Nothing downloading in {name}', { name: d.label })}
               </AppLink>
             </h3>
             <PauseButton client={d} />
           </div>
           {!d.data.paused &&
             !tight &&
-            d.data.active.slice(0, limit).map((t) => (
-              <div className="stream" key={t.name}>
+            d.data.active.slice(0, limit).map((a) => (
+              <div className="stream" key={a.name}>
                 <div className="stream-line">
                   {/* The title as Downloads says it, its picture size quiet beside it; the raw name on hover. */}
-                  <span className="stream-title torrent-name" title={t.name}>
-                    {breakable(releaseTitle(t.name))}
-                    {releaseQuality(t.name) && <span className="dlp-q">{releaseQuality(t.name)}</span>}
+                  <span className="stream-title torrent-name" title={a.name}>
+                    {breakable(releaseTitle(a.name))}
+                    {releaseQuality(a.name) && <span className="dlp-q">{releaseQuality(a.name)}</span>}
                   </span>
-                  <span className="stream-user">{t.speed ? eta(t.etaSec) || speed(t.speed) : 'Queued'}</span>
+                  <span className="stream-user">{a.speed ? eta(a.etaSec) || speed(a.speed) : t('Queued')}</span>
                 </div>
-                <Meter label={`${t.name} download progress`} value={t.progress * 100} level="ok" />
+                <Meter label={t('{name} download progress', { name: a.name })} value={a.progress * 100} level="ok" />
               </div>
             ))}
           {!tight && !d.data.paused && d.data.active.length > limit && (
             <p className="now-foot now-more">
-              <AppLink container={d.container}>{d.data.active.length - limit} more in {d.label}</AppLink>
+              <AppLink container={d.container}>{t('{n} more in {name}', { n: d.data.active.length - limit, name: d.label })}</AppLink>
             </p>
           )}
           {!tight && d.data.kind !== 'usenet' && !d.data.paused && (
             <p className="now-foot">
-              Seeding {d.data.seeding}, uploading at {speed(d.data.up)}
-              {d.data.stalled ? `. ${d.data.stalled} stalled` : ''}.
+              {[t('Seeding {n}', { n: d.data.seeding }), t('uploading at {speed}', { speed: speed(d.data.up) }), d.data.stalled ? t('{n} stalled', { n: d.data.stalled }) : ''].filter(Boolean).join(', ')}.
             </p>
           )}
-          {d.data.errored.length > 0 && <p className="now-foot crit-text">{plural(d.data.errored.length, 'download')} failed: {d.data.errored.slice(0, 2).join(', ')}</p>}
+          {d.data.errored.length > 0 && <p className="now-foot crit-text">{tn(d.data.errored.length, '{n} download failed: {names}', '{n} downloads failed: {names}', { names: d.data.errored.slice(0, 2).join(', ') })}</p>}
         </div>
         );
       })}
@@ -997,7 +874,7 @@ export function UpcomingBrief({ now }: { now: number }) {
     );
   };
   return (
-    <Section title={days > 7 ? 'Next two weeks' : 'This week'} className="upcoming-brief" count={week.length ? plural(groupDrops(week).length, 'release') : undefined} action={{ label: 'All upcoming', to: '/upcoming' }}>
+    <Section title={days > 7 ? msg('Next two weeks') : msg('This week')} className="upcoming-brief" count={week.length ? tn(groupDrops(week).length, '{n} release', '{n} releases') : undefined} action={{ label: 'All upcoming', to: '/upcoming' }}>
       {byDay.size ? (
         <div className="agenda agenda-compact">
           {[...byDay].map(([day, list]) => (
@@ -1012,7 +889,7 @@ export function UpcomingBrief({ now }: { now: number }) {
           ))}
         </div>
       ) : (
-        states.some((s) => s.data) && <Empty>Nothing out in the next {days > 7 ? 'two weeks' : 'seven days'}.</Empty>
+        states.some((s) => s.data) && <Empty>{days > 7 ? t('Nothing out in the next two weeks.') : t('Nothing out in the next seven days.')}</Empty>
       )}
       <Silent states={states} />
     </Section>
@@ -1041,13 +918,13 @@ export function ReleaseRow({ it, art = false }: { it: ReleaseItem; art?: boolean
           </span>
         )}
       </span>
-      <span className={`rel-src src-${it.source}`}>{it.hasFile ? 'Downloaded' : sourceName[it.source]}</span>
+      <span className={`rel-src src-${it.source}`}>{it.hasFile ? t('Downloaded') : sourceName[it.source]}</span>
     </>
   );
   return (
     <li className={`rel ${it.hasFile ? 'has-file' : ''} ${art ? 'with-art' : ''} ${missing ? 'is-missing' : ''}`}>
       {it.url && it.url !== '#' ? (
-        <a href={it.url} target="_blank" rel="noreferrer" aria-label={`${[it.title, it.subtitle].filter(Boolean).join(', ')}${time ? `, ${time}` : ''}${it.hasFile ? ', downloaded' : ''}, open in ${sourceName[it.source]}`}>
+        <a href={it.url} target="_blank" rel="noreferrer" aria-label={[it.title, episodeText(it.subtitle), time, it.hasFile ? t('Downloaded') : '', t('Open in {name}', { name: sourceName[it.source] })].filter(Boolean).join(', ')}>
           {content}
         </a>
       ) : (
@@ -1056,7 +933,7 @@ export function ReleaseRow({ it, art = false }: { it: ReleaseItem; art?: boolean
       {/* Sent: a plain, settled note in the same spot, said once to a screen reader. */}
       {missing && !snap?.readOnly && search === 'sent' && (
         <span className="rel-search rel-sent" role="status">
-          Search sent
+          {t('Search sent')}
         </span>
       )}
       {missing && !snap?.readOnly && search !== 'sent' && (
@@ -1064,14 +941,14 @@ export function ReleaseRow({ it, art = false }: { it: ReleaseItem; art?: boolean
           type="button"
           className="text-button rel-search"
           disabled={search === 'busy'}
-          title={`Ask ${sourceName[it.source]} to search for it now`}
-          aria-label={`Search for ${it.title}${it.subtitle ? ` ${it.subtitle}` : ''}`}
+          title={t('Ask {name} to search for it now', { name: sourceName[it.source] })}
+          aria-label={t('Search for {title}', { title: [it.title, episodeText(it.subtitle)].filter(Boolean).join(' ') })}
           onClick={async () => {
             setSearch('busy');
             setSearch((await sendOr(`/api/arr/${it.source}/search/${it.searchId}`, { act: true, ms: 30_000 })) ? 'failed' : 'sent');
           }}
         >
-          {search === 'busy' ? 'Searching' : search === 'failed' ? 'Try again' : 'Search'}
+          {search === 'busy' ? t('Searching') : search === 'failed' ? t('Try again') : t('Search')}
         </button>
       )}
     </li>
@@ -1089,29 +966,29 @@ function spoken(a: Alert, now: number): string {
 const alertLed = { critical: 'crit', warn: 'warn', info: 'idle' } as const;
 
 const changeText: Record<ChangeEvent['kind'], string> = {
-  'container.stopped': 'stopped',
-  'container.started': 'started',
-  'container.restarted': 'restarted',
-  'container.unhealthy': 'started failing its health check',
-  'container.recovered': 'recovered',
-  'container.action': 'was sent a command',
+  'container.stopped': msg('stopped'),
+  'container.started': msg('started'),
+  'container.restarted': msg('restarted'),
+  'container.unhealthy': msg('started failing its health check'),
+  'container.recovered': msg('recovered'),
+  'container.action': msg('was sent a command'),
 };
 
 /** What someone did on purpose, as opposed to Docker or a crash. */
 const actionText: Record<string, string> = {
-  restart: 'restarted by hand',
-  stop: 'stopped by hand',
-  start: 'started by hand',
-  update: 'updated by hand',
-  rollback: 'rolled back by hand',
-  'auto-rollback': 'rolled back on its own after a failed update',
+  restart: msg('restarted by hand'),
+  stop: msg('stopped by hand'),
+  start: msg('started by hand'),
+  update: msg('updated by hand'),
+  rollback: msg('rolled back by hand'),
+  'auto-rollback': msg('rolled back on its own after a failed update'),
 };
 
 /** One row per container and happening: the same thing again folds into it, counted, at its newest time. */
 export function foldChanges(changes: ChangeEvent[]): { c: ChangeEvent; text: string; times: number }[] {
   const rows: { c: ChangeEvent; text: string; times: number }[] = [];
   for (const c of changes) {
-    const text = c.kind === 'container.action' ? (actionText[c.detail ?? ''] ?? changeText[c.kind]) : c.kind === 'container.restarted' && c.detail === 'updated' ? 'updated' : changeText[c.kind];
+    const text = c.kind === 'container.action' ? (actionText[c.detail ?? ''] ?? changeText[c.kind]) : c.kind === 'container.restarted' && c.detail === 'updated' ? msg('updated') : changeText[c.kind];
     const same = rows.find((r) => r.c.subject === c.subject && r.text === text);
     if (same) same.times++;
     else rows.push({ c, text, times: 1 });
@@ -1145,7 +1022,7 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
   const releases = ab ? `${ab.webUrl.replace(/\/$/, '')}/releases` : '';
   // A list Fit cut to its stops has no row for Autobrr: the header counts its grabs instead, and keeps the card's height.
   const hidden = grabs.length ? { n: 0, plus: false } : grabTotal(ab, now);
-  const count = hidden.n ? `last 48 hours · ${t('{n} from Autobrr', { n: hidden.plus ? `${hidden.n}+` : hidden.n })}` : 'last 48 hours';
+  const count = hidden.n ? `${t('last 48 hours')} · ${t('{n} from Autobrr', { n: hidden.plus ? `${hidden.n}+` : hidden.n })}` : t('last 48 hours');
   return (
     <Section title="Changes" className="changes-sec" count={count} action={{ label: 'Logs', to: '/logs' }}>
       <ul className="changes">
@@ -1154,7 +1031,7 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
             <li key={r.x.c.id} className={`change change-${r.x.c.kind.split('.')[1]} ${r.x.c.kind === 'container.stopped' && over(r.x.c.subject) ? 'is-over' : ''}`}>
               <Link to={`/c/${r.x.c.subject}`}>
                 <span className="change-text">
-                  <Ident>{r.x.c.subject}</Ident> {r.x.text}
+                  <Ident>{r.x.c.subject}</Ident> {containerDid(r.x.text)}
                   {r.x.times > 1 && <span className="change-times"> {tn(r.x.times, '{n} time', '{n} times')}</span>}
                 </span>
                 <Ago at={r.x.c.at} now={now} />
@@ -1220,7 +1097,7 @@ export function RecentlyAdded({ now }: { now: number }) {
   const items = mergeRecent(servers);
   const { shelf, shown, fit } = useShelf(items, limit);
   if (!configured) return null;
-  const title = servers.length === 1 ? `Recently added to ${servers[0].label}` : 'Recently added';
+  const title = servers.length === 1 ? t('Recently added to {name}', { name: servers[0].label }) : msg('Recently added');
   return (
     <Section title={title} className="recent">
       {items.length > 0 ? (
@@ -1290,7 +1167,7 @@ function PosterShelf({ items, now, showServer, fit }: { items: MergedItem[]; now
           return (
             <li key={`${r.server.id}:${r.id}:${r.subtitle ?? ''}`}>
               {href ? (
-                <a className="poster-link" href={href} target="_blank" rel="noreferrer" title={`Open in ${r.server.label}`}>
+                <a className="poster-link" href={href} target="_blank" rel="noreferrer" title={t('Open in {name}', { name: r.server.label })}>
                   {inner}
                 </a>
               ) : (
@@ -1302,7 +1179,7 @@ function PosterShelf({ items, now, showServer, fit }: { items: MergedItem[]; now
       </ul>
       {nowhere.length > 0 && !preview && (
         <p className="settings-note poster-hint">
-          Give {nowhere.join(' and ')} an address in <Link to="/apps">Edit apps</Link> and these open there.
+          {tx('Give {names} an address in {link} and these open there.', { names: new Intl.ListFormat(locale()).format(nowhere), link: <Link to="/apps">{t('Edit apps')}</Link> })}
         </p>
       )}
     </>
@@ -1340,7 +1217,7 @@ export function groupDrops(list: ReleaseItem[]): ReleaseItem[] {
     if (r.eps.length === 1) return r.first;
     const lo = Math.min(...r.eps);
     const hi = Math.max(...r.eps);
-    return { ...r.first, subtitle: lo === 1 ? `Season ${r.season}, episodes 1 to ${hi}` : `Season ${r.season}, episodes ${lo} to ${hi}` };
+    return { ...r.first, subtitle: t('Season {n}, episodes {from} to {to}', { n: r.season, from: lo, to: hi }) };
   });
 }
 
@@ -1349,4 +1226,20 @@ function AppLink({ container, children }: { container?: string; children: ReactN
   return container ? <Link to={`/c/${container}`}>{children}</Link> : <>{children}</>;
 }
 
-
+/** "Plex or Jellyfin", each name leading to its container, joined as the language joins them. */
+function OneOf({ apps }: { apps: { id: string; label: string; container?: string }[] }) {
+  let i = 0;
+  return (
+    <>
+      {new Intl.ListFormat(locale(), { type: 'disjunction' }).formatToParts(apps.map((a) => a.label)).map((p, k) => {
+        if (p.type === 'literal') return p.value;
+        const a = apps[i++];
+        return (
+          <AppLink key={k} container={a.container}>
+            {a.label}
+          </AppLink>
+        );
+      })}
+    </>
+  );
+}

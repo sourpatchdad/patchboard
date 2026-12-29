@@ -142,6 +142,7 @@ function Brings({ p }: { p: BackupPreview }) {
         {row(tr('Connections'), p.connections)}
         {row(tr('Saved secrets'), p.secrets)}
         {row(tr('Uploaded icons'), p.icons)}
+        {row(tr('Pictures'), p.pictures)}
         {p.since !== undefined && row(tr('History'), tr('from {date}', { date: day(p.since) }))}
         {row(tr('Sign-in after'), SIGN_IN()[p.signIn])}
       </dl>
@@ -151,7 +152,7 @@ function Brings({ p }: { p: BackupPreview }) {
           {p.keys.length > 0 && <li>{tr('These API keys work again: {names}', { names: p.keys.join(', ') })}</li>}
           {p.outside.length > 0 && <li>{tr('These were set in the environment there, so set them here too: {names}', { names: names(p.outside) })}</li>}
           {p.unreadable > 0 && <li>{tn(p.unreadable, "1 saved value in it can't be read by any key. Enter it again afterward.", "{n} saved values in it can't be read by any key. Enter them again afterward.")}</li>}
-          {p.leftOut > 0 && <li>{tn(p.leftOut, "1 icon in it isn't a picture, so it stays behind.", "{n} icons in it aren't pictures, so they stay behind.")}</li>}
+          {p.leftOut > 0 && <li>{tn(p.leftOut, "1 file in it isn't a picture, so it stays behind.", "{n} files in it aren't pictures, so they stay behind.")}</li>}
         </ul>
       )}
     </>
@@ -351,6 +352,7 @@ function Previous({ info, reload }: { info: BackupInfo; reload: () => void }) {
           ) : (
             <>
               <p className="settings-note">{tr('Everything Patchboard keeps goes back to how it was, sign-in included, and what changed since the restore goes with it. Patchboard restarts. A copy of what is here now takes the place of this one.')}</p>
+              {p.signInOff && <p className="warn-text">{tr('Sign-in was off then. Going back turns it off, and anyone who can reach Patchboard can open it and change it.')}</p>}
               {info.password && (
                 <div className="ws-form">
                   <Secret label={tr('Your Patchboard password')} error={wrong?.field === 'current' ? wrong.text : undefined} value={current} onChange={setCurrent} auto="current-password" />
@@ -372,6 +374,7 @@ function Previous({ info, reload }: { info: BackupInfo; reload: () => void }) {
 
 function lastWords(last: NonNullable<BackupInfo['last']>): { done?: string; failed?: string } {
   const at = when(last.at);
+  if (last.why === 'damaged') return { failed: tr('The restore on {when} found its files damaged on the disk, so nothing was changed. Restore the backup again.', { when: at }) };
   if (!last.ok) return { failed: last.why === 'move' ? tr("The restore on {when} couldn't move its files into place, so everything is as it was before.", { when: at }) : tr("Patchboard didn't start on what was restored on {when}, so everything is as it was before.", { when: at }) };
   return { done: last.kind === 'before' ? tr('Went back on {when} to what was here before.', { when: at }) : tr('Restored on {when} from the backup made {made}.', { when: at, made: last.made ? when(last.made) : '?' }) };
 }
@@ -387,7 +390,7 @@ export function FullBackup() {
   return (
     <Section title="Full backup">
       <p className="settings-note">
-        {tr('Everything Patchboard keeps, in one file locked with a passphrase: boards, apps, connections, saved keys, sign-in, household devices, icons and history. It restores on this server or a new one.')}{' '}
+        {tr('Everything Patchboard keeps, in one file locked with a passphrase: boards, apps, connections, saved keys, sign-in, household devices, icons, pictures and history. It restores on this server or a new one.')}{' '}
         <a href={HELP.backup} target="_blank" rel="noreferrer">
           {tr('Backing up Patchboard')}
         </a>

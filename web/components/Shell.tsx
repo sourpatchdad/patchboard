@@ -17,7 +17,7 @@ import { needsYou } from '../lib/attention.ts';
 import { serviceFor } from '../lib/services.ts';
 import { useFollowOpens, useNightDim } from '../lib/household.ts';
 import { WallPages } from './WallPages.tsx';
-import { markLang, t } from '../lib/i18n.ts';
+import { markLang, msg, t } from '../lib/i18n.ts';
 import { adminPage, NAV, navPages, pickPhoneTabs } from '../lib/nav.ts';
 import { useTabStrips } from '../lib/strips.ts';
 import type { Snapshot } from '../../shared/types.ts';
@@ -53,6 +53,12 @@ const GO: Record<string, [string, string]> = {
   l: ['/logs', 'Logs'],
   a: ['/apps', 'Apps'],
   ',': ['/settings', 'Settings'],
+};
+
+/** What the tab calls a page. Undefined for one that names itself. */
+const pageOf = (path: string): string | undefined => {
+  const name = NAV.find((n) => n.to === path)?.label ?? { '/weather': msg('Weather'), '/settings': msg('Settings') }[path];
+  return name && t(name);
 };
 
 export { adminPage };
@@ -211,14 +217,14 @@ function Rooms() {
     const p = location.pathname;
     // A container page uses its app's name, as its heading does.
     const ctr = p.startsWith('/c/') ? decodeURIComponent(p.slice(3)) : '';
-    const page = p === '/' ? '' : p.startsWith('/b/') ? (snap?.boards?.find((b) => b.id === decodeURIComponent(p.slice(3)))?.name ?? '') : ctr ? (serviceFor(snap, ctr)?.name ?? ctr) : p.startsWith('/logs') ? 'Logs' : (NAV.find((n) => n.to === p)?.label ?? ({ '/weather': 'Weather', '/settings': 'Settings' } as Record<string, string>)[p]);
+    const page = p === '/' ? '' : p.startsWith('/b/') ? (snap?.boards?.find((b) => b.id === decodeURIComponent(p.slice(3)))?.name ?? '') : ctr ? (serviceFor(snap, ctr)?.name ?? ctr) : p.startsWith('/logs') ? t('Logs') : pageOf(p);
     if (page !== undefined) setPageName(page);
   }, [location.pathname, !!snap]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const modal = document.querySelector('[aria-modal="true"]');
-      if (modal && modal.getAttribute('aria-label') !== 'Jump to') return;
+      if (modal && modal.getAttribute('aria-label') !== t('Jump to')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPalette((p) => !p);
@@ -391,17 +397,17 @@ function Rooms() {
 
   return (
     <div className="shell">
-      <a className="skip-link" href="#main-content">Skip to content</a>
+      <a className="skip-link" href="#main-content">{t('Skip to content')}</a>
       <PullRefresh />
       <WallPages />
       <header className="topbar" ref={barRef} data-titled={barTitle ? '' : undefined}>
-        <NavLink to="/" className="wordmark" aria-label={`${name}, home`}>
+        <NavLink to="/" className="wordmark" aria-label={t('{name}, home', { name })}>
           <span title={name}>{name}</span>
         </NavLink>
         <span className="bar-title" aria-hidden>
           {barTitle}
         </span>
-        <nav className="nav" aria-label="Views" ref={navRef} data-tabs={phoneTabs.length + 1}>
+        <nav className="nav" aria-label={t('Views')} ref={navRef} data-tabs={phoneTabs.length + 1}>
           {nav.map((n) => (
             <NavLink
               key={n.to}
@@ -458,27 +464,27 @@ function Rooms() {
             </a>
           )}
           {household ? (
-            <span className="pill" title={`${snap?.household?.name}: this device can look, and switch lights and scenes, but not change the server`}>
-              Household
+            <span className="pill" title={t('{name}: this device can look, and switch lights and scenes, but not change the server', { name: snap?.household?.name ?? '' })}>
+              {t('Household')}
             </span>
           ) : (
             snap?.readOnly && (
-              <span className="pill" title="READ_ONLY=1: you can't change anything on this server from here">
-                Read-only
+              <span className="pill" title={t("READ_ONLY=1: you can't change anything on this server from here")}>
+                {t('Read-only')}
               </span>
             )
           )}
           <UpdatePill />
           {/* Live is how it should be, so only losing the line is said. */}
           {!live && (dropped || failed) && <span className="live">{failed ? t('Offline') : t('Reconnecting')}</span>}
-          <button type="button" className="topbar-icon topbar-search" aria-label="Jump to" onClick={() => setPalette(true)}>
+          <button type="button" className="topbar-icon topbar-search" aria-label={t('Jump to')} onClick={() => setPalette(true)}>
             <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <circle cx="11" cy="11" r="6.5" />
               <path d="M16 16l4 4" />
             </svg>
           </button>
           {!household && (
-          <NavLink to="/settings" className="topbar-icon topbar-settings" aria-label="Settings">
+          <NavLink to="/settings" className="topbar-icon topbar-settings" aria-label={t('Settings')}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
               <circle cx="16" cy="7" r="2" />
@@ -487,7 +493,7 @@ function Rooms() {
             <span className="topbar-label" aria-hidden>{t('Settings')}</span>
           </NavLink>
           )}
-          <button type="button" className="topbar-icon topbar-help" aria-label="Help and keyboard shortcuts" onClick={() => setHelp(true)}>
+          <button type="button" className="topbar-icon topbar-help" aria-label={t('Help and keyboard shortcuts')} onClick={() => setHelp(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <circle cx="12" cy="12" r="8.5" />
               <path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7M12 16.8h.01" />
@@ -530,7 +536,7 @@ function Rooms() {
         <StaleVoice />
       </main>
 
-      <button type="button" className="fab" aria-label="Jump to" onClick={() => setPalette(true)}>
+      <button type="button" className="fab" aria-label={t('Jump to')} onClick={() => setPalette(true)}>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
           <circle cx="11" cy="11" r="6.5" fill="none" strokeWidth="2" />
           <path d="M16 16l4 4" strokeWidth="2" strokeLinecap="round" />
@@ -565,8 +571,8 @@ function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: 
   const modal = useModal<HTMLDivElement>(onClose);
   return (
     <div className="palette-backdrop more-backdrop" onClick={onClose}>
-      <div className="more-sheet" ref={modal} role="dialog" aria-label="More pages" onClick={(e) => e.stopPropagation()}>
-        <nav aria-label="More pages">
+      <div className="more-sheet" ref={modal} role="dialog" aria-label={t('More pages')} onClick={(e) => e.stopPropagation()}>
+        <nav aria-label={t('More pages')}>
           {items.map((m) => (
             <NavLink key={m.to} to={m.to} className="more-link" onClick={onClose}>
               <span>{t(m.label)}</span>
@@ -576,18 +582,18 @@ function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: 
           {/* What isn't a page: smaller, under a rule, so the pages read first. */}
           <div className="more-extra">
           <button type="button" className="more-link" onClick={onJump}>
-            <span>Jump to anything</span>
+            <span>{t('Jump to anything')}</span>
           </button>
           <a className="more-link" href={HELP.tour} target="_blank" rel="noreferrer" onClick={onClose}>
-            <span>Help</span>
+            <span>{t('Help')}</span>
           </a>
           {feedback && (
             <>
               <a className="more-link" href={ideaUrl(feedback.version, feedback.path)} target="_blank" rel="noreferrer" onClick={onClose}>
-                <span>Suggest an idea</span>
+                <span>{t('Suggest an idea')}</span>
               </a>
               <a className="more-link" href={problemUrl(feedback.version)} target="_blank" rel="noreferrer" onClick={onClose}>
-                <span>Report a problem</span>
+                <span>{t('Report a problem')}</span>
               </a>
             </>
           )}
@@ -595,7 +601,7 @@ function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: 
         </nav>
         {feedback?.version && <p className="more-version">Patchboard v{feedback.version}</p>}
         <button type="button" className="button more-close" onClick={onClose}>
-          Close
+          {t('Close')}
         </button>
       </div>
     </div>
@@ -604,33 +610,33 @@ function MoreSheet({ items, badges, feedback, onJump, onClose }: { items: { to: 
 
 function KeyboardHelp({ mac, household, version, path, onClose }: { mac: boolean; household: boolean; version?: string; path: string; onClose: () => void }) {
   return (
-    <Sheet title="Help" onClose={onClose} className="shortcuts" onKeyDown={(e) => { if (e.key === '?') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
+    <Sheet title={t('Help')} onClose={onClose} className="shortcuts" onKeyDown={(e) => { if (e.key === '?') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       <p className="help-links">
-        <a href={HELP.tour} target="_blank" rel="noreferrer">A tour of every page</a>
-        <a href={HELP.integrations} target="_blank" rel="noreferrer">Connecting your apps</a>
-        <a href={HELP.configuration} target="_blank" rel="noreferrer">Configuration</a>
+        <a href={HELP.tour} target="_blank" rel="noreferrer">{t('A tour of every page')}</a>
+        <a href={HELP.integrations} target="_blank" rel="noreferrer">{t('Connecting your apps')}</a>
+        <a href={HELP.configuration} target="_blank" rel="noreferrer">{t('Configuration')}</a>
       </p>
       {!household && (
         <>
-          <h3 className="jw-sub">Ideas and problems</h3>
+          <h3 className="jw-sub">{t('Ideas and problems')}</h3>
           <p className="help-links">
-            <a href={ideaUrl(version, path)} target="_blank" rel="noreferrer">Suggest an idea</a>
-            <a href={appUrl()} target="_blank" rel="noreferrer">Ask for an app</a>
-            <a href={problemUrl(version)} target="_blank" rel="noreferrer">Report a problem</a>
+            <a href={ideaUrl(version, path)} target="_blank" rel="noreferrer">{t('Suggest an idea')}</a>
+            <a href={appUrl()} target="_blank" rel="noreferrer">{t('Ask for an app')}</a>
+            <a href={problemUrl(version)} target="_blank" rel="noreferrer">{t('Report a problem')}</a>
           </p>
-          <p className="help-note">Each opens on GitHub with your version filled in and nothing private. You send it from your own GitHub account.</p>
+          <p className="help-note">{t('Each opens on GitHub with your version filled in and nothing private. You send it from your own GitHub account.')}</p>
           {version && <p className="help-note">Patchboard v{version}</p>}
         </>
       )}
-      <h3 className="jw-sub">Keyboard</h3>
+      <h3 className="jw-sub">{t('Keyboard')}</h3>
       <dl>
-        <div><dt><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd> <kbd>/</kbd></dt><dd>Jump to anything</dd></div>
+        <div><dt><kbd>{mac ? '⌘' : 'Ctrl'} K</kbd> <kbd>/</kbd></dt><dd>{t('Jump to anything')}</dd></div>
         {Object.entries(GO).filter(([, [to]]) => !(household && adminPage(to))).map(([k, [, label]]) => (
-          <div key={k}><dt><kbd>g</kbd> <kbd>{k}</kbd></dt><dd>{label}</dd></div>
+          <div key={k}><dt><kbd>g</kbd> <kbd>{k}</kbd></dt><dd>{t(label)}</dd></div>
         ))}
-        <div><dt><kbd>j</kbd> <kbd>k</kbd> <kbd>o</kbd> <kbd>u</kbd></dt><dd>Reading: next, previous, open, back to the list</dd></div>
-        <div><dt><kbd>.</kbd></dt><dd>The worst thing that needs you</dd></div>
-        <div><dt><kbd>?</kbd></dt><dd>This help</dd></div>
+        <div><dt><kbd>j</kbd> <kbd>k</kbd> <kbd>o</kbd> <kbd>u</kbd></dt><dd>{t('Reading: next, previous, open, back to the list')}</dd></div>
+        <div><dt><kbd>.</kbd></dt><dd>{t('The worst thing that needs you')}</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>{t('This help')}</dd></div>
       </dl>
     </Sheet>
   );

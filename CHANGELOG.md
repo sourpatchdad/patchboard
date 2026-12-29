@@ -10,11 +10,24 @@
 - **Import from Homepage brings tabs, columns and order.** Each tab becomes a
   board. Before anything is saved, a report names what comes over, what stays
   behind and why. Nothing you have is replaced.
+- **Put the menu in your order, and hide pages.** In Settings, Look. It changes
+  on every device; a phone keeps its own order of tabs. Jump to and links still open a
+  hidden page.
+- **A Pictures widget shows your photos.** Yours or Immich's: favorites, an
+  album, or this day in other years. Patchboard makes yours smaller and leaves
+  out where they were taken. A full backup carries them.
+- **A Backups widget says how each backup went.** It reads your scripts' logs,
+  Backrest's plans and Healthchecks' backup jobs, and puts the failed and late
+  ones first, with why.
 - **Choose how many apps stand in a row.** An Apps widget shown as tiles has
   the setting. A narrow card or a phone shows as many as fit.
 
 ### Better
 
+- **Release notes are easier to read.** Text is full strength with more room around it. Versions and image tags read like the words around them, and a command to run has its own line with Copy.
+- **All of a Markets widget's coins arrive in one request.** CoinGecko limits how
+  often a home may ask, so a list of coins could run into it. A coin it
+  doesn't know still says so on its own line.
 - **Settings is one list.** It stays beside the page on a wide screen, and on a
   phone each row opens its own page. Sign out is at the end of it. Every old
   link still opens the right section.
@@ -52,6 +65,9 @@
   Cards is one press away.
 - **Home is simpler to look at.** Cards have no outlines, the header stands on
   the page, and a box appears only for trouble.
+- **Home's header is calmer and lines up.** Status, server, time and weather share the
+  same lines, and a weather alert no longer changes the height. Server and the weather
+  each show that they open a page.
 - **App icons stand by themselves, larger and whole.** Trouble shows beside an app's
   name instead of on top of its icon.
 - **An upright tablet keeps more on screen.** Fit takes up empty space first,
@@ -102,8 +118,6 @@
   slow connection they said so for a moment, with everything connected.
 - **Release notes no longer push a container's page down.** Their line is there from
   the start, and says so when an image has none.
-- **Monitor's feed speaks your language.** What a container did shows in it, and what
-  you muted stays muted.
 - **A container you update stays in the list of updates.** Its row says Updated where
   the button was. It used to vanish the moment it finished.
 - **The rest of the widgets follow the same pattern.** Downloads, requests,
@@ -144,9 +158,34 @@
 - **Markets knows the top 100 coins by ticker.** Type `HYPE` or `SHIB`. When
   a stock or fund has the same ticker, that still shows the stock: `CAKE` is
   Cheesecake Factory, and `CAKE-COIN` is the coin.
+- **Containers say how they are in your language.** "Up 6 days" was always
+  English, and so were most of a container's page and the Monitor's feed. What you
+  muted there stays muted.
+- **Library, Requests and Media use a wide screen.** Titles stand two abreast, so there
+  is half the scrolling. Ad blocking has a line for each query, in columns.
+- **An app that never answered no longer reads as "nothing".** Media, Upcoming,
+  Downloads and Weather say which app can't be reached, in place of "Nobody is
+  watching", "Nothing scheduled" or a page that kept loading.
+- **Names and states are no longer cut on Apps, Logs and Stacks.** A long one takes a
+  second line. On a phone, app tiles line up with the page and the buttons in
+  Requests and Library stand beside the poster.
 
 ### Fixed
 
+- **Digits line up.** In a figure such as 113d 3h, some digits sat a hair higher than the ones beside them.
+- **Code looks the same everywhere.** Commands and settings named in a sentence used the browser's own font in Settings and a few other places. They now use Patchboard's, at the size of the words beside them.
+- **Links in release notes and runbooks open in a new tab.** Following one
+  used to leave Patchboard. Now it stays open where you were.
+- **Stacks and Jump to show whole words on a phone.** Sort choices, the reason a
+  container stopped and long results were cut. Editing an app shows the whole
+  icon name, and Edit apps the whole name of each link.
+- **Search stays on a phone while Patchboard reconnects.** The word
+  Reconnecting pushed it off the screen on a household device. Choices in
+  Settings, Devices aren't cut on a computer either.
+- **Your language reaches the whole app.** Widgets and their options, Edit
+  apps, Jump to, Help, What's new and pull to refresh still said much in
+  English whatever language you picked. Jump to finds things in both.
+- **A shopping list says when something wasn't added.** The reason vanished as the list loaded again, and what you typed went with it. Both stay now.
 - **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
 - **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.
 - **A list of updates no longer breaks when a waiting one starts.** The page showed an error instead of the update's progress. The update itself went on.
@@ -213,6 +252,19 @@
 - **Markets prices XNO as the Nano coin.** `XNO` used to fall through to a
   stock lookup, which has no such ticker, so the line never showed a price.
   Thanks to dhyabi2 (#48).
+- **A widget row says everything it has.** A long value no longer squeezes the
+  name, and words that don't fit go on a line of their own instead of ending
+  in dots. Trouble on an app tile does the same.
+- **Long names stay whole in more widgets.** Markets, This week and long widget
+  titles take another line on a phone, and Inbox puts a subject under its
+  sender. Weather says when it is waiting or can't be reached.
+- **An app in trouble shows its whole name on a phone.** Names stand under their
+  row of icons, so two in trouble side by side no longer cut each other short.
+- **The open board's tab is in view on a phone.** With several boards it could
+  sit past the edge of the row.
+- **Widgets read right in other languages.** Decimals follow your region, movie
+  releases and episode runs are translated, and Sun and moon fits a phone.
+  Calendar says 19:00, not 19, on a 24-hour clock.
 
 ### Behind the scenes
 

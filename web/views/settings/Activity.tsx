@@ -29,6 +29,7 @@ const ACTION_TEXT: Record<string, string> = {
   'secret.delete': msg('removed the key'),
   'icon.upload': msg('uploaded an icon'),
   'pages.save': msg('customized a page'),
+  'menu.save': msg('changed the menu'),
   'setup.import': msg('restored a setup file'),
   'apps.import-homepage': msg('imported a Homepage setup'),
   'backup.made': msg('made a full backup'),
@@ -115,7 +116,7 @@ export function Activity() {
               <span className={`mono audit-who${r.who === 'local' ? ' is-local' : ''}`}>{r.who}</span>
               <span>
                 {ACTION_TEXT[r.action] ? tr(ACTION_TEXT[r.action]) : r.action.replace(/[._]/g, ' ')}
-                {auditSubject(r) && !['board.save', 'board.reset', 'apps.order', 'apps.order.reset', 'icon.upload', 'pages.save', 'brand.save', 'trakt.connect', 'trakt.disconnect', 'setup.import', 'setup.thresholds'].includes(r.action) && (
+                {auditSubject(r) && !['board.save', 'board.reset', 'apps.order', 'apps.order.reset', 'icon.upload', 'pages.save', 'menu.save', 'brand.save', 'trakt.connect', 'trakt.disconnect', 'setup.import', 'setup.thresholds'].includes(r.action) && (
                   <>
                     {' '}
                     <span className={r.action.startsWith('container.') || r.action.startsWith('secret.') || r.action.startsWith('update.') ? 'ident' : undefined}>{auditSubject(r)}</span>

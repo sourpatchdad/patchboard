@@ -1521,7 +1521,7 @@ export function demoAdapters(): Adapter[] {
     demo<UptimeKumaData>('healthchecks', 'Healthchecks', 60 * SECOND, () => ({
       link: 'https://healthchecks.io',
       monitors: [
-        { id: 'hc-backup', name: 'Nightly backup', group: 'jobs', status: 'up', beats: [] },
+        { id: 'hc-backup', name: 'Nightly backup', group: 'jobs', status: 'up', last: Date.now() - 9 * H, beats: [] },
         { id: 'hc-certs', name: 'Certificate renewal', group: 'jobs', status: 'up', beats: [] },
         { id: 'hc-photos', name: 'Photo sync', group: 'jobs', status: 'pending', beats: [] },
       ],

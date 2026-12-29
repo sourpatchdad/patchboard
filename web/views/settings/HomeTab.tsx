@@ -1,5 +1,6 @@
 import { Section } from '../../components/ui.tsx';
 import { HeaderSettings } from '../../components/HeaderSettings.tsx';
+import { OwnPictures } from '../../components/OwnPictures.tsx';
 import { useAppearance } from '../../lib/appearance.ts';
 import { msg, t as tr } from '../../lib/i18n.ts';
 import { appearanceSeg } from './appearanceSeg.tsx';
@@ -23,6 +24,10 @@ export function HomeTab() {
         <p className="settings-note">
           {tr('An Apps widget can have its own look, set in Arrange board.')}
         </p>
+      </Section>
+
+      <Section title="Pictures" id="pictures" className="span-all">
+        <OwnPictures label={tr('Pictures')} />
       </Section>
 
       </>

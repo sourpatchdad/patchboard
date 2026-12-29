@@ -8,7 +8,6 @@ import { Button } from '../components/Button.tsx';
 import { sendOrThrow } from '../lib/send.ts';
 import { getAppearance } from '../lib/appearance.ts';
 import { HoldButton } from '../components/Hold.tsx';
-import DOMPurify from 'dompurify';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { FeedEntry, FeedsResponse } from '../../shared/types.ts';
@@ -23,6 +22,7 @@ import { useNow, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { useEdgeFade } from '../lib/edge-fade.ts';
 import { locale } from '../lib/region.ts';
+import { purify } from '../lib/purify.ts';
 
 type FeedSort = 'newest' | 'oldest' | 'quick';
 
@@ -39,14 +39,6 @@ function excerpt(html: string | undefined, max = 220): string {
   for (const re of BOILERPLATE) text = text.replace(re, ' ').replace(/\s+/g, ' ').trim();
   return text.length > max ? `${text.slice(0, max).replace(/\s\S*$/, '')}...` : text;
 }
-
-// Links inside articles always leave the dashboard in a new tab.
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A') {
-    node.setAttribute('target', '_blank');
-    node.setAttribute('rel', 'noopener noreferrer');
-  }
-});
 
 /** A card's picture; hides itself if the publisher's image fails. */
 function Thumb({ src, className }: { src?: string; className: string }) {
@@ -258,7 +250,7 @@ export function Feeds() {
   }, [visible, selectedId, selected, select, back]);
 
   const html = useMemo(
-    () => (selected?.content ? DOMPurify.sanitize(selected.content, { ADD_ATTR: ['target'], FORBID_TAGS: ['style', 'form'] }) : ''),
+    () => (selected?.content ? purify.sanitize(selected.content, { ADD_ATTR: ['target'], FORBID_TAGS: ['style', 'form'] }) : ''),
     [selected],
   );
 

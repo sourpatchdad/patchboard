@@ -56,33 +56,38 @@ try {
     const geometry = await page.evaluate(() => {
       const header = document.querySelector('.masthead');
       const status = header.querySelector('.status-line');
-      const clock = header.querySelector('.today .clock').getBoundingClientRect();
-      const date = header.querySelector('.today .date').getBoundingClientRect();
-      return { height: header.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(status).lineHeight), statusHeight: status.getBoundingClientRect().height, timeBottom: clock.bottom, dateTop: date.top, overflow: document.documentElement.scrollWidth - innerWidth };
+      const clock = header.querySelector('.hs-clock .hs-big').getBoundingClientRect();
+      const date = header.querySelector('.hs-clock .hs-sub').getBoundingClientRect();
+      return { height: header.getBoundingClientRect().height, lineHeight: parseFloat(getComputedStyle(status).lineHeight), statusHeight: status.getBoundingClientRect().height, timeBottom: clock.bottom, dateTop: date.top, overflow: Math.max(0, document.documentElement.scrollWidth - innerWidth) };
     });
     assert.match(await page.locator('.status-line').innerText(), /All quiet. 60 containers running./);
     assert(geometry.statusHeight <= geometry.lineHeight * 1.2, `${width}px quiet status stays on one line`);
-    assert(geometry.height <= 132, `${width}px default header stays compact: ${geometry.height}px`);
+    assert(geometry.height <= 100, `${width}px default header stays compact: ${geometry.height}px`);
     assert(geometry.timeBottom <= geometry.dateTop + 1, 'the date sits under the time');
-    const cards = await page.evaluate(() => {
-      const frames = ['.masthead-status', '.header-board-vitals > .section', '.header-context'].map((selector) => {
-        const el = document.querySelector(selector), r = el.getBoundingClientRect(), s = getComputedStyle(el);
-        return { top: r.top, bottom: r.bottom, surface: s.backgroundColor, edge: s.boxShadow, radius: s.borderRadius };
+    const parts = await page.evaluate(() => {
+      // Where the words of each region stand, read from the letters and not from their boxes.
+      const foot = (el) => { const mark = document.createElement('i'); mark.style.cssText = 'display:inline-block;width:0;height:0'; el.append(mark); const y = mark.getBoundingClientRect().bottom; mark.remove(); return y; };
+      const header = document.querySelector('.home-header');
+      const boxes = ['.masthead-status', '.hs-more', ...[...header.querySelectorAll('.hs-reading')].map((_, i) => `.hs-reading:nth-child(${i + 1})`), '.hs-clock', '.hs-weather'].map((sel) => {
+        const words = document.createRange(); words.selectNodeContents(header.querySelector(sel));
+        const r = words.getBoundingClientRect();
+        return { sel, left: r.left, right: r.right };
       });
-      const context = document.querySelector('.header-context').getBoundingClientRect();
-      const clock = document.querySelector('.header-context .clock').getBoundingClientRect();
-      const temp = document.querySelector('.header-context .temp').getBoundingClientRect();
-      const sky = document.querySelector('.header-context .weather-text').getBoundingClientRect();
-      const range = document.querySelector('.header-context .today-range').getBoundingClientRect();
-      return { frames, insetLeft: clock.left - context.left, insetRight: context.right - temp.right, skyRight: context.right - sky.right, topLine: Math.abs(clock.bottom - temp.bottom), rangeTop: range.top, upper: Math.max(clock.bottom, temp.bottom, sky.bottom), weatherEdge: getComputedStyle(document.querySelector('.header-context')).borderWidth };
+      const frames = [...header.children].map((el) => { const s = getComputedStyle(el); return { surface: s.backgroundColor, edge: s.boxShadow }; });
+      return {
+        boxes, frames,
+        big: ['.status-line', '.hs-name', '.hs-clock .hs-big', '.hs-weather .hs-big'].map((s) => foot(header.querySelector(s))),
+        small: ['.hs-more small', '.hs-reading .hs-label', '.hs-clock .hs-sub', '.hs-weather .hs-sub'].map((s) => foot(header.querySelector(s))),
+        rules: [...header.querySelectorAll('.hs-line')].map((el) => el.getBoundingClientRect().bottom),
+        end: innerWidth - header.querySelector('.hs-weather').getBoundingClientRect().right, start: header.querySelector('.status-line').getBoundingClientRect().left,
+      };
     });
-    assert(Math.max(...cards.frames.map((r) => r.top)) - Math.min(...cards.frames.map((r) => r.top)) < 1, `${width}px header card tops align`);
-    assert(cards.frames.every((r) => r.surface === 'rgba(0, 0, 0, 0)' && r.edge === 'none'), 'a quiet header stands on the page, with no box');
-    assert(Math.abs(cards.insetLeft - cards.insetRight) < 1, "time and temperature hold the card's two edges at the same inset");
-    assert(Math.abs(cards.insetRight - cards.skyRight) < 1, 'the sky lines up under the temperature');
-    assert(cards.topLine < 2, 'time and temperature share one line');
-    assert(cards.rangeTop >= cards.upper - 1, "today's range sits under the time and weather");
-    assert.equal(cards.weatherEdge, '0px', 'weather belongs to the shared card without a nested box');
+    const spread = (list) => Math.max(...list) - Math.min(...list);
+    assert(parts.frames.every((r) => r.surface === 'rgba(0, 0, 0, 0)' && r.edge === 'none'), 'a quiet header stands on the page, with no box');
+    assert(spread(parts.big.slice(2)) < 1, `${width}px time and temperature share one line`);
+    assert(spread(parts.small) < 1.1, `${width}px the lines under the figures are level: ${parts.small}`);
+    assert(spread(parts.rules) < 1, `${width}px every reading ends on one rule`);
+    for (const [i, b] of parts.boxes.entries()) if (i) assert(b.left - parts.boxes[i - 1].right >= 10, `${width}px ${b.sel} keeps clear of ${parts.boxes[i - 1].sel}: ${(b.left - parts.boxes[i - 1].right).toFixed(1)}px`);
     assert.equal(geometry.overflow, 0);
   }
   await page.setViewportSize({ width: 402, height: 874 });
@@ -99,7 +104,7 @@ try {
   await page.evaluate(() => localStorage.setItem('pb-appearance', JSON.stringify({ homeServer: 'summary' })));
   headerCase = 'demo';
   await go();
-  assert.equal(await page.locator('.header-board-vitals').count(), 1, 'older numeric preferences adopt the graphical header');
+  assert.equal(await page.locator('.hs-server').count(), 1, 'older numeric preferences adopt the graphical header');
   await fits();
   await page.waitForTimeout(500);
   const positions = () => page.locator('.board > .cell').evaluateAll((cells) => Object.fromEntries(cells.map((cell) => {
@@ -154,13 +159,13 @@ try {
   await page.goto(base + '/settings?tab=home');
   await page.getByLabel('Show server details', { exact: true }).uncheck();
   await go();
-  assert.equal(await page.locator('.header-board-vitals').count(), 0, 'header stats can be turned off');
+  assert.equal(await page.locator('.hs-server').count(), 0, 'header stats can be turned off');
   await page.getByRole('button', { name: 'Edit header', exact: true }).click();
   await page.getByLabel('Show server details', { exact: true }).check();
   await page.getByLabel('Show time and date', { exact: true }).uncheck();
   await page.getByLabel('Show weather', { exact: true }).uncheck();
   await go();
-  assert.equal(await page.locator('.header-context').isVisible(), false, 'turning time and weather off leaves no empty column');
+  assert.equal(await page.locator('.hs-day').count(), 0, 'turning time and weather off leaves no empty column');
   await page.getByRole('button', { name: 'Edit header', exact: true }).click();
   for (const label of ['Show status', 'Show server details', 'Show time and date', 'Show weather']) await page.getByLabel(label, { exact: true }).uncheck();
   await go();
@@ -168,10 +173,10 @@ try {
   await page.getByRole('button', { name: 'Edit header', exact: true }).click();
   await page.getByRole('button', { name: 'Restore default header', exact: true }).click();
   await go();
-  const headerCard = page.locator('.header-board-vitals');
+  const headerCard = page.locator('.hs-server');
   await headerCard.waitFor();
-  assert.equal(await headerCard.locator('.vw').count(), 5, 'full card keeps CPU, memory, storage and uptime, and the demo UPS beside them');
-  assert.equal(await headerCard.getByRole('link', { name: 'Details', exact: true }).count(), 1);
+  assert.equal(await headerCard.locator('.hs-reading').count(), 4, 'the header keeps CPU, memory, storage and the demo UPS');
+  assert.equal(await headerCard.getByRole('link', { name: /^Server, up / }).count(), 1, 'the name leads to the Server page and says how long it has been up');
   await headerCard.locator('.spark-wrap').waitFor();
   assert.equal(await headerCard.locator('.spark-wrap').count(), 1, 'CPU history remains visible');
   assert.equal(await headerCard.locator('.split').count(), 1, 'memory breakdown remains visible');
@@ -385,10 +390,11 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 800));
     await route.continue();
   });
-  for (const tab of ['look', 'home', 'connections']) {
+  // On a phone each part is a page of its own, headed by its name.
+  for (const [tab, name] of [['look', 'Look'], ['home', 'Home'], ['connections', 'All connections']]) {
     await cold.goto(`${base}/settings?tab=${tab}`);
     await cold.waitForTimeout(2500);
-    assert.equal(await cold.locator('h1').textContent(), 'Settings', `Settings, ${tab}, opens cold`);
+    assert.equal(await cold.locator('h1').textContent(), name, `Settings, ${tab}, opens cold`);
   }
   await cold.close();
   // Clocks, typed with real key presses: the card redraws after each one,
@@ -735,7 +741,11 @@ try {
       const bar = () => p.evaluate(() => {
         const b = document.querySelector('.board-bar').getBoundingClientRect();
         const out = [...document.querySelectorAll('.board-bar-row > :is(button, input)')].filter((e) => e.getClientRects().length).map((e) => [e.textContent || 'the name', e.getBoundingClientRect()]);
-        return out.filter(([what, r]) => r.left < b.left || r.right > b.right || (what === 'the name' && r.width < 50) || r.top > out[0][1].bottom).map(([what, r]) => `${what} ${Math.round(r.left)} to ${Math.round(r.right)} of ${Math.round(b.right)}`);
+        // Two rows on a phone: the name and Save, then undo, More and Discard. Never a third, and nothing over anything else.
+        const mids = out.map(([, r]) => r.top + r.height / 2).sort((x, y) => x - y);
+        const rows = mids.filter((y, i) => !i || y - mids[i - 1] > 12).length;
+        const over = ([, r]) => out.some(([, o]) => o !== r && Math.min(o.right, r.right) - Math.max(o.left, r.left) > 1 && Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top) > 1);
+        return out.filter(([what, r]) => rows > 2 || r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > Math.min(b.bottom, innerHeight) + 1 || (what === 'the name' && r.width < 50) || over([what, r])).map(([what, r]) => `${what} ${Math.round(r.left)} to ${Math.round(r.right)} of ${Math.round(b.right)}`);
       });
       await p.route(/\/api\/boards\/home/, (r) => (r.request().method() === 'PUT' ? r.abort() : r.continue()));
       await p.goto(base + '/?arrange=1');
@@ -783,14 +793,14 @@ try {
     }
     await context.close();
   }
-  // A phone on its side: the hours, the sky and the date step aside, whatever its width.
+  // A phone on its side: the server, the hours and the date step aside, whatever its width.
   for (const width of [667, 844]) {
     const context = await browser.newContext({ viewport: { width, height: 375 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     const p = await context.newPage();
     await p.goto(base);
-    await p.locator('.home-header .today .temp').first().waitFor();
-    const left = await p.locator('.home-header .today :is(.date, .clock, .today-range, .today-sky, .today-hours, .header-weather-chart, .header-forecast)').evaluateAll((l) => l.filter((e) => e.getClientRects().length).map((e) => e.className));
-    assert.deepEqual(left, [], `${width} on its side keeps only the temperature`);
+    await p.locator('.home-header .hs-weather .hs-big b').first().waitFor();
+    const left = await p.locator('.home-header :is(.hs-server, .hs-clock, .hs-range, .hs-hours, .hs-more-weather, .overnight)').evaluateAll((l) => l.filter((e) => e.getClientRects().length).map((e) => e.className));
+    assert.deepEqual(left, [], `${width} on its side keeps only the temperature and the sky`);
     await context.close();
   }
   assert.deepEqual(errors, []);

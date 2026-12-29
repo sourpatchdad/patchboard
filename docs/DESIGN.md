@@ -45,15 +45,21 @@ one click.
   always moves on. A playing bar moves every second; a paused one holds.
 - **Everything links somewhere.** A row, number or poster that leads
   nowhere doesn't belong on screen.
-- **Compact header.** Status, server graphs, and time above weather can't be
-  moved like cards, so they stand on the page itself. One box appears, for
-  trouble, holding each problem with its action. The top bar says when the
-  connection is lost and nothing while it is live. Time and weather share one
-  block, set like a phone's lock screen: the time and the temperature on one
-  line at its two edges in the same face, the date and the sky under them,
-  then today's low to high with a dot for now (the Weather page's bar). The
-  whole block opens Weather. Quiet status stays on one
-  desktop line. Full graphs are the default, with on/off controls in
+- **Compact header.** Home's header is one surface in three regions: how
+  things are, the server, the day. They can't be moved like cards, so they
+  stand on the page itself, with a short line between them. One box appears,
+  for trouble, holding each problem with its action. Every region has the same
+  two lines on the same baselines, and each reading ends on one rule: CPU's
+  last day, what memory goes to, how full a pool or a battery is. The lines
+  and bars are the accent a shade quieter, and amber or red when a limit is
+  passed. Server and the weather each end in a small arrow, because each opens
+  a page. The clock opens nothing. A weather alert takes the line under the
+  sky, so the header keeps its height. Room is the header's own width: a wider
+  window widens the readings up to a limit, and fewer readings stand together.
+  A phone sets the regions one under the other and leaves the clock to the
+  phone. The top bar says when the connection is lost and nothing while it is
+  live. Quiet status stays on one
+  desktop line. All of it is on by default, with on/off controls in
   Settings, Home and from Edit header beside Arrange board, which opens
   them over the board with the header left in view. Sizes and
   forecasts are secondary controls. Header choices apply per device and
@@ -143,7 +149,8 @@ one click.
 - **One typeface.** Monospace is only for what gets copied or typed
   exactly: a log line, code, an image or a path, an address or key in a
   field, a key to press. Names (a container, a stack, a disk, a host) and
-  everything else a person reads (times, counts, labels, episodes, figures)
+  everything else a person reads (times, counts, labels, episodes, figures,
+  versions, image tags)
   are in the text face, with tabular figures so columns of numbers still
   line up. Figures are medium weight; their units are smaller and
   quieter. The wall Monitor page is the one exception: a terminal on

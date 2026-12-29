@@ -155,3 +155,16 @@ test('a new install has nothing to copy, and says so by doing nothing', () => {
   kvSet('board', board('Later'));
   assert.equal(copyBeforeChange(exportSetup), null, 'its boards were never an older version’s');
 });
+
+test('a write inside a write lands with it, and one that fails takes back only itself', () => {
+  assert.throws(() => transaction(() => {
+    transaction(() => kvSet('part-one', 1));
+    throw new Error('no');
+  }), /no/);
+  assert.equal(kvGet('part-one') ?? null, null, 'the outer one failed, so nothing landed');
+  transaction(() => {
+    kvSet('part-one', 1);
+    assert.throws(() => transaction(() => (kvSet('part-two', 2), assert.fail('no'))), /no/);
+  });
+  assert.deepEqual([kvGet('part-one'), kvGet('part-two') ?? null], [1, null]);
+});

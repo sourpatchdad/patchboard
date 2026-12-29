@@ -109,7 +109,7 @@ test('the preview counts what the file brings, and says when notes and threshold
   const p = previewSetup(r.plan, none);
   assert.deepEqual(
     { ...p },
-    { exportedAt: '2026-12-21T21:14:00.000Z', name: 'Shed', boards: 2, widgets: 3, apps: 4, groups: 2, pages: Object.keys(r.plan.pages).length, notes: null, thresholds: null, missingSecrets: 0, missingIcons: 0 },
+    { exportedAt: '2026-12-21T21:14:00.000Z', name: 'Shed', boards: 2, widgets: 3, apps: 4, groups: 2, pages: Object.keys(r.plan.pages).length, notes: null, thresholds: null, menu: null, missingSecrets: 0, missingIcons: 0 },
   );
   const withNotes = readSetup(JSON.stringify({ ...file, notes: {}, thresholds: { POOL_WARN_PCT: '75' } }), { demo: false });
   assert.ok('plan' in withNotes);

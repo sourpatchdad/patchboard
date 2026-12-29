@@ -1,6 +1,7 @@
 // The pages in the nav, and which of them a phone's bottom bar holds.
 
 import { anyOn, PAGE_SOURCES } from '../../shared/feeds.ts';
+import { hiddenPage, inMenuOrder } from '../../shared/menu.ts';
 import type { Snapshot } from '../../shared/types.ts';
 
 export const NAV = [
@@ -23,19 +24,22 @@ export const NAV = [
 const ADMIN = ['/stacks', '/logs', '/apps', '/settings', '/c', '/downloads', '/library', '/requests', '/media', '/blocking'];
 export const adminPage = (path: string) => ADMIN.some((a) => path === a || path.startsWith(`${a}/`));
 
-/** The pages this server has something to show on, in the nav's order. */
+/** The pages this server has something to show on, less those the menu leaves out, in the menu's order. */
 export function navPages(snap: Snapshot | null | undefined, household: boolean): typeof NAV {
   const on = (id: string) => !!snap?.sources[id as keyof Snapshot['sources']];
-  return NAV.filter((n) => !(household && adminPage(n.to)) && (!PAGE_SOURCES[n.to] || anyOn(PAGE_SOURCES[n.to], on)));
+  const pages = NAV.filter((n) => !(household && adminPage(n.to)) && (!PAGE_SOURCES[n.to] || anyOn(PAGE_SOURCES[n.to], on)) && !hiddenPage(n.to, snap?.menu));
+  return inMenuOrder(pages, snap?.menu);
 }
 
 /** A phone's bar holds two to five pages, and More. */
 export const PHONE_TABS_MIN = 2;
 export const PHONE_TABS_MAX = 5;
 
-/** The bar's pages in order: the ones picked (those still available), or the defaults. */
+/** The bar's pages in order: the ones picked (those still available), or the defaults. One the menu leaves out is never there. */
 export function pickPhoneTabs(picked: string[] | undefined, available: string[], household: boolean, reading: boolean): string[] {
-  if (household) return ['/', '/upcoming', reading ? '/reading' : '/weather'];
+  if (household) return ['/', '/upcoming', reading ? '/reading' : '/weather'].filter((to) => to === '/weather' || available.includes(to));
   const mine = (Array.isArray(picked) ? picked : []).filter((to, i, all) => available.includes(to) && all.indexOf(to) === i).slice(0, PHONE_TABS_MAX);
-  return mine.length >= PHONE_TABS_MIN ? mine : ['/', '/server', '/stacks', reading ? '/reading' : '/upcoming'];
+  if (mine.length >= PHONE_TABS_MIN) return mine;
+  const usual = ['/', '/server', '/stacks', reading ? '/reading' : '/upcoming'].filter((to) => available.includes(to));
+  return usual.length >= PHONE_TABS_MIN ? usual : available.slice(0, PHONE_TABS_MIN);
 }

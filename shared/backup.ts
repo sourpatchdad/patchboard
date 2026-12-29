@@ -15,9 +15,9 @@ export interface BackupInfo {
   /** Saved values no key opens, which a backup can only carry as they are. */
   unreadable: number;
   /** What the last restore replaced, still kept. */
-  previous?: { id: string; at: number; bytes: number };
+  previous?: { id: string; at: number; bytes: number; /** Sign-in was off there, and is on here. */ signInOff?: true };
   /** How the last restore went. */
-  last?: { ok: boolean; kind: 'backup' | 'before'; at: number; made?: string; why?: 'move' | 'start' };
+  last?: { ok: boolean; kind: 'backup' | 'before'; at: number; made?: string; why?: 'damaged' | 'move' | 'start' };
 }
 
 /** A backup file, sent and not opened yet. */
@@ -35,6 +35,8 @@ export interface BackupPreview extends BackupUpload {
   connections: number;
   secrets: number;
   icons: number;
+  /** The person's own, for the Pictures widget. */
+  pictures: number;
   /** The first day of its history. */
   since?: number;
   /** Household devices and API keys in it that this server doesn't have: they work again afterward. */

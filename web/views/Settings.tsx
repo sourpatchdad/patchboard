@@ -11,7 +11,7 @@ import { useStore } from '../lib/store.tsx';
 import { msg, t as tr } from '../lib/i18n.ts';
 import { useJson } from '../lib/api.ts';
 import { usePhone } from '../lib/phone.ts';
-import { sendOr } from '../lib/send.ts';
+import { signOut } from '../lib/signout.ts';
 import { Button } from '../components/Button.tsx';
 import { SignIn } from '../components/SignIn.tsx';
 import { SecuritySummary } from '../components/SecuritySummary.tsx';
@@ -66,9 +66,8 @@ function SignOut() {
   if (data?.mode !== 'password' && data?.mode !== 'oidc') return null;
   const out = async () => {
     setErr('');
-    const failed = await sendOr('/api/logout', { act: true });
-    if (failed) return setErr(failed);
-    location.assign('/');
+    const failed = await signOut();
+    if (failed) setErr(failed);
   };
   return (
     <div className="settings-out">
