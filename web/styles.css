@@ -342,6 +342,11 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
+/* In a widget an age or a number is the size of the line it is in. */
+:where(.cell-body) :is(.ep, time, .num) {
+  font-size: inherit;
+}
+
 small {
   font-size: max(11px, 0.83em);
 }
@@ -1203,7 +1208,7 @@ a.jack:focus-visible {
 
 /* Inbox: one line per message, sender, subject, time. */
 
-.mail li > a {
+.mail li > :is(a, div) {
   display: grid;
   grid-template-columns: minmax(0, 13em) minmax(0, 1fr) auto;
   align-items: baseline;
@@ -1247,6 +1252,10 @@ a.jack:focus-visible {
 
 .mail-time {
   color: var(--ink-3);
+}
+
+.mail li:last-child > div {
+  border-bottom: 0;
 }
 
 .mail li > a:hover .mail-subject,
@@ -1619,6 +1628,7 @@ a.jack:focus-visible {
 .poster-sub {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: var(--s2) var(--s8);
   font-size: var(--t-small);
   color: var(--ink-3);
@@ -2667,7 +2677,7 @@ input[type='checkbox'] {
     margin-bottom: 36px;
   }
 
-  .mail li > a {
+  .mail li > :is(a, div) {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: var(--s2);
   }
@@ -4399,7 +4409,7 @@ details[open] > summary::before,
 
 .rel-main,
 .rel > a,
-.mail li > a,
+.mail li > :is(a, div),
 .feedlist a,
 .stream-line,
 .alert > a,
@@ -7431,9 +7441,9 @@ html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child
 
 }
 
-/* Narrow widgets: the inbox puts the subject under the sender. */
-@container (max-width: 420px) {
-  .mail li > a {
+/* Without room for both, the inbox puts the subject under the sender. */
+@container (max-width: 520px) {
+  .mail li > :is(a, div) {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: var(--s2);
   }
@@ -7442,7 +7452,9 @@ html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child
     grid-column: 1 / -1;
     grid-row: 2;
   }
+}
 
+@container (max-width: 420px) {
   .vw-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -11475,11 +11487,6 @@ html[data-eink] .car-callout.is-soft .car-num {
     font-size: var(--t-head);
     letter-spacing: -0.01em;
   }
-
-  /* A long title keeps its words together; the count and action wrap instead. */
-  .section-head h2 {
-    white-space: nowrap;
-  }
 }
 
 .feeds-cats {
@@ -14132,7 +14139,7 @@ html[data-eink] .cell.is-dragging::after { background: none; }
 .upcoming-brief .agenda-compact .rel-main { grid-area: 1 / 1 / 3 / 2; display: grid; }
 .upcoming-brief .agenda-compact .rel-title { font-weight: 600; color: var(--head); line-height: 1.4; }
 .upcoming-brief .agenda-compact .rel-sub { display: block; margin-left: 0; font-size: var(--t-small); line-height: 1.4; }
-.upcoming-brief .agenda-compact :is(.rel-title, .rel-sub) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.upcoming-brief .agenda-compact .rel-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .upcoming-brief .agenda-compact .rel-time { grid-area: 1 / 2; padding-top: 1px; text-align: right; }
 .upcoming-brief .agenda-compact .rel-src { display: none; }
 .upcoming-brief .agenda-compact .has-file .rel-src { display: block; grid-area: 2 / 2; text-align: right; }
@@ -14806,6 +14813,11 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 /* Widget heads: the light sits before the name, like a panel indicator. */
 .section-head .led {
   margin-right: -2px;
+}
+
+/* A title longer than its card takes another line, and its light stays beside the first. */
+.section-head .led + h2 {
+  max-width: calc(100% - var(--s24));
 }
 
 .now-block h3 .led {
@@ -16972,10 +16984,8 @@ html.wall-swipe body {
 }
 
 .market-name {
-  overflow: hidden;
   color: var(--ink);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .market-price {
@@ -17011,6 +17021,22 @@ html.wall-swipe body {
 .market-why {
   font-size: var(--t-small);
   color: var(--ink-3);
+}
+
+/* A narrow card puts the change under the price, so the name keeps its room. */
+@container (max-width: 380px) {
+  .markets:not(.markets-big) .market:not(.market-failed) {
+    grid-template-columns: minmax(0, 1fr) minmax(48px, 22%) minmax(9ch, auto);
+    row-gap: 0;
+  }
+
+  .markets:not(.markets-big) .market:not(.market-failed) :is(.market-name, .market-line) {
+    grid-row: 1 / span 2;
+  }
+
+  .markets:not(.markets-big) .market-change {
+    grid-column: 3;
+  }
 }
 
 /* Big numbers: a tile per line, the price large, for across the room. */

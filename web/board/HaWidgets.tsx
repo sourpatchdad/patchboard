@@ -237,6 +237,8 @@ export function ShadesWidget({ entities }: { entities?: string }) {
         <Empty>
           {t('No shades picked yet.')} <SetupLink>{t('Pick blinds and shades')}</SetupLink>
         </Empty>
+      ) : !found.length ? (
+        <Empty>{t('Save the board to load it.')}</Empty>
       ) : (
         <Rows>
           {found.map((e) => {
@@ -319,6 +321,8 @@ export function RoomsWidget({ entities }: { entities?: string }) {
         <Empty>
           {t('No rooms picked yet.')} <SetupLink>{t('Pick temperature sensors')}</SetupLink>
         </Empty>
+      ) : !found.length ? (
+        <Empty>{t('Save the board to load it.')}</Empty>
       ) : (
         <Rows>
           {found.map((e) => {
@@ -456,6 +460,8 @@ export function PeopleWidget({ entities, now }: { entities?: string; now: number
         <Empty>
           {t('No one picked yet.')} <SetupLink>{t('Pick people from Home Assistant')}</SetupLink>
         </Empty>
+      ) : !found.length ? (
+        <Empty>{t('Save the board to load it.')}</Empty>
       ) : (
         <ul className="people-list">
           {found.map((p) => {
