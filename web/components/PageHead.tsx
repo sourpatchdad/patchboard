@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { ConnectOne } from './ConnectOne.tsx';
 import { Empty } from './ui.tsx';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
+import type { Snapshot } from '../../shared/types.ts';
 import { agoLong } from '../lib/format.ts';
 import { t } from '../lib/i18n.ts';
 import { useNow, useStore } from '../lib/store.tsx';
@@ -62,6 +63,9 @@ export function Behind({ sources }: { sources: string[] }) {
     </div>
   );
 }
+
+/** Has any of these apps ever answered? Until one has, a page can't say that nothing is on, or nothing is coming. */
+export const answered = (snap: Snapshot, sources: string[]): boolean => sources.some((id) => snap.sources[id as 'docker']?.data);
 
 /** The way back, first on a page or a pane that was opened from a list. */
 export function Back({ to, onClick, children }: { to?: string; onClick?: () => void; children: ReactNode }) {

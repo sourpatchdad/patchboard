@@ -3,7 +3,7 @@
 
 import { knownWidget, WIDGET_INFO } from '../../shared/board.ts';
 import type { BoardChange, Named } from '../../shared/boardchange.ts';
-import { dayLabel, clock } from './format.ts';
+import { clock, dayLabel, dayOffset } from './format.ts';
 import { t, tn } from './i18n.ts';
 import { locale } from './region.ts';
 
@@ -17,6 +17,12 @@ function names(c: BoardChange): string {
 }
 
 export const dayAndTime = (at: number): string => `${dayLabel(at)}, ${clock(at)}`;
+
+/** The same in the middle of a line: "today, 7:24 PM". */
+export const midDayAndTime = (at: number): string => {
+  const off = dayOffset(at);
+  return off === 0 ? t('today, {time}', { time: clock(at) }) : off === -1 ? t('yesterday, {time}', { time: clock(at) }) : dayAndTime(at);
+};
 
 /** One change, as a line of its own. */
 export function sayChange(c: BoardChange): string {
@@ -48,7 +54,7 @@ export function sayChange(c: BoardChange): string {
     case 'default':
       return t('Reset to default');
     case 'restored':
-      return c.at ? t('Went back to {when}', { when: dayAndTime(c.at) }) : t('Went back to an earlier version');
+      return c.at ? t('Went back to {when}', { when: midDayAndTime(c.at) }) : t('Went back to an earlier version');
     case 'imported':
       return t('Restored a setup file');
     default:

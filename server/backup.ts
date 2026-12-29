@@ -13,6 +13,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { closeSync, createWriteStream, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Readable, Writable } from 'node:stream';
@@ -29,7 +30,7 @@ import { isPicture } from './icon-store.ts';
 import { cleanPicture } from './pictures.ts';
 import { unreadableSecrets } from './secrets.ts';
 import { unreadableSettings } from './setup.ts';
-import { beforeFolders, LIVE, lastRestore, type Plan, readPlan, signInWasOff, syncDir, tidyWork, WORK, writePlan } from './swap.ts';
+import { beforeFolders, clean, cleanFailed, fingerprint, LIVE, lastRestore, type Plan, readPlan, signInWasOff, syncDir, tidyWork, WORK, writePlan } from './swap.ts';
 import { traktUnreadable } from './trakt-auth.ts';
 import { isSealed, keyOf, openWith, sealWith, unsealOr, variableKey } from './vault.ts';
 
@@ -49,10 +50,22 @@ const makeWork = (name: string): string => {
   return work(name);
 };
 
+/** A pipeline that fails is over before its file is closed, and an open file can keep its folder from being removed. */
+const closed = (out: Writable): Promise<void> => new Promise((r) => (out.closed ? r() : void out.once('close', () => r())));
+
+/** clean() with a few tries. What stays is removed by the next upload or start. */
+const clear = (path: string): Promise<void> => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch(cleanFailed);
+
+const NO_ROOM = "There isn't enough free space in Patchboard's data folder for this. Nothing has changed.";
 function room(bytes: number): void {
   const s = statfsSync(config.dataDir);
-  if (s.bavail * s.bsize < bytes + SPARE) throw new BackupError("There isn't enough free space in Patchboard's data folder for this. Nothing has changed.", 507);
+  if (s.bavail * s.bsize < bytes + SPARE) throw new BackupError(NO_ROOM, 507);
 }
+
+/** SQLite's number for an error: 10 is the disk failing, 13 the disk full. */
+const sqliteCode = (e: unknown): number => Number((e as { errcode?: unknown } | null)?.errcode ?? 0) & 0xff;
+/** A disk that filled up on the way is said the way one found full beforehand is. */
+const said = (e: unknown): unknown => ((e as NodeJS.ErrnoException | null)?.code === 'ENOSPC' || sqliteCode(e) === 13 ? new BackupError(NO_ROOM, 507) : e);
 
 // ---------- What every value in the store goes through ----------
 
@@ -157,19 +170,19 @@ async function make(passphrase: string, ended: () => void): Promise<Readable> {
     const limit = setTimeout(() => out.destroy(new Error('taking too long')), KEEP_MS).unref();
     out.once('close', () => {
       clearTimeout(limit);
-      rmSync(dir, { recursive: true, force: true });
+      clean(dir);
       ended();
     });
     return out;
   } catch (e) {
-    rmSync(dir, { recursive: true, force: true });
-    throw e;
+    clean(dir);
+    throw said(e);
   }
 }
 
 // ---------- Restoring one ----------
 
-let upload: (BackupUpload & { timer: NodeJS.Timeout; opened?: { from: string; brings: string[] } }) | null = null;
+let upload: (BackupUpload & { timer: NodeJS.Timeout; opened?: Pick<Plan, 'from' | 'brings' | 'holds'> }) | null = null;
 
 /** Forget the upload and what was unpacked from it. */
 export function dropUpload(): void {
@@ -194,6 +207,7 @@ export async function receiveBackup(body: Readable, bytes: number | undefined): 
   const file = work('upload');
   let got = 0;
   let checked = MB * 64;
+  const out = createWriteStream(file, { mode: 0o600 });
   try {
     await pipeline(
       body,
@@ -205,7 +219,7 @@ export async function receiveBackup(body: Readable, bytes: number | undefined): 
           yield part;
         }
       },
-      createWriteStream(file, { mode: 0o600 }),
+      out,
     );
     if (bytes !== undefined && got !== bytes) throw new BackupError("The file didn't arrive whole. Nothing has changed. Try again.");
     const h = readHeader(file);
@@ -213,8 +227,9 @@ export async function receiveBackup(body: Readable, bytes: number | undefined): 
     upload = { id: newId(), app: h.app, made: h.made, timer: later() };
     return { id: upload.id, app: h.app, made: h.made };
   } catch (e) {
+    await closed(out);
     dropUpload();
-    throw e;
+    throw said(e);
   }
 }
 
@@ -300,6 +315,8 @@ export function rebuildDatabase(received: string, to: string): void {
     db.exec('commit');
   } catch (e) {
     if (e instanceof BackupError) throw e;
+    // This server's own disk, not the file.
+    if ([10, 13].includes(sqliteCode(e))) throw e;
     // SQLite's or JSON's own words for a file that isn't what it says.
     if (e instanceof SyntaxError || (e as { code?: string }).code === 'ERR_SQLITE_ERROR') throw new BackupError(DAMAGED);
     throw e;
@@ -344,7 +361,12 @@ export async function openBackup(id: string, passphrase: string): Promise<Backup
       },
       write: async (f, bytes) => {
         const to = f.name === 'patchboard.db' || f.name === 'secret.key' ? join(raw, f.name) : join(staged, f.name);
-        await pipeline(bytes, createWriteStream(to, { flags: 'wx', mode: 0o600 }) as Writable);
+        const out: Writable = createWriteStream(to, { flags: 'wx', mode: 0o600 });
+        try {
+          await pipeline(bytes, out);
+        } finally {
+          await closed(out);
+        }
         if (!f.name.includes('/')) return;
         if (pictureAt(f.name, to)) names.push(f.name);
         else (leftOut++, rmSync(to));
@@ -359,13 +381,15 @@ export async function openBackup(id: string, passphrase: string): Promise<Backup
     if (!variableKey()) writeFileSync(join(staged, 'secret.key'), text, { mode: 0o600 });
     if (upload !== up) throw new BackupError('That backup is no longer here. Choose the file again.', 409);
     const brings = LIVE.filter((name) => existsSync(join(staged, name)));
-    up.opened = { from: `${WORK}/${from}`, brings };
+    const holds = fingerprint(staged);
+    if (!holds) throw new Error('what was unpacked could not be read again');
+    up.opened = { from: `${WORK}/${from}`, brings, holds };
     return preview;
   } catch (e) {
-    rmSync(staged, { recursive: true, force: true });
-    throw e;
+    await clear(staged);
+    throw said(e);
   } finally {
-    rmSync(raw, { recursive: true, force: true });
+    await clear(raw);
   }
 }
 
@@ -463,12 +487,17 @@ const signInNow = (): Pick<Plan, 'signInOff'> => (config.auth.mode === 'none' ? 
 export function commitRestore(id: string, who: string): Plan {
   const up = upload;
   if (!up?.opened || up.id !== id) throw new BackupError('That backup is no longer here. Choose the file again.', 409);
-  syncAll(join(config.dataDir, up.opened.from));
-  const plan: Plan = { id: newId(), step: 'ready', from: up.opened.from, brings: up.opened.brings, kind: 'backup', made: up.made, who, ...signInNow() };
-  writePlan(plan);
+  const plan: Plan = { id: newId(), step: 'ready', ...up.opened, kind: 'backup', made: up.made, who, ...signInNow() };
+  try {
+    syncAll(join(config.dataDir, plan.from));
+    writePlan(plan);
+  } catch (e) {
+    throw said(e);
+  }
+  // From here the next start restores it, so nothing may say it failed.
   clearTimeout(up.timer);
   upload = null;
-  rmSync(work('upload'), { force: true });
+  clean(work('upload'));
   return plan;
 }
 
@@ -478,15 +507,23 @@ const before = (): string | undefined => beforeFolders()[0];
 export function commitPrevious(id: string, who: string): Plan {
   const from = before();
   if (!from || from !== `before-restore-${id}` || !existsSync(join(config.dataDir, from, 'patchboard.db'))) throw new BackupError("What was here before the restore isn't kept anymore.", 409);
-  const plan: Plan = { id: newId(), step: 'ready', from, brings: LIVE.filter((n) => existsSync(join(config.dataDir, from, n))), kind: 'before', who, ...signInNow() };
+  const holds = fingerprint(join(config.dataDir, from));
+  if (!holds) throw new Error('what was here before could not be read');
+  const plan: Plan = { id: newId(), step: 'ready', from, brings: LIVE.filter((n) => existsSync(join(config.dataDir, from, n))), holds, kind: 'before', who, ...signInNow() };
   dropUpload();
-  writePlan(plan);
+  try {
+    writePlan(plan);
+  } catch (e) {
+    throw said(e);
+  }
   return plan;
 }
 
 export function dropPrevious(id: string): boolean {
   const from = before();
   if (from !== `before-restore-${id}`) return false;
+  // First, so one that is only partly deleted is never gone back to.
+  rmSync(join(config.dataDir, from, 'patchboard.db'), { force: true });
   rmSync(join(config.dataDir, from), { recursive: true, force: true });
   return true;
 }

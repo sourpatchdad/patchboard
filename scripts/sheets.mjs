@@ -7,7 +7,7 @@ export const SHEETS = {
   // A screen of one column has one size, so there the card goes straight onto the board.
   numbers: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:has(strong:text("API numbers"))', '?.size-add'],
   editor: ['/', 'button[aria-label="Arrange board"]', '#w-upcoming .cell-settings'],
-  look: ['/', 'button[aria-label="Arrange board"]', '.board-tools-toggle', '#board-tools button:text-is("Look")'],
+  'board-look': ['/', 'button[aria-label="Arrange board"]', '.board-tools-toggle', '#board-tools button:text-is("Look")'],
   versions: ['/', 'button[aria-label="Arrange board"]', '.board-tools-toggle', 'button:text-is("Saved versions")'],
   'new-board': ['/', 'button:text-is("New board")'],
   header: ['/', '.board-header-settings'],

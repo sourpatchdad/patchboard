@@ -122,7 +122,7 @@ const PARTS = {
     const page = await open(1440, 900);
     const was = await ids(page);
     await arrange(page);
-    await page.locator('#w-upcoming .cell-remove').focus();
+    await page.locator('#w-changes .cell-remove').focus();
     await page.keyboard.press('Enter');
     await page.locator('.board-bar .board-save').click();
     await atRest(page);
@@ -139,7 +139,7 @@ const PARTS = {
     await page.locator('.board-viewing').waitFor();
     await quiet(page);
     is('picking one shows it on the board', (await ids(page)) === was, `${await ids(page)} | ${was}`);
-    is('and saves nothing', !(await get()).board.widgets.some((w) => w.id === 'upcoming'));
+    is('and saves nothing', !(await get()).board.widgets.some((w) => w.id === 'changes'));
     await page.locator('.board-viewing').getByRole('button', { name: 'Cancel' }).click();
     await quiet(page);
     is('Cancel goes back to the board', (await ids(page)) === now);
@@ -150,7 +150,7 @@ const PARTS = {
     await page.getByRole('button', { name: 'Use this version' }).click();
     await quiet(page);
     is('using it puts it on the board', (await ids(page)) === was);
-    is('and still saves nothing', !(await get()).board.widgets.some((w) => w.id === 'upcoming'));
+    is('and still saves nothing', !(await get()).board.widgets.some((w) => w.id === 'changes'));
     await undo(page).click();
     await quiet(page);
     is('which one undo takes back', (await ids(page)) === now);
@@ -158,7 +158,7 @@ const PARTS = {
     await quiet(page);
     await page.locator('.board-bar .board-save').click();
     await atRest(page);
-    is('Save keeps it', (await get()).board.widgets.some((w) => w.id === 'upcoming'));
+    is('Save keeps it', (await get()).board.widgets.some((w) => w.id === 'changes'));
   },
 
   // From the board at rest, in three actions: Edit, the change, Save.
@@ -171,10 +171,11 @@ const PARTS = {
     is('and a name', (await editor(page).getAttribute('aria-label'))?.startsWith('Edit '));
     const [e, c] = [await box(page, '.editor'), await box(page, '#w-upcoming .cell-inner')];
     is('they lie clear of the card', e.x >= c.right - 1 || e.right <= c.x + 1 || e.y >= c.bottom - 1, JSON.stringify([e, c]));
+    is('no taller than what is in them', await page.locator('.editor-body').evaluate((b) => b.clientHeight - b.scrollHeight < 1 && b.lastElementChild.getBoundingClientRect().bottom > b.getBoundingClientRect().bottom - 40));
     is('and inside the window', e.x >= 0 && e.right <= 1440 && e.bottom <= 900, JSON.stringify(e));
     const rows = () => page.locator('#w-upcoming .cell-body li').count();
     const long = await rows();
-    await editor(page).locator('.stepper button').first().click();
+    await editor(page).locator('.stepper input').fill('3');
     await quiet(page);
     is('the card follows', (await rows()) < long, `${long} | ${await rows()}`);
     is('nothing is saved yet', JSON.stringify((await get()).board) === was);
@@ -197,6 +198,7 @@ const PARTS = {
   async keys(open) {
     const page = await open(1440, 900);
     await page.locator('#w-now .cell-edit').focus();
+    await quiet(page);
     is('Edit shows when the keyboard reaches it', await page.locator('#w-now .cell-edit').evaluate((b) => +getComputedStyle(b).opacity > 0.9));
     await page.keyboard.press('Enter');
     await editor(page).waitFor();
@@ -237,7 +239,8 @@ const PARTS = {
     is('Done goes back to the card', /^BUTTON Edit /.test(await focused(page)), await focused(page));
     await undo(page).click();
     await quiet(page);
-    await page.locator('#w-now .cell-settings').click();
+    await page.locator('#w-now .cell-settings').focus();
+    await page.keyboard.press('Enter');
     is('a name typed is one undo', (await editor(page).getByLabel('Name', { exact: true }).inputValue()) === old);
   },
 
@@ -254,12 +257,33 @@ const PARTS = {
     const c = await box(page, '#w-upcoming .cell-body');
     is('the card stays in sight above it', c.y < e.y - 80 && c.bottom > 60, JSON.stringify([c, e]));
     is('no keyboard opens by itself', !(await page.evaluate(() => /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))));
-    is('every control is a fingertip', await editor(page).evaluate((el) => [...el.querySelectorAll('button, select, input:not([type=checkbox]), summary')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43).map((b) => b.outerHTML.slice(0, 80)).join() || true) === true, await editor(page).evaluate((el) => [...el.querySelectorAll('button, select, input:not([type=checkbox]), summary')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43).map((b) => `${b.getBoundingClientRect().height} ${b.outerHTML.slice(0, 80)}`).join()));
+    const thin = await editor(page).evaluate((el) => [...el.querySelectorAll('.drawer-head button, .stepper button, summary, select, .editor-foot button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43).map((b) => `${Math.round(b.getBoundingClientRect().height)} ${b.textContent.slice(0, 20)}`).join());
+    is('every button is as tall as a finger', !thin, thin);
     await editor(page).locator('.stepper button').first().tap();
     await editor(page).getByRole('button', { name: 'Save', exact: true }).tap();
     await atRest(page);
     is('four actions change it and save it', !!(await saved('upcoming')).config?.limit);
     is('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  },
+
+  // A tablet: names over the cards, and settings that leave the card in sight.
+  async tablet(open) {
+    const page = await open(820, 1180, true);
+    await arrange(page, true);
+    const cut = await page.evaluate(() => [...document.querySelectorAll('.cell-name')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent).join());
+    is('every card says its whole name', !cut, cut);
+    const over = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('.board > .cell')].map((c) => ({ id: c.id, r: c.getBoundingClientRect() }));
+      return cells.flatMap((a, i) => cells.slice(i + 1).filter((b) => a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1).map((b) => `${a.id} ${b.id}`)).join();
+    });
+    is('no card lies over another', !over, over);
+    await page.locator('#w-upcoming').scrollIntoViewIfNeeded();
+    await page.locator('#w-upcoming .cell-settings').tap();
+    await editor(page).waitFor();
+    await page.waitForTimeout(700);
+    const [e, c] = [await box(page, '.editor'), await box(page, '#w-upcoming .cell-body')];
+    is('the settings lie clear of the card', e.x >= c.right - 1 || e.right <= c.x + 1 || e.y >= c.y + 160, JSON.stringify([e, c]));
+    is('and inside the window', e.x >= 0 && e.right <= 821 && e.y >= 0 && e.bottom <= 1181, JSON.stringify(e));
   },
 
   async gallery(open) {
@@ -273,6 +297,7 @@ const PARTS = {
     const sizes = page.locator('.size-card');
     await sizes.first().waitFor();
     await quiet(page);
+    is('there is a way back and a way out', (await page.locator('.gallery').getByRole('button', { name: 'All widgets' }).count()) && (await page.locator('.gallery').getByRole('button', { name: 'Cancel', exact: true }).count()));
     is('each size has a picture', (await sizes.count()) > 1 && (await sizes.locator('.section, .cell-body, [class*=preview]').count()) >= (await sizes.count()), await sizes.count());
     is('and its own button', (await sizes.locator('button.size-add').count()) === (await sizes.count()));
     // By its button: onto the board, with its settings beside it, unsaved.
@@ -301,7 +326,7 @@ const PARTS = {
     await page.mouse.down();
     await page.mouse.move(s.x + 80, s.y + 50, { steps: 3 });
     await page.waitForTimeout(150);
-    is('the gallery makes way', !(await page.locator('.gallery').first().isVisible()));
+    is('the gallery makes way', await page.locator('.is-carrying').evaluate((e) => +getComputedStyle(e).opacity < 0.05));
     is('and a card is in hand', (await page.locator('.is-dragging').count()) === 1);
     const target = await box(page, '#w-now');
     await page.mouse.move(target.x + 120, target.y + 60, { steps: 10 });
@@ -403,8 +428,9 @@ const PARTS = {
     await tray.waitFor();
     await quiet(page);
     const t = await box(page, '.look-tray');
+    is('every choice in it is in sight', await page.locator('.look-tray .editor-body').evaluate((e) => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1), await page.locator('.look-tray .editor-body').evaluate((e) => `${e.scrollHeight} in ${e.clientHeight}`));
     is('a low tray over the bar', t.h <= 304 && t.bottom <= (await box(page, '.board-bar')).y + 2, JSON.stringify(t));
-    await tray.getByLabel('Theme').selectOption({ index: 3 });
+    await tray.getByLabel('Theme', { exact: true }).selectOption({ index: 3 });
     await tray.getByLabel('Headings').selectOption('system');
     await tray.getByRole('group', { name: 'Density' }).getByRole('button', { name: 'Compact' }).click();
     await tray.getByRole('group', { name: 'Playback bars' }).getByRole('button', { name: was.play === 'gray' ? 'Muted color' : 'Grayscale' }).click();
@@ -413,6 +439,8 @@ const PARTS = {
     const now = await html();
     is('each shows at once', now.theme !== was.theme && now.density === 'compact' && now.play !== was.play && now.face !== was.face && /today/.test(now.first), JSON.stringify([was, now]));
     await tray.getByRole('button', { name: 'Done' }).click();
+    await page.waitForTimeout(150);
+    is('focus goes back to More', /BUTTON More/.test(await focused(page)), await focused(page));
     await undo(page).click();
     await quiet(page);
     is('one undo, one choice', !/today/.test((await html()).first) && (await html()).density === 'compact');

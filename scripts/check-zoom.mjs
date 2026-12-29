@@ -62,12 +62,11 @@ try {
   await go('/');
   const overlaps = await page.evaluate(() => {
     const issues = [];
-    // Today's card: the date under the time, the sky under the temperature, the range under both.
-    const box = (sel) => document.querySelector(`.header-context ${sel}`)?.getBoundingClientRect();
-    const [clock, date, temp, sky, range] = ['.clock', '.date', '.temp', '.weather-text', '.today-range'].map(box);
+    // The header's day: the date under the time, the sky under the temperature.
+    const box = (sel) => { const el = document.querySelector(`.home-header ${sel}`); return el?.getClientRects().length ? el.getBoundingClientRect() : undefined; };
+    const [clock, date, temp, sky] = ['.hs-clock .hs-big', '.hs-clock .hs-sub', '.hs-weather .hs-big', '.hs-weather .hs-sub'].map(box);
     if (clock && date && clock.bottom > date.top + 1) issues.push('time and date');
     if (temp && sky && temp.bottom > sky.top + 1) issues.push('weather lines');
-    if (range && [date, sky].some((r) => r && r.bottom > range.top + 1)) issues.push("today's range");
     if (date && sky && date.right > sky.left + 1) issues.push('date and sky');
     for (const row of document.querySelectorAll('.agenda-compact .rel')) {
       const time = row.querySelector('.rel-time');

@@ -16,8 +16,8 @@ import { itemHref, type MediaServer, streamProps, useMediaServers } from '../lib
 import { StreamRow } from '../components/StreamRow.tsx';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
-import { PageSkeleton } from '../components/PageSkeleton.tsx';
-import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
+import { PageSkeleton, Unanswered } from '../components/PageSkeleton.tsx';
+import { answered, Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 import { Result, SaidHere, type Said } from '../components/Result.tsx';
 
@@ -28,6 +28,8 @@ const VIEWS: [View, string][] = [
 ];
 // The Media page's server ids: Plex reports through Tautulli.
 const SERVER_ID: Record<string, 'plex' | 'jellyfin' | 'emby'> = { tautulli: 'plex', jellyfin: 'jellyfin', emby: 'emby' };
+
+const ANSWER = Object.keys(SERVER_ID);
 
 export function Media() {
   const { snap } = useStore();
@@ -49,12 +51,13 @@ export function Media() {
         {tr('Plex, Jellyfin and Emby are not set up.')}
       </NotSetUp>
     );
+  if (!answered(snap, ANSWER)) return <Unanswered className="media-page" title={tr('Media')} sources={ANSWER} />;
   const streams = servers.flatMap((server) => server.data.streams.map((s) => ({ s, server })));
 
   return (
     <div className="page media-page">
       <PageHead title={tr('Media')} />
-      <Behind sources={['plex', 'jellyfin', 'emby']} />
+      <Behind sources={ANSWER} />
       <div className="page-toolbar">
         <Segmented
           className="lib-views"

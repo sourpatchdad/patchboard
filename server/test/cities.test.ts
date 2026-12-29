@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CITIES, findCities, placeLine } from '../../shared/cities.ts';
+import { CITIES, findCities, landsOf, placeLine } from '../../shared/cities.ts';
 import { clockPlaces, zonesField } from '../../shared/fields.ts';
 
 const zones = Intl.supportedValuesOf('timeZone');
@@ -33,6 +33,21 @@ test('a city is found by its start, its country and without its accents', () => 
   assert.deepEqual(findCities('  ', zones), []);
   assert.deepEqual(findCities('zzzz', zones), []);
   assert.ok(findCities('a', zones).length <= 6);
+});
+
+test('a country finds its own city first, in English and in the language on screen', () => {
+  const [en, de] = [landsOf('en'), landsOf('de')];
+  const first = (q: string, lands = en) => findCities(q, zones, 6, lands)[0];
+  for (const [land, city] of [['japan', 'Tokyo'], ['france', 'Paris'], ['Germany', 'Berlin'], ['united kingdom', 'London'], ['suriname', 'Paramaribo']]) assert.equal(first(land).name, city, land);
+  assert.deepEqual(first('par'), { name: 'Paris', where: 'France', zone: 'Europe/Paris' });
+  assert.deepEqual(first('frankreich', de), { name: 'Paris', where: 'Frankreich', zone: 'Europe/Paris' });
+  assert.equal(first('france', de).name, 'Paris');
+  assert.equal(first('osaka', de).where, 'Japan');
+  assert.equal(first('hamburg', de).where, 'Deutschland');
+  assert.equal(first('dallas', de).where, 'Texas', 'a state stays a state');
+  assert.equal(findCities('kolkata', zones, 6, en).length, 1);
+  // A browser that names no countries still finds cities.
+  assert.equal(findCities('tokyo', zones, 6, new Map())[0].zone, 'Asia/Tokyo');
 });
 
 test('a name never breaks the line it is saved in', () => {

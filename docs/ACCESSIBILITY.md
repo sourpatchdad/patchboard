@@ -71,7 +71,7 @@ contrast.
 
 Home header with Chromium's dark forced-color palette:
 
-![High-contrast Home header retains card outlines and visible usage bars](screenshots/home-header-contrast.webp)
+![High-contrast Home header keeps an outline around trouble, and its usage bars stay visible](screenshots/home-header-contrast.webp)
 
 ## Fit, taps and hovers
 

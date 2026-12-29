@@ -47,7 +47,13 @@ function short([least, sheet]) {
     const y = r.top + r.height / 2;
     // A word can wrap or sit beside its own picture: try the middle, then nearer the start.
     const x = [r.left + r.width / 2, r.left + Math.min(12, r.width / 2)].find((at) => on(at, y));
-    if (x === undefined) continue;
+    if (x === undefined) {
+      // On screen, and something lies over it: a tap never gets there.
+      const over = document.elementFromPoint(r.left + r.width / 2, y);
+      const clipped = !over || over.contains(whole);
+      if (!clipped) out.push({ stop: `${over.tagName.toLowerCase()}.${(typeof over.className === 'string' ? over.className : '').split(' ')[0]}`, kind: `covered ${(typeof e.className === 'string' ? e.className : '').split(' ').slice(0, 2).join('.') || e.tagName.toLowerCase()}`, wide: 0, tall: 0, says: (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 24) });
+      continue;
+    }
     let [up, down, left, right] = [0, 0, 0, 0];
     while (up < 30 && on(x, y - up - 1)) up++;
     while (down < 30 && on(x, y + down + 1)) down++;

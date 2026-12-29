@@ -72,7 +72,10 @@ export function markLang(): void {
 
 /** The words in this device's language, with {name} filled in from `vars`. */
 export function t(english: string, vars?: Record<string, string | number>): string {
-  const said = words()[english] ?? english;
+  return fill(words()[english] ?? english, vars);
+}
+
+function fill(said: string, vars?: Record<string, string | number>): string {
   // German and French write a space before the percent sign; it never breaks across lines.
   return vars ? said.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)).replace(/(\d) %/g, '$1\u00a0%') : said;
 }
@@ -82,8 +85,8 @@ export function t(english: string, vars?: Record<string, string | number>): stri
  * doesn't fit: "Now" as the first hour of a forecast, which French writes
  * "Maint." there. The catalog's key is the English, a bar and the place.
  */
-export function tc(english: string, place: string): string {
-  return words()[`${english}|${place}`] ?? t(english);
+export function tc(english: string, place: string, vars?: Record<string, string | number>): string {
+  return fill(words()[`${english}|${place}`] ?? words()[english] ?? english, vars);
 }
 
 /**

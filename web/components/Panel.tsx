@@ -110,7 +110,8 @@ export function Panel({ title, name, close, onClose, onEscape, beside, back = []
     return () => {
       const at = document.activeElement;
       if (at && at !== document.body && !panel.current?.contains(at)) return;
-      const opener = () => (from instanceof HTMLElement && from !== document.body && from.isConnected ? from : null);
+      // Safari gives a pressed button no focus: the page around it has it, and is nothing to go back to.
+      const opener = () => (from instanceof HTMLElement && from.tabIndex >= 0 && from.isConnected ? from : null);
       const to = ends.current;
       if (!to.onward) opener()?.focus({ preventScroll: true });
       focusLost(...(to.onward ? [...to.back, opener] : [opener, ...to.back]));

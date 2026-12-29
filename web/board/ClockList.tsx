@@ -3,7 +3,7 @@
 // line, and those can still be typed.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { findCities, placeLine } from '../../shared/cities.ts';
+import { findCities, type Land, landsOf, placeLine } from '../../shared/cities.ts';
 import { clockPlaces, zonesField } from '../../shared/fields.ts';
 import { Button } from '../components/Button.tsx';
 import { Arrow, Grip } from '../components/ui.tsx';
@@ -44,7 +44,9 @@ export function ClockList({ value, onChange }: { value: string; onChange: (v: st
   const [words, setWords] = useState('');
   const [at, setAt] = useState(0);
   const zones = useMemo(() => (typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []), []);
-  const found = useMemo(() => findCities(words, zones), [words, zones]);
+  // Read once someone types: a slow phone takes a moment over it.
+  const lands = useRef<Map<string, Land>>(undefined);
+  const found = useMemo(() => (words.trim() ? findCities(words, zones, 6, (lands.current ??= landsOf(locale()))) : []), [words, zones]);
   const full = rows.length >= MOST;
   const search = useRef<HTMLInputElement>(null);
   const add = (i: number) => {
@@ -110,17 +112,17 @@ export function ClockList({ value, onChange }: { value: string; onChange: (v: st
           onChange={(e) => (setWords(e.target.value), setAt(0))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.preventDefault();
+            if (e.key === 'Escape' && words) {
+              // Only the search closes, not the settings around it.
+              e.preventDefault();
+              e.stopPropagation();
+              return setWords('');
+            }
             if (!found.length) return;
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
               setAt((n) => (n + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length);
             } else if (e.key === 'Enter') add(at);
-            else if (e.key === 'Escape') {
-              // Only the search closes, not the settings around it.
-              e.preventDefault();
-              e.stopPropagation();
-              setWords('');
-            }
           }}
         />
         {full && <small id={`${id}-full`} className="ws-hint">{t('Eight is the most. Remove one to add another.')}</small>}

@@ -11,13 +11,13 @@ import type { BackupsData, SourceState, UptimeKumaData } from '../../shared/type
 import { type BackupJob, backupJobs, inTrouble } from '../../shared/backups.ts';
 import { useWidget } from './widget-context.ts';
 
-/** The last runs, oldest first, one square each. */
+/** The last runs, one square each, the newest at the right. In the page it comes first, for the stylesheet to cut the oldest. */
 function Past({ past, name }: { past: BackupJob['past']; name: string }) {
   const failed = past.filter((p) => p === 'down').length;
   const label = failed ? tn(failed, '{name}: 1 of the last {total} runs failed', '{name}: {n} of the last {total} runs failed', { name, total: past.length }) : t('{name}: the last {total} runs completed', { name, total: past.length });
   return (
     <span className="squares" role="img" aria-label={label}>
-      {past.map((p, i) => (
+      {[...past].reverse().map((p, i) => (
         <i key={i} className={`sq sq-${p}`} />
       ))}
     </span>

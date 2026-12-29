@@ -803,6 +803,13 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
 /** The height of a card's "Show n more", which stands under its list and outside it. */
 const moreHeight = (body: HTMLElement) => body.querySelector<HTMLElement>(':scope > .cell-more')?.offsetHeight ?? 0;
 
+/** The controls over a card on a touch screen, which take room of their own. With a mouse they float. */
+const barHeight = (inner: Element | null) => {
+  const bar = inner?.querySelector<HTMLElement>(':scope > .cell-tools');
+  const css = bar && getComputedStyle(bar);
+  return css && css.position !== 'absolute' ? bar.offsetHeight + parseFloat(css.marginBottom) : 0;
+};
+
 type Seat = { c: number; r: number };
 
 /** Where every card sits, in the board's own columns and rows. */
@@ -864,7 +871,8 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string, paused
         const content = body.firstElementChild;
         const style = getComputedStyle(body);
         const height = (content?.getBoundingClientRect().height ?? 0) / zoom + moreHeight(body) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + rowGap(el);
-        return { id: cell.id.slice(2), rect, top: rect.top, height, extra: Math.max(0, rect.height / zoom - height) };
+        const bar = barHeight(cell.querySelector(':scope > .cell-inner'));
+        return { id: cell.id.slice(2), rect, top: rect.top, height, bar, extra: Math.max(0, rect.height / zoom - height - bar) };
       });
       const room = freeRoom + Math.max(0, ...cards.map((card) => card.extra));
       const next: Record<string, number> = {};
@@ -873,7 +881,7 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string, paused
         const boundary = Math.min(el.getBoundingClientRect().bottom, ...following.map(({ rect }) => rect.top));
         // Use already-empty space below a shorter card before spending any
         // page height. A full-width row below both cards should never move.
-        const clearance = Math.max(0, (boundary - card.top) / zoom - card.height);
+        const clearance = Math.max(0, (boundary - card.top) / zoom - card.height - card.bar);
         const capacity = Math.min(48, clearance + Math.max(0, room));
         const peer = cards.find((other) => other.id !== card.id && Math.abs(other.top - card.top) < 4 && Math.max(0, other.height - card.height) <= capacity && Math.abs(other.height - card.height) <= 48);
         if (peer) next[card.id] = Math.max(card.height, peer.height);
@@ -1598,7 +1606,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
       {viewing && (
         <div className="board-bar board-viewing" role="group" aria-label={t('Saved version')}>
           <p>
-            <strong>{dayAndTime(viewing.at)}</strong> {t('Your board as it was. Nothing changes until you save.')}
+            <strong>{viewing.first ? t('Before saved versions began') : dayAndTime(viewing.at)}</strong> {t('Your board as it was. Nothing changes until you save.')}
           </p>
           <Button kind="word" onClick={() => (setViewing(null), setVersions(true))}>{t('All versions')}</Button>
           <Button kind="word" onClick={() => setViewing(null)}>{t('Cancel')}</Button>
@@ -1607,12 +1615,17 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             setViewing(null);
             // Its name goes with it. The draft keeps its undo steps, so this is one of them.
             setDraft(structuredClone(old));
-            setSaid(t('{when} is on the board. Save to keep it.', { when: dayAndTime(viewing.at) }));
-            setGone(t('{when} is on the board. Save to keep it.', { when: dayAndTime(viewing.at) }));
+            setSaid(t('That version is on the board. Save to keep it.'));
+            setGone(t('That version is on the board. Save to keep it.'));
           }}>{t('Use this version')}</Button>
         </div>
       )}
-      {versions && <Versions board={id} onClose={() => setVersions(false)} onPick={(v) => (setVersions(false), setViewing(v))} />}
+      {versions && <Versions board={id} onClose={() => setVersions(false)} onPick={(v) => {
+        setVersions(false);
+        setViewing(v);
+        // On a phone the board starts under the header: bring it up to be looked at.
+        if (footPhone) requestAnimationFrame(() => boardEl?.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      }} />}
       {arranging && (
         <div className="board-bar">
           {/* Too tall stays in sight. It's the bar's top line: the bar grows
@@ -1719,7 +1732,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             </label>
             </div>
             <div className="board-tools-group" role="group" aria-label={t('Look')}>
-              <Button onClick={() => (setSetting(null), setLooking(true))}>{t('Look')}</Button>
+              <Button onClick={() => (setSetting(null), setTools(false), setLooking(true))}>{t('Look')}</Button>
             </div>
             <div className="board-tools-group" role="group" aria-label={t('Start over')}>
             {board && <Button kind="word" onClick={() => setVersions(true)}>{t('Saved versions')}</Button>}
@@ -2124,9 +2137,10 @@ function Cell(props: {
       const alignable = w.type === 'feeds' || w.type === 'upcoming';
       const style = body && getComputedStyle(body);
       const natural = alignable && content && style
-        ? content.getBoundingClientRect().height / zoom + moreHeight(body) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + rowGap(el)
+        ? content.getBoundingClientRect().height / zoom + moreHeight(body) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(getComputedStyle(el).paddingBottom)
         : el.getBoundingClientRect().height / zoom;
-      setRows(Math.max(1, Math.ceil(Math.max(natural, props.alignedHeight ?? 0) / 4)));
+      const bar = alignable ? barHeight(el) : 0;
+      setRows(Math.max(1, Math.ceil((Math.max(natural, props.alignedHeight ?? 0) + bar) / 4)));
     };
     measure();
     // Committed before the frame paints: a card that just grew would otherwise
@@ -2286,7 +2300,7 @@ function Cell(props: {
           )}
         </Still>
         <div className="cell-body" inert={editing || undefined} style={{ minHeight: props.alignedHeight ? `${props.alignedHeight - 24}px` : undefined, '--fit-poster-height': props.posterHeight ? `${props.posterHeight}px` : undefined } as CSSProperties}>
-          <CellContent {...props.body} w={w} editing={editing} ctx={{ ...settingsOf(w, props.limit, phone && !editing), editing, configure: props.onQuick }} />
+          <CellContent {...props.body} w={w} editing={editing} ctx={{ ...settingsOf(w, props.limit, phone && !editing), editing, setting: props.set, configure: props.onQuick }} />
           {!!props.left && (
             <Button kind="word" className="cell-more" aria-expanded={props.open} aria-label={`${widgetTitle(w) || t(info.name)}: ${props.open ? t('Show less') : t('Show {n} more', { n: props.left })}`} onClick={props.onMore}>
               {props.open ? t('Show less') : t('Show {n} more', { n: props.left })}
@@ -2603,7 +2617,7 @@ const pickedGroups = (raw?: string) => {
   return list.length ? list : undefined;
 };
 
-export function Vitals({ compact = false }: { compact?: boolean }) {
+function Vitals() {
   const limits = useLimits();
   const { data: sys } = useSource<SystemData>('system');
   const { data: nas } = useSource<TruenasData>('truenas');
@@ -2616,23 +2630,17 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
   const m = sys.mem;
   const used = m ? Math.max(0, m.total - m.available - m.arc) : 0;
   return (
-    <Section title="Server" count={compact ? t('up {time}', { time: uptime(sys.uptimeSec) }) : undefined} action={{ label: 'Details', to: '/server' }} className="vitals-widget">
+    <Section title="Server" action={{ label: 'Details', to: '/server' }} className="vitals-widget">
       <div className="vw-grid">
         <Link to="/server#cpu" className="vw" title={t("CPU by hour, and what's using it")} aria-label={`CPU ${pct(sys.cpuPct)}`}>
           <Roll className="vw-num" value={pct(sys.cpuPct)} />
           <span className="vw-label">{t('CPU')}</span>
-          <Spark data={h.cpu} max={100} height={compact ? 16 : 22} format={pct} label={t('CPU, last 24 hours')} />
-          {/* A phone's header card draws every reading over the same plain bar. */}
-          {compact && <span className="vw-flat"><Meter label={t('CPU in use')} value={sys.cpuPct} /></span>}
+          <Spark data={h.cpu} max={100} height={22} format={pct} label={t('CPU, last 24 hours')} />
         </Link>
         {m && (
           <Link to="/server#resources" className="vw" title={t('What memory goes to')} aria-label={`${t('Memory in use')} ${size(used)}`}>
             <Roll className="vw-num" value={size(used)} />
-            <span className="vw-label">
-              <span className="vw-long">{t('Memory in use')}</span>
-              {/* Four readings share a phone's width: the short name fits on one line. */}
-              {compact && <span className="vw-short">{t('Memory')}</span>}
-            </span>
+            <span className="vw-label">{t('Memory in use')}</span>
             <Split
               label={t('Memory: in use, ZFS cache, free')}
               parts={[
@@ -2641,19 +2649,17 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
                 { value: Math.max(0, m.available), tone: 'faint', title: t('Free {size}', { size: size(m.available) }) },
               ]}
             />
-            {compact && m.total > 0 && <span className="vw-flat"><Meter label={t('Memory in use')} value={(used / m.total) * 100} /></span>}
           </Link>
         )}
         {storage != null && (
           <Link to={pool ? `/server#storage-${encodeURIComponent(pool.name)}` : '/server#storage'} className="vw" title={t('Space, growth and snapshots')} aria-label={`${pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}: ${t('{n}% full', { n: Math.round(storage) })}`}>
             <Roll className="vw-num" value={`${Math.round(storage)}%`} />
-            {/* The header's card is a glance: Storage, with the pool's name in its tooltip and link. */}
-            <span className="vw-label" title={pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}>{pool && !compact ? t('Storage on {name}', { name: pool.name }) : t('Storage')}</span>
+            <span className="vw-label" title={pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}>{pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}</span>
             <Meter label={pool ? t('Storage used on {name}', { name: pool.name }) : t('Storage used')} value={storage} level={storageLevel(storage, limits)} />
           </Link>
         )}
         {/* Uptime has nowhere more to say, so it isn't a link. */}
-        <div className="vw vw-uptime" title={t('Up since {when}', { when: new Date(Date.now() - sys.uptimeSec * 1000).toLocaleString(locale()) })}>
+        <div className="vw" title={t('Up since {when}', { when: new Date(Date.now() - sys.uptimeSec * 1000).toLocaleString(locale()) })}>
           <Roll className="vw-num" value={uptime(sys.uptimeSec)} />
           <span className="vw-label">{t('Uptime')}</span>
         </div>

@@ -17,7 +17,7 @@ export interface BackupInfo {
   /** What the last restore replaced, still kept. */
   previous?: { id: string; at: number; bytes: number; /** Sign-in was off there, and is on here. */ signInOff?: true };
   /** How the last restore went. */
-  last?: { ok: boolean; kind: 'backup' | 'before'; at: number; made?: string; why?: 'move' | 'start' };
+  last?: { ok: boolean; kind: 'backup' | 'before'; at: number; made?: string; why?: 'damaged' | 'move' | 'start' };
 }
 
 /** A backup file, sent and not opened yet. */

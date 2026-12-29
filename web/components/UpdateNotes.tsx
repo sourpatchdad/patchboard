@@ -5,28 +5,11 @@
 // container has an update waiting, so the Markdown renderer stays out of the
 // first page load.
 
-import DOMPurify from 'dompurify';
-import { marked } from 'marked';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { ReleaseNote } from '../../shared/types.ts';
 import { t as tr } from '../lib/i18n.ts';
 import { locale } from '../lib/region.ts';
-
-// Text and links only: someone else writes these notes, so no pictures that
-// call home or reach into the LAN, no styling that could cover the page, no
-// forms. Links open in a new tab and send no referrer.
-const purify = DOMPurify();
-purify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A') {
-    node.setAttribute('target', '_blank');
-    node.setAttribute('rel', 'noopener noreferrer');
-  }
-});
-const html = (md: string) =>
-  purify.sanitize(marked.parse(md, { async: false, gfm: true }) as string, {
-    FORBID_TAGS: ['img', 'picture', 'source', 'video', 'audio', 'iframe', 'style', 'form', 'input', 'button', 'svg', 'math'],
-    FORBID_ATTR: ['style', 'srcset'],
-  });
+import { appNotes } from '../lib/release-notes.ts';
 
 /** Words a release uses when it fixes a hole or breaks something you rely on. */
 const SECURITY = /\b(security|vulnerabilit(y|ies)|CVE-\d{4}-\d+|GHSA-[\w-]+)\b/i;
@@ -70,7 +53,7 @@ export default function UpdateNotes({ name, line }: { name: string; line: (text:
             <span className="update-note-day">{day(r.at)}</span>
             {r.prerelease && <span className="quiet-tag">{tr('Pre-release')}</span>}
           </h4>
-          {r.body.trim() ? <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.body) }} /> : <p className="settings-note">{tr('No notes for this release.')}</p>}
+          {r.body.trim() ? <div className="prose" dangerouslySetInnerHTML={{ __html: appNotes(r.body) }} /> : <p className="settings-note">{tr('No notes for this release.')}</p>}
         </section>
       ))}
     </details>

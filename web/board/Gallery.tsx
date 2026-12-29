@@ -271,7 +271,7 @@ function Sizes({ type, make, columns, colWidth, onScreen, samples, render, onAdd
   }, [ways.map((w) => w.id).join(), ready]);
   useLongPress(el, '.size-card', take, !!onCarry && !carrying);
   return (
-    <Sheet title={t(info.name)} name={t('Add {name}', { name: t(info.name) })} close={t('Cancel')} action={<Button kind="word" onClick={onBack}>{t('All widgets')}</Button>} onClose={onClose} className="gallery sizes">
+    <Sheet title={t(info.name)} name={t('Add {name}', { name: t(info.name) })} action={<span className="head-words"><Button kind="word" onClick={onBack}>{t('All widgets')}</Button><Button kind="word" onClick={onClose}>{t('Cancel')}</Button></span>} onClose={onClose} className="gallery sizes">
       <p className="settings-note">{t(info.about)}</p>
       {waiting && (
         <p className="ws-needs">

@@ -11,7 +11,7 @@ import { Empty, Led, Section } from '../components/ui.tsx';
 import { useAppearance } from '../lib/appearance.ts';
 import { t, tc } from '../lib/i18n.ts';
 import { Behind, PageHead } from '../components/PageHead.tsx';
-import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { PageSkeleton, Unanswered } from '../components/PageSkeleton.tsx';
 import { agoLong, deg, weatherText } from '../lib/format.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
@@ -35,7 +35,7 @@ export function Weather() {
       </div>
     );
   }
-  if (!w) return <PageSkeleton className="weather-page" title={t('Weather')} about />;
+  if (!w) return <Unanswered className="weather-page" title={t('Weather')} sources={['weather']} about />;
   const imperial = unit !== 'c';
   const speed = (kmh?: number) => (kmh == null ? '' : imperial ? `${Math.round(kmh * 0.621)} mph` : `${kmh} km/h`);
   const today = w.days[0];
@@ -44,7 +44,7 @@ export function Weather() {
   const hi = Math.max(...w.days.map((d) => d.high));
   const pos = (c: number) => ((c - lo) / Math.max(1, hi - lo)) * 100;
   const hours = w.hours ?? [];
-  const sun = today?.sunrise && today?.sunset ? `${clockOf(today.sunrise, clock24)} to ${clockOf(today.sunset, clock24)}` : '';
+  const sun = today?.sunrise && today?.sunset ? tc('{from} to {to}', 'sunrise and sunset', { from: clockOf(today.sunrise, clock24), to: clockOf(today.sunset, clock24) }) : '';
 
   return (
     <div className="page weather-page">

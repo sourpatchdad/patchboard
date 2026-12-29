@@ -374,6 +374,7 @@ function Previous({ info, reload }: { info: BackupInfo; reload: () => void }) {
 
 function lastWords(last: NonNullable<BackupInfo['last']>): { done?: string; failed?: string } {
   const at = when(last.at);
+  if (last.why === 'damaged') return { failed: tr('The restore on {when} found its files damaged on the disk, so nothing was changed. Restore the backup again.', { when: at }) };
   if (!last.ok) return { failed: last.why === 'move' ? tr("The restore on {when} couldn't move its files into place, so everything is as it was before.", { when: at }) : tr("Patchboard didn't start on what was restored on {when}, so everything is as it was before.", { when: at }) };
   return { done: last.kind === 'before' ? tr('Went back on {when} to what was here before.', { when: at }) : tr('Restored on {when} from the backup made {made}.', { when: at, made: last.made ? when(last.made) : '?' }) };
 }

@@ -103,21 +103,50 @@ const canonical = (zone: string) => {
   }
 };
 
+/** A zone's country, in this language and in English. */
+export interface Land {
+  name: string;
+  en: string;
+}
+
+/** The country each zone belongs to, where the runtime can say. A browser that can't leaves the part of the world. */
+export function landsOf(language: string | undefined): Map<string, Land> {
+  const out = new Map<string, Land>();
+  try {
+    const [here, en] = [language, 'en'].map((l) => new Intl.DisplayNames(l, { type: 'region', fallback: 'none' }));
+    const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+    for (const code of letters.flatMap((a) => letters.map((b) => a + b))) {
+      const name = en.of(code);
+      if (!name) continue;
+      const land = new Intl.Locale(`und-${code}`) as Intl.Locale & { getTimeZones?: () => string[] | undefined; timeZones?: string[] };
+      // A country that is no more goes by the one it became.
+      if (land.region !== code) continue;
+      for (const zone of land.getTimeZones?.() ?? land.timeZones ?? []) if (!out.has(zone)) out.set(zone, { name: here.of(code) ?? name, en: name });
+    }
+  } catch {}
+  return out;
+}
+
 /**
  * The cities that match what was typed, best first: a name that starts with
  * it, then a word in one that does, then a country, state or zone that holds it.
+ * `lands` names each zone's country: "Japan" finds Tokyo.
  */
-export function findCities(typed: string, zones: string[], most = 6): City[] {
+export function findCities(typed: string, zones: string[], most = 6, lands?: Map<string, Land>): City[] {
   const q = plain(typed);
   if (!q) return [];
   // Between two as good, the zone that speaks for more cities comes first: Paris before Paramaribo.
   const big = new Set(CITIES.map((c) => c.zone));
   const own = zones.filter((z) => z.includes('/') && !z.startsWith('Etc/'));
-  const all = [...own.filter((z) => big.has(z)).map(ofZone), ...CITIES, ...own.filter((z) => !big.has(z)).map(ofZone)];
+  const landOf = (zone: string) => lands?.get(zone) ?? lands?.get(canonical(zone));
+  const inLand = (z: string): City => ({ ...ofZone(z), where: landOf(z)?.name ?? ofZone(z).where });
+  // The table's countries are in English. One the runtime can name goes by this language's word for it.
+  const here = (c: City): City => (landOf(c.zone)?.en === c.where ? { ...c, where: landOf(c.zone)!.name } : c);
+  const all = [...own.filter((z) => big.has(z)).map(inLand), ...(lands?.size ? CITIES.map(here) : CITIES), ...own.filter((z) => !big.has(z)).map(inLand)];
   const rank = (c: City) => {
     const name = plain(c.name);
     if (name === q) return 0;
-    if (plain(c.where) === q) return 1;
+    if (plain(c.where) === q || plain(landOf(c.zone)?.en ?? '') === q) return 1;
     if (name.startsWith(q)) return 1;
     if (` ${name}`.includes(` ${q}`)) return 2;
     if (q.length < 3) return 9;

@@ -125,8 +125,10 @@ export function Logs() {
                 return f === 'critical' ? 'down' : f || c.health === 'unhealthy' ? 'warn' : 'up';
               })()}>
                 <span className="ctr-led" aria-hidden />
-                <span className="ctr-name">{c.name}</span>
-                <span className="ctr-status" title={c.status}>{c.state === 'running' && reason(c) ? reason(c) : statusLine(c)}</span>
+                <span className="ctr-words">
+                  <span className="ctr-name">{c.name}</span>
+                  <span className="ctr-status" title={c.status}>{c.state === 'running' && reason(c) ? reason(c) : statusLine(c)}</span>
+                </span>
               </Link>
             </li>
           ))}
