@@ -1,5 +1,6 @@
 // The way into an empty widget's settings, right where it says what's missing.
 
+import { t } from '../lib/i18n.ts';
 import { useWidget } from './widget-context.ts';
 
 export function SetupLink({ children }: { children: string }) {
@@ -9,6 +10,6 @@ export function SetupLink({ children }: { children: string }) {
       {children}
     </button>
   ) : (
-    <>{children} in this widget's settings</>
+    <>{t("{what} in this widget's settings", { what: children })}</>
   );
 }

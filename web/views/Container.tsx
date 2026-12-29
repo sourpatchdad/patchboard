@@ -732,7 +732,7 @@ function AppPanel({ name }: { name: string }) {
           <Row k="Library">
             {immich.photos.toLocaleString(locale())} photos, {immich.videos.toLocaleString(locale())} videos <span className="ledger-aside">{size(immich.usage)}</span>
           </Row>
-          <Row k="Working on">{busy.length ? busy.map((q) => `${QUEUE_NAMES[q.name] ?? q.name} ${(q.active + q.waiting).toLocaleString(locale())}`).join(', ') : 'Nothing'}</Row>
+          <Row k="Working on">{busy.length ? busy.map((q) => `${QUEUE_NAMES[q.name] ? t(QUEUE_NAMES[q.name]) : q.name} ${(q.active + q.waiting).toLocaleString(locale())}`).join(', ') : 'Nothing'}</Row>
           {failed > 0 && <Row k="Failed jobs"><span className="warn-text">{failed}</span></Row>}
           {immich.version && <Row k="Version">{immich.version}</Row>}
         </dl>

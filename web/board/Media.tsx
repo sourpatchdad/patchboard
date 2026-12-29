@@ -10,7 +10,7 @@ import { itemHref, useMediaServers } from '../lib/media.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useWidget } from './widget-context.ts';
 import { foldBinges } from '../../shared/media.ts';
-import { tn } from '../lib/i18n.ts';
+import { t, tn } from '../lib/i18n.ts';
 
 /** An app's address from your catalog, by name. */
 function appHref(snap: ReturnType<typeof useStore>['snap'], name: string): string | undefined {
@@ -27,8 +27,8 @@ export function WatchedWidget({ now }: { now: number }) {
   const plays = foldBinges(all, (a, b) => a.server.id === b.server.id).slice(0, limit);
   const today = all.filter((p) => now - p.at < 86_400_000).length;
   return (
-    <Section title="Watched" count={today ? `${today} today` : undefined}>
-      {plays.length === 0 && servers.length > 0 && <Empty>Nothing watched lately.</Empty>}
+    <Section title="Watched" count={today ? t('{n} today', { n: today }) : undefined}>
+      {plays.length === 0 && servers.length > 0 && <Empty>{t('Nothing watched lately.')}</Empty>}
       <Rows>
         {plays.map((p) => (
           <Row
@@ -59,10 +59,10 @@ export function ListeningWidget({ now }: { now: number }) {
   const naviHref = appHref(snap, 'Navidrome');
   return (
     <Section title="Listening">
-      {!books.length && !albums.length && (abs.data || navi.data) && <Empty>Nothing in progress.</Empty>}
+      {!books.length && !albums.length && (abs.data || navi.data) && <Empty>{t('Nothing in progress.')}</Empty>}
       {books.length > 0 && (
         <>
-          {both && <RowsHead>Books in progress</RowsHead>}
+          {both && <RowsHead>{t('Books in progress')}</RowsHead>}
           <Rows>
             {books.map((b) => (
               <Row
@@ -81,7 +81,7 @@ export function ListeningWidget({ now }: { now: number }) {
       )}
       {albums.length > 0 && (
         <>
-          {both && <RowsHead>Albums played lately</RowsHead>}
+          {both && <RowsHead>{t('Albums played lately')}</RowsHead>}
           <Rows>
             {albums.map((a) => (
               <Row key={`${a.title}:${a.artist ?? ''}`} name={a.title} sub={a.artist} stacked href={naviHref} value={a.at ? <Ago at={a.at} now={now} /> : undefined} />
