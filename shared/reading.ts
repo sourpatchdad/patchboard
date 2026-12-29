@@ -7,6 +7,7 @@ import { daysUntil, nextDay } from './almanac.ts';
 import { NUMBERS, type Widget } from './board.ts';
 import { softTires } from './car.ts';
 import { parseEntities } from './ha.ts';
+import { houseTitle } from './house.ts';
 import {
   type Alert,
   type ArrData,
@@ -70,6 +71,8 @@ export interface ReadingContext {
   /** The series behind a line, by the keys historyFor asked for. */
   history: Record<string, Series>;
   f: ReadingFormat;
+  /** A household device's own setting: which problems it shows. */
+  trouble?: 'here' | 'none';
 }
 
 /** Gigahashes as people say them: 1.21 TH/s, 980 GH/s. */
@@ -103,8 +106,10 @@ export function readingOf(w: Widget, ctx: ReadingContext): Reading | null | unde
   };
   switch (w.type) {
     case 'attention': {
+      // A screen that leaves problems out never says all is well.
+      if (ctx.trouble === 'none') return { value: '-', sub: f.t("Problems aren't shown here.") };
       const open = ctx.alerts.filter((a) => a.level !== 'info');
-      return { value: f.count(open.length), sub: open.length ? open[0].title : f.t('All quiet'), tone: open.some((a) => a.level === 'critical') ? 'crit' : open.length ? 'warn' : 'ok' };
+      return { value: f.count(open.length), sub: open.length ? (open[0].house ? houseTitle(open[0], f.t) : open[0].title) : f.t('All quiet'), tone: open.some((a) => a.level === 'critical') ? 'crit' : open.length ? 'warn' : 'ok' };
     }
     case 'vitals': {
       const sys = data<SystemData>('system');

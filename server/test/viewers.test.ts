@@ -191,6 +191,12 @@ test('who is watching is in no answer, live update or picture a household device
     assert.ok(snap.sources.emby!.error, 'that Emby has a problem stays');
     assert.equal((await call('GET', made.panel)).status, 200);
 
+    // The device's own setting: a new one gets the house's words, and none means none.
+    assert.equal(snap.household!.trouble, 'here');
+    assert.equal((await (await call('PUT', `/api/household/${made.id}`, admin, { trouble: 'none' })).json()).trouble, 'none');
+    assert.deepEqual((JSON.parse(await (await call('GET', '/api/snapshot', device)).text()) as Snapshot).alerts, []);
+    assert.equal((await (await call('PUT', `/api/household/${made.id}`, admin, { trouble: '' })).json()).trouble, undefined, 'back to all of them');
+
     // Only someone who runs the server changes it, and an open device follows both ways.
     assert.equal((await call('GET', '/api/household-settings', device)).status, 403);
     assert.equal((await call('PUT', '/api/household-settings', device, { names: true })).status, 403);
@@ -251,7 +257,7 @@ test('every integration loses its names on the way to a household device, and it
 
   const sent = householdSnapshot(snap);
   assert.deepEqual(named(JSON.stringify(sent)), [], 'the snapshot');
-  assert.match(JSON.stringify(householdSnapshot(snap, true)), NAMED, 'with the setting on');
+  assert.match(JSON.stringify(householdSnapshot(snap, { names: true })), NAMED, 'with the setting on');
   const events: ServerEvent[] = [
     { type: 'sources', sources: snap.sources },
     ...Object.values(sources).map((state) => ({ type: 'source', state }) as ServerEvent),

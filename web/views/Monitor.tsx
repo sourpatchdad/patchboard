@@ -134,7 +134,7 @@ export function Monitor() {
         {sys && <span className="mon-dim">{tr('up')} {ticking(sys.uptimeSec + Math.max(0, (now - (sysState.state?.updatedAt ?? now)) / 1000))}</span>}
         {sys && <span className="mon-dim">{tr('load')} {sys.load.map((l) => l.toFixed(2)).join(' ')}</span>}
         <span className={`mon-state ${trouble.some((a) => a.level === 'critical') ? 'is-crit' : trouble.length || stale ? 'is-warn' : ''} ${stale ? 'is-old' : ''}`} role="status">
-          {stale ?? (trouble.length ? tn(trouble.length, '{n} needs you', '{n} need you') : tr('all quiet'))}
+          {stale ?? (snap.household?.trouble === 'none' ? '' : trouble.length ? (snap.household?.trouble === 'here' ? `${trouble.length} ${tr('not working')}` : tn(trouble.length, '{n} needs you', '{n} need you')) : tr('all quiet'))}
         </span>
         <time className="mon-clock">{time}</time>
       </header>
@@ -258,7 +258,7 @@ export function Monitor() {
         </div>
         {trouble.length > 0 && (
           <Fill grow={false}>
-            <p className="mon-label">{tr('needs you')} {trouble.length}</p>
+            <p className="mon-label">{snap.household?.trouble === 'here' ? tr('not working') : tr('needs you')} {trouble.length}</p>
             <ul className="mon-list">
               {trouble.map((a) => (
                 <li key={a.id} className={a.level === 'critical' ? 'is-crit' : 'is-warn'}>

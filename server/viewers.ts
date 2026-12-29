@@ -6,8 +6,9 @@
 // may. The snapshot, the event stream, the panel pictures and the Monitor's
 // lines all pass through here, so none can say more than the others.
 
-import type { Alert, Catalog, DockerData, FeedMute, FrigateData, ListeningData, ReadMeABookData, SeerrData, ServerEvent, Snapshot, SourceState, SyncthingData, TailnetData, TracearrData } from '../shared/types.ts';
+import type { Alert, Catalog, DeviceView, DockerData, FeedMute, FrigateData, ListeningData, ReadMeABookData, SeerrData, ServerEvent, Snapshot, SourceState, SyncthingData, TailnetData, TracearrData } from '../shared/types.ts';
 import { config } from './config.ts';
+import { houseAlerts } from './house-alerts.ts';
 
 const HIDDEN_SOURCES = new Set<string>(['fastmail']);
 const MASK = '••••';
@@ -128,7 +129,21 @@ const namelessAlert = (a: Alert): Alert => {
   };
 };
 
-const alertsFor = (alerts: Alert[], names: boolean): Alert[] => (names ? openAlerts(alerts) : openAlerts(alerts).filter((a) => !PERSONAL.test(a.id)).map(namelessAlert));
+/** What a household device is to be told: who, and which problems. */
+export interface Told {
+  /** Settings, Devices says it may see who. */
+  names?: boolean;
+  /** The device's own setting (DeviceView). */
+  trouble?: DeviceView['trouble'];
+  /** The ids of alerts that reached somebody. */
+  sent?: () => Iterable<string>;
+}
+
+function alertsFor(alerts: Alert[], snap: Pick<Snapshot, 'catalog' | 'sources'>, { names, trouble, sent }: Told): Alert[] {
+  if (trouble === 'none') return [];
+  const open = trouble === 'here' ? houseAlerts(openAlerts(alerts), snap, new Set(sent?.() ?? [])) : openAlerts(alerts);
+  return names ? open : open.filter((a) => !PERSONAL.test(a.id)).map(namelessAlert);
+}
 
 /** A mute as a household device needs it: enough to leave the line out, without the line itself. */
 const muteFor = ({ sample: _sample, ...m }: FeedMute): FeedMute => (m.shape ? { ...m, shape: nameless(m.shape, true) } : m);
@@ -149,23 +164,25 @@ const openSources = (sources: Snapshot['sources'], names: boolean): Snapshot['so
   return Object.fromEntries(Object.entries(sources).flatMap(([id, s]) => ((s = openSource(s, names)!) ? [[id, s]] : [])));
 };
 
-/** A snapshot as a household device gets it. `names` is the setting that lets it see who. */
-export function householdSnapshot(snap: Snapshot, names = false): Snapshot {
+/** A snapshot as a household device gets it. */
+export function householdSnapshot(snap: Snapshot, told: Told = {}): Snapshot {
+  const names = !!told.names;
   // The sources first: they are where names are met.
   if (!names) meetThings(snap.catalog);
   const sources = openSources(snap.sources, names);
-  return { ...snap, sources, alerts: alertsFor(snap.alerts, names), ...(!names && snap.feedMutes ? { feedMutes: snap.feedMutes.map(muteFor) } : {}) };
+  return { ...snap, sources, alerts: alertsFor(snap.alerts, snap, told), ...(!names && snap.feedMutes ? { feedMutes: snap.feedMutes.map(muteFor) } : {}) };
 }
 
-/** A live update as a household device gets it, or null when it gets none. */
-export function householdEvent(e: ServerEvent, device: string, names = false): ServerEvent | null {
+/** A live update as a household device gets it, or null when it gets none. `now` is what the server holds, for alerts that name an app. */
+export function householdEvent(e: ServerEvent, device: string, told: Told = {}, now: () => Pick<Snapshot, 'catalog' | 'sources'> = () => ({ sources: {}, catalog: { groups: [], dock: [] } })): ServerEvent | null {
+  const names = !!told.names;
   if (e.type === 'household') return e.id === device ? e : null;
   if (e.type === 'source') {
     const state = openSource(e.state, names);
     return state && { ...e, state };
   }
   if (e.type === 'sources') return { ...e, sources: openSources(e.sources, names) };
-  if (e.type === 'alerts') return { ...e, alerts: alertsFor(e.alerts, names) };
+  if (e.type === 'alerts') return { ...e, alerts: alertsFor(e.alerts, told.trouble === 'here' ? now() : { sources: {}, catalog: { groups: [], dock: [] } }, told) };
   if (e.type === 'feedMutes' && !names) return { ...e, mutes: e.mutes.map(muteFor) };
   return e;
 }

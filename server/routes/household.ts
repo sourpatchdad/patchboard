@@ -63,7 +63,7 @@ export function registerHousehold(app: Hono, { hub }: RouteDeps): void {
   };
   app.put('/api/household/:id', async (c) => {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
-    const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; opens?: unknown; pages?: unknown; rotate?: unknown; tint?: unknown; dim?: unknown; screen?: unknown; look?: unknown };
+    const body = (await c.req.json().catch(() => ({}))) as { name?: unknown; opens?: unknown; pages?: unknown; rotate?: unknown; tint?: unknown; dim?: unknown; screen?: unknown; trouble?: unknown; look?: unknown };
     let name: string | undefined;
     if (body.name !== undefined) {
       name = typeof body.name === 'string' ? body.name.replace(/\s+/g, ' ').trim() : '';
@@ -85,11 +85,14 @@ export function registerHousehold(app: Hono, { hub }: RouteDeps): void {
     const rotate = body.rotate === undefined ? undefined : typeof body.rotate === 'number' ? body.rotate : null;
     const dim = body.dim === undefined ? undefined : typeof body.dim === 'string' ? body.dim : null;
     const screen = body.screen === undefined ? undefined : body.screen === 'eink' || body.screen === 'eink-color' ? body.screen : null;
+    const trouble = body.trouble === undefined ? undefined : body.trouble === 'here' || body.trouble === 'none' ? body.trouble : null;
     const look = body.look === undefined ? undefined : (cleanLook(body.look) ?? null);
-    const view = setHouseholdView(c.req.param('id'), { name, opens, pages, rotate, tint, dim, screen, look });
+    const view = setHouseholdView(c.req.param('id'), { name, opens, pages, rotate, tint, dim, screen, trouble, look });
     if (!view) return c.json({ error: 'No such device' }, 404);
-    recordAudit(who(c), 'household.view', c.req.param('id'), [[view.opens ?? 'wherever', ...(view.pages ?? [])].join(' > '), view.rotate ? `turns every ${view.rotate}s` : '', view.tint ?? 'gray', view.dim ? `dims ${view.dim}` : 'never dims', view.screen === 'eink' ? 'e-ink' : '', name ? `named ${name}` : '', view.look ? `look ${Object.entries(view.look).map(([k, v]) => `${k} ${v}`).join(' ')}` : ''].filter(Boolean).join(', '));
+    recordAudit(who(c), 'household.view', c.req.param('id'), [[view.opens ?? 'wherever', ...(view.pages ?? [])].join(' > '), view.rotate ? `turns every ${view.rotate}s` : '', view.tint ?? 'gray', view.dim ? `dims ${view.dim}` : 'never dims', view.screen === 'eink' ? 'e-ink' : '', view.trouble === 'here' ? 'problems with what the house uses' : view.trouble === 'none' ? 'no problems shown' : '', name ? `named ${name}` : '', view.look ? `look ${Object.entries(view.look).map(([k, v]) => `${k} ${v}`).join(' ')}` : ''].filter(Boolean).join(', '));
     hub.emitHousehold(c.req.param('id'), view);
+    // What it shows of the problems changed: the right ones follow at once.
+    if (trouble !== undefined) hub.refreshAlerts(true);
     return c.json(view);
   });
   app.delete('/api/household/:id', (c) => {

@@ -124,7 +124,9 @@ Rules every route follows:
   panel pictures pass through `server/viewers.ts`, which leaves out the inbox,
   Tracearr's notes about people and every alert marked `admin`. Unless
   Settings, Devices shows them, it also leaves out names: a new adapter that
-  says who someone is adds its field to `namelessData` there.
+  says who someone is adds its field to `namelessData` there. A device set to the apps the
+  house uses gets `server/house-alerts.ts`'s alerts in their place; the kinds
+  it knows are in `shared/house.ts`.
 - **An answer that stays open** (a stream, a camera) takes a line from
   `openLine` in `routes/util.ts` and ends when its signal fires: access can
   end while it is open, and behind a sign-in proxy it lasts an hour at most.

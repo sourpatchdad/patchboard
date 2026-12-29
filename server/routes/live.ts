@@ -3,9 +3,10 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { householdNames, householdOf } from '../household.ts';
+import { householdNames, householdOf, troubleOf } from '../household.ts';
 import { householdEvent, householdSnapshot, meetNames } from '../viewers.ts';
 import { config } from '../config.ts';
+import { sentIds } from '../notify.ts';
 import { streamSSE } from 'hono/streaming';
 import { headOnly, openLine, untilClosed } from './util.ts';
 
@@ -23,7 +24,7 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
     const device = householdOf(c);
     const snap = hub.snapshot();
     return c.json(
-      device ? { ...householdSnapshot(snap, householdNames()), readOnly: true, household: { ...device, lights: !config.readOnly } } : snap,
+      device ? { ...householdSnapshot(snap, { names: householdNames(), trouble: device.trouble, sent: sentIds }), readOnly: true, household: { ...device, lights: !config.readOnly } } : snap,
     );
   });
 
@@ -36,7 +37,7 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
       // A household device's own view changes reach that device and no one else.
       const device = householdOf(c);
       const unsubscribe = hub.subscribe((e) => {
-        const sent = device ? householdEvent(e, device.id, householdNames()) : e.type === 'household' ? null : e;
+        const sent = device ? householdEvent(e, device.id, { names: householdNames(), trouble: troubleOf(device.id), sent: sentIds }, () => hub.snapshot()) : e.type === 'household' ? null : e;
         if (sent) void stream.writeSSE({ data: JSON.stringify(sent) });
       });
       // A ping every 25 s keeps proxies from closing an idle line, and lets

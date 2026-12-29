@@ -1884,6 +1884,10 @@ export interface Alert {
   source: SourceId | 'patchboard';
   /** How this server is guarded, or what someone did: for whoever runs it. A household device is never sent one (server/viewers.ts). */
   admin?: true;
+  /** Said for the people in the house, about an app they use (server/house-alerts.ts): the name in it is translated too. */
+  house?: true;
+  /** Whoever runs the server was sent this one. Only on a household device's alerts. */
+  told?: true;
 }
 
 export interface ChangeEvent {
@@ -2051,6 +2055,8 @@ export interface DeviceView {
   dim?: string;
   /** An e-ink screen: no motion, redrawn once a minute; black on white, or a color panel's few inks. */
   screen?: 'eink' | 'eink-color';
+  /** Which problems it shows: what the house uses, in household words, or none. Unset, all of them, as whoever runs the server sees them. */
+  trouble?: 'here' | 'none';
   /** How it looks, set from Settings, Devices. A field left out stays as the device has it. */
   look?: DeviceLook;
   /** Changes with every save, so the device knows to follow. */

@@ -71,6 +71,9 @@
 
 ### Better
 
+- **A family screen says what works, in words the house uses.** "Photos aren't
+  working" instead of a container's name, and otherwise what works now. New devices start
+  this way; for others, pick Problems shown in Settings, Devices.
 - **Household devices show what's playing, not who's watching.** Tablets
   and family phones leave out who watches, listens and asks for titles, and whose
   phone is whose. To show them again: Settings, Devices.

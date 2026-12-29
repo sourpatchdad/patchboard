@@ -810,6 +810,13 @@ h2.status-line {
   margin: 0;
 }
 
+/* Under a household device's one problem: whoever can fix it knows. */
+.status-told {
+  margin: var(--s4) 0 0;
+  font-size: var(--t-small);
+  color: var(--ink);
+}
+
 .status-line {
   gap: 10px;
   text-decoration: none;

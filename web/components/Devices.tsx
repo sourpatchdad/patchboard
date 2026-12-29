@@ -26,7 +26,7 @@ import { BoardColors, saveBoardLook } from './BoardColors.tsx';
 import { useEink } from '../lib/eink.ts';
 
 type Listed = { id: string; name: string; created: number; seen?: number } & DeviceView;
-type Patch = { name?: string; opens?: string; pages?: string[]; rotate?: number; tint?: string; dim?: string; screen?: string; look?: DeviceLook };
+type Patch = { name?: string; opens?: string; pages?: string[]; rotate?: number; tint?: string; dim?: string; screen?: string; trouble?: string; look?: DeviceLook };
 
 // A device counts as on when it asked for anything this recently (it checks in every ten minutes).
 const ON_MS = 15 * 60_000;
@@ -488,6 +488,14 @@ function DeviceEditor({
                   {dimLabel(h)}
                 </option>
               ))}
+            </select>
+          </label>
+          <label>
+            <span>{tr('Problems shown')}</span>
+            <select className="field" value={d.trouble ?? ''} disabled={readOnly} onChange={(e) => onSave({ trouble: e.target.value })}>
+              <option value="">{tr('All of them')}</option>
+              <option value="here">{tr('Only apps the house uses')}</option>
+              <option value="none">{tr('None')}</option>
             </select>
           </label>
           <label>
