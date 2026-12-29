@@ -13,6 +13,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { closeSync, createWriteStream, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Readable, Writable } from 'node:stream';
@@ -48,6 +49,13 @@ const makeWork = (name: string): string => {
   mkdirSync(work(name), { mode: 0o700 });
   return work(name);
 };
+
+/** A pipeline that fails is over before its file is closed, and an open file can keep its folder from being removed. */
+const closed = (out: Writable): Promise<void> => new Promise((r) => (out.closed ? r() : void out.once('close', () => r())));
+
+/** Cleaning up never takes the place of what went wrong. What stays is removed by the next upload or start. */
+const cleanFailed = (e: unknown): void => console.error("patchboard: a backup's work folder couldn't be emptied yet:", (e as NodeJS.ErrnoException).code ?? 'unknown');
+const clear = (path: string): Promise<void> => rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch(cleanFailed);
 
 function room(bytes: number): void {
   const s = statfsSync(config.dataDir);
@@ -194,6 +202,7 @@ export async function receiveBackup(body: Readable, bytes: number | undefined): 
   const file = work('upload');
   let got = 0;
   let checked = MB * 64;
+  const out = createWriteStream(file, { mode: 0o600 });
   try {
     await pipeline(
       body,
@@ -205,7 +214,7 @@ export async function receiveBackup(body: Readable, bytes: number | undefined): 
           yield part;
         }
       },
-      createWriteStream(file, { mode: 0o600 }),
+      out,
     );
     if (bytes !== undefined && got !== bytes) throw new BackupError("The file didn't arrive whole. Nothing has changed. Try again.");
     const h = readHeader(file);
@@ -213,7 +222,12 @@ export async function receiveBackup(body: Readable, bytes: number | undefined): 
     upload = { id: newId(), app: h.app, made: h.made, timer: later() };
     return { id: upload.id, app: h.app, made: h.made };
   } catch (e) {
-    dropUpload();
+    await closed(out);
+    try {
+      dropUpload();
+    } catch (left) {
+      cleanFailed(left);
+    }
     throw e;
   }
 }
@@ -344,7 +358,12 @@ export async function openBackup(id: string, passphrase: string): Promise<Backup
       },
       write: async (f, bytes) => {
         const to = f.name === 'patchboard.db' || f.name === 'secret.key' ? join(raw, f.name) : join(staged, f.name);
-        await pipeline(bytes, createWriteStream(to, { flags: 'wx', mode: 0o600 }) as Writable);
+        const out: Writable = createWriteStream(to, { flags: 'wx', mode: 0o600 });
+        try {
+          await pipeline(bytes, out);
+        } finally {
+          await closed(out);
+        }
         if (!f.name.includes('/')) return;
         if (pictureAt(f.name, to)) names.push(f.name);
         else (leftOut++, rmSync(to));
@@ -362,10 +381,10 @@ export async function openBackup(id: string, passphrase: string): Promise<Backup
     up.opened = { from: `${WORK}/${from}`, brings };
     return preview;
   } catch (e) {
-    rmSync(staged, { recursive: true, force: true });
+    await clear(staged);
     throw e;
   } finally {
-    rmSync(raw, { recursive: true, force: true });
+    await clear(raw);
   }
 }
 
