@@ -3,6 +3,7 @@
 // week as temperature ranges on one shared scale so warm and cold days
 // compare at a glance.
 
+import { hoursMinutes } from '../../shared/duration.ts';
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { Link } from 'react-router-dom';
 import type { WeatherData, WeatherHour } from '../../shared/types.ts';
@@ -106,7 +107,7 @@ export function Weather() {
                 {daylight > 0 && (
                   <small>
                     {' '}
-                    {t('{time} of light', { time: `${Math.floor(daylight / 60)}h ${Math.round(daylight % 60)}m` })}
+                    {t('{time} of light', { time: `${hoursMinutes(daylight).h}h ${hoursMinutes(daylight).m}m` })}
                   </small>
                 )}
               </dd>

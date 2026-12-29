@@ -3,6 +3,7 @@
 // Everything that differs between the two, the words, the number formats
 // and the history behind a line, comes in through the context.
 
+import { hoursMinutes } from './duration.ts';
 import { daysUntil, nextDay } from './almanac.ts';
 import { backupJobs, inTrouble } from './backups.ts';
 import { NUMBERS, type Widget } from './board.ts';
@@ -83,6 +84,12 @@ export const hashrate = (gh: number, dec = (v: number, digits: number) => v.toFi
 
 /** Which number this widget shows: its own choice, or the first it offers. */
 export const numberOf = (w: Widget): string | undefined => w.config?.number ?? NUMBERS[w.type]?.[0][0];
+
+/** How long a UPS lasts: "1 h 20 m", "23 min". */
+function left(sec: number): string {
+  const { h, m } = hoursMinutes(sec / 60);
+  return h ? `${h} h ${m} m` : `${m} min`;
+}
 
 /** The history a widget's line needs, as keys and hours: the server's own CPU, memory and pool, or one miner. */
 export function historyFor(w: Widget, sources: Snapshot['sources']): { keys: string[]; hours: number } {
@@ -197,7 +204,7 @@ export function readingOf(w: Widget, ctx: ReadingContext): Reading | null | unde
       const u = data<NutData>('nut')?.ups[0];
       if (!u) return u;
       const tone: Tone = u.lowBattery ? 'crit' : u.onBattery ? 'warn' : undefined;
-      if (which === 'runtime') return u.runtimeSec == null ? null : { value: u.runtimeSec >= 3600 ? `${Math.floor(u.runtimeSec / 3600)} h ${Math.round((u.runtimeSec % 3600) / 60)} m` : `${Math.round(u.runtimeSec / 60)} min`, sub: u.onBattery ? f.t('left, on battery') : f.t('on battery, if the power goes'), tone };
+      if (which === 'runtime') return u.runtimeSec == null ? null : { value: left(u.runtimeSec), sub: u.onBattery ? f.t('left, on battery') : f.t('on battery, if the power goes'), tone };
       if (which === 'load') return u.loadPct == null ? null : { value: `${Math.round(u.loadPct)}%`, sub: f.t('UPS load') };
       return u.charge == null ? null : { value: `${Math.round(u.charge)}%`, sub: u.onBattery ? f.t('On battery') : f.t('On mains'), tone };
     }

@@ -2,6 +2,7 @@
 // Wake-on-LAN, Uptime Kuma monitors, ad blocking, internet speed, and
 // Overseerr requests and ReadMeABook audiobooks.
 
+import { hoursMinutes } from '../../shared/duration.ts';
 import { send, sendOrThrow, SLOW_MS } from '../lib/send.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Fragment, useEffect, useMemo, useState } from 'react';
@@ -893,7 +894,10 @@ export function PowerWidget() {
   if (!state) return null;
   if (!data) return <Unread title="Power" source={state} />;
   const out = data.ups.some((u) => u.onBattery);
-  const mins = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} m` : `${Math.round(s / 60)} min`);
+  const mins = (s: number) => {
+    const { h, m } = hoursMinutes(s / 60);
+    return h ? tr('{h} h {m} min', { h, m }) : `${m} min`;
+  };
   return (
     <Section title="Power" source={state} count={data.ups.length ? (out ? tr('On battery') : tr('On mains')) : undefined}>
       {!data.ups.length ? (

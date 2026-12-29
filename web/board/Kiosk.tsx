@@ -2,6 +2,7 @@
 // and moon, countdowns, and a big clock. None needs an integration. Markets
 // come through the server, which reads the lines saved in the board.
 
+import { hoursMinutes } from '../../shared/duration.ts';
 import type { MarketQuote, WeatherData } from '../../shared/types.ts';
 import { Unread } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
@@ -127,7 +128,7 @@ export function SkyWidget({ now }: { now: number }) {
             <div>
               <dt>{t('Daylight')}</dt>
               <dd>
-                {t('{h} h {m} min', { h: Math.floor(length / 60), m: Math.round(length % 60) })}
+                {t('{h} h {m} min', hoursMinutes(length))}
                 {Number.isFinite(change) && <span className="sky-change">{change === 0 ? t('The same tomorrow') : t('{n} min tomorrow', { n: `${change > 0 ? '+' : '−'}${Math.abs(change)}` })}</span>}
               </dd>
             </div>

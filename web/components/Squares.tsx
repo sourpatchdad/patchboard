@@ -9,7 +9,7 @@
 import type { DayState, Series } from '../../shared/types.ts';
 import { shortDate } from '../lib/format.ts';
 import { msg, t, tn } from '../lib/i18n.ts';
-import { locale } from '../lib/region.ts';
+import { locale, num } from '../lib/region.ts';
 
 const STATE_TEXT: Record<DayState, string> = {
   up: msg('no problems'),
@@ -112,17 +112,17 @@ export function HourHeatmap({ series, max = 100, label, unit = '%' }: { series: 
               key={h}
               className={`hq hq-${level(v)}`}
               // The same clock as the axis above it.
-              title={`${dayName(row.day)}, ${new Date(2000, 0, 1, h).toLocaleTimeString(locale(), { hour: 'numeric' })}: ${v == null ? 'no data' : `${v.toFixed(1)}${unit}`}`}
+              title={`${dayName(row.day)}, ${new Date(2000, 0, 1, h).toLocaleTimeString(locale(), { hour: 'numeric' })}: ${v == null ? t('no data') : `${num(v, 1)}${unit}`}`}
             />
           ))}
         </div>
       ))}
       <div className="heat-legend" aria-hidden>
-        <span>Less</span>
+        <span>{t('Less')}</span>
         {[0, 1, 2, 3, 4].map((l) => (
           <i key={l} className={`hq hq-${l}`} />
         ))}
-        <span>More</span>
+        <span>{t('More')}</span>
       </div>
     </div>
   );
