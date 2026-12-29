@@ -172,6 +172,8 @@
 
 ### Fixed
 
+- **A small upright tablet no longer rearranges the wide layout.** Saving a two-column
+  board there also set the column of every card on your computer.
 - **Digits line up.** In a figure such as 113d 3h, some digits sat a hair higher than the ones beside them.
 - **Code looks the same everywhere.** Commands and settings named in a sentence used the browser's own font in Settings and a few other places. They now use Patchboard's, at the size of the words beside them.
 - **Links in release notes and runbooks open in a new tab.** Following one

@@ -1232,7 +1232,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
    */
   const pinColumns = (ws: Widget[]): Widget[] => {
     // With columns missing here, where a card sits says nothing about the wide layout.
-    if (!boardEl || cols < 2 || cols < chosen) return ws;
+    // Nor in the phone's order, which a small upright tablet shows in two columns.
+    if (!boardEl || footPhone || cols < 2 || cols < chosen) return ws;
     const rect = boardEl.getBoundingClientRect();
     const unit = (rect.width + GAP_PX) / cols;
     return ws.map((w) => {
