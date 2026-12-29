@@ -414,7 +414,7 @@ export function ChoresWidget({ board, id, config, now }: { board: string; id: st
                 end={
                   canAct && r.days !== 0 ? (
                     <Button disabled={done == null} aria-label={t('Mark {name} done', { name: r.name })} onClick={() => void mark(r.name)}>
-                      {t('Done')}
+                      {tc('Done', 'chore')}
                     </Button>
                   ) : undefined
                 }
