@@ -84,6 +84,13 @@ it, or open `/monitor`.
   device that opens the Monitor. Change that, its color, night dimming
   hours, theme, density, units or language, and it follows within a
   second. A tap lifts dimming for two minutes.
+- **Problems shown,** for each device: all of them, only apps the house uses, or
+  none. For the house, "Photos aren't working" stands in for a container's
+  name, and a good day says what works now. It adds that whoever runs the server has
+  been told only once a notification went out. An app's own name in your app
+  list wins: call Immich "Family photos" and that is what it says.
+- **Names stay off:** a household device shows what is playing and asked for,
+  not by whom. A switch under the list of devices shows names on all of them.
 - **More pages:** add wall boards, Server or Weather. Swipe or use a TV
   remote's left and right; dots show your place. It can rotate every 30
   seconds to 10 minutes, pausing three minutes after a touch.
@@ -134,9 +141,15 @@ shows the server as a picture.
 
 ![Server](screenshots/server.webp)
 
-**A container:** the problem and your runbook's fix, live logs, and start,
+**A container:** what it is doing in one sentence, live logs, and start,
 restart, update and roll back.
 
+- When it stops, **What happened** gives the time, the exit code, its last
+  log lines and when Patchboard noticed, with Start beside the sentence. Your
+  runbook comes next. It lists facts and never guesses at a cause.
+- **Last 30 days** marks each day: down, failing its health check, stopped on
+  purpose, or not watched because Patchboard was off. Under it, each event and
+  how long it lasted.
 - **What's new** lists releases since the running version, from the
   image's GitHub source, flagging security fixes and breaking changes.
 - An update not healthy within two minutes rolls back on its own.
@@ -148,6 +161,7 @@ restart, update and roll back.
 **Stacks:** containers by compose project, sorted by problems, CPU or
 memory.
 
+- A container that is down has Start in its row.
 - Hide folds a stack; Hide all and Show all do every one. Phones start with
   healthy stacks folded.
 - Other Docker hosts show as their own stacks ("dns on pi"), named like
@@ -304,7 +318,11 @@ Audiobookshelf and Navidrome.
 - **RSS feeds:** any RSS or Atom feed. **Releases:** new versions of GitHub
   projects you name.
 - **Markets:** coins, stocks, funds, indexes and currencies with the day's
-  line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`.
+  line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`. The top 100 coins on
+  CoinGecko work by ticker. When a stock or fund has the same one, the ticker
+  is the stock, and `-COIN` gets the coin: `CAKE` is Cheesecake Factory,
+  `CAKE-COIN` is PancakeSwap. Two coins go by CoinGecko's name instead,
+  `figure-heloc` and `bianrensheng`.
 - **Sun and moon:** sunrise, sunset, day length trend, tonight's moon.
   **Countdown:** days to your dates.
 - **Web page:** any page in a frame, such as a Grafana panel or an app with
@@ -372,7 +390,8 @@ size and monitoring. Filter, toggle monitoring, search missing.
 ![Ad blocking](screenshots/blocking.webp)
 
 **Logs:** live from Docker, stamped in your time zone, whatever the
-container's.
+container's. **Problems only** keeps the warnings and errors, and a stopped
+container has Start beside its name.
 
 ![Logs](screenshots/logs.webp)
 
@@ -511,7 +530,7 @@ household link.
 
 ![Settings, Devices: a kitchen tablet's pages, screen and look](screenshots/settings-devices.webp)
 
-**Connections** holds sign-in, your app catalog and the setup file.
+**Connections** holds sign-in, your app catalog and backups.
 
 - **All connections:** every service, one line each, set up in place:
   address, key, test, Save.
@@ -520,10 +539,13 @@ household link.
 - Keys are encrypted and never shown again. Environment values show locked.
 - **Sign-in and keys** opens with Security: sign-in, whether changes are
   allowed, how Patchboard reaches Docker and what the environment sets.
-- **Backup** downloads the setup file and restores one. Before Replace, a
-  preview counts the boards, widgets, apps, notes and thresholds in the
-  file and says what stays. The setup file isn't a full backup;
-  [BACKUP.md](BACKUP.md) covers that.
+- **Backup** makes a full backup: everything Patchboard keeps, keys
+  included, in one file locked with a passphrase. Restoring one checks the
+  whole file and says what it holds before anything changes, and what was
+  there before stays, so you can go back.
+- Under it, the **setup file** carries only boards, apps, page settings, notes
+  and thresholds. Before Replace, a preview counts what is in the file and
+  says what stays. [BACKUP.md](BACKUP.md) compares the two.
 
 **Settings, Alerts:**
 
@@ -575,8 +597,8 @@ still guards it.
 
 One prefilled sheet: name and icon, your town, this browser's language,
 clock, units and region, and running containers that look like apps,
-grouped by stack. Open Patchboard accepts it; Restore a setup file brings
-another server's boards and apps. A password typed on the sheet is set
+grouped by stack. Open Patchboard accepts it; Restore a backup or setup
+file brings another server's, all of it or its boards and apps. A password typed on the sheet is set
 either way. All of it lives in Settings later.
 
 With sign-in off, the sheet recommends a password. Going on without one
@@ -590,9 +612,20 @@ with a note to update first.
 
 ![First run](screenshots/first-run.webp)
 
-**Coming from Homepage?** Paste its `services.yaml` in Settings,
-Connections for its apps, groups, icons and links. Widget keys stay behind;
-Patchboard suggests connections instead.
+**Coming from Homepage?** Settings, Connections, Apps, Import from Homepage
+takes `services.yaml`, and `bookmarks.yaml`, `settings.yaml` and
+`widgets.yaml` if you have them.
+
+- Apps, groups, icons, descriptions, containers and links come over, in the
+  order of the layout in `settings.yaml`.
+- Each tab becomes a board with its groups as tiles, and its columns as the
+  most apps in a row. Home stays as it is.
+- Before anything is saved, the sheet names what comes over, what comes a
+  little differently, what is here already and what stays behind.
+- Nothing you have is replaced. An app, link or board of the same name stays
+  yours. Two apps with one name both come, the second with its group's name.
+- Keys and passwords stay behind, and are never shown. Patchboard names the
+  integrations to connect instead.
 
 ![Import from Homepage](screenshots/import-homepage.webp)
 

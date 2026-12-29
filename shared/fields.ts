@@ -59,6 +59,14 @@ export const groupsField: WidgetField = {
   },
 };
 
+/** Apps as tiles: at most this many side by side. A narrow card or screen shows as many as it has room for. */
+export const acrossField: WidgetField = {
+  key: 'across',
+  label: 'Apps in a row',
+  choices: [['', 'As many as fit'], ...['2', '3', '4', '5', '6', '7', '8'].map((n): [string, string] => [n, n])],
+  check: (raw) => (/^[2-8]$/.test(raw) ? raw : null),
+};
+
 /** Linkding: one tag, as Linkding spells it, with or without its #. Blank shows the latest. */
 export const tagField: WidgetField = {
   key: 'tag',
@@ -182,14 +190,14 @@ export function searchUrl(cfg: Record<string, string> | undefined, words: string
 }
 
 /**
- * Markets: one per line, with an optional label. Coins (BTC, bitcoin) come
- * from CoinGecko, a pair of currencies (EUR/USD) from the European Central
- * Bank, and anything else (AAPL, ^GSPC, VTI) from Yahoo Finance.
+ * Markets: one per line, with an optional label. Coins (BTC, bitcoin,
+ * CAKE-COIN) come from CoinGecko, a pair of currencies (EUR/USD) from the
+ * European Central Bank, and anything else (AAPL, ^GSPC, VTI) from Yahoo Finance.
  */
 export const symbolsField: WidgetField = {
   key: 'symbols',
   label: 'What to follow',
-  hint: 'One per line: a coin (BTC), a stock or fund (AAPL, VTI), an index (^GSPC) or two currencies (EUR/USD). Write S&P 500=^GSPC to name it.',
+  hint: 'One per line: a top 100 coin (BTC), a stock or fund (AAPL, VTI), an index (^GSPC) or two currencies (EUR/USD). If a stock has the same ticker as a coin, add -COIN for the coin: CAKE-COIN. Write S&P 500=^GSPC to name it.',
   placeholder: 'Bitcoin=BTC',
   multiline: true,
   check: (raw) => {

@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sheet } from '../components/Sheet.tsx';
 import type { FrigateData, FrigateEvent } from '../../shared/types.ts';
-import { Empty, Section } from '../components/ui.tsx';
-import { agoLong } from '../lib/format.ts';
+import { Note, Row, Rows, RowsHead, Unread } from '../components/Rows.tsx';
+import { Ago, Empty, Section } from '../components/ui.tsx';
 import { useSource, useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
@@ -369,7 +369,8 @@ export function CamerasWidget({ config, now }: { config?: Record<string, string>
   const pick = (config?.cameras ?? '').split('\n').filter(Boolean);
   const cams = !data ? [] : pick.length ? pick.map((n) => data.cameras.find((c) => c.name === n)).filter((c) => !!c) : data.cameras;
   useFillGrid(grid, cams.length);
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Cameras" source={state} className="cameras" />;
   const names = new Set(cams.map((c) => c.name));
   const events = (data.events ?? []).filter((e) => names.has(e.camera)).slice(0, limit);
   const detecting = cams.some((c) => c.detect);
@@ -412,35 +413,23 @@ export function CamerasWidget({ config, now }: { config?: Record<string, string>
       )}
       {detecting && !big && (
         <>
-          <h3 className="cam-head">Today</h3>
+          <RowsHead>Today</RowsHead>
           {events.length === 0 ? (
-            <p className="cam-quiet">Nothing seen in the last day.</p>
+            <Note>Nothing seen in the last day.</Note>
           ) : (
-            <ul className="cam-events">
-              {events.map((e) => {
-                const body = (
-                  <>
-                    <img src={`/api/img/frigate?event=${encodeURIComponent(e.id)}`} alt="" loading="lazy" decoding="async" width={44} height={44} />
-                    <span className="cam-ev-main">
-                      <span className="cam-ev-what">{seen(e)}</span>
-                      <span className="cam-ev-where">{cameraName(e.camera)}</span>
-                    </span>
-                    <span className="cam-ev-when">{agoLong(e.at, now)}</span>
-                  </>
-                );
-                return (
-                  <li key={e.id}>
-                    {web ? (
-                      <a href={`${web}/explore?event_id=${encodeURIComponent(e.id)}`} target="_blank" rel="noreferrer" className="cam-ev">
-                        {body}
-                      </a>
-                    ) : (
-                      <span className="cam-ev">{body}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <Rows className="cam-events">
+              {events.map((e) => (
+                <Row
+                  key={e.id}
+                  lead={<img src={`/api/img/frigate?event=${encodeURIComponent(e.id)}`} alt="" loading="lazy" decoding="async" width={44} height={44} />}
+                  name={seen(e)}
+                  sub={cameraName(e.camera)}
+                  stacked
+                  href={web && `${web}/explore?event_id=${encodeURIComponent(e.id)}`}
+                  value={<Ago at={e.at} now={now} />}
+                />
+              ))}
+            </Rows>
           )}
         </>
       )}

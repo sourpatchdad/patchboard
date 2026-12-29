@@ -60,8 +60,20 @@ export { adminPage };
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
+/** Signed out, there is nowhere to go: the sign-in alone, with none of the pages around it. */
 export function Shell() {
-  const { snap, live, dropped, failed, proxySignIn, auth } = useStore();
+  const { snap, auth } = useStore();
+  return auth && !snap ? (
+    <main className="signin-page" id="main-content" tabIndex={-1}>
+      <SignIn mode={auth} />
+    </main>
+  ) : (
+    <Rooms />
+  );
+}
+
+function Rooms() {
+  const { snap, live, dropped, failed, proxySignIn } = useStore();
   // The page's language follows this device's choice.
   useEffect(() => markLang());
   const [palette, setPalette] = useState(false);
@@ -489,9 +501,7 @@ export function Shell() {
       </header>
 
       <main className="main" id="main-content" tabIndex={-1}>
-        {auth && !snap ? (
-          <SignIn mode={auth} />
-        ) : failed && !snap ? (
+        {failed && !snap ? (
           <div className="fatal" role="alert">
             {proxySignIn ? (
               <>

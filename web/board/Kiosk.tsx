@@ -3,6 +3,7 @@
 // come through the server, which reads the lines saved in the board.
 
 import type { MarketQuote, WeatherData } from '../../shared/types.ts';
+import { Unread } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
 import { Spark } from '../components/Spark.tsx';
 import { useAppearance } from '../lib/appearance.ts';
@@ -96,7 +97,7 @@ const minutes = (iso?: string) => (iso ? new Date(iso).getTime() / 60_000 : NaN)
 
 export function SkyWidget({ now }: { now: number }) {
   const a = useAppearance();
-  const { data: w } = useSource<WeatherData>('weather');
+  const { state, data: w } = useSource<WeatherData>('weather');
   const today = w?.days[0];
   const tomorrow = w?.days[1];
   const time = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', hour12: !a.clock24 }) : '');
@@ -104,6 +105,8 @@ export function SkyWidget({ now }: { now: number }) {
   const next = minutes(tomorrow?.sunset) - minutes(tomorrow?.sunrise);
   const change = Math.round(next - length);
   const moon = moonAt(now);
+  // A place is set and its weather hasn't come: that is a wait, not a missing place.
+  if (state && !w) return <Unread title="Sun and moon" source={state} className="sky" />;
   return (
     <Section title="Sun and moon" className="sky">
       {!today?.sunrise ? (

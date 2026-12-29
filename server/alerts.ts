@@ -125,7 +125,7 @@ function boardWith(type: WidgetType): string | undefined {
  * A title in English, with its template and values, so a browser can say it
  * in its own language. Notifications and the API keep the English.
  */
-function say(key: string, vars?: Record<string, string | number>): { title: string; say: { key: string; vars?: Record<string, string | number> } } {
+export function say(key: string, vars?: Record<string, string | number>): { title: string; say: { key: string; vars?: Record<string, string | number> } } {
   const title = vars ? key.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : key;
   return { title, say: vars ? { key, vars } : { key } };
 }

@@ -2,6 +2,8 @@
 // logs, how it's wired, what changed, and the runbook section that applies.
 // When something is wrong, the runbook moves to the top.
 
+import { Button } from '../components/Button.tsx';
+import { Back } from '../components/PageHead.tsx';
 import { sendOr } from '../lib/send.ts';
 import { tidyTitles } from '../../shared/bookmarks.ts';
 import { Roll } from '../components/Roll.tsx';
@@ -33,40 +35,23 @@ import type {
   MaintainerrData,
   RunbookSection,
   StatsData,
-  UptimeData,
+  ContainerHistory,
   UpdateRecord,
 } from '../../shared/types.ts';
 import { type Container as DockerContainer, daysUntil } from '../../shared/types.ts';
-import { HealthStrip } from '../components/Squares.tsx';
+import { codeIn, Days30, troubleIn, WhatHappened } from '../components/Story.tsx';
+import { t } from '../lib/i18n.ts';
 import { copyText } from '../lib/copy.ts';
-import { type Action, ContainerActions, IgnoreButtons, VERB } from '../components/Actions.tsx';
+import { type Action, ContainerActions, IgnoreAlert, IgnoreButtons, VERB } from '../components/Actions.tsx';
 import { active, UpdateButton, UpdateNotice, UpdatePanel, UpdateUndo, useUpdateJob } from '../components/Updater.tsx';
 import { Spark } from '../components/Spark.tsx';
-import { Ago, Empty, Icon, Ident, Section } from '../components/ui.tsx';
+import { Empty, Icon, Ident, Section } from '../components/ui.tsx';
 import { useHistory, useJson } from '../lib/api.ts';
-import { ago, agoLong, pct, plural, shortDate, size, speed } from '../lib/format.ts';
+import { ago, agoLong, forLong, pct, plural, shortDate, size, speed } from '../lib/format.ts';
 import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
 import { checkFor, containerMap, ctrState, isExternal, serviceFor, stackKey, keepsRestarting, standingOf } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
-
-const changeText = {
-  'container.stopped': 'Stopped',
-  'container.started': 'Started',
-  'container.restarted': 'Restarted',
-  'container.unhealthy': 'Started failing its health check',
-  'container.recovered': 'Recovered',
-  'container.action': 'Command sent',
-} as const;
-
-const actionWord: Record<string, string> = {
-  restart: 'Restarted by hand',
-  stop: 'Stopped by hand',
-  start: 'Started by hand',
-  update: 'Updated by hand',
-  rollback: 'Rolled back by hand',
-  'auto-rollback': 'Rolled back on its own after a failed update',
-};
 
 export function ContainerPage() {
   const { name = '' } = useParams();
@@ -75,9 +60,12 @@ export function ContainerPage() {
   const ctr = containerMap(snap).get(name);
   const svc = serviceFor(snap, name);
   const upd = useUpdateJob(name);
-  // Refetched when Docker reports a new state or a job ends, so start and stop times stay true.
+  // Asked again when Docker reports a new state or a job ends, so start and stop times stay true.
   const jobEnd = upd.last && !active(upd.last) ? upd.last.id : '';
-  const detail = useJson<ContainerDetail>(`/api/containers/${encodeURIComponent(name)}?s=${encodeURIComponent(ctr?.status ?? '')}&j=${jobEnd}`, 30_000);
+  const again = `${ctr?.status ?? ''} ${jobEnd}`;
+  const url = `/api/containers/${encodeURIComponent(name)}`;
+  const detail = useJson<ContainerDetail>(url, 30_000, again);
+  const story = useJson<ContainerHistory>(`${url}/history`, 60_000, again);
   // Start, stop or restart sent: the state line says so until Docker reports it done.
   const [pending, setPending] = useState<{ action: Action; status: string; stuck: boolean } | null>(null);
   // Sent from Jump to: pick it up here and follow it the same way.
@@ -89,24 +77,38 @@ export function ContainerPage() {
     params.delete('sent');
     setParams(params, { replace: true });
   }, [params.get('sent'), !!ctr]);
+  // What it came to, said beside the button and left there until the next press.
+  const [done, setDone] = useState<{ name: string; ok: boolean; text: string } | null>(null);
   useEffect(() => {
-    if (pending && ctr && ctr.status !== pending.status) setPending(null);
+    if (!pending || !ctr || ctr.status === pending.status) return;
+    const up = ctr.state === 'running';
+    setDone({ name, ok: up === (pending.action !== 'stop'), text: pending.action === 'stop' ? (up ? t('It is still running.') : t('Stopped.')) : up ? (pending.action === 'start' ? t('Started.') : t('Restarted.')) : t('It stopped again.') });
+    setPending(null);
   }, [ctr?.status]);
   useEffect(() => {
     if (!pending || pending.stuck) return;
-    const t = setTimeout(() => setPending((p) => (p ? { ...p, stuck: true } : p)), 30_000);
-    return () => clearTimeout(t);
+    const late = setTimeout(() => setPending((p) => (p ? { ...p, stuck: true } : p)), 30_000);
+    return () => clearTimeout(late);
   }, [pending?.action, pending?.stuck]);
   const runbook = useJson<{ available: boolean; sections: RunbookSection[] }>(`/api/runbook/${encodeURIComponent(name)}`);
   const { data: stats } = useSource<StatsData>('stats');
-  const uptime = useJson<UptimeData>('/api/uptime?days=30', 5 * 60_000).data;
   const nums = useAppNumbers();
+  // Everything under the buttons comes in together, so nothing on screen moves
+  // when a slow part arrives. After a moment, what there is.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const enough = setTimeout(() => setWaited(true), 3000);
+    return () => clearTimeout(enough);
+  }, []);
+  const ready = waited || ![detail, story, runbook].some((x) => x.loading);
+  // Trouble keeps its page until you leave: started again, the fix and the log stay where they were.
+  const trouble = useRef<{ name: string; noticed?: number } | null>(null);
 
   if (!snap) return null;
   if (!ctr) {
     return (
       <div className="page detail ctr-page">
-        <Crumbs />
+        <Back to="/stacks">{t('Stacks')}</Back>
         <h1 className="page-title">{name}</h1>
         <Empty>
           {snap.sources.docker?.ok ? 'Docker has no container by this name. Someone may have removed or renamed it.' : "Can't see Docker."}
@@ -118,6 +120,9 @@ export function ContainerPage() {
   const state = ctrState(ctr);
   const jobRunning = active(upd.job);
   const problem = state === 'down' || state === 'warn';
+  if (trouble.current?.name !== name) trouble.current = null;
+  if (problem) trouble.current = { name, noticed: snap.alerts.find((a) => a.id === `ctr-down-${name}` || a.id === `ctr-unhealthy-${name}`)?.seen ?? trouble.current?.noticed };
+  const wrong = trouble.current;
   const d = detail.data;
   const live = stats?.containers[name];
   const sections = runbook.data?.sections ?? [];
@@ -128,67 +133,20 @@ export function ContainerPage() {
     (a) => a.id !== `ctr-down-${name}` && a.id !== `ctr-unhealthy-${name}` && (a.subject === name || a.href === `/c/${name}` || (svc && (a.subject === svc.name || a.title.includes(svc.name)))),
   );
   const number = svc ? numberText(nums[svc.name]) : null;
-
-  // Calm: no trouble, no update running. Then the logs keep the side to
-  // themselves and the details balance the main column. In trouble, the
-  // container's facts sit under the fix, Wiring and History beside the logs,
-  // so neither column runs empty.
-  const calm = !problem && mine.length === 0 && !upd.job;
-  const facts = (
-    <>
-            <AppPanel name={name} />
-            <Section title="Container">
-              {d ? (
-                <dl className="ledger">
-                  {svc && checkFor(snap, svc.name) && <AnswersRow name={svc.name} now={now} />}
-                  <Row k="Image">
-                    <span className="mono wrap">{d.image}</span>
-                  </Row>
-                  {d.imageCreated && <Row k="Image built">{agoLong(d.imageCreated, now)}</Row>}
-                  <Row k="Created">{shortDate(d.created)}</Row>
-                  {d.startedAt && <Row k="Started">{agoLong(d.startedAt, now)}</Row>}
-                  {d.finishedAt && <Row k="Stopped">{agoLong(d.finishedAt, now)}</Row>}
-                  <Row k="Restarts">
-                    <span className="num">{d.restartCount}</span>
-                    <span className="ledger-aside">policy {d.restartPolicy}</span>
-                  </Row>
-                  {d.project && (
-                    <Row k="Stack">
-                      <Link to={`/stacks#${encodeURIComponent(stackKey(d.project, ctr?.host))}`} className="ident">
-                        {d.project}
-                      </Link>
-                      {d.service && <span className="ledger-aside">service {d.service}</span>}
-                    </Row>
-                  )}
-                  {d.update && !d.update.ok && (
-                    <Row k="Updates">
-                      <span className="ledger-aside">{d.update.reason}</span>
-                    </Row>
-                  )}
-                  {d.workingDir && (
-                    <Row k="Compose folder">
-                      <span className="mono wrap">{d.workingDir}</span>
-                    </Row>
-                  )}
-                </dl>
-              ) : (
-                <Empty>{detail.error ?? 'Loading.'}</Empty>
-              )}
-            </Section>
-
-    </>
+  const running = ctr.state === 'running' || ctr.state === 'restarting';
+  const ignored = (snap.ignored ?? []).includes(name);
+  const newer = !!snap.updates[name] || !!ctr.staleImage;
+  // One solid button for one decision: Start while it's down, and Update only when nothing is wrong.
+  const update = !snap.readOnly && d?.update?.ok && (
+    <UpdateButton name={name} busy={jobRunning} busyLabel={upd.job?.kind === 'rollback' ? 'Rolling back...' : undefined} locked={!!pending && !pending.stuck} waiting={newer && !wrong && running} onStart={() => void upd.start()} />
   );
-  const history = (
-    <>
-      {d && <Wiring d={d} />}
-      <Section title="History" count="48 hours">
-        <History name={name} now={now} />
-      </Section>
-    </>
-  );
+  const sent = pending && !pending.stuck ? pending.action : undefined;
+  const result = done?.name === name && !pending && !jobRunning ? done : null;
+  const days = <Days30 name={name} history={story.data} error={story.error} />;
+
   return (
-    <div className="page detail">
-      <Crumbs project={ctr.project} host={ctr.host} />
+    <div className="page detail ctr-page">
+      <Back to={ctr.project ? `/stacks#${encodeURIComponent(stackKey(ctr.project, ctr.host))}` : '/stacks'}>{t('Stacks')}</Back>
       <header className="detail-head">
         {/* On a phone the header opens up: name, then state and Start, then these links. */}
         <div className="detail-id">
@@ -208,17 +166,17 @@ export function ContainerPage() {
         <div className="detail-actions">
           {svc?.href && isExternal(svc.href) && (
             <a className="button" href={svc.href} target="_blank" rel="noreferrer">
-              Open {svc.name}
+              {t('Open {name}', { name: svc.name })}
             </a>
           )}
           {!snap.readOnly &&
             (svc ? (
-              <Link className="text-button" to={`/apps?edit=${encodeURIComponent(svc.name)}`} title="Icon, live number, group">
-                Edit app
+              <Link className="text-button" to={`/apps?edit=${encodeURIComponent(svc.name)}`} title={t('Icon, live number, group')}>
+                {t('Edit app')}
               </Link>
             ) : (
-              <Link className="text-button" to={`/apps?adopt=${encodeURIComponent(name)}`} title="Put it on Home and Apps">
-                Add as an app
+              <Link className="text-button" to={`/apps?adopt=${encodeURIComponent(name)}`} title={t('Put it on Home and Apps')}>
+                {t('Add as an app')}
               </Link>
             ))}
           {/* Dozzle reads Patchboard's own Docker, not another host's. */}
@@ -236,68 +194,111 @@ export function ContainerPage() {
           <span>
             {jobRunning
               ? upd.job!.kind === 'rollback'
-                ? `Rolling back to ${upd.job!.to ?? 'the previous image'}...`
-                : 'Updating...'
+                ? t('Rolling back to {image}...', { image: upd.job!.to ?? t('the previous image') })
+                : t('Updating...')
               : pending
               ? pending.stuck
-                ? `${VERB[pending.action][0]} sent, and Docker still reports it ${ctr.state === 'running' ? 'running' : 'stopped'} after 30 seconds.`
-                : `${VERB[pending.action][1]}...`
-              : stateSentence(ctr, d, now, (snap.ignoredAlways ?? []).includes(name))}
+                ? ctr.state === 'running'
+                  ? t('Sent, and after 30 seconds Docker still says it is running.')
+                  : t('Sent, and after 30 seconds Docker still says it is stopped.')
+                : `${t(VERB[pending.action][1])}...`
+              : stateSentence(ctr, d, now, (snap.ignoredAlways ?? []).includes(name), problem ? troubleIn(story.data)?.at : undefined)}
           </span>
           {number && <span className={`detail-number tone-${number.tone}`}>{number.text}</span>}
         </p>
-        {/* Stopped: Start comes first, before Update. */}
-        {/* Stopped: Start leads as the main action, except for a job that runs on a schedule. */}
-        <div className={`ctr-actions-wrap ${ctr.state === 'running' || ctr.state === 'restarting' || svc?.expectStopped ? '' : 'is-stopped'}`}>
-          {(() => {
-            const update = !snap.readOnly && detail.data?.update?.ok && (
-              <UpdateButton key="update" name={name} busy={jobRunning} busyLabel={upd.job?.kind === 'rollback' ? 'Rolling back...' : undefined} locked={!!pending && !pending.stuck} waiting={!!snap.updates[name] || !!ctr.staleImage} onStart={() => void upd.start()} />
-            );
-            const running = ctr.state === 'running' || ctr.state === 'restarting';
-            const actions = !snap.readOnly && <ContainerActions key="actions" name={name} running={running} self={name === (snap.self?.container ?? 'patchboard')} onSent={(action) => {
+        {!snap.readOnly && (
+          <div className="ctr-actions-wrap">
+            {running && !wrong && update}
+            <ContainerActions name={name} running={running} lead={problem} self={name === (snap.self?.container ?? 'patchboard')} sent={sent} onSent={(action) => {
                 setPending({ action, status: ctr.status, stuck: false });
                 // The button you pressed is about to be swapped for another: hold focus on the state line.
                 document.getElementById('ctr-state')?.focus();
-              }} locked={jobRunning || (!!pending && !pending.stuck)} />;
-            const ignore = !snap.readOnly && !svc?.expectStopped && <IgnoreButtons key="ignore" name={name} ignored={(snap.ignored ?? []).includes(name)} stopped={!running} />;
-            // In reading and tab order too: a stopped container leads with Start.
-            return running ? [update, actions, ignore] : [actions, ignore, update];
-          })()}
-        </div>
+              }} locked={jobRunning || !!sent} />
+            {!running && !wrong && update}
+            {!svc?.expectStopped && (ignored ? <IgnoreButtons name={name} ignored stopped quiet /> : !running && <IgnoreAlert name={name} />)}
+            <span className={`ctr-actions-result ${result && !result.ok ? 'crit-text' : ''}`} role="status">{result?.text}</span>
+          </div>
+        )}
       </div>
 
-      <UpdateNotice name={name} stale={ctr.staleImage} busy={jobRunning} />
+      {!wrong && <UpdateNotice name={name} stale={ctr.staleImage} busy={jobRunning} />}
       {!upd.job && <UpdateUndo job={upd.last} onRollback={(id) => void upd.rollback(id)} />}
 
-      <div className="health-row">
-        <HealthStrip states={uptime?.containers[name]} days={uptime?.days ?? []} label={`${name}, last 30 days`} large />
-        <span className="health-caption">{healthCaption(uptime, name)}</span>
-      </div>
-
-      <div className={`detail-grid ${problem ? 'has-problem' : ''} ${problem && sections.length ? 'has-runbook' : ''} ${calm ? '' : 'is-trouble'}`}>
+      {!ready ? (
+        <div className="detail-grid" aria-busy>
+          <div className="detail-main"><div className="skeleton ctr-wait" /></div>
+          <div className="detail-side"><div className="skeleton ctr-wait" /></div>
+        </div>
+      ) : (
+      <div className="detail-grid">
         <div className="detail-main">
           <UpdatePanel job={upd.job} error={upd.error} onRollback={(id) => void upd.rollback(id)} onDismiss={upd.dismiss} />
-          {mine.length > 0 && <Attention alerts={mine} now={now} />}
-          {problem && sections.length > 0 && <Runbook sections={sections} open />}
+          {wrong && <WhatHappened ctr={ctr} detail={d} history={story.data} noticed={wrong.noticed} now={now} all={containerMap(snap)} />}
+          {mine.length > 0 && <Attention alerts={mine} now={now} ofApp />}
+          {wrong && sections.length > 0 && <Runbook sections={sections} open />}
+          {wrong && runbook.data && !runbook.data.available && <p className="detail-note">{t('Mount the folder holding RUNBOOK.md at /docs and the matching section shows here.')}</p>}
+          {wrong && (newer || update) && (
+            <Section title="Update">
+              <UpdateNotice name={name} stale={ctr.staleImage} busy={jobRunning} />
+              {update}
+            </Section>
+          )}
           {d?.health === 'unhealthy' && d.healthLog.length > 0 && <HealthLog log={d.healthLog} now={now} />}
           {ctr.state === 'running' && <Resources name={name} cpu={live?.cpu} mem={live?.memBytes} />}
-          {!problem && sections.length > 0 && <Runbook sections={sections} />}
-          {runbook.data && !runbook.data.available && sections.length === 0 && problem && (
-            <p className="detail-note">Mount the folder holding RUNBOOK.md at /docs and the matching section shows here.</p>
-          )}
-          {calm ? facts : <div className="detail-facts">{facts}</div>}
+          {!wrong && days}
+          <AppPanel name={name} />
+          {!wrong && sections.length > 0 && <Runbook sections={sections} />}
           <UpdateHistory name={name} jobEnd={jobEnd} />
-          {calm && history}
         </div>
 
-        {/* The live logs sit beside the fix, so 2 AM needs no scrolling. */}
         <aside className="detail-side">
-          <Section title="Logs" action={{ label: 'Full logs', to: `/logs/${name}` }} className="side-logs">
-            <LogTail key={ctr.state} name={name} running={ctr.state === 'running'} />
+          {wrong ? days : (
+            <Section title="Logs" action={{ label: 'Full logs', to: `/logs/${name}` }} className="side-logs">
+              <LogTail key={ctr.state} name={name} running={ctr.state === 'running'} />
+            </Section>
+          )}
+          <Section title="Container">
+            {d ? (
+              <dl className="ledger">
+                {svc && checkFor(snap, svc.name) && <AnswersRow name={svc.name} now={now} />}
+                <Row k="Image">
+                  <span className="mono wrap">{d.image}</span>
+                </Row>
+                {d.imageCreated && <Row k="Image built">{agoLong(d.imageCreated, now)}</Row>}
+                <Row k="Created">{shortDate(d.created)}</Row>
+                {d.startedAt && <Row k="Started">{agoLong(d.startedAt, now)}</Row>}
+                {d.finishedAt && <Row k="Stopped">{agoLong(d.finishedAt, now)}</Row>}
+                <Row k="Restarts">
+                  <span className="num">{d.restartCount}</span>
+                  <span className="ledger-aside">policy {d.restartPolicy}</span>
+                </Row>
+                {d.project && (
+                  <Row k="Stack">
+                    <Link to={`/stacks#${encodeURIComponent(stackKey(d.project, ctr.host))}`} className="ident">
+                      {d.project}
+                    </Link>
+                    {d.service && <span className="ledger-aside">service {d.service}</span>}
+                  </Row>
+                )}
+                {d.update && !d.update.ok && (
+                  <Row k="Updates">
+                    <span className="ledger-aside">{d.update.reason}</span>
+                  </Row>
+                )}
+                {d.workingDir && (
+                  <Row k="Compose folder">
+                    <span className="mono wrap">{d.workingDir}</span>
+                  </Row>
+                )}
+              </dl>
+            ) : (
+              <Empty>{detail.error ?? 'Loading.'}</Empty>
+            )}
           </Section>
-          {!calm && <div className="detail-later">{history}</div>}
+          {d && <Wiring d={d} />}
         </aside>
       </div>
+      )}
     </div>
   );
 }
@@ -342,19 +343,6 @@ function UpdateHistory({ name, jobEnd }: { name: string; jobEnd: string }) {
   );
 }
 
-function healthCaption(u: UptimeData | null, name: string): string {
-  const states = u?.containers[name];
-  if (!u || !states) return '';
-  const watched = states.filter((s) => s !== 'none').length;
-  if (!watched) return 'Patchboard started watching today.';
-  const down = states.filter((s) => s === 'down').length;
-  const warn = states.filter((s) => s === 'warn').length;
-  const span = watched === states.length ? `the last ${states.length} days` : `${plural(watched, 'day')} watched`;
-  if (!down && !warn) return `No problems in ${span}.`;
-  const parts = [down && `down on ${plural(down, 'day')}`, warn && `unhealthy on ${plural(warn, 'day')}`].filter(Boolean);
-  return `${parts.join(', ')} in ${span}.`.replace(/^./, (c) => c.toUpperCase());
-}
-
 function AnswersRow({ name, now }: { name: string; now: number }) {
   const { snap } = useStore();
   const ck = checkFor(snap, name);
@@ -383,40 +371,45 @@ function AnswersRow({ name, now }: { name: string; now: number }) {
   );
 }
 
-function Crumbs({ project, host }: { project?: string; host?: string }) {
-  return (
-    <nav className="crumbs" aria-label="Breadcrumb">
-      <Link to="/stacks">Stacks</Link>
-      {project && (
-        <>
-          <span aria-hidden>/</span>
-          <Link to={`/stacks#${encodeURIComponent(stackKey(project, host))}`} className="mono">
-            {host ? stackKey(project, host) : project}
-          </Link>
-        </>
-      )}
-    </nav>
-  );
+/** Docker's "Up 6 days" or "Exited (1) 2 hours ago", as a time: the page can say it before the details arrive. */
+function statusTime(status: string, now: number): number | null {
+  const m = /(\d+|an?|About an?) (second|minute|hour|day|week|month|year)/i.exec(status);
+  const each = { second: 1, minute: 60, hour: 3600, day: 86_400, week: 604_800, month: 2_592_000, year: 31_536_000 };
+  return m ? now - (Number(m[1]) || 1) * each[m[2].toLowerCase() as keyof typeof each] * 1000 : null;
 }
 
-function stateSentence(ctr: DockerContainer, d: ContainerDetail | null, now: number, always: boolean): string {
+/** The container in a sentence: what it is doing, since when, and how it ended. */
+function stateSentence(ctr: DockerContainer, d: ContainerDetail | null, now: number, always: boolean, began?: number): string {
   const { state, health } = ctr;
   const how = standingOf(ctr);
-  const quiet = always ? ' Always ignored: no alert when it stops.' : how === 'ignored' ? ' Ignored until it runs again.' : '';
-  const restarts = d && d.restartCount > 0 ? ` Restarted ${plural(d.restartCount, 'time')}.` : '';
-  if (keepsRestarting(ctr)) return `Keeps restarting.${restarts}${quiet}`;
-  if (state === 'running') {
-    const since = !d?.startedAt ? 'Running.' : now - d.startedAt < 60_000 ? 'Just started.' : `Running for ${agoLong(d.startedAt, now).replace(/ ago$/, '')}.`;
-    const h = health === 'healthy' ? ' Healthy.' : health === 'unhealthy' ? ' Failing its health check.' : health === 'starting' ? ' Health check starting.' : '';
-    return `${since}${h}${restarts}${quiet}`;
+  const said: string[] = [];
+  const since = began ? [t('It began {ago}.', { ago: agoLong(began, now) })] : [];
+  if (keepsRestarting(ctr) || state === 'restarting') said.push(t('Keeps restarting.'), ...since);
+  else if (state === 'running') {
+    const at = d?.startedAt ?? statusTime(ctr.status, now);
+    said.push(!at ? t('Running.') : now - at < 60_000 ? t('Just started.') : t('Running for {time}.', { time: forLong(now - at) }));
+    if (health === 'healthy') said.push(t('Healthy.'));
+    if (health === 'starting') said.push(t('Health check starting.'));
+    if (health === 'unhealthy') said.push(t('Failing its health check.'), ...since);
+  } else if (state === 'paused') said.push(t('Paused.'));
+  else if (state === 'created') said.push(t('Created, and not started yet.'));
+  else {
+    const at = d?.finishedAt ?? statusTime(ctr.status, now);
+    const v = { ago: at ? agoLong(at, now) : '', code: d?.exitCode ?? codeIn(ctr.status) ?? '' };
+    // 143 is Docker's own stop: a stop, not a crash. 137 is a kill, from whoever sent it.
+    const clean = v.code === '' || v.code === 0 || v.code === 143;
+    if (!at) said.push(t('Stopped.'));
+    else if (how === 'scheduled') said.push(clean ? t('Finished {ago}.', v) : t('Finished {ago} with exit code {code}.', v), t('It runs on a schedule.'));
+    else if (how === 'parked') said.push(t('Stopped by you {ago}.', v));
+    else if (d?.oomKilled) said.push(t('Stopped {ago} for using too much memory.', v));
+    else if (v.code === '') said.push(t('Stopped {ago}.', v));
+    else if (clean) said.push(t('Stopped {ago}, cleanly.', v));
+    else if (v.code === 137) said.push(t('Killed {ago} (exit code 137).', v));
+    else said.push(t('Stopped {ago} with exit code {code}.', v));
   }
-  if (state === 'restarting') return `Keeps restarting.${restarts}${quiet}`;
-  if (state === 'paused') return `Paused.${quiet}`;
-  const when = d?.finishedAt ? ` ${agoLong(d.finishedAt, now)}` : '';
-  // 143 and 137 are Docker's own stop (SIGTERM) and kill (SIGKILL): a stop, not a crash.
-  const code = d?.exitCode == null ? '' : d.exitCode === 0 || d.exitCode === 143 ? ', cleanly' : d.exitCode === 137 ? ', killed when it didn\'t stop in time' : ` with exit code ${d.exitCode}`;
-  const did = how === 'scheduled' ? 'Finished' : how === 'parked' ? 'Stopped by you' : 'Stopped';
-  return `${did}${when}${code}.${how === 'scheduled' ? ' It runs on a schedule.' : ''}${restarts}${quiet}`;
+  if (always) said.push(t('Always ignored: no alert when it stops.'));
+  else if (how === 'ignored') said.push(t('Ignored until it runs again.'));
+  return said.join(' ');
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
@@ -613,27 +606,6 @@ function CtrLinks({ names }: { names: string[] }) {
           </li>
         );
       })}
-    </ul>
-  );
-}
-
-function History({ name, now }: { name: string; now: number }) {
-  const { snap } = useStore();
-  const events = snap?.changes.filter((c) => c.subject === name) ?? [];
-  // As on Home: a stop is red only while it's unexplained (not a scheduled job, not over).
-  const ctr = containerMap(snap).get(name);
-  const over = !ctr || ctrState(ctr) !== 'down';
-  if (!events.length) return <Empty>No state changes in the last 48 hours.</Empty>;
-  return (
-    <ul className="changes">
-      {events.map((c) => (
-        <li key={c.id} className={`change change-${c.kind.split('.')[1]} ${c.kind === 'container.stopped' && over ? 'is-over' : ''}`}>
-          <div>
-            <span className="change-text">{c.kind === 'container.action' ? (actionWord[c.detail ?? ''] ?? changeText[c.kind]) : c.kind === 'container.restarted' && c.detail === 'updated' ? 'Updated' : changeText[c.kind]}</span>
-            <Ago at={c.at} now={now} />
-          </div>
-        </li>
-      ))}
     </ul>
   );
 }
@@ -970,9 +942,7 @@ function SearchMissing({ app }: { app: 'sonarr' | 'radarr' }) {
   const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'failed'>('idle');
   return (
     <Row k="Missing">
-      <button
-        type="button"
-        className="text-button"
+      <Button kind="word"
         disabled={state === 'busy' || state === 'sent'}
         onClick={async () => {
           setState('busy');
@@ -980,7 +950,7 @@ function SearchMissing({ app }: { app: 'sonarr' | 'radarr' }) {
         }}
       >
         {state === 'sent' ? `${app === 'sonarr' ? 'Sonarr' : 'Radarr'} is searching` : state === 'failed' ? 'Try again' : 'Search for everything missing'}
-      </button>
+      </Button>
     </Row>
   );
 }

@@ -336,6 +336,8 @@ export interface ContainerDetail {
   startedAt: number | null;
   finishedAt: number | null;
   exitCode: number | null;
+  /** The kernel killed it for its memory use, by Docker's own flag. */
+  oomKilled?: boolean;
   restartCount: number;
   restartPolicy: string;
   state: string;
@@ -422,8 +424,42 @@ export interface BackupsData extends Partly {
   files: BackupRun[];
 }
 
-/** One square in a health grid: a day's worst state, or none if not watched yet. */
-export type DayState = 'up' | 'warn' | 'down' | 'none';
+/**
+ * One square in a health grid: a day's worst state. `off` is stopped on
+ * purpose all day, `part` a day Patchboard didn't watch all of, `none` one it
+ * didn't watch at all.
+ */
+export type DayState = 'up' | 'warn' | 'down' | 'off' | 'part' | 'none';
+
+/** How a container was for a while. `unwatched`: Patchboard was off, couldn't reach Docker, or hadn't started watching. */
+export type HistoryState = 'up' | 'sick' | 'down' | 'looping' | 'meant' | 'unwatched';
+
+/** One thing that happened to a container: a state other than running, a restart, or a command sent from here. */
+export interface HistoryEntry {
+  at: number;
+  /** When it was over. Missing: it still is, or it took no time. */
+  to?: number;
+  what: Exclude<HistoryState, 'up'> | 'restarted' | 'asked';
+  /** Docker's status line as it began, `updated` for a restart onto a new image, or the command. */
+  detail?: string;
+  /** It was already so at `at`: it began before the first day, or while nobody watched. */
+  already?: true;
+  /** Stopped, or started again, from Patchboard. */
+  byHand?: true;
+  endedByHand?: true;
+}
+
+/** One container's last 30 days (server/uptime.ts). */
+export interface ContainerHistory {
+  /** Local midnight of each day, oldest first, and each day's state. */
+  days: number[];
+  states: DayState[];
+  /** When Patchboard started watching. */
+  since: number;
+  now: number;
+  /** Newest first. */
+  entries: HistoryEntry[];
+}
 
 export interface UptimeData {
   /** Local midnight of each day, oldest first. */
@@ -1877,13 +1913,20 @@ export interface Alert {
   /** Identifier the title starts with (a container or camera name), set in mono. */
   subject?: string;
   detail?: string;
+  /** Since when it has been wrong, as its app or Docker says. Many can't say. */
   since?: number;
+  /** When Patchboard first noticed it. Every alert the server sends has one; it lasts over a restart (server/noticed.ts). */
+  seen?: number;
   /** When it was last confirmed, set while its source or its reading can't be had. */
   stale?: number;
   href?: string;
   source: SourceId | 'patchboard';
   /** How this server is guarded, or what someone did: for whoever runs it. A household device is never sent one (server/viewers.ts). */
   admin?: true;
+  /** Said for the people in the house, about an app they use (server/house-alerts.ts): the name in it is translated too. */
+  house?: true;
+  /** Whoever runs the server was sent this one. Only on a household device's alerts. */
+  told?: true;
 }
 
 export interface ChangeEvent {
@@ -2051,6 +2094,8 @@ export interface DeviceView {
   dim?: string;
   /** An e-ink screen: no motion, redrawn once a minute; black on white, or a color panel's few inks. */
   screen?: 'eink' | 'eink-color';
+  /** Which problems it shows: what the house uses, in household words, or none. Unset, all of them, as whoever runs the server sees them. */
+  trouble?: 'here' | 'none';
   /** How it looks, set from Settings, Devices. A field left out stays as the device has it. */
   look?: DeviceLook;
   /** Changes with every save, so the device knows to follow. */

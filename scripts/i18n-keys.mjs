@@ -16,7 +16,7 @@ const walk = (dir) => {
   }
 };
 walk('web');
-files.push('shared/almanac.ts', 'shared/reading.ts', 'shared/ups.ts');
+files.push('shared/almanac.ts', 'shared/house.ts', 'shared/reading.ts', 'shared/ups.ts');
 
 const keys = new Set();
 const str = String.raw`(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")`;
@@ -58,7 +58,7 @@ for (const m of (setup.match(/export const THRESHOLDS[^=]*= \[([\s\S]*?)\n\];/)?
   if (/[a-z]{2}/.test(pick(m, 1))) keys.add(pick(m, 1));
 }
 // The problem titles the server writes, which a browser says in its own language.
-for (const m of readFileSync('server/alerts.ts', 'utf8').matchAll(new RegExp(String.raw`\bsay\(` + str, 'g'))) keys.add(pick(m, 1));
+for (const m of (readFileSync('server/alerts.ts', 'utf8') + readFileSync('server/house-alerts.ts', 'utf8')).matchAll(new RegExp(String.raw`\bsay\(` + str, 'g'))) keys.add(pick(m, 1));
 // Every widget's name in shared/board.ts, which boards and pickers show translated.
 for (const m of (readFileSync('shared/board.ts', 'utf8').match(/export const WIDGET_INFO[^=]*= \{([\s\S]*?)\n\};/)?.[1] ?? '').matchAll(new RegExp(String.raw`^(?:  \w+: \{ |    )name:\s*` + str, 'gm'))) keys.add(pick(m, 1));
 // A widget's views, named in shared/board.ts.

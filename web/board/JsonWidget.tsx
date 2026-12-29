@@ -5,7 +5,9 @@
 import { send } from '../lib/send.ts';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FORMATS, type FieldFormat, type JsonField, type JsonWidgetConfig, toneFor } from '../../shared/jsonwidget.ts';
-import { ago, duration, size } from '../lib/format.ts';
+import { ago, agoLong, duration, size } from '../lib/format.ts';
+import { Note } from '../components/Rows.tsx';
+import { Empty, Section } from '../components/ui.tsx';
 import { locale } from '../lib/region.ts';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
@@ -60,13 +62,16 @@ export function JsonWidgetView({ board, id, json, saved }: { board: string; id: 
   useEffect(() => {
     if (!cfg || !saved) return;
     let gone = false;
+    // A failed read keeps the last values and their time, and says why it failed.
+    const fail = (error: string) => !gone && setR((was) => ({ values: was?.values ?? [], at: was?.at ?? 0, error }));
     const load = async () => {
       try {
         const res = await fetch(`/api/widgets/${encodeURIComponent(board)}/${encodeURIComponent(id)}`);
         const body = (await res.json()) as Result & { error?: string };
-        if (!gone) setR(res.ok ? body : { values: [], at: Date.now(), error: body.error });
+        if (!res.ok || body.error) fail(body.error ?? t('No answer'));
+        else if (!gone) setR(body);
       } catch {
-        if (!gone) setR({ values: [], at: Date.now(), error: t("Can't reach Patchboard. Try again.") });
+        fail(t("Can't reach Patchboard"));
       }
     };
     void load();
@@ -78,37 +83,37 @@ export function JsonWidgetView({ board, id, json, saved }: { board: string; id: 
   }, [id, json, saved]);
   if (!cfg)
     return (
-      <section className="section jw">
-        <header className="jw-head">
-          <span className="jw-title">{t('API numbers')}</span>
-        </header>
-        <p className="settings-note">{t('Shows up to four numbers once it has an address.')}</p>
-      </section>
+      <Section title={t('API numbers')} className="jw">
+        <Empty>{t('Shows up to four numbers once it has an address.')}</Empty>
+      </Section>
     );
 
-  const tones = cfg.fields.map((f, i) => toneFor(f, r?.values[i]?.value));
-  const worst = tones.includes('crit') ? 'crit' : tones.includes('warn') ? 'warn' : 'ok';
+  const have = !!r?.values.length;
   return (
-    <section className="section jw" data-tone={r?.error ? 'warn' : worst}>
-      <header className="jw-head">
-        {cfg.href ? (
-          <a href={cfg.href} target="_blank" rel="noreferrer" className="jw-title">
-            {cfg.title || t('API numbers')}
-          </a>
-        ) : (
-          <span className="jw-title">{cfg.title || t('API numbers')}</span>
-        )}
-        <span className="jw-at">{r?.error ? r.error : !saved ? (r ? t('Tested') : t('Save the board to start')) : r ? ago(r.at) : '...'}</span>
-      </header>
-      <div className="jw-values">
-        {cfg.fields.map((f, i) => (
-          <div className="jw-value" key={f.label + i} data-tone={tones[i]}>
-            <span className="jw-num">{r && !r.error ? formatValue(r.values[i]?.value, f) : '...'}</span>
-            <span className="jw-label">{f.label}</span>
-          </div>
-        ))}
-      </div>
-    </section>
+    <Section title={cfg.title || t('API numbers')} count={!saved && r && !r.error ? t('Tested') : undefined} className="jw" action={cfg.href ? { label: 'Open', href: cfg.href } : undefined}>
+      {!r ? (
+        <Empty>{saved ? t('Loading') : t('Save the board to start')}</Empty>
+      ) : (
+        <>
+          {have && (
+            <div className="jw-values">
+              {cfg.fields.map((f, i) => (
+                <div className="jw-value" key={f.label + i} data-tone={toneFor(f, r.values[i]?.value)}>
+                  <span className="jw-num">{formatValue(r.values[i]?.value, f)}</span>
+                  <span className="jw-label">{f.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {r.error && (
+            <Note tone="warn">
+              {r.error.replace(/\.$/, '')}
+              {have && r.at ? `. ${t('Last answered {ago}', { ago: agoLong(r.at) })}` : ''}
+            </Note>
+          )}
+        </>
+      )}
+    </Section>
   );
 }
 

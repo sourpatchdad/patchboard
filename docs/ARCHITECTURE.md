@@ -105,7 +105,7 @@ No route file imports another route file or `index.ts`.
 | `containers.ts`, `updates.ts` | one container's logs, details and actions; updates, holds and the Diun hook |
 | `downloads.ts`, `library.ts`, `requests.ts`, `media.ts`, `dns.ts` | the Downloads, Library, Requests and Media pages, ad blocking |
 | `home-control.ts`, `car.ts` | Proxmox, Home Assistant, chores, Wake-on-LAN, the car |
-| `connections.ts`, `backup.ts` | setting up integrations from the UI; the setup file and saved keys |
+| `connections.ts`, `backup.ts` | setting up integrations from the UI and the Homepage import; full backups, the setup file and saved keys |
 | `layout.ts`, `assets.ts`, `images.ts`, `server-info.ts` | boards, app order, pages and brand; icons; pictures from other apps; the Server page |
 | `public.ts` | what answers without signing in: health, household links, the e-paper panel |
 
@@ -122,7 +122,11 @@ Rules every route follows:
 - **A household device** reaches only what `householdGuard` in
   `server/household.ts` allows. The snapshot, live updates and
   panel pictures pass through `server/viewers.ts`, which leaves out the inbox,
-  Tracearr's notes about people and every alert marked `admin`.
+  Tracearr's notes about people and every alert marked `admin`. Unless
+  Settings, Devices shows them, it also leaves out names: a new adapter that
+  says who someone is adds its field to `namelessData` there. A device set to the apps the
+  house uses gets `server/house-alerts.ts`'s alerts in their place; the kinds
+  it knows are in `shared/house.ts`.
 - **An answer that stays open** (a stream, a camera) takes a line from
   `openLine` in `routes/util.ts` and ends when its signal fires: access can
   end while it is open, and behind a sign-in proxy it lasts an hour at most.
@@ -196,6 +200,17 @@ brand, and notes when the file has them; it merges alert thresholds. It
 never touches connections or keys. [BACKUP.md](BACKUP.md) has the
 details for users.
 
+A full backup is another path. `server/backup.ts` makes one from a copy of
+the database sealed again with a key of its own, and `server/backup-file.ts`
+is the format: a list of files that may have only the names in `KINDS`, so a
+new kind of file is one line there. To restore, it unpacks and checks
+everything in `restore/`, and copies the rows into a new database made from
+`SCHEMA`. A database that arrives is only read. `server/swap.ts` moves the
+result into place at the next start, before the database opens, which is why
+`index.ts` imports it first. The move is one rename at a time from a plan on
+disk, so a start that was cut off carries on, and one that never got as far as
+listening is undone.
+
 ## The browser
 
 | State | Owner | Shared with |
@@ -212,7 +227,7 @@ reach into the others.
 
 ### Settings
 
-`web/views/Settings.tsx` holds only the tabs, the parts of Connections and
+`web/views/Settings.tsx` holds only the list of sections, sign out and
 which section each shows. Each section is a file in `web/views/settings/`:
 
 | Tab | Sections |
@@ -276,6 +291,7 @@ New words a person reads go through `t()` and into all six catalogs in
 | Files the build and the image serve | `npm run test:assets` | |
 | Home, keyboard and layout in a browser | `npm run test:ui` | Chrome or Chromium |
 | Settings, links into it and failed loads | `npm run test:settings` | Chrome or Chromium |
+| A stopped container: its page, its 30 days, Start, sign-in | `node scripts/check-trouble.mjs` | a build and a browser |
 | Arranging by hand: drag, resize, undo, hold, names | `node scripts/check-arrange.mjs` | a build and a browser |
 | Changing a board: drafts, saved versions, a widget's settings, Clocks, a board's look, Add widget | `node scripts/check-editor.mjs` | a build and a browser |
 | Shortened lists, and Fit settling | `node scripts/check-lists.mjs` | a build and a browser |

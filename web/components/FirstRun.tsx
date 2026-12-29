@@ -17,6 +17,7 @@ import { uploadAppIcon } from './AppIcon.tsx';
 import { Icon } from './ui.tsx';
 import { Button } from './Button.tsx';
 import { Segmented } from './Segmented.tsx';
+import { RestoreSheet } from './FullBackup.tsx';
 
 
 export interface Place {
@@ -99,6 +100,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ field: string; text: string } | null>(null);
   const restore = useRef<HTMLInputElement>(null);
+  const [backup, setBackup] = useState<File | null>(null);
 
   const loadAuth = () =>
     fetch('/api/auth/settings')
@@ -194,6 +196,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     input.value = '';
     if (!file || busy) return;
     setErr(null);
+    // A full backup brings its own sign-in, name and place: the sheet for it takes over.
+    if ((await file.slice(0, 17).text().catch(() => '')) === 'PATCHBOARD BACKUP') return setBackup(file);
     // The same choice as Open Patchboard, before anything is replaced.
     const stop = await unready();
     if (stop) return setErr(stop);
@@ -349,9 +353,9 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
 
           <div className="fr-actions">
             <button type="button" className="text-button" onClick={() => restore.current?.click()} disabled={!!snap?.demo || busy}>
-              {tr('Restore a setup file')}
+              {tr('Restore a backup or setup file')}
             </button>
-            <input ref={restore} type="file" accept="application/json,.json,.yaml,.yml" hidden onChange={(e) => void restoreFile(e.currentTarget)} />
+            <input ref={restore} type="file" hidden onChange={(e) => void restoreFile(e.currentTarget)} />
             <Button kind="solid" type="submit" busy={busy} working={tr('Setting up...')}>
               {tr('Open Patchboard')}
             </Button>
@@ -360,6 +364,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
           {note('done')}
         </form>
       </div>
+      {backup && <RestoreSheet info={{ password: auth?.mode === 'password' }} first={backup} onClose={() => setBackup(null)} />}
     </div>
   );
 }

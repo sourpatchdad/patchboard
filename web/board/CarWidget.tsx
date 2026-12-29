@@ -4,6 +4,7 @@
 // has (never waking the car), so the lines start the day Tessie is set up.
 
 import { Lines, Spark } from '../components/Spark.tsx';
+import { Unread } from '../components/Rows.tsx';
 import { Empty, Meter, Section } from '../components/ui.tsx';
 import { useAppearance } from '../lib/appearance.ts';
 import { useHistory } from '../lib/api.ts';
@@ -57,7 +58,8 @@ export function CarWidget() {
     24,
     96,
   );
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Car" source={state} className="car" />;
   const metric = unit === 'c';
   const tire = (bar: number) => (metric ? bar.toFixed(1) : String(Math.round(bar * PSI)));
   return (

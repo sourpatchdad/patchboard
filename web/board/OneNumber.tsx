@@ -60,6 +60,7 @@ function useReading(w: Widget, now: number): Reading | null | undefined {
     unit,
     now,
     history,
+    trouble: snap.household?.trouble,
     f: { t, count: (n) => num(n, 0), pct, size, uptime, deg, day: (d) => d.toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' }) },
   });
 }

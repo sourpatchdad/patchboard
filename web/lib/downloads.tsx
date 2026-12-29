@@ -1,10 +1,12 @@
 // Every configured download client behind one hook, plus the Pause/Resume
 // button that works the same on all of them.
 
+import { t } from './i18n.ts';
+import { Button } from '../components/Button.tsx';
 import { sendOrThrow } from './send.ts';
 import { findContainer } from './services.ts';
 import { useState } from 'react';
-import type { DownloadClientId, QbitData } from '../../shared/types.ts';
+import type { DownloadClientId, QbitData, SourceState } from '../../shared/types.ts';
 import { useSource, useStore } from './store.tsx';
 
 export interface DownloadClient {
@@ -23,7 +25,7 @@ export const CLIENTS: { id: DownloadClientId; label: string; container: string }
   { id: 'nzbget', label: 'NZBGet', container: 'nzbget' },
 ];
 
-export function useDownloadClients(): { clients: DownloadClient[]; configured: boolean } {
+export function useDownloadClients(): { clients: DownloadClient[]; configured: boolean; /** The clients set up, answering or not. */ states: SourceState[] } {
   const states = [useSource<QbitData>('qbit'), useSource<QbitData>('transmission'), useSource<QbitData>('deluge'), useSource<QbitData>('sabnzbd'), useSource<QbitData>('nzbget')];
   const snap = useStore().snap ?? null;
   const clients: DownloadClient[] = [];
@@ -31,7 +33,8 @@ export function useDownloadClients(): { clients: DownloadClient[]; configured: b
     const data = states[i].data;
     if (data) clients.push({ ...c, container: findContainer(snap, c.container, c.label), data });
   });
-  return { clients, configured: states.some((s) => s.state) };
+  const set = states.flatMap((s) => (s.state ? [s.state] : []));
+  return { clients, configured: set.length > 0, states: set };
 }
 
 /** Pause or resume everything in one client. Hidden in read-only mode. */
@@ -54,9 +57,9 @@ export function PauseButton({ client }: { client: DownloadClient }) {
   }
   return (
     <>
-      <button type="button" className="text-button now-action" disabled={busy} onClick={() => void go()} title={`${action === 'pause' ? 'Pause' : 'Resume'} every download in ${client.label}`} aria-label={`${action === 'pause' ? 'Pause' : 'Resume'} everything in ${client.label}`}>
-        {busy ? (action === 'pause' ? 'Pausing' : 'Resuming') : action === 'pause' ? 'Pause' : 'Resume'}
-      </button>
+      <Button kind="word" className="now-action" busy={busy} onClick={() => void go()} aria-label={action === 'pause' ? t('Pause everything in {name}', { name: client.label }) : t('Resume everything in {name}', { name: client.label })}>
+        {busy ? (action === 'pause' ? t('Pausing') : t('Resuming')) : action === 'pause' ? t('Pause') : t('Resume')}
+      </Button>
       {error && <span className="crit-text now-error">{error}</span>}
     </>
   );

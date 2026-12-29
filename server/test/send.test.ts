@@ -27,6 +27,7 @@ const server = createServer((req, res) => {
     if (req.url === '/never') return;
     if (req.url === '/stalls') return void res.writeHead(200, { 'Content-Type': 'application/json' }).write('{"id"');
     if (req.url === '/cut') return void req.socket.destroy();
+    if (req.url === '/file') return void res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="one.patchboard"' }).end(Buffer.from([0, 255, 1]));
     if (req.url === '/to-login') return void res.writeHead(302, { Location: '/ok' }).end();
     const [status, type, body] = answers[req.url!];
     res.writeHead(status, { 'Content-Type': type }).end(body);
@@ -44,6 +45,17 @@ test('a change that worked brings its answer', async () => {
   await send(`${base}/ok`, { body: 'a: 1' });
   assert.deepEqual([seen.at(-1)?.type, seen.at(-1)?.body], ['text/plain', 'a: 1']);
   assert.equal(await sendOr(`${base}/ok`), null);
+});
+
+test('an answer that is a file comes with its name, and a refusal of one still says why', async () => {
+  const r = await send<File>(`${base}/file`, { file: true });
+  assert.ok(r.ok);
+  assert.equal(r.data.name, 'one.patchboard');
+  assert.deepEqual([...new Uint8Array(await r.data.arrayBuffer())], [0, 255, 1]);
+  const no = await send<File>(`${base}/refused`, { file: true });
+  assert.ok(!no.ok);
+  assert.equal(no.error, 'Sign in first');
+  assert.ok(!(await send<File>(`${base}/login`, { file: true })).ok, 'a sign-in page is not a backup');
 });
 
 test('every failure is words, and none throws', async () => {

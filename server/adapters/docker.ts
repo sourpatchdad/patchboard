@@ -231,6 +231,7 @@ interface RawInspect {
     StartedAt?: string;
     FinishedAt?: string;
     ExitCode?: number;
+    OOMKilled?: boolean;
     Health?: { Status: string; Log?: { Start: string; ExitCode: number; Output: string }[] };
   };
   HostConfig?: { RestartPolicy?: { Name?: string } };
@@ -280,6 +281,7 @@ export async function inspectContainer(name: string, all: Container[]): Promise<
     startedAt: running ? time(r.State.StartedAt) : null,
     finishedAt: running ? null : time(r.State.FinishedAt),
     exitCode: running ? null : (r.State.ExitCode ?? null),
+    ...(!running && r.State.OOMKilled ? { oomKilled: true } : {}),
     restartCount: r.RestartCount ?? 0,
     restartPolicy: r.HostConfig?.RestartPolicy?.Name || 'no',
     state: r.State.Status,

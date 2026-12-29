@@ -8,7 +8,9 @@
 import { useState } from 'react';
 import { type ShownBookmark, tidyTitles } from '../../shared/bookmarks.ts';
 import type { LinkdingBookmark, LinkdingData } from '../../shared/types.ts';
+import { Row, Rows, Unread } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
+import { t } from '../lib/i18n.ts';
 import { useSource } from '../lib/store.tsx';
 import { useWidget } from './widget-context.ts';
 import { useWidgetData } from './widget-data.ts';
@@ -29,33 +31,28 @@ export function LinkdingWidget({ board, id, config }: { board: string; id: strin
   const tag = config?.tag ?? '';
   // No tag: nothing to ask, the snapshot has the latest.
   const tagged = useWidgetData<{ bookmarks: LinkdingBookmark[]; unsaved?: boolean }>(tag ? `/api/bookmarks/${encodeURIComponent(board)}/${encodeURIComponent(id)}` : '', 5 * 60_000, tag);
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Bookmarks" source={state} />;
   // Titles are tidied over the whole list, so a repeat past the limit still counts.
   const raw = tag ? tagged.data?.bookmarks : data.latest;
   const list = raw ? tidyTitles(raw) : undefined;
   const open = tag ? `${data.webUrl}/bookmarks?q=${encodeURIComponent(`#${tag}`)}` : data.webUrl;
   return (
-    <Section title="Bookmarks" source={state} className="linkding" count={tag ? `#${tag}` : undefined} action={{ label: 'Open Linkding', href: open }}>
+    <Section title="Bookmarks" source={state} count={tag ? `#${tag}` : undefined} action={{ label: 'Open Linkding', href: open }}>
       {tag && tagged.data?.unsaved ? (
         <Empty>Save the board to load this tag.</Empty>
       ) : tag && tagged.failed && !list ? (
         <Empty>Linkding didn't answer. Patchboard tries again in a few minutes.</Empty>
-      ) : !list ? null : list.length === 0 ? (
+      ) : !list ? (
+        <Empty>{t('Loading')}</Empty>
+      ) : list.length === 0 ? (
         <Empty>{tag ? `No bookmarks with #${tag}.` : 'No bookmarks yet.'}</Empty>
       ) : (
-        <ul className="lk-list">
+        <Rows className="is-clamped">
           {list.slice(0, limit).map((b) => (
-            <li key={b.id}>
-              <a className="lk" href={b.url} target="_blank" rel="noopener noreferrer" title={b.description ? `${b.title}\n${b.description}` : b.title}>
-                <Favicon b={b} />
-                <span className="lk-text">
-                  <span className="lk-title">{b.title}</span>
-                  <span className="lk-site">{b.site}</span>
-                </span>
-              </a>
-            </li>
+            <Row key={b.id} lead={<Favicon b={b} />} name={b.title} sub={b.site} stacked href={b.url} title={b.description ? `${b.title}\n${b.description}` : b.title} />
           ))}
-        </ul>
+        </Rows>
       )}
     </Section>
   );

@@ -154,7 +154,8 @@ export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
         </label>
       )}
       {w.type === 'json' && <JsonOptions json={cfg.json} onChange={(json) => set('json', json)} />}
-      {(o.fields ?? []).map((f) =>
+      {/* Icons always take the room they need: how many tiles stand side by side is only for tiles. */}
+      {(o.fields ?? []).filter((f) => f.key !== 'across' || appsLook === 'tiles').map((f) =>
         f.pick ? (
           <PickField key={f.key} label={f.label} hint={f.hint} names={names(f.pick)} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : f.choices ? (

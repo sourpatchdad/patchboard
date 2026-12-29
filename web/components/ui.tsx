@@ -24,7 +24,7 @@ export function Section(props: {
   // Inside a Home widget, the widget's own name (if someone renamed it) wins.
   const widget = useContext(WidgetCtx);
   const title = widget?.title || t(props.title);
-  const { live, dropped, failed } = useStore();
+  const { live, dropped, failed, snap } = useStore();
   // On the board every widget wears a light: its integration's health, or,
   // for one built from several, whether Patchboard itself is live.
   const led: { state: LedState; label: string } | null = source
@@ -41,7 +41,7 @@ export function Section(props: {
         <h2>{title}</h2>
         {count != null && <span className="section-count">{count}</span>}
         {source && !source.ok && source.error && (
-          <span className="section-stale">{source.updatedAt ? `Stale, last updated ${ago(source.updatedAt)}` : 'Not reachable'}</span>
+          <span className="section-stale">{source.updatedAt ? t('Last answered {ago}', { ago: agoLong(source.updatedAt) }) : t('Not reachable')}</span>
         )}
         {action &&
           (action.onClick ? (
@@ -61,8 +61,13 @@ export function Section(props: {
       {/* What broke, in words a phone can read, and the way to fix it. */}
       {source && !source.ok && source.error && (
         <p className="section-error">
-          {INTEGRATIONS.find((i) => i.id === source.id)?.name ?? source.label}: {source.error.replace(/\.$/, '')}.{' '}
-          <Link to={`/settings?tab=connections&setup=${encodeURIComponent(source.id)}`}>Check the connection</Link>
+          {INTEGRATIONS.find((i) => i.id === source.id)?.name ?? source.label}: {source.error.replace(/\.$/, '')}.
+          {!snap?.readOnly && (
+            <>
+              {' '}
+              <Link to={`/settings?tab=connections&setup=${encodeURIComponent(source.id)}`}>{t('Check the connection')}</Link>
+            </>
+          )}
         </p>
       )}
       {children}

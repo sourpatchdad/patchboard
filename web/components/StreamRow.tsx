@@ -169,7 +169,7 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
         ref={trigger}
         type="button"
         className="playback-trigger"
-        aria-label={`${label}: ${s.title}, ${s.user}${s.state !== 'playing' ? `, ${s.state}` : left ? `, ${left}` : ''}${progress !== null ? `, ${Math.round(progress)} percent` : ''}. Show playback details`}
+        aria-label={`${label}: ${s.title}${s.user ? `, ${s.user}` : ''}${s.state !== 'playing' ? `, ${s.state}` : left ? `, ${left}` : ''}${progress !== null ? `, ${Math.round(progress)} percent` : ''}. Show playback details`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -215,9 +215,8 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
             <span className="stream-line">
               <span className="stream-title">{s.title}{s.subtitle && <span className="stream-sub"> <Episode text={s.subtitle} /></span>}</span>
               <span className="stream-user">
-                {s.user}
-                {s.state !== 'playing' ? `, ${s.state}` : left ? `, ${left}` : ''}
-                {s.transcode && ', transcoding'}
+                {/* A household device may not be told who: the rest of the line stands without it. */}
+                {[s.user, s.state !== 'playing' ? s.state : left, s.transcode && 'transcoding'].filter(Boolean).join(', ')}
               </span>
             </span>
             {progress !== null && <Meter label={`${s.title} playback progress`} value={progress} />}
@@ -266,7 +265,7 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
             <div className="playback-preview-copy">
               <strong>{s.title}</strong>
               {s.subtitle && <span>{s.subtitle}</span>}
-              <span>{s.user}</span>
+              {s.user && <span>{s.user}</span>}
               <span className={s.state === 'playing' ? undefined : 'warn-text'}>{state} · {s.transcode ? 'Transcoding' : 'Direct playback'}</span>
             </div>
           </div>

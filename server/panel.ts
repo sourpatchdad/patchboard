@@ -143,6 +143,8 @@ export interface PanelOptions {
   clock24: boolean;
   /** White on black. */
   invert: boolean;
+  /** Which problems this device shows (DeviceView). */
+  trouble?: 'here' | 'none';
   now?: number;
 }
 
@@ -189,7 +191,9 @@ export function drawPanel(snap: Snapshot, o: PanelOptions): Bitmap {
   // Left: how things stand, then what needs you.
   const colW = Math.round(o.w * 0.58);
   let y = bandH + pad;
-  const status = alerts.length === 0 ? (dockerBlind(snap.sources.docker, now.getTime(), o.clock24) ?? 'All quiet.') : alerts.length === 1 ? 'One thing needs you.' : `${alerts.length} things need you.`;
+  const house = o.trouble === 'here';
+  // A panel that leaves problems out shows the day instead, and never says all is well.
+  const status = o.trouble === 'none' ? now.toLocaleDateString('en-US', { weekday: 'long' }) : alerts.length === 0 ? (dockerBlind(snap.sources.docker, now.getTime(), o.clock24) ?? 'All quiet.') : alerts.length === 1 ? (house ? "One thing isn't right." : 'One thing needs you.') : house ? `${alerts.length} things aren't right.` : `${alerts.length} things need you.`;
   // As large as fits the column.
   const statusSize = [S(64), S(32), S(24), 16].find((z) => Bitmap.textWidth(status, z) <= colW - pad * 2) ?? 16;
   b.text(pad, y, status, statusSize, 1, colW - pad * 2);

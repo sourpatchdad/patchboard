@@ -4,6 +4,7 @@
 // A group header counts only what needs attention, so a quiet group shows
 // no count.
 
+import type { CSSProperties } from 'react';
 import { integrationOf, isConnected } from '../lib/connect.ts';
 import { t } from '../lib/i18n.ts';
 import { Roving } from './Roving.tsx';
@@ -29,6 +30,7 @@ export function AppTiles({
   sort = 'catalog',
   legend = false,
   groups,
+  across,
   onEdit,
 }: {
   filter?: string;
@@ -37,6 +39,8 @@ export function AppTiles({
   legend?: boolean;
   /** Only these app groups (a board's own choice); every group when absent. */
   groups?: string[];
+  /** At most this many tiles side by side, on a screen wide enough for them. */
+  across?: number;
   /** Apps page: each tile can open its own sheet. */
   onEdit?: (s: Service, group: string) => void;
 }) {
@@ -50,7 +54,7 @@ export function AppTiles({
   const match = (s: Service) => !q || s.name.toLowerCase().includes(q) || (s.container ?? '').includes(q);
 
   return (
-    <div className={`tiles tiles-${size}`}>
+    <div className={`tiles tiles-${size}${across ? ' tiles-across' : ''}`} style={across ? ({ '--across': across } as CSSProperties) : undefined}>
       {(phone ? phoneCatalog(snap.catalog) : snap.catalog).groups.filter((g) => !groups || groups.includes(g.name)).map((g) => {
         const pairs = g.services.filter(match).map((s) => ({ s, st: appStat(s, snap, containers, numberText(nums[s.name])) }));
         if (!pairs.length) return null;
