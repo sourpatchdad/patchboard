@@ -153,6 +153,10 @@
   on their tab, and a failed backup is there by name.
 - **Upcoming, Weather and Downloads wait before they say nothing is set up.** On a
   slow connection they said so for a moment, with everything connected.
+- **Release notes no longer push a container's page down.** Their line is there from
+  the start, and says so when an image has none.
+- **Monitor's feed speaks your language.** What a container did shows in it, and what
+  you muted stays muted.
 
 ### Behind the scenes
 

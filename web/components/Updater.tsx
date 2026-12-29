@@ -133,6 +133,8 @@ export function UpdateButton({ busy, busyLabel = 'Updating...', locked = false, 
   );
 }
 
+const notesLine = (text: string) => <p className="update-notes">{text}</p>;
+
 /** One line under a container's state when it has an update waiting, or a newer copy already pulled. */
 export function UpdateNotice({ name, stale, busy = false }: { name: string; stale?: boolean; busy?: boolean }) {
   const { snap } = useStore();
@@ -184,8 +186,8 @@ export function UpdateNotice({ name, stale, busy = false }: { name: string; stal
       )}
       {failed}
     </p>
-    <Suspense fallback={null}>
-      <UpdateNotes name={name} />
+    <Suspense fallback={notesLine(tr('Looking for release notes...'))}>
+      <UpdateNotes name={name} line={notesLine} />
     </Suspense>
     </>
   );

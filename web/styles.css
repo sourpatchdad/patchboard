@@ -12192,7 +12192,12 @@ html[data-eink] .car-callout.is-soft .car-num {
 /* What an update brings, folded under its notice. */
 .update-notes {
   margin: var(--s4) 0 var(--s12);
-  font-size: var(--t-body);
+  font-size: var(--t-small);
+  line-height: 20px;
+}
+
+p.update-notes {
+  color: var(--ink-3);
 }
 
 /* Touch: clear of the tap areas of Dismiss and Hold on the line above, in every density. */
