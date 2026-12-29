@@ -21804,6 +21804,8 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
 /* On a phone the name keeps the line, clear of the light, and the time goes under it when both don't fit. */
 @media (max-width: 760px) {
   .home-header .head-alert { --light: calc(10px + var(--s8)); width: 100%; }
+  /* Notes alone carry no light, so they keep no room for one. */
+  .home-header ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert { --light: 0px; }
   .home-header .head-alert > :is(a, .head-alert-tell) { flex: 1 1 0; min-width: 0; justify-content: flex-start; padding-left: var(--light); text-align: left; }
   .home-header .head-alert > :is(a, .head-alert-tell) > .led { margin-left: calc(-1 * var(--light)); }
   .home-header .head-alert-title { flex: 0 1 auto; max-width: 100%; }

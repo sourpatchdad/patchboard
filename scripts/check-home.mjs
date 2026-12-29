@@ -19,7 +19,10 @@ try {
     const snapshot = await response.json();
     snapshot.sources.miniflux.data.unread = 1006;
     if (headerCase !== 'demo') {
-      snapshot.alerts = headerCase === 'blind' ? [{ id: 'src-nextcloud', source: 'nextcloud', level: 'info', title: "Can't reach Nextcloud", detail: 'Timed out after 8s', since: Date.now() - 120000, href: '/settings?tab=connections' }] : [];
+      snapshot.alerts = headerCase === 'blind' ? [{ id: 'src-nextcloud', source: 'nextcloud', level: 'info', title: "Can't reach Nextcloud", detail: 'Timed out after 8s', since: Date.now() - 120000, href: '/settings?tab=connections' }] : headerCase === 'note' || headerCase === 'mixed' ? [
+        ...(headerCase === 'mixed' ? [{ id: 'ups', source: 'nut', level: 'warn', title: 'On battery', since: Date.now() - 120000, href: '/server' }] : []),
+        { id: 'images', source: 'docker', level: 'info', title: 'An image update is available for sonarr', since: Date.now() - 120000, href: '/stacks' },
+      ] : [];
       const sample = snapshot.sources.docker.data.containers[0];
       snapshot.sources.docker.data.containers = Array.from({ length: 60 }, (_, i) => ({ ...sample, name: `container-${i}`, state: 'running' }));
       snapshot.sources.weather.data.alerts = [];
@@ -93,6 +96,24 @@ try {
   await page.setViewportSize({ width: 402, height: 874 });
   await page.waitForTimeout(300);
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'default header fits a phone without sideways scrolling');
+  // A note has no light, so it starts where the lines around it start. Beside a problem it keeps the light's place.
+  const starts = () => page.evaluate(() => {
+    const left = (el) => { const words = document.createRange(); words.selectNodeContents(el); return words.getBoundingClientRect().left; };
+    return { line: left(document.querySelector('.status-line')), titles: [...document.querySelectorAll('.head-alerts > li:not(.head-alert-more) .head-alert-title')].map(left) };
+  });
+  for (const width of [402, 360, 1440]) {
+    await page.setViewportSize({ width, height: 874 });
+    headerCase = 'note';
+    await go();
+    const note = await starts();
+    assert.equal(note.titles.length, 1, `${width}px the note is in the header`);
+    assert(Math.abs(note.titles[0] - note.line) < 1.5, `${width}px a note alone starts under the line above it: ${note.titles[0]} beside ${note.line}`);
+    headerCase = 'mixed';
+    await go();
+    const mixed = await starts();
+    assert.equal(mixed.titles.length, 2, `${width}px the problem and the note are in the header`);
+    if (width < 760) assert(Math.abs(mixed.titles[0] - mixed.titles[1]) < 1, `${width}px the note lines up with the problem: ${mixed.titles}`);
+  }
   await page.setViewportSize({ width: 1920, height: 1080 });
   headerCase = 'blind';
   await go();
