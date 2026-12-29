@@ -242,7 +242,7 @@ function shown(a: Appearance = current): Shown {
     // A custom theme decides dark or light by its background: a board's mode needs a built-in one.
     ...(b.scheme ? { scheme: b.scheme, ...(!theme && a.theme === 'custom' ? { theme: THEMES[0].id } : {}) } : {}),
     ...(b.accent ? (preset ? { accent: b.accent } : { accent: 'custom', accentHex: b.accent }) : {}),
-    ...(b.heading && b.heading in FONTS ? { heading: b.heading as FontSet } : {}),
+    ...(b.heading && Object.hasOwn(FONTS, b.heading) ? { heading: b.heading as FontSet } : {}),
     // Someone who asked for Large needs it on every board.
     ...(b.density && a.density !== 'large' && roomy?.matches ? { density: b.density } : {}),
     ...(b.play ? { play: b.play } : {}),
@@ -303,7 +303,6 @@ function apply(base: Appearance): void {
   const a = shown(base);
   onScreen = a;
   const r = document.documentElement;
-  const sized = r.dataset.density !== undefined && r.dataset.density !== a.density;
   const scheme = resolvedScheme(a);
   const vars = { dark: varsFor(a, 'dark'), light: varsFor(a, 'light') };
   for (const [k, v] of Object.entries(vars[scheme])) r.style.setProperty(k, v);
@@ -313,8 +312,6 @@ function apply(base: Appearance): void {
   r.dataset.icons = a.icons;
   r.dataset.density = a.density;
   r.dataset.play = a.play;
-  // A wall works out its own scale from this (views/Home.tsx).
-  if (sized) window.dispatchEvent(new Event('resize'));
   r.dataset.name = a.showName ? 'on' : 'off';
   // "None (white)" takes the color off links, so they keep an underline instead.
   if (a.accent === 'mono') r.dataset.accent = 'mono';

@@ -131,6 +131,7 @@ function useChromeOnDemand(on: boolean) {
  * measurement that already divides that out (Fit, the board's rows) holds.
  */
 function useWallScale(on: boolean) {
+  const { density } = useShown();
   useLayoutEffect(() => {
     if (!on) return;
     const html = document.documentElement;
@@ -162,7 +163,7 @@ function useWallScale(on: boolean) {
     start();
     window.addEventListener('resize', start);
     return () => (window.clearTimeout(timer), window.removeEventListener('resize', start), clear());
-  }, [on]);
+  }, [on, density]);
 }
 
 /** The first-run sheet, until someone on this server finishes it. ?setup opens it again to look. */
