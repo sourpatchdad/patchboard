@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { send, SLOW_MS } from '../../lib/send.ts';
-import { HELP } from '../../lib/docs.ts';
 import { useStore } from '../../lib/store.tsx';
 import { t as tr } from '../../lib/i18n.ts';
 import { HoldButton } from '../../components/Hold.tsx';
@@ -60,10 +59,7 @@ export function SetupFile() {
   return (
     <Section title="Setup file">
       <p className="settings-note">
-        {tr("Boards, apps, page settings, notes and alert thresholds in one file, to move a setup to another server. Connections, saved secrets and uploaded icons stay behind, so it isn't a full backup.")}{' '}
-        <a href={HELP.backup} target="_blank" rel="noreferrer">
-          {tr('Backing up Patchboard')}
-        </a>
+        {tr("Boards, apps, page settings, notes and alert thresholds in one file, to move a setup to another server. Connections, saved secrets and uploaded icons stay behind, so it isn't a full backup.")}
       </p>
       <div className="choice-row">
         <a className="button button-quiet" href="/api/setup" download>

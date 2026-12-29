@@ -180,3 +180,27 @@ test('a setup file carries what this version does not know, and says so', () => 
   kvSet('board', null);
   kvSet('boards', null);
 });
+
+test('a setup file brings back every layout a board and the apps have, and a file from before them still opens', () => {
+  const widgets = [{ id: 'attention', type: 'attention', size: 'm' }, { id: 'apps', type: 'apps', size: 'w', span: 2, config: { style: 'tiles', groups: 'Media', across: '4' } }];
+  const board = { version: 1, columns: 4, fit: true, look: { theme: 'forest' }, widgets, phone: ['apps', 'attention'], narrow: { 2: [{ id: 'apps', span: 2 }, { id: 'attention', column: 1 }], 3: [{ id: 'attention' }] } };
+  const apps = { groups: ['Media'], apps: { Media: ['Made up'] }, added: [{ name: 'Made up', group: 'Media', href: 'http://made-up.lan', check: true }], phone: { groups: ['Media'], apps: { Media: ['Made up'] } } };
+  kvSet('board', board);
+  kvSet('boards', [{ id: 'media', board: { ...board, name: 'Media' } }]);
+  kvSet('app-order', apps);
+  const file = JSON.stringify(exportSetup());
+  for (const k of ['board', 'boards', 'app-order']) kvSet(k, null);
+  const r = readSetup(file, { demo: false });
+  assert.ok('plan' in r, JSON.stringify(r));
+  applySetup(r.plan);
+  assert.deepEqual(kvGet('board'), board);
+  assert.deepEqual(kvGet('boards'), [{ id: 'media', board: { ...board, name: 'Media' } }]);
+  assert.deepEqual(kvGet('app-order'), apps);
+
+  // As 1.30 wrote it: no version, no notes, no layouts of their own.
+  const old = readSetup(JSON.stringify({ patchboard: 'setup', exportedAt: '2026-10-01T08:00:00.000Z', board: { version: 1, widgets: [{ id: 'attention', type: 'attention', size: 'm' }] }, boards: [], apps: null, pages: {}, brand: { name: 'Old' } }), { demo: false });
+  assert.ok('plan' in old, JSON.stringify(old));
+  applySetup(old.plan);
+  assert.deepEqual(kvGet('board'), { version: 1, widgets: [{ id: 'attention', type: 'attention', size: 'm' }] });
+  for (const k of ['board', 'boards', 'app-order']) kvSet(k, null);
+});

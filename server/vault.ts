@@ -120,9 +120,29 @@ function open(stored: string, k: Buffer): string {
   return Buffer.concat([d.update(body), d.final()]).toString('utf8');
 }
 
-export function seal(plain: string): string {
+export const seal = (plain: string): string => sealWith(plain, vaultKey());
+
+/** For a backup, whose values are sealed with a key of its own (server/backup.ts). */
+export const keyOf = (text: string): Buffer => digest(text.trim());
+
+/** PATCHBOARD_SECRET_KEY as a key, when it is the one in use here. */
+export const variableKey = (): Buffer | null => {
+  const text = fileKept ? undefined : process.env.PATCHBOARD_SECRET_KEY?.trim();
+  return text ? digest(text) : null;
+};
+
+/** Opens a sealed value with this key, or says null. */
+export function openWith(stored: string, k: Buffer): string | null {
+  try {
+    return open(stored, k);
+  } catch {
+    return null;
+  }
+}
+
+export function sealWith(plain: string, k: Buffer): string {
   const iv = randomBytes(12);
-  const c = createCipheriv('aes-256-gcm', vaultKey(), iv);
+  const c = createCipheriv('aes-256-gcm', k, iv);
   const body = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
   return PREFIX + [iv, c.getAuthTag(), body].map((b) => b.toString('base64')).join('.');
 }

@@ -9,6 +9,8 @@
 // keep the middleware above them. server/test/route-guards.test.ts holds the
 // whole route table and fails on any change to it.
 
+// First: it puts a restored data folder in place before anything opens the database.
+import { confirmRestore, justRestored, tidyWork } from './swap.ts';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
@@ -96,6 +98,8 @@ if (config.auth.mode === 'oidc' && !config.auth.oidc.allowed.length && !config.a
 }
 // Only now, with sign-in sound, is anything sealed again.
 resealAtStart();
+// Whoever was signed in when a backup was made, or before one was restored, signs in again.
+if (justRestored()) endAllSessions();
 if (endSessionsOfOldSignIn()) {
   recordAudit('patchboard', 'auth.changed', 'sign-in', 'Changed in the environment: every browser signs in again');
   console.log('Sign-in changed since the last start, so every browser signed in before signs in again. Household devices stay.');
@@ -173,7 +177,7 @@ app.use('/api/*', readOnlyGuard());
 // itself and the other open routes still get the limit (server/limits.ts).
 app.use('/api/*', limitBodies());
 
-const deps: RouteDeps = { hub };
+const deps: RouteDeps = { hub, restart: () => setTimeout(() => stop('restoring, so stopping for Docker to start it again', 75), 500) };
 registerFirstRun(app, deps);
 // The read-only API for scripts and AI tools (server/api.ts), and its keys.
 app.route('/api/v1', apiRoutes({ snapshot: () => hub.snapshot(), reading: (w, unit) => panelReading(hub, w, unit) }));
@@ -231,6 +235,10 @@ app.onError(onUncaught);
 
 const httpServer = serve({ fetch: app.fetch, port: config.port, ...(config.listenHost ? { hostname: config.listenHost } : {}) }, (info) => {
   console.log(`patchboard: listening on :${info.port}`);
+  // Up on the restored data, so it stays.
+  const restored = confirmRestore();
+  if (restored) recordAudit(restored.who, restored.kind === 'backup' ? 'backup.restored' : 'backup.put-back', 'patchboard', restored.made);
+  if (!config.demo) tidyWork();
 });
 
 // A public demo starts over on a schedule. The image starts server/start.ts,
@@ -252,16 +260,15 @@ if (config.demo && config.demoResetMinutes > 0) {
 // close what's left and leave. Every write is on disk by the time its
 // request answers. A camera stream never finishes on its own, so it is
 // closed at the 2 seconds instead of holding the stop until Docker kills it.
-for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.once(signal, () => {
-    console.log(`patchboard: ${signal}, stopping`);
-    hub.closeLines();
-    const http = httpServer as import('node:http').Server;
-    http.close(() => process.exit(0));
-    setTimeout(() => http.closeAllConnections(), 2000).unref();
-    setTimeout(() => {
-      console.warn('patchboard: still stopping after 5 s, leaving anyway');
-      process.exit(0);
-    }, 5000).unref();
-  });
+function stop(why: string, code: number): void {
+  console.log(`patchboard: ${why}`);
+  hub.closeLines();
+  const http = httpServer as import('node:http').Server;
+  http.close(() => process.exit(code));
+  setTimeout(() => http.closeAllConnections(), 2000).unref();
+  setTimeout(() => {
+    console.warn('patchboard: still stopping after 5 s, leaving anyway');
+    process.exit(code);
+  }, 5000).unref();
 }
+for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop(`${signal}, stopping`, 0));

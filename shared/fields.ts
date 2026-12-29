@@ -59,6 +59,14 @@ export const groupsField: WidgetField = {
   },
 };
 
+/** Apps as tiles: at most this many side by side. A narrow card or screen shows as many as it has room for. */
+export const acrossField: WidgetField = {
+  key: 'across',
+  label: 'Apps in a row',
+  choices: [['', 'As many as fit'], ...['2', '3', '4', '5', '6', '7', '8'].map((n): [string, string] => [n, n])],
+  check: (raw) => (/^[2-8]$/.test(raw) ? raw : null),
+};
+
 /** Linkding: one tag, as Linkding spells it, with or without its #. Blank shows the latest. */
 export const tagField: WidgetField = {
   key: 'tag',

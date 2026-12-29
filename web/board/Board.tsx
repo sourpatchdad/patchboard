@@ -2272,7 +2272,7 @@ function WidgetContent({ w, board, now, saved, editing, downloadsOnBoard }: Body
   if (w.config?.view === 'number' && NUMBERS[w.type] && w.type !== 'markets') return <NumberView w={w} now={now} name={widgetInfo(w.type).name} />;
   switch (w.type) {
     case 'apps':
-      return (w.config?.style || homeApps) === 'patchbay' ? <PatchRow names={w.config?.names === 'show'} groups={pickedGroups(w.config?.groups)} /> : <AppTiles legend groups={pickedGroups(w.config?.groups)} />;
+      return (w.config?.style || homeApps) === 'patchbay' ? <PatchRow names={w.config?.names === 'show'} groups={pickedGroups(w.config?.groups)} /> : <AppTiles legend groups={pickedGroups(w.config?.groups)} across={Number(w.config?.across) || undefined} />;
     case 'attention':
       if (w.config?.style !== 'card' && homeStatusSize !== 'hidden')
         return editing ? (

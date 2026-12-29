@@ -112,7 +112,10 @@ connect with one press, most others with one pasted key.
   curl -fsSL https://raw.githubusercontent.com/sourpatchdad/patchboard/main/examples/unraid/patchboard.xml \
     -o /boot/config/plugins/dockerMan/templates-user/my-Patchboard.xml
   ```
-- **Coming from Homepage:** Settings imports its `services.yaml`.
+- **Coming from Homepage:** Settings imports its files: apps, links, and a
+  board for each tab. It says what came and what didn't before it saves.
+- **Backups:** Settings makes one file of everything, keys included, locked with
+  a passphrase, and restores it here or on a new server.
 
 Good to know:
 

@@ -19,13 +19,15 @@ interface Options {
   ms?: number;
   /** It does something rather than saving it, for the words when no answer came. */
   act?: boolean;
+  /** A good answer is a file, handed over as one with the name it came with. */
+  file?: boolean;
   get?: typeof fetch;
 }
 
 /** How long a change may take. Container actions, updates and backups say their own. */
 export const SEND_MS = 10_000;
 
-export async function send<T = Record<string, unknown>>(url: string, { method = 'POST', body, type, ms = SEND_MS, act, get = fetch }: Options = {}): Promise<Sent<T>> {
+export async function send<T = Record<string, unknown>>(url: string, { method = 'POST', body, type, ms = SEND_MS, act, file, get = fetch }: Options = {}): Promise<Sent<T>> {
   const raw = typeof body === 'string' || body instanceof Blob;
   const headers: Record<string, string> = { 'X-Patchboard': 'action' };
   if (body !== undefined) headers['Content-Type'] = type ?? (raw ? 'text/plain' : 'application/json');
@@ -40,6 +42,8 @@ export async function send<T = Record<string, unknown>>(url: string, { method = 
     status = res.status;
     // A proxy that sends a change to its sign-in page: it never reached Patchboard.
     answered = !res.redirected;
+    const name = file && res.ok && answered ? /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] : undefined;
+    if (name) return { ok: true, data: new File([await res.blob()], name, { type: 'application/octet-stream' }) as T, status };
     text = await res.text();
   } catch {
     if (stop.signal.aborted) return { ok: false, error: act ? t('No answer. It may still have worked.') : t('No answer. It may have been saved.'), status, late: true };

@@ -163,7 +163,8 @@ export function WidgetOptions({
           {(input) => <input {...input} type="number" min={o.limit![1]} max={o.limit![2]} value={cfg.limit ?? ''} placeholder={String(o.limit![0])} onChange={(e) => set('limit', e.target.value)} />}
         </Field>
       )}
-      {(o.fields ?? []).map((f) =>
+      {/* Icons always take the room they need: how many tiles stand side by side is only for tiles. */}
+      {(o.fields ?? []).filter((f) => f.key !== 'across' || appsLook === 'tiles').map((f) =>
         f.pick ? (
           <PickField key={f.key} label={f.label} hint={f.hint} names={f.pick === 'groups' ? (snap?.catalog.groups.map((g) => g.name) ?? []) : ((snap?.sources.frigate?.data as FrigateData | null)?.cameras.map((c) => c.name) ?? [])} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : f.choices ? (

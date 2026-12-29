@@ -32,6 +32,9 @@ const LARGER: { method: string; path: RegExp; max: number }[] = [
   { method: 'POST', path: /^\/api\/setup\/preview$/, max: 6 * MB },
 ];
 
+/** A backup is written to the disk as it arrives and counted there (server/backup.ts): held here, it would fill the memory. */
+const COUNTED = '/api/backup/upload';
+
 /** The most this request's body may be. */
 export function bodyMax(method: string, path: string): number {
   return LARGER.find((r) => r.method === method && r.path.test(path))?.max ?? DEFAULT_BODY_MAX;
@@ -41,6 +44,7 @@ export function bodyMax(method: string, path: string): number {
 export function limitBodies(): MiddlewareHandler {
   const byMax = new Map<number, MiddlewareHandler>();
   return (c, next) => {
+    if (c.req.method === 'POST' && c.req.path === COUNTED) return next();
     const max = bodyMax(c.req.method, c.req.path);
     let limit = byMax.get(max);
     if (!limit) {

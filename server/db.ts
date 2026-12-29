@@ -10,9 +10,8 @@ import { config } from './config.ts';
 
 mkdirSync(config.dataDir, { recursive: true });
 
-const db = new DatabaseSync(join(config.dataDir, 'patchboard.db'));
-db.exec(`
-  pragma journal_mode = wal;
+/** Every table there is. A restored database is made from this, never from the file somebody sent (server/backup.ts). */
+export const SCHEMA = `
   create table if not exists events (
     id integer primary key,
     at integer not null,
@@ -38,7 +37,16 @@ db.exec(`
     v real not null,
     primary key (key, at)
   ) without rowid;
-`);
+`;
+
+const db = new DatabaseSync(join(config.dataDir, 'patchboard.db'));
+db.exec('pragma journal_mode = wal');
+db.exec(SCHEMA);
+
+/** A whole copy as of this moment, in one file that mustn't exist yet. */
+export function copyDatabase(to: string): void {
+  db.prepare('vacuum into ?').run(to);
+}
 
 // Time series: one row per key per sample. Keys are short and flat:
 // "cpu", "mem.used", "pool.used", "ctr.cpu:plex", "ctr.mem:plex".
