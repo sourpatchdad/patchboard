@@ -8720,7 +8720,8 @@ html[data-eink] .settings-list a[aria-current] {
   top: calc(var(--topbar-h) + var(--safe-top, 0px));
   z-index: 6;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Three equal parts, until a longer language needs more for one of them. */
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
   gap: var(--s2);
   margin: var(--s6) 0 var(--s24);
   padding: var(--s4);
@@ -8747,6 +8748,7 @@ html[data-eink] .settings-list a[aria-current] {
 
 .server-segs button {
   min-height: 36px;
+  padding-inline: var(--s8);
   border: 0;
   border-radius: var(--radius);
   background: transparent;
@@ -21793,6 +21795,14 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
   .home-header:not(.is-quiet) .head-alerts { display: contents; }
   .home-header:not(.is-quiet) .overnight { min-height: var(--tap); }
   .home-header:not(.is-quiet) .overnight::after { inset: 0; }
+}
+/* On a phone the name keeps the line, clear of the light, and the time goes under it when both don't fit. */
+@media (max-width: 760px) {
+  .home-header .head-alert { --light: calc(10px + var(--s8)); width: 100%; }
+  .home-header .head-alert > :is(a, .head-alert-tell) { flex: 1 1 0; min-width: 0; justify-content: flex-start; padding-left: var(--light); text-align: left; }
+  .home-header .head-alert > :is(a, .head-alert-tell) > .led { margin-left: calc(-1 * var(--light)); }
+  .home-header .head-alert-title { flex: 0 1 auto; max-width: 100%; }
+  .home-header .head-alert-detail { padding-left: 0; }
 }
 /* A phone's arrange bar with More open holds every control without cutting the last one. */
 @media (max-width: 760px) {

@@ -176,6 +176,7 @@
 
 ### Fixed
 
+- **Server's parts fit a phone in every language.** Storage, Backups and Machine take the width their words need, so none is cut in German or Spanish.
 - **What you change while a board is saving is kept.** On a slow line, anything
   changed after Save was gone when the save ended. Now the board stays open with it.
 - **Save names an entry it can't use.** A countdown, feed, project, ticker or web
