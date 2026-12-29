@@ -41,6 +41,11 @@ const arrange = async (page, tap = false) => {
   await (tap ? b.tap() : b.click());
   await quiet(page);
 };
+/** Presses one of a card's own controls, which a mouse only sees over the card. */
+const key = async (page, at) => {
+  await page.locator(at).focus({ timeout: 2_000 }).catch(() => {});
+  await page.keyboard.press('Enter');
+};
 const more = (page) => page.locator('.board-tools-toggle').click();
 const undo = (page) => page.locator('.board-turn button').first();
 const editor = (page) => page.locator('.editor');
@@ -357,6 +362,58 @@ const PARTS = {
     await quiet(page);
     is('Escape leaves the board alone', (await ids(page)) === was.join());
     is('and brings the gallery back', await page.locator('.gallery').first().isVisible());
+  },
+
+  // Let go of before it was really moving: the gallery is back, and the page still answers.
+  async letgo(open) {
+    const picture = async (page) => {
+      await page.getByLabel('Search widgets').fill('notes');
+      await quiet(page);
+      await page.locator('.gallery-card button').filter({ has: page.locator('strong', { hasText: /^\s*Notes\s*$/ }) }).first().click();
+      await page.locator('.size-card').first().waitFor();
+      await quiet(page);
+      return box(page, '.size-card');
+    };
+    const answers = async (page, how, was) => {
+      await quiet(page);
+      is(`${how}: nothing is left in hand`, !(await page.locator('.is-carrying, .is-dragging').count()));
+      is(`${how}: no card was added`, (await ids(page)) === was, await ids(page));
+      is(`${how}: the gallery is in sight`, await page.locator('.gallery').first().evaluate((e) => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o > 0.9; }));
+      await page.locator('.gallery').getByRole('button', { name: 'Cancel', exact: true }).click({ timeout: 2_000 }).catch(() => {});
+      await quiet(page);
+      await key(page, '#w-upcoming .cell-remove');
+      await quiet(page);
+      is(`${how}: the page answers`, !(await ids(page)).includes('upcoming'));
+      await undo(page).click({ timeout: 2_000 }).catch(() => {});
+      await quiet(page);
+      is(`${how}: and Undo works`, (await ids(page)) === was, await ids(page));
+    };
+    for (const far of [6, 8]) {
+      const page = await open(1440, 900);
+      const was = await ids(page);
+      await arrange(page);
+      await page.locator('.board-add').click();
+      const s = await picture(page);
+      await page.mouse.move(s.x + 60, s.y + 40);
+      await page.mouse.down();
+      await page.mouse.move(s.x + 60 + far, s.y + 40, { steps: far === 8 ? 2 : 1 });
+      await page.mouse.up();
+      await answers(page, `mouse, ${far} px`, was);
+    }
+    // A held finger can only be sent as the browser's own touch in Chrome.
+    if (engine === 'webkit') return;
+    const page = await open(820, 1180, true);
+    const was = await ids(page);
+    await arrange(page, true);
+    await page.locator('.board-add').click();
+    const s = await picture(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+    await touch('touchStart', { x: s.x + 60, y: s.y + 40 });
+    await page.waitForTimeout(700);
+    is('a finger held has the card', await page.locator('.is-carrying').count());
+    await touch('touchEnd');
+    await answers(page, 'finger', was);
   },
 
   async clocks(open) {

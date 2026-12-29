@@ -229,7 +229,8 @@ function useDragOut(w: Widget, onCarry?: Carry) {
   if (!onCarry) return {};
   return {
     onPointerDown: (e: ReactPointerEvent) => {
-      from.current = e.pointerType !== 'touch' && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+      // The button under a picture is only pressed.
+      from.current = e.pointerType !== 'touch' && e.button === 0 && !(e.target as Element).closest('.size-add') ? { x: e.clientX, y: e.clientY } : null;
     },
     onPointerMove: (e: ReactPointerEvent) => {
       if (!from.current || !(e.buttons & 1) || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 5) return;
