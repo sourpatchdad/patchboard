@@ -7,6 +7,7 @@ import { useEdgeFade } from '../lib/edge-fade.ts';
 import { Link } from 'react-router-dom';
 import { numberText, useAppNumbers } from '../lib/appstats.ts';
 import { useStore } from '../lib/store.tsx';
+import { t } from '../lib/i18n.ts';
 import { usePhone } from '../lib/phone.ts';
 import { phoneCatalog } from '../../shared/order.ts';
 import { checkFor, checkText, containerMap, isExternal, idleText, jackState, jackStateText, tapeLabel } from '../lib/services.ts';
@@ -33,7 +34,7 @@ export function PatchRow({ names: wantNames = false, groups }: { names?: boolean
   if (!shown.length) return null;
 
   return (
-    <nav ref={nav} className={`patchrow ${names ? '' : 'icons-only'}`} aria-label="Services">
+    <nav ref={nav} className={`patchrow ${names ? '' : 'icons-only'}`} aria-label={t('Services')}>
       {shown.map((g, i) => (
         // A group named by its bay label, so a screen reader says "Acquire" on the way in.
         <div className="bay" key={g.name} role="group" aria-labelledby={`${id}-bay-${i}`}>
@@ -45,7 +46,7 @@ export function PatchRow({ names: wantNames = false, groups }: { names?: boolean
               const raised = alertLevelFor(snap.alerts, s);
               const base = jackState(s, containers, ck);
               const state = base === 'up' && raised ? (raised === 'crit' ? 'down' : 'warn') : base;
-              const words = state === 'idle' ? idleText(containers.get(s.container!)!) : jackStateText[state];
+              const words = state === 'idle' ? idleText(containers.get(s.container!)!) : t(jackStateText[state]);
               const live = numberText(nums[s.name])?.text;
               const label = `${s.name}${live ? `: ${live}` : ''}, ${ck && !ck.ok ? checkText(ck) : words}${ck?.ok ? `, ${checkText(ck)}` : ''}`;
               const inner = (
@@ -66,7 +67,7 @@ export function PatchRow({ names: wantNames = false, groups }: { names?: boolean
               }
               if (s.container) {
                 return (
-                  <Link key={s.name} className="jack" data-state={state} data-name={numberText(nums[s.name]) ? `${s.name}: ${numberText(nums[s.name])!.text}` : s.name} to={`/c/${s.container}`} title={`${label}. Open details`} aria-label={`${label}. Open details`}>
+                  <Link key={s.name} className="jack" data-state={state} data-name={numberText(nums[s.name]) ? `${s.name}: ${numberText(nums[s.name])!.text}` : s.name} to={`/c/${s.container}`} title={`${label}. ${t('Open details')}`} aria-label={`${label}. ${t('Open details')}`}>
                     {inner}
                   </Link>
                 );

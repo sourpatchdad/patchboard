@@ -18,7 +18,7 @@ import { useWidgetData } from './widget-data.ts';
 import { BigClock } from './Kiosk.tsx';
 import { useAppearance } from '../lib/appearance.ts';
 import { locale } from '../lib/region.ts';
-import { t } from '../lib/i18n.ts';
+import { t, tx } from '../lib/i18n.ts';
 
 /** What Links looks like in the gallery before you've added any. */
 const SAMPLE_LINKS = [
@@ -39,7 +39,7 @@ export function BookmarksWidget() {
     <Section title="Links" action={snap?.readOnly ? undefined : { label: 'Edit', to: '/apps?arrange=1' }} className="bookmarks">
       {dock.length === 0 ? (
         <Empty>
-          No bookmarks yet. <Link to="/apps?arrange=1">Edit apps</Link> adds them, or brings them over from Homepage.
+          {tx('No links yet. {link} adds them, or brings them over from Homepage.', { link: <Link to="/apps?arrange=1">{t('Edit apps')}</Link> })}
         </Empty>
       ) : (
         <ul className="bm-list">
@@ -179,21 +179,21 @@ export function RssWidget({ board, id, config, now }: { board: string; id: strin
     <Section title="Feeds">
       {feeds.length === 0 ? (
         <Empty>
-          No feeds yet. <SetupLink>Add feed addresses</SetupLink>
+          {t('No feeds yet.')} <SetupLink>{t('Add feed addresses')}</SetupLink>
         </Empty>
       ) : !data ? (
         <Empty>{failed ? t("These feeds didn't load. Patchboard tries again in five minutes.") : t('Loading')}</Empty>
       ) : data.unsaved ? (
-        <Empty>Save the board to load these feeds.</Empty>
+        <Empty>{t('Save the board to load these feeds.')}</Empty>
       ) : (
         <>
-          {data.items.length === 0 && data.failed.length < feeds.length && <Empty>Nothing new in these feeds.</Empty>}
+          {data.items.length === 0 && data.failed.length < feeds.length && <Empty>{t('Nothing new in these feeds.')}</Empty>}
           <Rows className="is-clamped">
             {data.items.slice(0, limit).map((i) => (
               <Row key={`${i.source}:${i.title}:${i.at}`} name={i.title} href={i.link} sub={feeds.length > 1 ? i.source : undefined} stacked value={i.at ? <Ago at={i.at} now={now} /> : undefined} />
             ))}
           </Rows>
-          {data.failed.length > 0 && <Note tone="warn">Couldn't read {data.failed.join(', ')}</Note>}
+          {data.failed.length > 0 && <Note tone="warn">{t("Couldn't read {names}", { names: data.failed.join(', ') })}</Note>}
         </>
       )}
     </Section>
@@ -208,12 +208,12 @@ export function ReleasesWidget({ board, id, config, now }: { board: string; id: 
     <Section title="Releases">
       {repos.length === 0 ? (
         <Empty>
-          No projects yet. <SetupLink>Add GitHub projects</SetupLink>
+          {t('No projects yet.')} <SetupLink>{t('Add GitHub projects')}</SetupLink>
         </Empty>
       ) : !data ? (
         <Empty>{failed ? t("GitHub's releases didn't load. Patchboard tries again in half an hour.") : t('Loading')}</Empty>
       ) : data.unsaved ? (
-        <Empty>Save the board to load these releases.</Empty>
+        <Empty>{t('Save the board to load these releases.')}</Empty>
       ) : (
         <Rows>
           {data.releases.slice(0, limit).map((r) => (
@@ -221,7 +221,7 @@ export function ReleasesWidget({ board, id, config, now }: { board: string; id: 
               key={r.repo}
               name={r.repo.split('/')[1]}
               href={r.url}
-              sub={r.none ? 'No releases' : [r.version, r.prerelease ? 'pre-release' : ''].filter(Boolean).join(', ')}
+              sub={r.none ? t('No releases') : [r.version, r.prerelease ? t('pre-release') : ''].filter(Boolean).join(', ')}
               value={r.at ? <Ago at={r.at} now={now} /> : undefined}
               muted={r.none}
             />

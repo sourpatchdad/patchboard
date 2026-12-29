@@ -732,7 +732,7 @@ function AppPanel({ name }: { name: string }) {
           <Row k={t('Library')}>
             {t('{photos} photos, {videos} videos', { photos: count(immich.photos), videos: count(immich.videos) })} <span className="ledger-aside">{size(immich.usage)}</span>
           </Row>
-          <Row k={t('Working on')}>{busy.length ? busy.map((q) => `${QUEUE_NAMES[q.name] ?? q.name} ${(q.active + q.waiting).toLocaleString(locale())}`).join(', ') : t('Nothing')}</Row>
+          <Row k={t('Working on')}>{busy.length ? busy.map((q) => `${QUEUE_NAMES[q.name] ? t(QUEUE_NAMES[q.name]) : q.name} ${(q.active + q.waiting).toLocaleString(locale())}`).join(', ') : t('Nothing')}</Row>
           {failed > 0 && <Row k={t('Failed jobs')}><span className="warn-text">{failed}</span></Row>}
           {immich.version && <Row k={t('Version')}>{immich.version}</Row>}
         </dl>

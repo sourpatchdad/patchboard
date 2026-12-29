@@ -1495,7 +1495,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   if (missing)
     return (
       <Empty>
-        That board was deleted. <Link to="/">Back to {snap?.boards?.[0]?.name ?? 'Home'}</Link>
+        {t('That board was deleted.')} <Link to="/">{t('Back to {name}', { name: snap?.boards?.[0]?.name ?? t('Home') })}</Link>
         {waiting && !snap?.readOnly && (
           <Waiting kept={waiting} deleted onGo={async () => {
             const made = await addBoard((waiting.draft.name || t('My board')).slice(0, 32), plain(waiting.draft), lateCopy);
@@ -2439,7 +2439,7 @@ function WidgetContent({ w, board, now, saved, editing, downloadsOnBoard }: Body
       if (w.config?.style !== 'card' && homeStatusSize !== 'hidden')
         return editing ? (
           <Section title="Needs attention" className="attention">
-            <p className="settings-note">Shows in the header, under the status line. Its settings put it back on the board as a card.</p>
+            <p className="settings-note">{t('Shows in the header, under the status line. Its settings put it back on the board as a card.')}</p>
           </Section>
         ) : null;
       return <Attention alerts={snap.alerts} now={now} />;
@@ -2611,15 +2611,15 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
   return (
     <Section title="Server" count={compact ? t('up {time}', { time: uptime(sys.uptimeSec) }) : undefined} action={{ label: 'Details', to: '/server' }} className="vitals-widget">
       <div className="vw-grid">
-        <Link to="/server#cpu" className="vw" title="CPU by hour, and what's using it" aria-label={`CPU ${pct(sys.cpuPct)}`}>
+        <Link to="/server#cpu" className="vw" title={t("CPU by hour, and what's using it")} aria-label={`CPU ${pct(sys.cpuPct)}`}>
           <Roll className="vw-num" value={pct(sys.cpuPct)} />
           <span className="vw-label">{t('CPU')}</span>
-          <Spark data={h.cpu} max={100} height={compact ? 16 : 22} format={pct} label="CPU, last 24 hours" />
+          <Spark data={h.cpu} max={100} height={compact ? 16 : 22} format={pct} label={t('CPU, last 24 hours')} />
           {/* A phone's header card draws every reading over the same plain bar. */}
-          {compact && <span className="vw-flat"><Meter label="CPU in use" value={sys.cpuPct} /></span>}
+          {compact && <span className="vw-flat"><Meter label={t('CPU in use')} value={sys.cpuPct} /></span>}
         </Link>
         {m && (
-          <Link to="/server#resources" className="vw" title="What memory goes to" aria-label={`Memory in use ${size(used)}`}>
+          <Link to="/server#resources" className="vw" title={t('What memory goes to')} aria-label={`${t('Memory in use')} ${size(used)}`}>
             <Roll className="vw-num" value={size(used)} />
             <span className="vw-label">
               <span className="vw-long">{t('Memory in use')}</span>
@@ -2627,34 +2627,34 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
               {compact && <span className="vw-short">{t('Memory')}</span>}
             </span>
             <Split
-              label="Memory: in use, ZFS cache, free"
+              label={t('Memory: in use, ZFS cache, free')}
               parts={[
-                { value: used, tone: 'ink', title: `In use ${size(used)}` },
-                { value: m.arc, tone: 'mid', title: `ZFS cache ${size(m.arc)}` },
-                { value: Math.max(0, m.available), tone: 'faint', title: `Free ${size(m.available)}` },
+                { value: used, tone: 'ink', title: t('In use {size}', { size: size(used) }) },
+                { value: m.arc, tone: 'mid', title: t('ZFS cache {size}', { size: size(m.arc) }) },
+                { value: Math.max(0, m.available), tone: 'faint', title: t('Free {size}', { size: size(m.available) }) },
               ]}
             />
-            {compact && m.total > 0 && <span className="vw-flat"><Meter label="Memory in use" value={(used / m.total) * 100} /></span>}
+            {compact && m.total > 0 && <span className="vw-flat"><Meter label={t('Memory in use')} value={(used / m.total) * 100} /></span>}
           </Link>
         )}
         {storage != null && (
-          <Link to={pool ? `/server#storage-${encodeURIComponent(pool.name)}` : '/server#storage'} className="vw" title="Space, growth and snapshots" aria-label={`Storage${pool ? ` on ${pool.name}` : ''} ${Math.round(storage)}% full`}>
+          <Link to={pool ? `/server#storage-${encodeURIComponent(pool.name)}` : '/server#storage'} className="vw" title={t('Space, growth and snapshots')} aria-label={`${pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}: ${t('{n}% full', { n: Math.round(storage) })}`}>
             <Roll className="vw-num" value={`${Math.round(storage)}%`} />
             {/* The header's card is a glance: Storage, with the pool's name in its tooltip and link. */}
             <span className="vw-label" title={pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}>{pool && !compact ? t('Storage on {name}', { name: pool.name }) : t('Storage')}</span>
-            <Meter label={pool ? `Storage used on ${pool.name}` : 'Storage used'} value={storage} level={storageLevel(storage, limits)} />
+            <Meter label={pool ? t('Storage used on {name}', { name: pool.name }) : t('Storage used')} value={storage} level={storageLevel(storage, limits)} />
           </Link>
         )}
         {/* Uptime has nowhere more to say, so it isn't a link. */}
-        <div className="vw vw-uptime" title={`Up since ${new Date(Date.now() - sys.uptimeSec * 1000).toLocaleString(locale())}`}>
+        <div className="vw vw-uptime" title={t('Up since {when}', { when: new Date(Date.now() - sys.uptimeSec * 1000).toLocaleString(locale()) })}>
           <Roll className="vw-num" value={uptime(sys.uptimeSec)} />
           <span className="vw-label">{t('Uptime')}</span>
         </div>
         {ups && (
-          <div className="vw" title={[ups.name, ups.model, ups.loadPct != null ? `${Math.round(ups.loadPct)}% load` : ''].filter(Boolean).join(', ')}>
+          <div className="vw" title={[ups.name, ups.model, ups.loadPct != null ? t('{n}% load', { n: Math.round(ups.loadPct) }) : ''].filter(Boolean).join(', ')}>
             <Roll className={`vw-num ${upsLevel(ups) === 'crit' ? 'crit-text' : upsLevel(ups) === 'warn' ? 'warn-text' : ''}`} value={ups.charge != null ? `${Math.round(ups.charge)}%` : ups.onBattery ? t('On battery') : t('On mains')} />
             <span className="vw-label">{upsLabel(ups, t)}</span>
-            {ups.charge != null && <Meter label={`${ups.name} battery charge`} value={ups.charge} level={upsLevel(ups)} />}
+            {ups.charge != null && <Meter label={t('{name} battery charge', { name: ups.name })} value={ups.charge} level={upsLevel(ups)} />}
           </div>
         )}
       </div>
@@ -2679,27 +2679,27 @@ function ContainerWidget({ name }: { name: string }) {
       <Link to={`/c/${name}`} className="cw-head">
         {svc?.icon && <Icon name={svc.name} icon={svc.icon} size={22} />}
         <span className="cw-name">{svc?.name ?? name}</span>
-        <span className="cw-state">{!c ? 'Not found' : statusLine(c)}</span>
+        <span className="cw-state">{!c ? t('Not found') : statusLine(c)}</span>
       </Link>
       {!running ? (
-        <p className="cw-nums">{c ? 'Not running, so no CPU or memory to show.' : 'No container by this name. Remove this widget or pick another.'}</p>
+        <p className="cw-nums">{c ? t('Not running, so no CPU or memory to show.') : t('No container by this name. Remove this widget or pick another.')}</p>
       ) : (
       <div className="cw-nums">
         <span>
           <b>{s ? pct(s.cpu) : '...'}</b> CPU
         </span>
         <span>
-          <b>{s ? size(s.memBytes) : '...'}</b> memory
+          <b>{s ? size(s.memBytes) : '...'}</b> {t('memory')}
         </span>
         {ck && (
           <span>
-            <b className={ck.ok ? '' : 'warn-text'}>{ck.ok ? `${ck.ms} ms` : ck.error}</b> {ck.ok ? 'to answer' : ''}
+            <b className={ck.ok ? '' : 'warn-text'}>{ck.ok ? `${ck.ms} ms` : ck.error}</b> {ck.ok ? t('to answer') : ''}
           </span>
         )}
       </div>
       )}
-      {running && <Spark data={h[`ctr.cpu:${name}`]} height={20} format={pct} label={`${name} CPU, last 24 hours`} />}
-      <HealthStrip states={up?.containers[name]} days={up?.days ?? []} label={`${name}, last 14 days`} />
+      {running && <Spark data={h[`ctr.cpu:${name}`]} height={20} format={pct} label={`${name}: ${t('CPU, last 24 hours')}`} />}
+      <HealthStrip states={up?.containers[name]} days={up?.days ?? []} label={`${name}: ${t('last 14 days')}`} />
     </section>
   );
 }
@@ -2716,7 +2716,7 @@ function NewBoard({ onClose }: { onClose: () => void }) {
   const choices = [{ id: 'empty', name: t('Empty'), about: t('Nothing yet. Add the widgets you want.'), board: EMPTY_BOARD }, ...STARTERS.map((st) => ({ ...st, name: t(st.name), about: t(st.about) }))];
   const create = async () => {
     const clean = cleanBoardName(name);
-    if (!clean) return setError('Give it a name.');
+    if (!clean) return setError(t('Give it a name.'));
     const st = choices.find((c) => c.id === pick) ?? choices[0];
     setBusy(true);
     setError('');
@@ -2785,7 +2785,7 @@ function WeatherWidget() {
       {hours.length > 0 && (
         <div className={`ww-hours ${wet ? 'is-wet' : ''}`}>
           {hours.map((h, i) => (
-            <span key={h.time} className="ww-hour" title={`${weatherText(h.code)}, ${h.precipPct}% rain`}>
+            <span key={h.time} className="ww-hour" title={`${weatherText(h.code)}, ${t('{n}% rain', { n: h.precipPct })}`}>
               <b>{deg(h.temp, unit)}°</b>
               {wet && <i style={{ height: `${Math.max(2, h.precipPct * 0.28)}px` }} data-rain={h.precipPct >= 20 || undefined} />}
               <small>{i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</small>

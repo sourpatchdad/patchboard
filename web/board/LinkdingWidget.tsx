@@ -40,13 +40,13 @@ export function LinkdingWidget({ board, id, config }: { board: string; id: strin
   return (
     <Section title="Bookmarks" source={state} count={tag ? `#${tag}` : undefined} action={{ label: 'Open Linkding', href: open }}>
       {tag && tagged.data?.unsaved ? (
-        <Empty>Save the board to load this tag.</Empty>
+        <Empty>{t('Save the board to load this tag.')}</Empty>
       ) : tag && tagged.failed && !list ? (
-        <Empty>Linkding didn't answer. Patchboard tries again in a few minutes.</Empty>
+        <Empty>{t("Linkding didn't answer. Patchboard tries again in a few minutes.")}</Empty>
       ) : !list ? (
         <Empty>{t('Loading')}</Empty>
       ) : list.length === 0 ? (
-        <Empty>{tag ? `No bookmarks with #${tag}.` : 'No bookmarks yet.'}</Empty>
+        <Empty>{tag ? t('No bookmarks with {tag}.', { tag: `#${tag}` }) : t('No bookmarks yet.')}</Empty>
       ) : (
         <Rows className="is-clamped">
           {list.slice(0, limit).map((b) => (

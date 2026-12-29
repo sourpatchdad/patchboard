@@ -11,7 +11,7 @@ import { Button } from '../components/Button.tsx';
 import { Result } from '../components/Result.tsx';
 import { More, Row, Rows, RowsHead, Silent } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
-import { t } from '../lib/i18n.ts';
+import { msg, t } from '../lib/i18n.ts';
 import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/downloads.tsx';
 import { releaseTitle } from '../../shared/release.ts';
 import { eta, speed } from '../lib/format.ts';
@@ -20,7 +20,7 @@ import { useWidget } from './widget-context.ts';
 import { breakable } from '../lib/format.ts';
 
 
-const STATUS: Record<QueueItem['state'], string> = { downloading: '', stalled: 'Stalled', queued: 'Queued', paused: 'Paused', errored: 'Error' };
+const STATUS: Record<QueueItem['state'], string> = { downloading: '', stalled: msg('Stalled'), queued: msg('Queued'), paused: msg('Paused'), errored: msg('Error') };
 
 /** Clients without per-item control still show their active downloads, read-only. */
 function rowsOf(c: DownloadClient): { item: QueueItem; canAct: boolean }[] {
@@ -73,13 +73,13 @@ export function DownloadsWidget() {
         <div className="dl-group" key={c.id}>
           <RowsHead
             to={c.container ? `/c/${encodeURIComponent(c.container)}` : undefined}
-            aside={`${c.data.paused ? 'Paused' : c.data.downloading ? `${c.data.downloading} downloading` : 'Idle'}${c.data.altSpeed ? ', speed limited' : ''}`}
+            aside={`${c.data.paused ? t('Paused') : c.data.downloading ? t('{n} downloading', { n: c.data.downloading }) : t('Idle')}${c.data.altSpeed ? `, ${t('speed limited')}` : ''}`}
             actions={
               ro ? undefined : (
                 <>
                   {c.data.altSpeed !== undefined && (
                     <Button kind="word" disabled={busy === `alt-${c.id}`} onClick={() => void act(`alt-${c.id}`, `/api/downloads/${c.id}/altspeed`)}>
-                      {c.data.altSpeed ? 'Full speed' : 'Limit speed'}
+                      {c.data.altSpeed ? t('Full speed') : t('Limit speed')}
                     </Button>
                   )}
                   <PauseButton client={c} />
@@ -102,7 +102,7 @@ export function DownloadsWidget() {
                     name={breakable(releaseTitle(item.name))}
                     title={item.name}
                     // Not moving: how far along says more than "0 KB/s".
-                    value={STATUS[item.state] || eta(item.etaSec) || (item.speed > 0 ? speed(item.speed) : `${at}%`)}
+                    value={(STATUS[item.state] && t(STATUS[item.state])) || eta(item.etaSec) || (item.speed > 0 ? speed(item.speed) : `${at}%`)}
                     tone={item.state === 'errored' ? 'crit' : item.state === 'stalled' ? 'warn' : undefined}
                     meter={{ value: item.progress * 100, level: item.state === 'errored' ? 'crit' : item.state === 'stalled' ? 'warn' : 'ok', label: `${item.name}, ${at}%` }}
                     actions={
@@ -111,13 +111,13 @@ export function DownloadsWidget() {
                           <Button
                             kind="word"
                             disabled={busy === item.id}
-                            aria-label={`${stopped ? 'Resume' : 'Pause'} ${item.name}`}
+                            aria-label={stopped ? t('Resume {name}', { name: item.name }) : t('Pause {name}', { name: item.name })}
                             onClick={() => void act(item.id, `/api/downloads/${c.id}/items/${encodeURIComponent(item.id)}/${stopped ? 'resume' : 'pause'}`)}
                           >
-                            {stopped ? 'Resume' : 'Pause'}
+                            {stopped ? t('Resume') : t('Pause')}
                           </Button>
-                          <HoldButton className="text-button" danger label={`Remove ${item.name}`} hint="Hold to remove. The files stay." onConfirm={() => void act(item.id, `/api/downloads/${c.id}/items/${encodeURIComponent(item.id)}/remove`, `Removed ${item.name} from ${c.label}. The files stay.`)}>
-                            Remove
+                          <HoldButton className="text-button" danger label={t('Remove {name}', { name: item.name })} hint={t('Hold to remove. The files stay.')} onConfirm={() => void act(item.id, `/api/downloads/${c.id}/items/${encodeURIComponent(item.id)}/remove`, t('Removed {name} from {app}. The files stay.', { name: item.name, app: c.label }))}>
+                            {t('Remove')}
                           </HoldButton>
                         </>
                       ) : undefined
@@ -130,7 +130,7 @@ export function DownloadsWidget() {
         </div>
       ))}
       <More n={every.length - rows.length} to="/downloads" />
-      {rows.length === 0 && stuck.length === 0 && (clients.length > 0 || !configured) && <Empty>Nothing downloading.</Empty>}
+      {rows.length === 0 && stuck.length === 0 && (clients.length > 0 || !configured) && <Empty>{t('Nothing downloading.')}</Empty>}
       {stuck.length > 0 && (
         <>
           <RowsHead aside={String(stuck.length)}>{t('Stuck')}</RowsHead>
@@ -142,13 +142,13 @@ export function DownloadsWidget() {
                 name={breakable(releaseTitle(q.title))}
                 title={q.title}
                 sub={q.app === 'sonarr' ? 'Sonarr' : 'Radarr'}
-                value={q.state === 'failed' ? 'Failed' : 'Needs a look'}
+                value={q.state === 'failed' ? t('Failed') : t('Needs a look')}
                 tone={q.state === 'failed' ? 'crit' : 'warn'}
                 why={q.message}
                 actions={
                   ro ? undefined : (
-                    <HoldButton className="text-button" label={`Try another release of ${q.title}`} hint="Hold to blocklist this release and search for another." onConfirm={() => void act(`${q.app}-${q.id}`, `/api/arr/${q.app}/retry/${q.id}`, `Asked ${q.app === 'sonarr' ? 'Sonarr' : 'Radarr'} for another release of ${q.title}.`)}>
-                      Try another release
+                    <HoldButton className="text-button" label={t('Try another release of {title}', { title: q.title })} hint={t('Hold to blocklist this release and search for another.')} onConfirm={() => void act(`${q.app}-${q.id}`, `/api/arr/${q.app}/retry/${q.id}`, t('Asked {app} for another release of {title}.', { app: q.app === 'sonarr' ? 'Sonarr' : 'Radarr', title: q.title }))}>
+                      {t('Try another release')}
                     </HoldButton>
                   )
                 }
