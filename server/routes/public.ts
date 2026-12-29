@@ -17,8 +17,11 @@ import { sentIds } from '../notify.ts';
 import { householdNames, isJoinToken, joinHousehold, deviceByPanelToken } from '../household.ts';
 import { getBoard } from '../boards.ts';
 
-/** A widget's number for a panel: shared/reading.ts with English words, or the first price for Markets. */
-export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c', told: Told = {}): Promise<Reading | null | undefined> {
+/**
+ * A widget's number for a panel: shared/reading.ts with English words, or the first price for Markets.
+ * As a household device may see it, unless `told` is null: then it is for whoever runs the server.
+ */
+export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c', told: Told | null = {}): Promise<Reading | null | undefined> {
   if (w.type === 'markets') {
     const line = (w.config?.symbols ?? '').split('\n').filter(Boolean)[0];
     if (!line) return null;
@@ -28,10 +31,10 @@ export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c', told: T
     const price = q.currency ? new Intl.NumberFormat('en-US', { style: 'currency', currency: q.currency, maximumFractionDigits: q.price >= 1000 ? 0 : 2 }).format(q.price) : String(q.price);
     return { value: price, sub: q.change === undefined ? name : `${name} ${q.change >= 0 ? '▲' : '▼'} ${q.change.toFixed(2)}%`, line: q.line && q.line.length > 1 ? { data: q.line.map((v, i) => [i, v] as [number, number]), label: name } : undefined };
   }
-  const snap = householdSnapshot(hub.snapshot(), told);
+  const snap = told ? householdSnapshot(hub.snapshot(), told) : hub.snapshot();
   const need = historyFor(w, snap.sources);
   const history = Object.fromEntries(need.keys.map((k) => [k, series(k, need.hours * 3_600_000, 96)]));
-  return readingOf(w, { sources: snap.sources, alerts: snap.alerts, limits: snap.limits, unit, now: Date.now(), history, f: PANEL_FORMAT, trouble: told.trouble });
+  return readingOf(w, { sources: snap.sources, alerts: snap.alerts, limits: snap.limits, unit, now: Date.now(), history, f: PANEL_FORMAT, trouble: told?.trouble });
 }
 
 export function registerPublic(app: Hono, { hub }: RouteDeps): void {

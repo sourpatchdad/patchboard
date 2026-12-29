@@ -191,7 +191,7 @@ app.use('/api/*', limitBodies());
 const deps: RouteDeps = { hub, restart: () => setTimeout(() => stop('restoring, so stopping for Docker to start it again', 75), 500) };
 registerFirstRun(app, deps);
 // The read-only API for scripts and AI tools (server/api.ts), and its keys.
-app.route('/api/v1', apiRoutes({ snapshot: () => hub.snapshot(), reading: (w, unit) => panelReading(hub, w, unit) }));
+app.route('/api/v1', apiRoutes({ snapshot: () => hub.snapshot(), reading: (w, unit) => panelReading(hub, w, unit, null) }));
 registerAuth(app, deps);
 registerHousehold(app, deps);
 registerWidgetData(app, deps);
