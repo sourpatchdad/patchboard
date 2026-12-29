@@ -189,6 +189,51 @@ test('a file lost while a start was cut off brings the old data back, never an e
   assert.deepEqual([lastRestore()?.why, readPlan()], ['move', null]);
 });
 
+test('cut before any step and any waiting file lost, the folder is still all old or all new', () => {
+  const lose = Object.keys(NEW).map((k) => k.split('/')[0]);
+  let ends = 0;
+  for (const lost of [...lose.map((l) => [l]), lose]) {
+    for (let n = 0; ; n++) {
+      for (const f of readdirSync(dir)) rmSync(join(dir, f), { recursive: true, force: true });
+      for (const [k, v] of Object.entries(OLD)) put(k, v);
+      for (const [k, v] of Object.entries(NEW)) put(`restore/staged-1/${k}`, v);
+      const had = Object.keys(OLD).map((k) => k.split('/')[0]);
+      const plan: Plan = { ...PLAN, step: 'moving', had };
+      writePlan(plan);
+      const more = cut(n, (step) => moveIn(plan, step));
+      if (!more) break;
+      const gone = lost.filter((l) => existsSync(join(dir, 'restore/staged-1', l)));
+      for (const l of gone) rmSync(join(dir, 'restore/staged-1', l), { recursive: true });
+      finishRestore();
+      const why = `${lost.join(' and ')} lost at ${n}`;
+      assert.deepEqual(live(), gone.length ? OLD : NEW, why);
+      if (gone.length) assert.deepEqual([lastRestore()?.why, readPlan(), beforeFolders()], ['move', null, []], why);
+      // Going back can be cut off as well.
+      ends++;
+    }
+  }
+  assert.ok(ends > 20);
+});
+
+test('going back after a lost file, cut anywhere, still ends with everything that was here', () => {
+  const had = Object.keys(OLD).map((k) => k.split('/')[0]);
+  const plan: Plan = { ...PLAN, step: 'moving', had };
+  for (let at = 0; at < 8; at++) {
+    for (let n = 0; ; n++) {
+      for (const f of readdirSync(dir)) rmSync(join(dir, f), { recursive: true, force: true });
+      for (const [k, v] of Object.entries(OLD)) put(k, v);
+      for (const [k, v] of Object.entries(NEW)) put(`restore/staged-1/${k}`, v);
+      if (!cut(at, (step) => moveIn(plan, step))) return;
+      rmSync(join(dir, 'restore/staged-1/secret.key'), { force: true });
+      writePlan({ ...plan, step: 'undoing' });
+      const more = cut(n, (step) => moveBack(plan, step));
+      if (more) finishRestore();
+      assert.deepEqual(live(), OLD, `in cut at ${at}, back cut at ${n}`);
+      if (!more) break;
+    }
+  }
+});
+
 test('what was here before, damaged since, is not gone back to and is not deleted', () => {
   finishRestore();
   confirmRestore();

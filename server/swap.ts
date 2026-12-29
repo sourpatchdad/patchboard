@@ -34,6 +34,8 @@ export interface Plan {
   holds: string;
   /** What it brings. Anything else in LIVE is moved out and not replaced. */
   brings: string[];
+  /** What was live before anything moved, so a file that never left is told from one that came in. */
+  had?: string[];
   /** A backup, or what was here before one. */
   kind: 'backup' | 'before';
   /** When the backup was made. */
@@ -160,6 +162,9 @@ export const beforeFolders = (): string[] => {
 const OPEN = 'sign-in-was-off';
 export const signInWasOff = (folder: string): boolean => existsSync(join(root(), folder, OPEN));
 
+/** Live since before the restore: it was there, and never moved aside. */
+const neverLeft = (plan: Plan, name: string): boolean => !!plan.had?.includes(name) && existsSync(join(root(), name)) && !existsSync(join(root(), BEFORE + plan.id, name));
+
 /** Move the new files in. `step` runs before each rename; tests make it throw, as a power cut would. */
 export function moveIn(plan: Plan, step: (what: string) => void = () => {}): void {
   const before = join(root(), BEFORE + plan.id);
@@ -168,9 +173,9 @@ export function moveIn(plan: Plan, step: (what: string) => void = () => {}): voi
   for (const name of LIVE) {
     const [live, old, next] = [join(root(), name), join(before, name), join(root(), plan.from, name)];
     const brings = plan.brings.includes(name);
-    // Brought, and no longer waiting: it's in place already. In neither place, it was lost while a start was cut off.
+    // Brought, and no longer waiting: it's in place already. If the old one is there instead, or nothing is, it was lost while a start was cut off.
     if (brings && !existsSync(next)) {
-      if (!existsSync(live)) throw Object.assign(new Error(`${name} is missing`), { code: 'ENOENT' });
+      if (!existsSync(live) || neverLeft(plan, name)) throw Object.assign(new Error(`${name} is missing`), { code: 'ENOENT' });
       continue;
     }
     if (existsSync(live) && !existsSync(old)) {
@@ -194,7 +199,7 @@ export function moveBack(plan: Plan, step: (what: string) => void = () => {}): v
   // While the new database is in place, these two are its own (LIVE says why), and go with it.
   if (!existsSync(next('patchboard.db'))) {
     for (const name of beside) {
-      if (!existsSync(join(root(), name))) continue;
+      if (!existsSync(join(root(), name)) || neverLeft(plan, name)) continue;
       step(`out ${name}`);
       if (plan.brings.includes(name)) renameSync(join(root(), name), next(name));
       else rmSync(join(root(), name), { force: true });
@@ -202,7 +207,7 @@ export function moveBack(plan: Plan, step: (what: string) => void = () => {}): v
   }
   for (const name of [...LIVE].reverse()) {
     const [live, old] = [join(root(), name), join(before, name)];
-    if (plan.brings.includes(name) && !beside.includes(name) && !existsSync(next(name)) && existsSync(live)) {
+    if (plan.brings.includes(name) && !beside.includes(name) && !existsSync(next(name)) && existsSync(live) && !neverLeft(plan, name)) {
       step(`out ${name}`);
       renameSync(live, next(name));
     }
@@ -249,13 +254,13 @@ export const justRestored = (): boolean => swapped;
 /** At the start, before anything opens the database. */
 export function finishRestore(): void {
   if (!existsSync(planFile())) return;
-  const plan = readPlan();
+  let plan = readPlan();
   if (!plan) {
     console.error('restore: restore/plan.json in the data folder is damaged, so it was left out; nothing was moved');
     renameSync(planFile(), `${planFile()}.damaged`);
     return;
   }
-  const undo = (why: LastRestore['why']) => {
+  const undo = (plan: Plan, why: LastRestore['why']) => {
     // On a full disk this can't be written, and going back only takes renames. Cut off now, the next start still ends with all of one or all of the other.
     try {
       writePlan({ ...plan, step: 'undoing' });
@@ -267,9 +272,9 @@ export function finishRestore(): void {
   };
   if (plan.step === 'trying') {
     console.error('restore: Patchboard stopped before it was up on the restored data, so what was here before is back');
-    return undo('start');
+    return undo(plan, 'start');
   }
-  if (plan.step === 'undoing') return undo('start');
+  if (plan.step === 'undoing') return undo(plan, 'start');
   if (plan.step === 'ready') {
     // Nothing has moved yet, so giving up here changes nothing.
     if (!plan.holds || fingerprint(join(root(), plan.from)) !== plan.holds) {
@@ -277,7 +282,8 @@ export function finishRestore(): void {
       return done(plan, { ok: false, why: 'damaged' });
     }
     try {
-      writePlan({ ...plan, step: 'moving' });
+      plan = { ...plan, step: 'moving', had: LIVE.filter((name) => existsSync(join(root(), name))) };
+      writePlan(plan);
     } catch (e) {
       console.error(`restore: the plan couldn't be written (${codeOf(e)}), so nothing was moved and what was here stays`);
       return done(plan, { ok: false, why: 'move' });
@@ -288,7 +294,7 @@ export function finishRestore(): void {
     writePlan({ ...plan, step: 'trying' });
   } catch (e) {
     console.error(`restore: the files couldn't be moved (${codeOf(e)}), so what was here before is back`);
-    return undo('move');
+    return undo(plan, 'move');
   }
   swapped = true;
   console.log(plan.kind === 'backup' ? `restore: the backup made ${plan.made} is in place; what was here before is in ${BEFORE}${plan.id}` : 'restore: what was here before the last restore is back in place');
