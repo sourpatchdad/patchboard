@@ -92,6 +92,9 @@ export interface SizeHere {
   /** This screen's own arrangement: the wide layout has its own width and column. */
   own?: boolean;
   onSpan: (n: number) => void;
+  /** The column it has in that arrangement; null while it flows into the shortest. Not set where there is no choice. */
+  column?: number | null;
+  onColumn?: (n: number) => void;
 }
 
 /** Entries this widget has that saving would drop. */
@@ -135,7 +138,19 @@ export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
       />
     </div>
   );
-  const column = !size.own && (
+  const column = size.own ? size.column !== undefined && size.of > size.span && (
+    <label>
+      <span>{t('Column')}</span>
+      <select className="field" value={size.column ?? ''} onChange={(e) => size.onColumn?.(Number(e.target.value))}>
+        {size.column === null && <option value="" disabled>{t('Automatic')}</option>}
+        {Array.from({ length: size.of - size.span + 1 }, (_, i) => (
+          <option key={i + 1} value={i + 1}>
+            {i + 1}
+          </option>
+        ))}
+      </select>
+    </label>
+  ) : (
     <label>
       <span>{t('Column')}</span>
       <select className="field" value={w.column ?? ''} onChange={(e) => onChange({ ...w, column: e.target.value ? Number(e.target.value) : undefined })}>

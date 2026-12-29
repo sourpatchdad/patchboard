@@ -176,7 +176,8 @@ function useBoard(id: string) {
         if (mine !== turn) return;
         setFailed(false);
         setUnreadable(false);
-        if (!got) return setMissing(true);
+        setMissing(!got);
+        if (!got) return;
         boardCache.set(id, got);
         setBoard(got.board);
         setCustom(got.custom);
@@ -1104,6 +1105,29 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     from.current = k ? k.from : board;
     slot.current = k?.slot ?? newSlot();
   }, [editing]);
+  /** This device is deleting the board itself. */
+  const removing = useRef(false);
+  /** What was being changed when the board was deleted elsewhere: whole, whether or not this browser could keep it. */
+  const orphan = useRef<Kept | null>(null);
+  useEffect(() => {
+    const d = draftRef.current;
+    if (!missing || !d || removing.current) return;
+    if (from.current && slot.current && JSON.stringify(plain(d)) !== JSON.stringify(from.current)) {
+      keep.current(false);
+      orphan.current = { slot: slot.current, tab: thisTab(), at: Date.now(), open: false, base: began.current, from: from.current, draft: d, past: [], next: [] };
+      // Offered in place of the board from here on, so ending the draft doesn't drop it.
+      slot.current = '';
+    }
+    setHolding(false);
+    setCarrying(null);
+    closeGallery();
+    setSetting(null);
+    setLooking(false);
+    setQuick(false);
+    setQuickAdd(false);
+    setClash(null);
+    setDraft(null);
+  }, [missing]);
   const lateCopy: Tried = useRef(null);
   /** The newer version a refused Reset or Delete named. Only the second hold uses it: a Save still asks. */
   const heldRev = useRef<string | undefined>(undefined);
@@ -1168,7 +1192,9 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   };
   /** Reset or delete: someone else's newer version takes a second hold. */
   const remove = async (): Promise<string | null> => {
+    removing.current = true;
     const r = await save(null, heldRev.current ?? began.current);
+    removing.current = !r || (typeof r !== 'string' && !r.theirs);
     if (!r || typeof r === 'string') return r;
     if (!r.theirs) return null;
     heldRev.current = r.theirs.rev;
@@ -1192,10 +1218,11 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   };
   // Ask before discarding unsaved arranging: leaving the page, the
   // tab, or switching boards.
+  const orphaned = missing && !!orphan.current;
   const dirty = editing && !quickAdd && JSON.stringify(plain(draft)) !== JSON.stringify(board);
   /** Whether this browser could keep the draft: when it couldn't, closing the tab still asks. */
   const [safe, setSafe] = useState(false);
-  useLeaveGuard(dirty, safe ? t("Your changes to this board aren't saved. They wait here, on this device, until you come back.") : t("Your changes to this board aren't saved."), safe);
+  useLeaveGuard(dirty || orphaned, safe && !orphaned ? t("Your changes to this board aren't saved. They wait here, on this device, until you come back.") : t("Your changes to this board aren't saved."), safe);
   // Escape while looking at a saved version goes back to arranging.
   useEffect(() => {
     if (!viewing) return;
@@ -1361,12 +1388,18 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const [waiting, setWaiting] = useState<Kept | null>(null);
   useEffect(() => {
     if (editing || !(canEdit || missing)) return setWaiting(null);
-    const k = keptDraft(id);
+    const k = orphan.current ?? keptDraft(id);
     // Saved after all, and the answer got lost: nothing is waiting.
     if (k && board && JSON.stringify(plain(k.draft)) === JSON.stringify(board)) return (dropDraft(id, k.slot), setWaiting(null));
     setWaiting(k);
   }, [editing, canEdit, missing, id, board]);
+  const letGo = (k: Kept) => {
+    orphan.current = null;
+    dropDraft(id, k.slot);
+    setWaiting(keptDraft(id));
+  };
   const goOn = (k: Kept) => {
+    orphan.current = null;
     again.current = k;
     steps.current = { past: k.past, next: k.next };
     setError('');
@@ -1549,10 +1582,12 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
           <Waiting kept={waiting} deleted onGo={async () => {
             const made = await addBoard((waiting.draft.name || t('My board')).slice(0, 32), plain(waiting.draft), lateCopy);
             if ('error' in made) return made.error;
-            dropDraft(id, waiting.slot);
-            navigate(`/b/${made.id}`);
+            letGo(waiting);
+            // With the old one gone, the new one can have its address: then it's this page, loaded again.
+            if (made.id === id) void retry();
+            else setGoTo(`/b/${made.id}`);
             return null;
-          }} onDrop={() => (dropDraft(id, waiting.slot), setWaiting(keptDraft(id)))} />
+          }} onDrop={() => letGo(waiting)} />
         )}
       </Empty>
     );
@@ -1591,6 +1626,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     narrow
       ? setDraft((d) => (d ? withSpots(d, spots(d).map((x) => (x.id === wid ? { ...x, span: n, ...(x.column ? { column: Math.min(x.column, cols - n + 1) } : {}) } : x))) : d))
       : update((ws) => ws.map((x) => (x.id === wid ? { ...x, span: n } : x)));
+  /** A card's column with fewer columns than the board has: this screen's own arrangement, as a drag there writes it. */
+  const seatIn = (wid: string, column: number) => setDraft((d) => (d ? withSpots(d, spots(d).map((x) => (x.id === wid ? { ...x, column } : x))) : d));
   /** A card added on a phone that has its own order goes last there too. */
   const withNew = (d: BoardData, w: Widget): BoardData => ({ ...d, widgets: [...d.widgets, w], ...(footPhone && d.phone ? { phone: [...d.phone, w.id] } : {}), ...(narrow && d.narrow?.[cols] ? { narrow: { ...d.narrow, [cols]: [...d.narrow[cols], { id: w.id, column: 1 }] } } : {}) });
   const visibleWidgets = (footPhone ? phoneOrder(shown) : narrow ? narrowOrder(shown, cols) : shown.widgets).filter((w) => w.type !== 'attention' || w.config?.style === 'card' || homeStatusSize === 'hidden');
@@ -1639,7 +1676,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
       {/* Cards from before it was saved elsewhere, and the new version didn't load: why they can't be arranged. */}
       {failed && !editing && !snap?.readOnly && !shown.wall && <LoadFailed text={t("Can't load the latest version of this board. You can change it once it loads.")} retry={retry} />}
       {waiting && !editing && (
-        <Waiting kept={waiting} changed={!!rev() && waiting.base !== rev()} onGo={async () => (goOn(waiting), null)} onDrop={() => (dropDraft(id, waiting.slot), setWaiting(keptDraft(id)))} />
+        <Waiting kept={waiting} changed={!!rev() && waiting.base !== rev()} onGo={async () => (goOn(waiting), null)} onDrop={() => letGo(waiting)} />
       )}
       {viewing && (
         <div className="board-bar board-viewing" role="group" aria-label={t('Saved version')}>
@@ -2042,7 +2079,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
           size={(() => {
             const w = draft.widgets.find((x) => x.id === setting)!;
             // A phone has one column: the width it sets is the wide layout's.
-            return { span: narrow ? spanHere(w) : spanOf(w, chosen), of: narrow ? cols : chosen, own: narrow, onSpan: (n: number) => resize(w.id, n) };
+            return { span: narrow ? spanHere(w) : spanOf(w, chosen), of: narrow ? cols : chosen, own: narrow, onSpan: (n: number) => resize(w.id, n), column: narrow && cols > 1 ? (sideOf(w) ?? null) : undefined, onColumn: (n: number) => seatIn(w.id, n) };
           })()}
           fitShows={trim[setting]}
           changed={dirty}
