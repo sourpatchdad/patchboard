@@ -3287,7 +3287,7 @@ details[open] > summary::before,
 }
 
 .stack-cols {
-  padding: 0 var(--s12) var(--s6);
+  padding: var(--s8) var(--s12) var(--s6);
   font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -15963,6 +15963,11 @@ button.cam {
 a.jack:active .jack-socket,
 .nav-link:active {
   transform: scale(0.94);
+}
+
+/* Words and choices have no box to give: they dim under the press. */
+html:not([data-eink]) :is(.text-button:not(.hold), .seg button, .stepper button):active:not(:disabled) {
+  opacity: 0.6;
 }
 
 .nav-link,

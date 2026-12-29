@@ -4,10 +4,10 @@
 import { dropDrafts } from './draft.ts';
 import { sendOr } from './send.ts';
 
-/** What was opened from Jump to, and each car's angle, which is kept under its VIN. */
+/** What was opened from Jump to, the menu's pages, and each car's angle, which is kept under its VIN. */
 function forget(): void {
   try {
-    for (const key of Object.keys(localStorage)) if (key === 'pb-jump-recent' || key.startsWith('pb-car-view:')) localStorage.removeItem(key);
+    for (const key of Object.keys(localStorage)) if (key === 'pb-jump-recent' || key === 'pb-pages' || key.startsWith('pb-car-view:')) localStorage.removeItem(key);
   } catch {}
 }
 

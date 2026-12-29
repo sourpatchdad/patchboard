@@ -83,6 +83,8 @@
   now say Reconnecting or Offline.
 - **Rows, cards and buttons keep the same distances everywhere.** Spaces, corners
   and short motions now come from one small scale, so pages line up with each other.
+- **The menu stands still while a page loads.** It starts with the pages it had last
+  time. On a phone, a tab used to change from Upcoming to Reading under your thumb.
 - **A phone on its side shows the board.** The header there keeps what needs you and the
   temperature, and the rest steps aside. Turn the phone upright and it is all back.
 - **Every control takes a whole fingertip on a touch screen.** Small words, dots

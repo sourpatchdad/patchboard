@@ -18,7 +18,7 @@ import { serviceFor } from '../lib/services.ts';
 import { useFollowOpens, useNightDim } from '../lib/household.ts';
 import { WallPages } from './WallPages.tsx';
 import { markLang, msg, t } from '../lib/i18n.ts';
-import { adminPage, NAV, navPages, pickPhoneTabs } from '../lib/nav.ts';
+import { adminPage, keepPages, NAV, navPages, pickPhoneTabs, seenPages } from '../lib/nav.ts';
 import { useTabStrips } from '../lib/strips.ts';
 import type { Snapshot } from '../../shared/types.ts';
 import { UpdatePill } from './UpdateAll.tsx';
@@ -273,12 +273,20 @@ function Rooms() {
   const badges: Record<string, number> = { '/reading': unreadFeeds, '/downloads': unfinished, '/requests': liveData<{ pending?: number }>('overseerr')?.pending ?? 0 };
   const badge = (to: string) => <NavBadge n={badges[to]} />;
   // Downloads, Library, Requests, Media and Ad blocking appear once something feeds them (shared/feeds.ts).
-  const nav = navPages(snap, household);
+  // Until the first data is in, the menu this browser showed last.
+  const [seen] = useState(seenPages);
+  const early = snap ? null : seen;
+  const nav = early ? early.nav.map((to) => NAV.find((n) => n.to === to)!) : navPages(snap, household);
   // The phone's bar: the pages picked in Settings, Look (this browser), or Home, Server,
   // Stacks and Reading (Upcoming until Miniflux is set up).
-  const phoneTabs = pickPhoneTabs(useAppearance().phoneTabs, nav.map((n) => n.to), household, reading);
+  const picked = pickPhoneTabs(useAppearance().phoneTabs, nav.map((n) => n.to), household, reading);
+  const phoneTabs = early ? early.phone : picked;
+  const pagesNow = snap ? JSON.stringify({ nav: nav.map((n) => n.to), phone: phoneTabs, household }) : '';
+  useEffect(() => {
+    if (pagesNow) keepPages(JSON.parse(pagesNow));
+  }, [pagesNow]);
   const more: { to: string; label: string }[] = [...nav.filter((n) => !phoneTabs.includes(n.to)), { to: '/weather', label: 'Weather' }, { to: '/settings', label: 'Settings' }].filter(
-    (m) => !phoneTabs.includes(m.to) && !(household && adminPage(m.to)),
+    (m) => !phoneTabs.includes(m.to) && !((household || early?.household) && adminPage(m.to)),
   );
   // An app's own page is part of Stacks, so Stacks is where you are (or More, when a phone keeps Stacks in there).
   const here = location.pathname.startsWith('/c/') ? '/stacks' : location.pathname;

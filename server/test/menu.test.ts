@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { hiddenPage, inMenuOrder, validateMenu } from '../../shared/menu.ts';
 import { validatePages } from '../../shared/pages.ts';
 import type { Snapshot } from '../../shared/types.ts';
-import { navPages, pickPhoneTabs } from '../../web/lib/nav.ts';
+import { navPages, pickPhoneTabs, readSeen } from '../../web/lib/nav.ts';
 import { kvGet, kvSet } from '../db.ts';
 import { applySetup, exportSetup, readSetup } from '../restore.ts';
 
@@ -54,4 +54,12 @@ test('the setup file carries the menu, and page settings stay as an older Patchb
   assert.ok('plan' in o);
   applySetup(o.plan);
   assert.deepEqual(kvGet('menu'), { order: ['/logs'], hidden: ['/upcoming'] });
+});
+
+test('the menu kept in a browser is used only as far as it makes sense', () => {
+  const kept = { nav: ['/', '/server', '/stacks', '/reading'], phone: ['/', '/reading'], household: false };
+  assert.deepEqual(readSeen(JSON.stringify(kept)), kept);
+  // A page this version doesn't have, one listed twice, and a tab that isn't in the menu.
+  assert.deepEqual(readSeen(JSON.stringify({ nav: ['/', '/', '/gone', '/server', 7], phone: ['/', '/server', '/logs'], household: 'yes' })), { nav: ['/', '/server'], phone: ['/', '/server'], household: false });
+  for (const bad of [null, '', '{', '[]', 'null', '{"nav":"x"}', '{"nav":["/"],"phone":["/"]}']) assert.equal(readSeen(bad), null, String(bad));
 });

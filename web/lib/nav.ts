@@ -43,3 +43,34 @@ export function pickPhoneTabs(picked: string[] | undefined, available: string[],
   const usual = ['/', '/server', '/stacks', reading ? '/reading' : '/upcoming'].filter((to) => available.includes(to));
   return usual.length >= PHONE_TABS_MIN ? usual : available.slice(0, PHONE_TABS_MIN);
 }
+
+/** The menu this browser showed last, so the pages stand still while the first data comes in. */
+export interface SeenPages { nav: string[]; phone: string[]; household: boolean }
+const SEEN = 'pb-pages';
+
+/** What was kept, less any page this version doesn't have. Null when there is nothing to go by. */
+export function readSeen(raw: string | null): SeenPages | null {
+  try {
+    const v = JSON.parse(raw ?? '') as Partial<SeenPages>;
+    const known = (list: unknown) => (Array.isArray(list) ? list : []).filter((to, i, all): to is string => NAV.some((n) => n.to === to) && all.indexOf(to) === i);
+    const nav = known(v.nav);
+    const phone = known(v.phone).filter((to) => nav.includes(to)).slice(0, PHONE_TABS_MAX);
+    return phone.length >= PHONE_TABS_MIN ? { nav, phone, household: v.household === true } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function seenPages(): SeenPages | null {
+  try {
+    return readSeen(localStorage.getItem(SEEN));
+  } catch {
+    return null;
+  }
+}
+
+export function keepPages(now: SeenPages): void {
+  try {
+    localStorage.setItem(SEEN, JSON.stringify(now));
+  } catch {}
+}
