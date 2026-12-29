@@ -48,6 +48,7 @@ Inside the data folder:
 | `secret.key` | The key that encrypts connections, secrets, sign-in and Trakt's sign-in | See [Without the key](#without-the-key) |
 | `icons/` | App icons you uploaded | Those apps show a letter |
 | `app-icon/` | The server's own icon | The Patchboard icon shows |
+| `boards-before-2.0.json` | Your boards, apps and notes as they were before 2.0 | Nothing; it is there in case you go back |
 | `icon-cache/` | Icons downloaded from the icon sites | Nothing; Patchboard downloads them again |
 
 Outside it, keep with your backup:
@@ -314,6 +315,12 @@ again also brings it back, since the newer version can still read it.
 Opening your boards there changes nothing, and the arrangement is back when you
 update. Saving one there drops it: saving Home drops Home's, and saving any other
 board drops it from every board but Home. The wide and phone layouts stay.
+
+2.0 keeps the last 20 saves of each board in a table of its own, which older
+versions ignore. Deleting a board deletes its saves. Before it changes a board
+for the first time, it also copies your boards, apps, pages, notes and
+thresholds to `boards-before-2.0.json` in the data folder. That is a setup
+file: any version can restore it in Settings, Connections, Backup.
 
 ### Going back a version
 

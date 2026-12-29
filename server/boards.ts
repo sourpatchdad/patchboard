@@ -5,10 +5,11 @@
 import { createHash } from 'node:crypto';
 import { type Board, type BoardRef, BOARD_ID, cleanBoardName, DEFAULT_BOARD, EMPTY_BOARD, HOME_ID, MAX_BOARDS, validateBoard, withAttention } from '../shared/board.ts';
 import { frameOrigins } from '../shared/fields.ts';
-import { kvGet, kvSet } from './db.ts';
+import { kvGet, kvSet, transaction } from './db.ts';
 import { sealingHeld } from './vault.ts';
 import { sealBoard } from './sealwidgets.ts';
 import { getSecret } from './secrets.ts';
+import { type By, forgetVersions, rememberSave } from './versions.ts';
 
 interface Stored {
   id: string;
@@ -152,13 +153,17 @@ export function boardList(): BoardRef[] {
 /**
  * Save a board, adding it when the address is new. Keys typed into its
  * widgets move to the key store first. The board as stored, or why not.
+ * `by`: who saved it, for the board's saved versions.
  */
-export function putBoard(id: string, input: Board): { board: Board } | { error: string } {
+export function putBoard(id: string, input: Board, by: By = { who: '' }): { board: Board } | { error: string } {
   if (!BOARD_ID.test(id)) return { error: 'A board address is lowercase letters, digits and dashes' };
   if (id === HOME_ID) {
     if (homeUnreadable()) return { error: UNREADABLE };
     const board = sealBoard(id, withAttention(input));
-    kvSet('board', board);
+    transaction(() => {
+      rememberSave(id, savedHome(), board, by, DEFAULT_BOARD);
+      kvSet('board', board);
+    });
     return { board };
   }
   let all: Row[];
@@ -171,7 +176,12 @@ export function putBoard(id: string, input: Board): { board: Board } | { error: 
   if (at >= 0 && !valid(all[at].board)) return { error: UNREADABLE };
   if (at < 0 && all.length + 1 >= MAX_BOARDS) return { error: `At most ${MAX_BOARDS} boards` };
   const board = sealBoard(id, input);
-  kvSet('boards', at < 0 ? [...all, { id, board }] : all.map((r, i) => (i === at ? { ...r, board } : r)));
+  transaction(() => {
+    // An address used before starts over: what was kept there was another board's.
+    if (at < 0) forgetVersions(id);
+    else rememberSave(id, valid(all[at].board), board, by, EMPTY_BOARD);
+    kvSet('boards', at < 0 ? [...all, { id, board }] : all.map((r, i) => (i === at ? { ...r, board } : r)));
+  });
   return { board };
 }
 
@@ -203,9 +213,12 @@ export function sealSavedBoards(): void {
 }
 
 /** Reset Home to the default, or delete another board. False when there was nothing to delete. */
-export function removeBoard(id: string): boolean {
+export function removeBoard(id: string, by: By = { who: '' }): boolean {
   if (id === HOME_ID) {
-    kvSet('board', null);
+    transaction(() => {
+      if (!homeUnreadable()) rememberSave(id, savedHome(), null, by, DEFAULT_BOARD);
+      kvSet('board', null);
+    });
     return true;
   }
   let all: Row[];
@@ -216,10 +229,13 @@ export function removeBoard(id: string): boolean {
   }
   const next = all.filter((r) => addressOf(r) !== id);
   if (next.length === all.length) return false;
-  kvSet('boards', next);
-  // Its Notes widgets' text goes with it.
-  const notes = kvGet<Record<string, unknown>>('board-notes');
-  if (notes) kvSet('board-notes', Object.fromEntries(Object.entries(notes).filter(([k]) => !k.startsWith(`${id}.`))));
+  transaction(() => {
+    kvSet('boards', next);
+    // Its saved versions and its Notes widgets' text go with it.
+    forgetVersions(id);
+    const notes = kvGet<Record<string, unknown>>('board-notes');
+    if (notes) kvSet('board-notes', Object.fromEntries(Object.entries(notes).filter(([k]) => !k.startsWith(`${id}.`))));
+  });
   return true;
 }
 
@@ -252,15 +268,24 @@ export function importExtras(raw: unknown): { boards: Stored[] } | { error: stri
   return { boards: out };
 }
 
-/** `kept`: boards this version can't read, stored as they came. */
-export function saveExtras(boards: Stored[], kept: { id: string; board: unknown }[] = []): void {
-  const all = [...boards.map((s) => ({ id: s.id, board: sealBoard(s.id, s.board) as unknown })), ...kept];
+/**
+ * `kept`: boards this version can't read, stored as they came. `by`: who
+ * restored a setup file, for the saved versions of the boards it replaces.
+ * One the file doesn't have keeps its versions, for a file that brings it back.
+ */
+export function saveExtras(boards: Stored[], kept: { id: string; board: unknown }[] = [], by?: By): void {
+  const sealed = boards.map((s) => ({ id: s.id, board: sealBoard(s.id, s.board) }));
+  const was = by ? new Map(extras().map((s) => [s.id, s.board])) : null;
+  for (const s of sealed) if (was?.has(s.id)) rememberSave(s.id, was.get(s.id)!, s.board, by!, EMPTY_BOARD);
+  const all = [...sealed, ...kept];
   kvSet('boards', all.length ? all : null);
 }
 
 /** Home from a setup file, or back to the default with null. */
-export function saveHome(board: Board | null): void {
-  kvSet('board', board ? sealBoard(HOME_ID, withAttention(board)) : null);
+export function saveHome(board: Board | null, by?: By): void {
+  const next = board && sealBoard(HOME_ID, withAttention(board));
+  if (by && !homeUnreadable()) rememberSave(HOME_ID, savedHome(), next, by, DEFAULT_BOARD);
+  kvSet('board', next);
 }
 
 let framesAt = 0;
