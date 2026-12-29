@@ -1937,5 +1937,8 @@
  "Watched since {day}.": "Controllato dal {day}.",
  "What happened": "Che cosa è successo",
  "Failed its health check on {n} day": "Verifica dello stato non superata in {n} giorno",
- "Failed its health check on {n} days": "Verifica dello stato non superata in {n} giorni"
+ "Failed its health check on {n} days": "Verifica dello stato non superata in {n} giorni",
+ "This browser": "Questo browser",
+ "Shared": "Condiviso",
+ "Sign out": "Esci"
 }

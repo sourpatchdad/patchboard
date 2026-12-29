@@ -1937,5 +1937,8 @@
  "Watched since {day}.": "Gevolgd sinds {day}.",
  "What happened": "Wat er gebeurde",
  "Failed its health check on {n} day": "Statuscontrole niet doorstaan op {n} dag",
- "Failed its health check on {n} days": "Statuscontrole niet doorstaan op {n} dagen"
+ "Failed its health check on {n} days": "Statuscontrole niet doorstaan op {n} dagen",
+ "This browser": "Deze browser",
+ "Shared": "Gedeeld",
+ "Sign out": "Afmelden"
 }

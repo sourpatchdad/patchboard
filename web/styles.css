@@ -3825,7 +3825,7 @@ details[open] > summary::before,
 }
 
 /* Connections is a long list of short rows: it keeps every column it can get. */
-.settings-grid:has(> .settings-parts) {
+.settings-grid[data-part='integrations'] {
   max-width: none;
 }
 
@@ -7882,17 +7882,168 @@ a.vw:hover {
   padding: var(--s8) 0;
 }
 
-/* ---------- Settings tabs ---------- */
+/* ---------- Settings: the list of sections ---------- */
 
-.settings-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  margin: var(--s4) 0 var(--s6);
+/* Wide: the list stays beside the section. */
+.settings-body {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: var(--s48);
+  align-items: start;
+  margin-top: var(--s20);
 }
 
-/* The page's own tabs sit as far under its title as every other page's do. */
-.page-head + .settings-tabs {
-  margin-top: var(--s20);
+.settings-title {
+  margin: 0 0 var(--s4);
+  color: var(--head);
+  font-size: var(--t-section);
+  font-weight: 600;
+}
+
+.settings-title + .page-lede {
+  margin-top: 0;
+}
+
+.settings-title:not(:has(+ .page-lede)) {
+  margin-bottom: var(--s20);
+}
+
+.settings-list {
+  display: grid;
+  gap: var(--s20);
+}
+
+.settings-body > .settings-list {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--s20));
+  margin-left: calc(-1 * var(--s12));
+}
+
+.settings-list h2 {
+  margin: 0;
+  padding: 0 var(--s12) var(--s4);
+  color: var(--ink-3);
+  font-size: var(--t-small);
+  font-weight: 500;
+}
+
+.settings-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-list a {
+  display: flex;
+  align-items: center;
+  min-height: var(--ctl-h);
+  padding: 0 var(--s12);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: var(--t-body);
+  text-decoration: none;
+  transition: color var(--dur-1) ease;
+}
+
+.settings-list a:hover {
+  color: var(--head);
+}
+
+.settings-list a[aria-current] {
+  background: var(--surface);
+  color: var(--head);
+  font-weight: 500;
+}
+
+.settings-out {
+  display: grid;
+  justify-items: start;
+  gap: var(--s4);
+  padding: 0 var(--s12);
+}
+
+html[data-eink] .settings-list a[aria-current] {
+  background: #000;
+  color: #fff;
+}
+
+@media (pointer: coarse) {
+  .settings-list a {
+    min-height: var(--tap);
+  }
+}
+
+/* A phone opens on the list: whole rows on a card, a mark at the end that says they open. */
+@media (max-width: 760px) {
+  .settings-body {
+    display: block;
+    margin-top: 0;
+  }
+
+  .settings-list {
+    margin: var(--s16) 0 var(--s32);
+  }
+
+  .settings-list ul {
+    border-radius: var(--radius-lg);
+    background: var(--card-bg);
+    overflow: hidden;
+  }
+
+  .settings-list li + li {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .settings-list a {
+    justify-content: space-between;
+    padding: var(--s4) var(--s16);
+    border-radius: 0;
+    color: var(--head);
+    font-size: var(--t-field);
+  }
+
+  .settings-list a:active {
+    background: var(--surface);
+  }
+
+  .settings-list :is(h2, .settings-out) {
+    padding-inline: var(--s16);
+  }
+
+  .settings-list a::after,
+  .settings-back::before {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border: solid var(--ink-3);
+    border-width: 1.5px 1.5px 0 0;
+    rotate: 45deg;
+    content: '';
+  }
+
+  .settings-head {
+    display: block;
+  }
+
+  .settings-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s6);
+    min-height: var(--tap);
+    padding-right: var(--s16);
+    color: var(--accent);
+    font-size: var(--t-field);
+    text-decoration: none;
+  }
+
+  .settings-back::before {
+    border-color: currentColor;
+    rotate: -135deg;
+  }
+
+  .settings :is(.page-title, .settings-title):focus {
+    outline: none;
+  }
 }
 
 /* A line that was fixed from here says so, quietly, where the button was. */
@@ -12431,22 +12582,6 @@ html[data-eink] .car-callout.is-soft .car-num {
     display: block;
   }
 
-  /* Settings tabs share the width, each as wide as its label needs. */
-  /* Six tabs: two rows of three on a phone, none cut off. */
-  .settings-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s4);
-  }
-
-  .settings-tabs button {
-    flex: 1 1 30%;
-    min-width: 0;
-    font-size: 13.5px;
-    padding: var(--s8) var(--s6);
-    white-space: nowrap;
-  }
-
   /* Integrations: name and status on one line, the description under it. */
   .integration {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -15575,45 +15710,6 @@ html[data-eink] .check-draw path {
 /* Jump to: an action armed by one Enter reads as the question it asks. */
 .palette-label.is-armed {
   color: var(--warn);
-}
-
-/* Connections' parts are a level below the Settings tabs: text with an
-   underline, not another row of buttons. */
-.seg.settings-parts {
-  display: flex;
-  gap: var(--s4) var(--s20);
-  margin-bottom: var(--s12);
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.seg.settings-parts button {
-  min-height: var(--ctl-sm-h);
-  padding: 0 1px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  color: var(--ink-3);
-  font-size: var(--ctl-fs);
-  font-weight: 500;
-  box-shadow: inset 0 -2px 0 transparent;
-  transition: color var(--dur-1) ease, box-shadow var(--dur-1) ease;
-}
-
-.seg.settings-parts button:hover {
-  color: var(--head);
-}
-
-.seg.settings-parts button[aria-selected='true'] {
-  color: var(--head);
-  background: none;
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-
-/* A finger needs 44 pixels; the underline stays at the foot of the taller tab. */
-@media (pointer: coarse) {
-  .seg.settings-parts button {
-    min-height: var(--tap);
-  }
 }
 
 .reader-actions {
@@ -21947,27 +22043,6 @@ html[data-eink] .home-header .today {
 }
 
 @media (max-width: 760px) {
-  /* Connections' four parts stay one line that slides, under the six tabs. */
-  .seg.settings-parts {
-    display: flex;
-    flex-wrap: nowrap;
-    grid-template-columns: none;
-    overflow-x: auto;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
-
-  .seg.settings-parts::-webkit-scrollbar {
-    display: none;
-  }
-
-  .seg.settings-parts button {
-    flex: none;
-    width: auto;
-  }
-}
-
-@media (max-width: 760px) {
   /* The More sheet, as a phone draws one: a grab handle, the pages as two
      columns of tiles (so ten pages are five rows and the sheet stops short
      of the top), and what isn't a page as a quiet line under a rule. */
@@ -22049,7 +22124,7 @@ html[data-eink] .home-header .today {
    one raised out of it, as Server's part picker is. Connections' parts stay
    underlined text, a level below the tabs. */
 @media (max-width: 760px) {
-  .seg:not(.server-segs, .settings-parts) {
+  .seg:not(.server-segs) {
     gap: var(--s2);
     padding: 3px;
     border-radius: calc(var(--radius) + 3px);
@@ -22057,7 +22132,7 @@ html[data-eink] .home-header .today {
     box-shadow: inset 0 0 0 1px var(--line-soft);
   }
 
-  .seg:not(.server-segs, .settings-parts) button {
+  .seg:not(.server-segs) button {
     min-height: 36px;
     border-color: transparent;
     background: transparent;
@@ -22065,7 +22140,7 @@ html[data-eink] .home-header .today {
     -webkit-tap-highlight-color: transparent;
   }
 
-  .seg:not(.server-segs, .settings-parts) button:is([aria-pressed='true'], [aria-selected='true']) {
+  .seg:not(.server-segs) button:is([aria-pressed='true'], [aria-selected='true']) {
     border-color: transparent;
     background: var(--raised);
     color: var(--head);
@@ -22076,7 +22151,7 @@ html[data-eink] .home-header .today {
 
   /* The chosen one's pill slides to the next choice (lib/pill.ts sets where
      it is). Paper keeps the inked block, which does not move. */
-  html:not([data-eink]) .seg:not(.settings-parts) {
+  html:not([data-eink]) .seg {
     position: relative;
     isolation: isolate;
   }
@@ -22085,7 +22160,7 @@ html[data-eink] .home-header .today {
     position: sticky;
   }
 
-  html:not([data-eink]) .seg[data-pill]:not(.settings-parts)::before {
+  html:not([data-eink]) .seg[data-pill]::before {
     content: '';
     position: absolute;
     top: 0;
@@ -22102,20 +22177,20 @@ html[data-eink] .home-header .today {
     pointer-events: none;
   }
 
-  html:not([data-eink]) .seg[data-pill='live']:not(.settings-parts)::before {
+  html:not([data-eink]) .seg[data-pill='live']::before {
     transition:
       transform 0.22s cubic-bezier(0.3, 0.7, 0.2, 1),
       width 0.22s cubic-bezier(0.3, 0.7, 0.2, 1);
   }
 
-  html:not([data-eink]) .seg[data-pill]:not(.settings-parts) > button:is([aria-pressed='true'], [aria-selected='true']),
+  html:not([data-eink]) .seg[data-pill] > button:is([aria-pressed='true'], [aria-selected='true']),
   html:not([data-eink]) .seg.server-segs[data-pill] > button[role='tab'][aria-selected='true'] {
     background: transparent;
     box-shadow: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html:not([data-eink]) .seg[data-pill='live']:not(.settings-parts)::before {
+    html:not([data-eink]) .seg[data-pill='live']::before {
       transition: none;
     }
   }
@@ -22154,19 +22229,19 @@ html[data-eink] .home-header .today {
   }
 
   /* On paper the track is an outline and the chosen one is inked. */
-  html[data-eink] .seg:not(.server-segs, .settings-parts) {
+  html[data-eink] .seg:not(.server-segs) {
     padding: var(--s2);
     border: 1px solid #000;
     border-radius: 0;
     background: #fff;
   }
 
-  html[data-eink] .seg:not(.server-segs, .settings-parts) button {
+  html[data-eink] .seg:not(.server-segs) button {
     border-radius: 0;
     color: #000;
   }
 
-  html[data-eink] .seg:not(.server-segs, .settings-parts) button:is([aria-pressed='true'], [aria-selected='true']) {
+  html[data-eink] .seg:not(.server-segs) button:is([aria-pressed='true'], [aria-selected='true']) {
     color: #fff;
   }
 }
@@ -22185,18 +22260,6 @@ html[data-eink] .seg.server-segs button[role='tab'][aria-selected='true'] {
   border-radius: 0;
   background: #000;
   color: #fff;
-}
-
-/* Connections' parts on paper: the chosen one keeps its underline, in ink. */
-html[data-eink] .seg.settings-parts button {
-  border-bottom: 2px solid transparent;
-}
-
-html[data-eink] .seg.settings-parts button[aria-selected='true'] {
-  border-color: transparent;
-  border-bottom-color: #000;
-  background: none;
-  color: #000;
 }
 
 /* The agenda on paper: each day hangs from a rule, as the calendar's days do. */
@@ -23056,7 +23119,7 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
 
 /* A phone's track is as tall as a finger, its choices the same size inside it. */
 @media (max-width: 760px) and (pointer: coarse) {
-  html .seg:not(.settings-parts) {
+  html .seg {
     row-gap: calc(var(--tap) - 36px);
     padding-block: calc((var(--tap) - 36px) / 2);
   }

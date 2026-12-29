@@ -1937,5 +1937,8 @@
  "Watched since {day}.": "Monitorado desde {day}.",
  "What happened": "O que aconteceu",
  "Failed its health check on {n} day": "Falhou na verificação de integridade em {n} dia",
- "Failed its health check on {n} days": "Falhou na verificação de integridade em {n} dias"
+ "Failed its health check on {n} days": "Falhou na verificação de integridade em {n} dias",
+ "This browser": "Este navegador",
+ "Shared": "Compartilhado",
+ "Sign out": "Sair"
 }

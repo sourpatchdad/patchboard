@@ -1937,5 +1937,8 @@
  "Watched since {day}.": "Überwacht seit {day}.",
  "What happened": "Was passiert ist",
  "Failed its health check on {n} day": "Healthcheck an {n} Tag fehlgeschlagen",
- "Failed its health check on {n} days": "Healthcheck an {n} Tagen fehlgeschlagen"
+ "Failed its health check on {n} days": "Healthcheck an {n} Tagen fehlgeschlagen",
+ "This browser": "Dieser Browser",
+ "Shared": "Gemeinsam",
+ "Sign out": "Abmelden"
 }

@@ -1937,5 +1937,8 @@
  "Watched since {day}.": "Surveillé depuis le {day}.",
  "What happened": "Ce qui s'est passé",
  "Failed its health check on {n} day": "Contrôle d'état en échec sur {n} jour",
- "Failed its health check on {n} days": "Contrôle d'état en échec sur {n} jours"
+ "Failed its health check on {n} days": "Contrôle d'état en échec sur {n} jours",
+ "This browser": "Ce navigateur",
+ "Shared": "Partagé",
+ "Sign out": "Se déconnecter"
 }

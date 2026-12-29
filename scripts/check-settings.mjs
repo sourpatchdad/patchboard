@@ -62,7 +62,7 @@ try {
     await page.goto(`${base}/`);
     await page.goto(`${base}/settings?tab=connections&setup=ntfy`);
     check('a notification link lands on Alerts', await settles(page, (u) => u.searchParams.get('tab') === 'alerts'), page.url());
-    await page.getByRole('tab', { name: 'Connections', exact: true }).click();
+    await page.getByRole('link', { name: 'All connections', exact: true }).click();
     check('Connections can be chosen after that, and stays', await settles(page, (u) => u.searchParams.get('tab') === 'connections' && !u.searchParams.get('setup')), page.url());
     await page.waitForTimeout(500);
     check('and is still chosen a moment later', params(page).get('tab') === 'connections', page.url());
@@ -74,15 +74,15 @@ try {
     await page.goto(`${base}/settings?tab=connections&part=apps&import=homepage`);
     check('the import sheet opens', await page.locator('[role=dialog], dialog[open]').first().waitFor({ timeout: 8000 }).then(() => true, () => false));
     await page.keyboard.press('Escape');
-    await page.getByRole('tab', { name: 'Backup', exact: true }).click();
+    await page.locator('.settings-list').getByRole('link', { name: 'Backup', exact: true }).click();
     check('from the Homepage import, another part can be chosen and stays', await settles(page, (u) => u.searchParams.get('part') === 'backup' && !u.searchParams.get('import')), page.url());
-    await page.getByRole('tab', { name: 'Look', exact: true }).click();
+    await page.locator('.settings-list').getByRole('link', { name: 'Look', exact: true }).click();
     check('and another tab', await settles(page, (u) => (u.searchParams.get('tab') ?? 'look') === 'look'), page.url());
 
     await page.goto(`${base}/`);
     await page.goto(`${base}/settings#catalog`);
     check('an old #catalog link opens Connections, Apps', await settles(page, (u) => u.searchParams.get('tab') === 'connections' && u.searchParams.get('part') === 'apps'), page.url());
-    await page.getByRole('tab', { name: 'Alerts', exact: true }).click();
+    await page.locator('.settings-list').getByRole('link', { name: 'Alerts', exact: true }).click();
     check('then another tab can be chosen and stays', await settles(page, (u) => u.searchParams.get('tab') === 'alerts'), page.url());
     await page.waitForTimeout(500);
     check('without #catalog bringing Apps back', params(page).get('tab') === 'alerts', page.url());
@@ -94,6 +94,45 @@ try {
     await page.goto(`${base}/settings?import=homepage`);
     check('the import link alone opens Connections, Apps', await settles(page, (u) => u.searchParams.get('tab') === 'connections' && u.searchParams.get('part') === 'apps'), page.url());
     check('no page errors while navigating', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
+  // ---- The list: beside the section on a wide screen, a page of its own on a phone
+  {
+    const { context, page, errors } = await fresh();
+    await page.goto(`${base}/settings`);
+    await page.locator('.settings-list').waitFor();
+    check('a wide screen opens on Look, marked in the list', (await page.locator('.settings-list [aria-current=page]').textContent()) === 'Look');
+    check('the list names all nine sections', (await page.locator('.settings-list a').count()) === 9);
+    await page.goto(`${base}/settings?tab=connections&part=access`);
+    check('an address from before opens its section', await page.locator('.settings-list [aria-current=page]').textContent().then((x) => x === 'Sign-in and keys'));
+    check('no page errors in the list', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+  for (const width of [402, 360]) {
+    const context = await browser.newContext({ viewport: { width, height: 874 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    await page.goto(`${base}/`);
+    await page.goto(`${base}/settings`);
+    await page.locator('.settings-list').waitFor();
+    check(`${width}: a phone opens on the list alone`, (await page.locator('.settings-main').count()) === 0 && (await page.locator('.settings-list a').count()) === 9);
+    const low = await page.locator('.settings-list a').evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect().height)));
+    check(`${width}: every row is a whole fingertip`, low >= 44, `${low}px`);
+    await page.locator('.settings-list').getByRole('link', { name: 'Backup', exact: true }).tap();
+    check(`${width}: a row opens its section`, await settles(page, (u) => u.searchParams.get('part') === 'backup'), page.url());
+    await page.locator('.settings-main').waitFor();
+    check(`${width}: named at the top, with the focus`, await page.evaluate(() => document.activeElement?.matches('h1') && document.activeElement.textContent === 'Backup' && scrollY === 0));
+    await page.locator('.settings-back').tap();
+    await page.locator('.settings-list').waitFor();
+    check(`${width}: Settings goes back to the list, on the row it left`, await page.evaluate(() => document.activeElement?.textContent === 'Backup'), await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
+    await page.goBack();
+    check(`${width}: Back from there leaves Settings`, await settles(page, (u) => u.pathname === '/'), page.url());
+    await page.goto(`${base}/settings?tab=alerts`);
+    await page.locator('.settings-back').tap();
+    check(`${width}: from a link straight to a section, Settings opens the list`, await settles(page, (u) => u.pathname === '/settings' && !u.search), page.url());
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(`${width}: nothing runs off the side`, wide <= 0, `${wide}px`);
     await context.close();
   }
 
