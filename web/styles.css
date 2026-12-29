@@ -7189,7 +7189,7 @@ html[data-eink] .tab-row {
 .cell[data-filled] .cell-body {
   display: flex;
   flex-direction: column;
-  min-height: var(--fill);
+  min-height: var(--raised);
 }
 
 .cell[data-filled] .cell-body > .section {
@@ -23004,4 +23004,496 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
 /* The row under a card's title reaches up as far as this reaches down. */
 @media (pointer: coarse) {
   .cell .section-action { z-index: 1; }
+}
+
+/* ---------- What widgets are made of (components/Rows.tsx) ---------- */
+
+/* A list of things: the name leads, the rest is quieter, one value at the
+   right. A hairline between rows and none around them. */
+.rows {
+  display: grid;
+}
+
+.row {
+  min-width: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s2) var(--s12);
+  padding: var(--s6) 0;
+  color: inherit;
+  font-size: var(--t-body);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+button.row-in {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row.has-lead > .row-in {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.row-lead {
+  display: grid;
+  align-self: center;
+}
+
+/* A value and something to press after it. */
+.row-in:has(> .row-value + .row-actions) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+
+/* Titles from elsewhere can run on: two lines, then cut. */
+.is-clamped .row-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* The picture stands beside the meter or the reason too. */
+.row-in:has(> :is(.meter, .row-why)) > .row-lead {
+  grid-row: 1 / span 2;
+}
+
+.row-main {
+  display: flex;
+  align-items: baseline;
+  gap: 0 var(--s8);
+  min-width: 0;
+}
+
+.row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--head);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.row-aside {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.row-main.is-stacked {
+  display: grid;
+  gap: 0;
+}
+
+.is-stacked > .row-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* What's left of the line is the sub's, cut at its end; under the name on a narrow card it has room to finish. */
+.row-sub {
+  flex: 1 1 0;
+  min-width: 4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.row-value {
+  justify-self: end;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.row-value.warn-text,
+.row-value.crit-text {
+  font-weight: 500;
+}
+
+.row-in > .meter,
+.row-why {
+  grid-column: 1 / -1;
+}
+
+.row.has-lead > .row-in > :is(.meter, .row-why) {
+  grid-column: 2 / -1;
+}
+
+.row-in > .meter {
+  margin: var(--s2) 0 var(--s4);
+}
+
+.row-why {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.row.is-muted .row-name {
+  color: var(--ink-3);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s16);
+}
+
+.row > .row-actions {
+  margin: 0 0 var(--s6);
+}
+
+.row.has-lead > .row-acts {
+  margin-left: calc(34px + var(--s12));
+}
+
+:is(.row, .rows-head) .row-actions .text-button {
+  color: var(--ink-2);
+}
+
+:is(.row, .rows-head) .row-actions .text-button:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+
+:is(.row, .rows-head) .row-actions .text-button.is-danger:is(:hover, :focus-visible, .is-holding) {
+  color: var(--crit);
+}
+
+@media (hover: hover) {
+  :is(a, button).row-in:hover .row-name,
+  a.row-name:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--ink-3);
+    text-underline-offset: 4px;
+  }
+}
+
+.rows-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s4) var(--s8);
+  padding-bottom: var(--s4);
+}
+
+* + .rows-head {
+  margin-top: var(--s16);
+}
+
+.section-head + .rows-head {
+  margin-top: var(--s4);
+}
+
+.rows-head h3 {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--head);
+}
+
+.rows-head a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rows-aside {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows-head > .row-actions {
+  margin-left: auto;
+}
+
+/* Readings of one thing, side by side: each a number, its name, its meter. */
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--s6) var(--s16);
+  padding-bottom: var(--s8);
+}
+
+.gauge {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.gauge-words {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge b {
+  font-weight: 500;
+  color: var(--head);
+}
+
+.gauge b.warn-text {
+  color: var(--warn);
+}
+
+.gauge b.crit-text {
+  color: var(--crit);
+}
+
+/* Numbers that are the point: one large, the others small enough to leave it so. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s4) var(--s24);
+  padding: var(--s4) 0 var(--s8);
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s6);
+  margin: 0;
+}
+
+.figure-value {
+  font: 500 var(--t-section)/1.1 var(--f-display);
+  color: var(--head);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure.is-lead .figure-value {
+  font-size: 40px;
+  letter-spacing: -0.03em;
+}
+
+.figure-value.warn-text {
+  color: var(--warn);
+}
+
+.figure-value.crit-text {
+  color: var(--crit);
+}
+
+.figure-unit {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.note {
+  margin: var(--s8) 0 0;
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.note.warn-text {
+  color: var(--warn);
+}
+
+.note.crit-text {
+  color: var(--crit);
+}
+
+.note a:not(.text-button) {
+  color: inherit;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+/* ---------- Backups ---------- */
+.backups-widget .row-sub:has(> .squares) {
+  align-self: center;
+  overflow: visible;
+}
+
+/* A narrow card keeps the newest runs. */
+.backups-widget .row-sub > .squares {
+  max-width: 100%;
+  overflow: hidden;
+  justify-content: end;
+}
+
+/* ---------- Pictures ----------
+   One at a time in a frame of a set height. The one before stays under the new
+   one while that comes in, so the card never blinks. */
+.picture {
+  position: relative;
+  display: block;
+  height: 22rem;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+}
+
+.frame-short .picture {
+  height: 12rem;
+}
+
+.frame-tall .picture {
+  height: 38rem;
+}
+
+.picture > button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.picture > button:focus-visible {
+  outline-offset: -3px;
+}
+
+.picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: picture-in var(--dur-3) ease;
+}
+
+/* Cutting this one to fit would lose too much of it. */
+.picture img.is-whole {
+  object-fit: contain;
+  background: var(--raised);
+}
+
+.picture img.picture-under {
+  animation: none;
+}
+
+@keyframes picture-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picture img {
+    animation: none;
+  }
+}
+
+html[data-eink] .picture img {
+  animation: none;
+}
+
+/* The person's own, to tick. */
+.own-pictures {
+  display: grid;
+  gap: var(--s8);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.own-pictures legend {
+  padding: 0;
+  margin-bottom: var(--s6);
+  font-size: var(--t-body);
+  color: var(--ink-2);
+}
+
+.own-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--s8);
+}
+
+.own-grid.is-short {
+  max-height: 23rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  margin: -3px;
+}
+
+.own-pictures :is(.own-picture, .own-add) {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.own-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--raised);
+}
+
+.own-pictures .own-picture input {
+  position: absolute;
+  top: var(--s6);
+  right: var(--s6);
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.own-picture:has(input:checked) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.own-pictures .own-add {
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  border: 1px dashed var(--line);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.own-add > span[aria-hidden] {
+  font-size: var(--t-section);
+  line-height: 1;
+}
+
+.own-add:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+
+.own-pictures :is(.own-picture, .own-add):focus-within:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.own-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s8) var(--s16);
+}
+
+.own-foot p {
+  margin: 0;
 }

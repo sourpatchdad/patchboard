@@ -3,6 +3,7 @@
 // server (saving a board) and in the browser (the settings drawer).
 
 import { parseBangs } from './bangs.ts';
+import { PICTURE_NAME, PICTURES_COUNT } from './pictures.ts';
 
 export interface WidgetField {
   key: string;
@@ -18,7 +19,9 @@ export interface WidgetField {
    * Frigate's cameras) instead of typing names. Stored one per line, like
    * `multiline`; nothing ticked means all of them.
    */
-  pick?: 'groups' | 'cameras';
+  pick?: 'groups' | 'cameras' | 'pictures' | 'album';
+  /** Only asked when the widget's other settings give it something to do. */
+  when?: (config: Record<string, string>) => boolean;
   /** The cleaned value, or null when it isn't usable. Empty input clears the setting. */
   check: (raw: string) => string | null;
   /** The entries `check` would drop, as typed. The form names them, and a widget isn't saved while it has one. */
@@ -305,6 +308,67 @@ export const frameHeightField: WidgetField = {
     ['tall', 'Tall'],
   ],
   check: (raw) => ((FRAME_HEIGHTS as readonly string[]).includes(raw) ? raw : null),
+};
+
+/** The Pictures widget: whose, and for Immich, which. Nothing set: the person's own. */
+export const picturesFromField: WidgetField = {
+  key: 'from',
+  label: 'Show',
+  choices: [
+    ['', 'Your pictures'],
+    ['favorites', 'Immich favorites'],
+    ['thisday', 'Immich, this day in other years'],
+    ['album', 'An Immich album'],
+    ['library', 'Anything in Immich'],
+  ],
+  check: (raw) => (['favorites', 'thisday', 'album', 'library'].includes(raw) ? raw : null),
+};
+
+export const albumField: WidgetField = {
+  key: 'album',
+  label: 'Album',
+  pick: 'album',
+  when: (c) => c.from === 'album',
+  check: (raw) => (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw.trim()) ? raw.trim().toLowerCase() : null),
+};
+
+/** The ones ticked, by file. None ticked: all of them, later ones too. */
+export const picturesField: WidgetField = {
+  key: 'pictures',
+  label: 'Pictures',
+  hint: 'Tick the ones to show. None ticked shows them all.',
+  multiline: true,
+  pick: 'pictures',
+  when: (c) => !c.from,
+  check: (raw) => {
+    const ok = [...new Set(lines(raw, PICTURES_COUNT).filter((f) => PICTURE_NAME.test(f)))];
+    return ok.length ? ok.join('\n') : null;
+  },
+};
+
+/** Minutes each stays up. `press`: until someone presses it. */
+export const picturesEveryField: WidgetField = {
+  key: 'every',
+  label: 'Next picture',
+  choices: [
+    ['', 'Every 5 minutes'],
+    ['1', 'Every minute'],
+    ['60', 'Every hour'],
+    ['1440', 'Every day'],
+    ['press', 'Only when pressed'],
+  ],
+  check: (raw) => (['1', '60', '1440', 'press'].includes(raw) ? raw : null),
+};
+
+/** Backups: Healthchecks watches any job, so only the ones that say they are backups count unless told otherwise. */
+export const whichChecksField: WidgetField = {
+  key: 'checks',
+  label: 'From Healthchecks',
+  choices: [
+    ['', 'Checks with backup in their name or tags'],
+    ['all', 'Every check'],
+  ],
+  check: (raw) => (raw === 'all' ? raw : null),
 };
 
 /** Where the boards' Web page widgets load from: the only sites the page lets itself frame. */

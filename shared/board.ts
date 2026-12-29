@@ -5,7 +5,7 @@
 // Runtime code is fine here: no Node or DOM use.
 
 import { HA_WIDGETS, parseEntities } from './ha.ts';
-import { acrossField, bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, tagField, type WidgetField, zonesField } from './fields.ts';
+import { acrossField, albumField, bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, picturesEveryField, picturesField, picturesFromField, reposField, searchUrlField, symbolsField, tagField, type WidgetField, whichChecksField, zonesField } from './fields.ts';
 import { validateJsonConfig } from './jsonwidget.ts';
 import { KEEP_ERROR, KEEP_MAX, sizeOf, unknownFields } from './keep.ts';
 
@@ -69,7 +69,9 @@ export type WidgetType =
   | 'people'
   | 'chores'
   | 'rooms'
-  | 'miners';
+  | 'miners'
+  | 'pictures'
+  | 'backups';
 
 /** Width on a 12-column grid: a quarter, a third, a half, two thirds, the full row. */
 export type WidgetSize = 's' | 'm' | 'l' | 'w' | 'xl';
@@ -298,6 +300,7 @@ export const NUMBERS: Partial<Record<WidgetType, [string, string][]>> = {
     ['repos', 'Repositories'],
   ],
   monitoring: [['firing', 'Alerts firing']],
+  backups: [['trouble', 'Failed or late']],
   halist: [['open', 'Items on the list']],
   climate: [
     ['current', 'Temperature inside'],
@@ -465,6 +468,8 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   countdown: { name: 'Countdown', about: 'Days until the dates you name: a trip, a birthday, the holidays. A date without a year comes around every year.', size: 's', sizes: ANY, removable: true, multiple: true, options: { fields: [eventsField] } },
   frame: { name: 'Web page', about: 'Any web page in a frame: a Grafana panel, a camera page, an app that has no integration. The site has to allow being shown inside another page.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { fields: [frameUrlField, frameHeightField] } },
   rss: { name: 'RSS feeds', about: 'The newest posts from any RSS or Atom feeds you list, no reader app needed. Patchboard fetches them every 15 minutes.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 2, 30], fields: [feedsField] } },
+  pictures: { name: 'Pictures', about: "Your own pictures or Immich's, one at a time. Press one for the next. Anyone who can open this board sees them.", size: 'm', sizes: ANY, removable: true, multiple: true, options: { fields: [picturesFromField, albumField, picturesField, picturesEveryField, frameHeightField] } },
+  backups: { name: 'Backups', about: "The last run of each backup, the ones that failed or are late first: the backup scripts' logs, Backrest's plans and Healthchecks' backup jobs.", size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 2, 40], fields: [whichChecksField] } },
   releases: { name: 'Releases', about: "The newest release of the GitHub projects you follow, such as the apps you run, checked every hour.", size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 1, 20], fields: [reposField] } },
   cameras: { name: 'Cameras', about: "Frigate: each camera's newest frame, refreshed every 5 seconds while on screen (tap one to watch it live), and what the cameras that detect saw today. Anyone who can open this board sees the pictures.", size: 'w', sizes: ANY, removable: true, multiple: true, options: { limit: [6, 1, 20], styles: [['', 'Frames and today'], ['big', 'Large frames']], fields: [camerasField] } },
   watched: { name: 'Watched', about: 'What was played lately on Plex, Jellyfin and Emby, newest first, with who watched and when. Each opens in its app.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 2, 15] } },

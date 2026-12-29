@@ -14,6 +14,7 @@ import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { HaPicker } from './HomeWidgets.tsx';
 import { Field } from '../components/Field.tsx';
+import { AlbumField, OwnPictures } from '../components/OwnPictures.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 
 /** Width on the board, in columns: "1", "2", or "Full" for every column. */
@@ -164,8 +165,12 @@ export function WidgetOptions({
         </Field>
       )}
       {/* Icons always take the room they need: how many tiles stand side by side is only for tiles. */}
-      {(o.fields ?? []).filter((f) => f.key !== 'across' || appsLook === 'tiles').map((f) =>
-        f.pick ? (
+      {(o.fields ?? []).filter((f) => (f.key !== 'across' || appsLook === 'tiles') && (!f.when || f.when(cfg))).map((f) =>
+        f.pick === 'pictures' ? (
+          <OwnPictures key={f.key} label={f.label} hint={f.hint} picked={(cfg[f.key] ?? '').split('\n').filter(Boolean)} onPick={(files) => set(f.key, files.join('\n'))} />
+        ) : f.pick === 'album' ? (
+          <AlbumField key={f.key} label={f.label} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
+        ) : f.pick ? (
           <PickField key={f.key} label={f.label} hint={f.hint} names={f.pick === 'groups' ? (snap?.catalog.groups.map((g) => g.name) ?? []) : ((snap?.sources.frigate?.data as FrigateData | null)?.cameras.map((c) => c.name) ?? [])} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : f.choices ? (
           <label key={f.key}>

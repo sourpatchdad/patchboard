@@ -15,6 +15,7 @@ import { carryUnknown, validateOrder, type AppOrder } from '../../shared/order.t
 import { sealOrder } from '../sealwidgets.ts';
 import { setCatalogOrder, getCatalog } from '../catalog.ts';
 import { validatePages, type Pages } from '../../shared/pages.ts';
+import { validateMenu } from '../../shared/menu.ts';
 import { catalogYaml } from '../../shared/catalog-yaml.ts';
 import { NOTE_KEY } from '../restore.ts';
 import { saveBoardNote } from '../board-notes.ts';
@@ -201,6 +202,17 @@ export function registerLayoutSettings(app: Hono, { hub }: RouteDeps): void {
     hub.emitPages(pages);
     recordAudit(who(c), 'pages.save', id);
     return c.json({ ok: true });
+  });
+
+  // The menu's order and what it leaves out, for every device (shared/menu.ts).
+  app.put('/api/menu', async (c) => {
+    if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
+    const v = validateMenu(await c.req.json().catch(() => null));
+    if ('error' in v) return c.json({ error: v.error }, 400);
+    kvSet('menu', v.menu);
+    hub.emitMenu(v.menu);
+    recordAudit(who(c), 'menu.save', 'menu');
+    return c.json({ menu: v.menu });
   });
 
   // The catalog as arranged in the UI, as a services.yaml to keep in git.

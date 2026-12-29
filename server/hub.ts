@@ -405,6 +405,10 @@ export class Hub {
     this.emit({ type: 'pages', pages });
   }
 
+  emitMenu(menu: import('../shared/menu.ts').Menu): void {
+    this.emit({ type: 'menu', menu });
+  }
+
   emitBrand(brand: import('../shared/types.ts').Brand): void {
     this.emit({ type: 'brand', brand: withIcon(brand) });
   }
@@ -488,6 +492,7 @@ export class Hub {
       self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
       limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi, syncQuietDays: config.syncQuietDays, syncDeviceDays: config.syncDeviceDays },
       pages: kvGet('pages') ?? {},
+      menu: kvGet('menu') ?? {},
       brand: withIcon(kvGet('brand') ?? {}),
       boards: boardList(),
       firstRun: firstRunPending() && !config.readOnly && !config.demo,

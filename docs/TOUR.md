@@ -259,6 +259,7 @@ Alerts thresholds.
 | Proxmox | Nodes and guests |
 | Docker hosts | Portainer environments |
 | Network | UniFi devices, Tailscale machines |
+| Backups | The last run of each backup: your scripts' logs, Backrest plans and Healthchecks jobs, failed or late first |
 
 **Home Assistant, for the family,** all usable from a fridge tablet:
 
@@ -307,6 +308,10 @@ Audiobookshelf and Navidrome.
   line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`.
 - **Sun and moon:** sunrise, sunset, day length trend, tonight's moon.
   **Countdown:** days to your dates.
+- **Pictures:** your own or Immich's, one at a time: your favorites there, an
+  album, this day in other years, or anything. Press one for the next, or pick
+  how long each stays. Add your own in the widget or in Settings, Home. The
+  browser makes them smaller first, and where they were taken is left out.
 - **Web page:** any page in a frame, such as a Grafana panel or an app with
   no integration. The site has to allow being framed; one that doesn't says
   so in the widget, with a link to open it instead.
@@ -472,6 +477,8 @@ their connection; others ask for a key once.
 
 - The Home header lives under Home.
 - New browsers and home-screen apps start from your last saved look.
+- **Menu,** under Look: drag its pages into your order, or hide the ones you
+  don't open. It changes on every device. Jump to still finds a hidden page.
 - **Language and region**, under Look: German, Spanish, French, Italian,
   Dutch or Portuguese, with local dates, times, numbers, prices and
   temperatures: "jeudi 12 novembre, 14:30, 1 234,50 €" in France.

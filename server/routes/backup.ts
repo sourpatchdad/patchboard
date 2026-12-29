@@ -63,6 +63,7 @@ export function registerBackup(app: Hono, { hub, restart }: RouteDeps): void {
     hub.emitBoards('*');
     hub.emitCatalog();
     hub.emitPages(plan.pages);
+    if (plan.menu) hub.emitMenu(plan.menu);
     hub.emitBrand(plan.brand);
     if (plan.thresholds) hub.refreshAlerts();
     recordAudit(who(c), 'setup.import', 'setup');

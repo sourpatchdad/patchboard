@@ -42,6 +42,8 @@ function apply(prev: Snapshot, e: ServerEvent): Snapshot {
       return { ...prev, feedMutes: e.mutes };
     case 'pages':
       return { ...prev, pages: e.pages };
+    case 'menu':
+      return { ...prev, menu: e.menu };
     case 'brand':
       return { ...prev, brand: e.brand };
     case 'boards':

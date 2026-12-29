@@ -20,7 +20,7 @@ import { config } from './config.ts';
  * an open database go before it: from then on, any that show up are the new
  * one's.
  */
-export const LIVE = ['patchboard.db-wal', 'patchboard.db-shm', 'patchboard.db', 'secret.key', 'icons', 'app-icon'] as const;
+export const LIVE = ['patchboard.db-wal', 'patchboard.db-shm', 'patchboard.db', 'secret.key', 'icons', 'app-icon', 'pictures'] as const;
 
 export interface Plan {
   id: string;
