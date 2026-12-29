@@ -268,9 +268,11 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
     const ro = new ResizeObserver(() => run());
     const run = () => {
       cancelAnimationFrame(frame);
+      // Marked filling from the moment a pass is due until one changes nothing, so the wall
+      // check waits for this as well as for Fit: a late frame can bring the pass after Fit is done.
+      el.dataset.filling = '';
       frame = requestAnimationFrame(() => {
-        // Whether this pass changed a card. The board is marked filling until a pass
-        // changes nothing, so the wall check waits for this as well as for Fit.
+        // Whether this pass changed a card.
         let changed = false;
         const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
         const now = `${window.innerWidth}:${window.innerHeight}:${zoom}`;
@@ -350,10 +352,8 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
         }
         // A pass that changed something is followed by one that confirms it: a card asked
         // for a new height may not resize at all, and nothing else would look again.
-        if (changed) {
-          el.dataset.filling = '';
-          run();
-        } else delete el.dataset.filling;
+        if (changed) run();
+        else delete el.dataset.filling;
       });
     };
     ro.observe(el);
