@@ -2151,5 +2151,6 @@
  "Network in and out, live": "Red de entrada y salida, en directo",
  "No release notes found for this image.": "No hay notas de versión para esta imagen.",
  "Pool used, last 30 days": "Uso del pool, últimos 30 días",
- "recovered": "se recuperó"
+ "recovered": "se recuperó",
+ "{name} last answered {ago}.": "{name} respondió por última vez {ago}."
 }

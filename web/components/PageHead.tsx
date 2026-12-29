@@ -46,7 +46,10 @@ export function Behind({ sources }: { sources: string[] }) {
         const error = s.error!.replace(/\.$/, '');
         return (
           <p key={s.id}>
-            {s.updatedAt ? t('{name} last answered {ago}: {error}.', { name, ago: agoLong(s.updatedAt, now), error }) : t("Can't reach {name}: {error}.", { name, error })}
+            {/* The family reads what stopped, not the reason a computer gives. */}
+            {snap?.household
+              ? s.updatedAt ? t('{name} last answered {ago}.', { name, ago: agoLong(s.updatedAt, now) }) : t("Can't reach {name}.", { name })
+              : s.updatedAt ? t('{name} last answered {ago}: {error}.', { name, ago: agoLong(s.updatedAt, now), error }) : t("Can't reach {name}: {error}.", { name, error })}
             {!snap?.readOnly && (
               <>
                 {' '}

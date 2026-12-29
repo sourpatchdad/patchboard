@@ -2151,5 +2151,6 @@
  "Network in and out, live": "Netwerk in en uit, live",
  "No release notes found for this image.": "Geen release-opmerkingen voor deze image gevonden.",
  "Pool used, last 30 days": "Poolgebruik, laatste 30 dagen",
- "recovered": "hersteld"
+ "recovered": "hersteld",
+ "{name} last answered {ago}.": "{name} antwoordde {ago} voor het laatst."
 }
