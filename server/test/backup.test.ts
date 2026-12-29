@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -168,7 +168,8 @@ test('it restores onto an empty folder, and every board, key, device and picture
   assert.equal(existsSync(join(dir, 'app-icon', 'mono-512.png')), true);
   assert.equal((await ask(s, 'GET /api/v1/status', undefined, '', { authorization: `Bearer ${keyText}` })).status, 200, 'the API key works');
   assert.equal((await ask(s, 'GET /api/boards', undefined, device)).status, 200, 'and so does the household device');
-  const info = ok(await ask(s, 'GET /api/backup', undefined, me)).body as { last: { ok: boolean }; previous: { id: string }; unreadable: number };
+  const info = ok(await ask(s, 'GET /api/backup', undefined, me)).body as { last: { ok: boolean }; previous: { id: string; signInOff?: true }; unreadable: number };
+  assert.equal(info.previous.signInOff, true, 'going back would turn sign-in off, and it says so');
   assert.equal(info.last.ok, true);
   assert.equal(info.unreadable, 0, 'every value opens');
   assert.ok((ok(await ask(s, 'GET /api/audit', undefined, me)).body as unknown as { action: string }[]).some((a) => a.action === 'backup.restored'));
@@ -188,8 +189,30 @@ test('it restores onto an empty folder, and every board, key, device and picture
   assert.equal((await ask(s, 'GET /api/boards/kitchen')).status, 404, 'the empty server is back');
   const again = ok(await ask(s, 'GET /api/backup')).body as { previous: { id: string }; last: { kind: string } };
   assert.equal(again.last.kind, 'before');
+  assert.equal('signInOff' in again.previous, false, 'and going forward again turns it on');
   ok(await ask(s, `DELETE /api/backup/previous/${again.previous.id}`));
   assert.deepEqual(readdirSync(dir).filter((f) => f.startsWith('before-restore-')), []);
+  await stop(s);
+});
+
+test('what a restore would refuse as too large is never made', async () => {
+  // Icons by the hundred, each of the largest size, and none of them written: a file can be long without holding anything.
+  const dir = folder();
+  mkdirSync(join(dir, 'icons'));
+  for (let i = 0; i < 205; i++) {
+    const path = join(dir, 'icons', `${String(i).padStart(16, '0')}.png`);
+    writeFileSync(path, '');
+    truncateSync(path, 10 * 1024 * 1024);
+  }
+  const s = await start(dir);
+  const me = await setPassword(s, PASSWORD);
+  const refused = await ask(s, 'POST /api/backup', { passphrase: PASS, current: PASSWORD }, me);
+  assert.equal(refused.status, 413);
+  assert.match(String(refused.body.error), /more than the 2 GB a backup can.*Copy the data folder instead/);
+  assert.deepEqual(readdirSync(join(dir, 'restore')), [], 'and nothing is left of the try');
+  // With room again, the next one is made.
+  rmSync(join(dir, 'icons'), { recursive: true });
+  assert.ok((await backup(s, me, PASSWORD)).length > 1000);
   await stop(s);
 });
 

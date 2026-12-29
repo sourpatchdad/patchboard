@@ -351,6 +351,7 @@ function Previous({ info, reload }: { info: BackupInfo; reload: () => void }) {
           ) : (
             <>
               <p className="settings-note">{tr('Everything Patchboard keeps goes back to how it was, sign-in included, and what changed since the restore goes with it. Patchboard restarts. A copy of what is here now takes the place of this one.')}</p>
+              {p.signInOff && <p className="warn-text">{tr('Sign-in was off then. Going back turns it off, and anyone who can reach Patchboard can open it and change it.')}</p>}
               {info.password && (
                 <div className="ws-form">
                   <Secret label={tr('Your Patchboard password')} error={wrong?.field === 'current' ? wrong.text : undefined} value={current} onChange={setCurrent} auto="current-password" />

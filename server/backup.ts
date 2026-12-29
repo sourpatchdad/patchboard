@@ -21,14 +21,14 @@ import type { BackupInfo, BackupPreview, BackupUpload } from '../shared/backup.t
 import { INTEGRATIONS } from '../shared/integrations.ts';
 import { compareVersions } from '../shared/version.ts';
 import { pngSize } from './appicon.ts';
-import { BACKUP_MAX, BackupError, type BackupHeader, type BackupSource, DAMAGED, KINDS, newer, readBackup, readHeader, writeBackup } from './backup-file.ts';
+import { BACKUP_MAX, BackupError, type BackupHeader, type BackupSource, DAMAGED, KINDS, newer, readBackup, readHeader, UNPACKED_MAX, writeBackup } from './backup-file.ts';
 import { authLocked, config, envHas } from './config.ts';
 import { copyDatabase, kvGet, SCHEMA } from './db.ts';
 import { APP_VERSION } from './hub.ts';
 import { isPicture } from './icon-store.ts';
 import { unreadableSecrets } from './secrets.ts';
 import { unreadableSettings } from './setup.ts';
-import { beforeFolders, LIVE, lastRestore, type Plan, readPlan, syncDir, tidyWork, WORK, writePlan } from './swap.ts';
+import { beforeFolders, LIVE, lastRestore, type Plan, readPlan, signInWasOff, syncDir, tidyWork, WORK, writePlan } from './swap.ts';
 import { traktUnreadable } from './trakt-auth.ts';
 import { isSealed, keyOf, openWith, sealWith, unsealOr, variableKey } from './vault.ts';
 
@@ -143,8 +143,11 @@ async function make(passphrase: string, ended: () => void): Promise<Readable> {
     } finally {
       db.close();
     }
+    const files: BackupSource[] = [{ name: 'patchboard.db', size: statSync(path).size, path }, { name: 'secret.key', size: text.length, data: Buffer.from(text) }, ...icons];
+    // One that couldn't be restored is worse than none.
+    if (files.reduce((n, f) => n + f.size, 0) > UNPACKED_MAX) throw new BackupError(`This server holds more than the ${UNPACKED_MAX / 1024 / MB} GB a backup can. Copy the data folder instead, with Patchboard stopped.`, 413);
     const out = await writeBackup(
-      [{ name: 'patchboard.db', size: statSync(path).size, path }, { name: 'secret.key', size: text.length, data: Buffer.from(text) }, ...icons],
+      files,
       passphrase,
       APP_VERSION,
       { outside: fromEnvironment() },
@@ -432,12 +435,15 @@ function syncAll(dir: string): void {
   syncDir(dir);
 }
 
+/** Going back to a server anybody could open is something to be told first. */
+const signInNow = (): Pick<Plan, 'signInOff'> => (config.auth.mode === 'none' ? { signInOff: true } : {});
+
 /** Leave the plan for the next start. The caller stops the server. */
 export function commitRestore(id: string, who: string): Plan {
   const up = upload;
   if (!up?.opened || up.id !== id) throw new BackupError('That backup is no longer here. Choose the file again.', 409);
   syncAll(join(config.dataDir, up.opened.from));
-  const plan: Plan = { id: newId(), step: 'ready', from: up.opened.from, brings: up.opened.brings, kind: 'backup', made: up.made, who };
+  const plan: Plan = { id: newId(), step: 'ready', from: up.opened.from, brings: up.opened.brings, kind: 'backup', made: up.made, who, ...signInNow() };
   writePlan(plan);
   clearTimeout(up.timer);
   upload = null;
@@ -451,7 +457,7 @@ const before = (): string | undefined => beforeFolders()[0];
 export function commitPrevious(id: string, who: string): Plan {
   const from = before();
   if (!from || from !== `before-restore-${id}` || !existsSync(join(config.dataDir, from, 'patchboard.db'))) throw new BackupError("What was here before the restore isn't kept anymore.", 409);
-  const plan: Plan = { id: newId(), step: 'ready', from, brings: LIVE.filter((n) => existsSync(join(config.dataDir, from, n))), kind: 'before', who };
+  const plan: Plan = { id: newId(), step: 'ready', from, brings: LIVE.filter((n) => existsSync(join(config.dataDir, from, n))), kind: 'before', who, ...signInNow() };
   dropUpload();
   writePlan(plan);
   return plan;
@@ -477,7 +483,7 @@ export function backupInfo(): BackupInfo {
     password,
     outside: fromEnvironment(),
     unreadable: unreadable(),
-    ...(dir ? { previous: { id: from.slice('before-restore-'.length), at: last?.at ?? statSync(dir).mtimeMs, bytes: sizeOf(dir) } } : {}),
+    ...(dir ? { previous: { id: from.slice('before-restore-'.length), at: last?.at ?? statSync(dir).mtimeMs, bytes: sizeOf(dir), ...(config.auth.mode !== 'none' && !authLocked() && signInWasOff(from) ? { signInOff: true as const } : {}) } } : {}),
     ...(last ? { last: { ok: last.ok, kind: last.kind, at: last.at, ...(last.made ? { made: last.made } : {}), ...(last.why ? { why: last.why } : {}) } } : {}),
   };
 }

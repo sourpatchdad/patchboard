@@ -28,7 +28,7 @@ const SCRYPT = { N: 65_536, r: 8, p: 2, maxmem: 96 * MB };
 
 /** The largest backup Patchboard takes, as sent and once unpacked. */
 export const BACKUP_MAX = 1024 * MB;
-const UNPACKED_MAX = 2048 * MB;
+export const UNPACKED_MAX = 2048 * MB;
 const FILES_MAX = 20_000;
 const LIST_MAX = 4 * MB;
 

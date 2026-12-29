@@ -54,7 +54,8 @@ restored, the next start puts back everything that was there, and the page
 says so.
 
 What was there before stays in the data folder, as `before-restore-` and a
-code. The Backup page can go back to it or delete it. It holds keys like the
+code. The Backup page can go back to it or delete it. If
+sign-in was off then, going back turns it off, and the page says so first. It holds keys like the
 rest of the folder does. Only the newest one is kept.
 
 - **Sign-in.** The backup's own password is asked for afterward. If the

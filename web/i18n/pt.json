@@ -1919,5 +1919,6 @@
  "Without its icon, which is a file of Homepage or from a set Patchboard lacks: {names}": "Sem o ícone, que é um arquivo do Homepage ou de um conjunto que o Patchboard não tem: {names}",
  "Without its Kubernetes or Proxmox status: {names}": "Sem o status do Kubernetes ou do Proxmox: {names}",
  "Without its ping. Patchboard checks the app's web address: {names}": "Sem o ping. O Patchboard verifica o endereço da web do app: {names}",
- "Your Patchboard password": "Sua senha do Patchboard"
+ "Your Patchboard password": "Sua senha do Patchboard",
+ "Sign-in was off then. Going back turns it off, and anyone who can reach Patchboard can open it and change it.": "Naquela época o login estava desativado. Voltar o desativa, e qualquer pessoa que acesse o Patchboard pode abri-lo e alterá-lo."
 }

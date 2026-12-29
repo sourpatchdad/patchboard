@@ -1919,5 +1919,6 @@
  "Without its icon, which is a file of Homepage or from a set Patchboard lacks: {names}": "Zonder pictogram, want dat is een bestand van Homepage of uit een set die Patchboard niet heeft: {names}",
  "Without its Kubernetes or Proxmox status: {names}": "Zonder de status uit Kubernetes of Proxmox: {names}",
  "Without its ping. Patchboard checks the app's web address: {names}": "Zonder ping. Patchboard controleert het webadres van de app: {names}",
- "Your Patchboard password": "Je Patchboard-wachtwoord"
+ "Your Patchboard password": "Je Patchboard-wachtwoord",
+ "Sign-in was off then. Going back turns it off, and anyone who can reach Patchboard can open it and change it.": "Aanmelden stond toen uit. Teruggaan zet het uit, en iedereen die Patchboard kan bereiken, kan het openen en wijzigen."
 }
