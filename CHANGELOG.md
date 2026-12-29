@@ -157,6 +157,8 @@
   the start, and says so when an image has none.
 - **Monitor's feed speaks your language.** What a container did shows in it, and what
   you muted stays muted.
+- **A container you update stays in the list of updates.** Its row says Updated where
+  the button was. It used to vanish the moment it finished.
 
 ### Behind the scenes
 

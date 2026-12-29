@@ -7,7 +7,7 @@
 //
 //   npm run build && node scripts/check-trouble.mjs
 //   SHOTS=<folder> keeps a picture of each step.
-//   --only=page,states,start,home,signin
+//   --only=page,states,start,home,update,signin
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -200,6 +200,38 @@ const PARTS = {
           await shot(page, `home-started-${screen}`);
           const there = await said.boundingBox();
           assert(Math.abs(there.y - at.y) < 40, `the answer is ${Math.round(there.y - at.y)}px from the button`);
+        } finally {
+          await context.close();
+          await own.stop();
+        }
+      });
+  },
+
+  // Updated from the list of updates: the row stays where it was and says it finished.
+  async update() {
+    for (const screen of ['phone', 'desktop'])
+      await step(`${screen}: update a container, and see it finished`, async () => {
+        const own = await startServer({ vars: { DEMO: '1' } });
+        const { page, context } = await open(screen, '/stacks?updates=1', { base: own.base });
+        try {
+          const row = page.locator('.stack-rows > li.has-act').first();
+          const button = row.getByRole('button', { name: /^Update / });
+          await button.waitFor();
+          const href = await row.locator('a.srow').getAttribute('href');
+          const mine = page.locator('.stack-rows > li', { has: page.locator(`a.srow[href="${href}"]`) });
+          await shot(page, `update-${screen}`);
+          const at = await mine.boundingBox();
+          await button.focus();
+          await page.keyboard.down('Enter');
+          await mine.locator('[role=status]').waitFor();
+          await page.keyboard.up('Enter');
+          await shot(page, `updating-${screen}`);
+          await mine.getByText('Updated', { exact: true }).waitFor({ timeout: 30_000 });
+          await page.waitForTimeout(500);
+          await shot(page, `updated-${screen}`);
+          const there = await mine.boundingBox();
+          assert(Math.abs(there.y - at.y) < 12, `the row moved ${Math.round(there.y - at.y)}px`);
+          assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('href')), href, 'the keyboard stays on the row');
         } finally {
           await context.close();
           await own.stop();

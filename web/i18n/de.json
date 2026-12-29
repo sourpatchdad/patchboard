@@ -2152,5 +2152,6 @@
  "No release notes found for this image.": "Keine Versionshinweise zu diesem Image gefunden.",
  "Pool used, last 30 days": "Belegung des Pools, letzte 30 Tage",
  "recovered": "wieder in Ordnung",
- "{name} last answered {ago}.": "{name} hat zuletzt {ago} geantwortet."
+ "{name} last answered {ago}.": "{name} hat zuletzt {ago} geantwortet.",
+ "Update {name}": "{name} aktualisieren"
 }

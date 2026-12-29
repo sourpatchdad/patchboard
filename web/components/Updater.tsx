@@ -6,7 +6,8 @@
 
 import { send, sendOr, SLOW_MS } from '../lib/send.ts';
 import { HoldButton } from './Hold.tsx';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { focusLost } from '../lib/focus.ts';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 /** What an update brings: loaded only for a container with one waiting. */
 const UpdateNotes = lazy(() => import('./UpdateNotes.tsx'));
@@ -125,9 +126,9 @@ export function UpdateUndo({ job, onRollback }: { job: UpdateJob | null; onRollb
 
 /** Update, as a press and hold: recreating takes the container down for a moment. It stands out when an update waits. */
 /** `busy`: this update is running. `locked`: something else is (a start, a stop), so it waits without claiming to update. */
-export function UpdateButton({ busy, busyLabel = 'Updating...', locked = false, onStart, waiting = false }: { name: string; busy: boolean; busyLabel?: string; locked?: boolean; onStart: () => void; waiting?: boolean }) {
+export function UpdateButton({ name, busy, busyLabel = 'Updating...', locked = false, onStart, waiting = false }: { name: string; busy: boolean; busyLabel?: string; locked?: boolean; onStart: () => void; waiting?: boolean }) {
   return (
-    <HoldButton className={waiting ? 'button board-save' : 'button button-quiet'} disabled={busy || locked} hint={tr('Hold to update')} onConfirm={onStart}>
+    <HoldButton className={waiting ? 'button board-save' : 'button button-quiet'} disabled={busy || locked} label={busy ? undefined : tr('Update {name}', { name })} hint={tr('Hold to update')} onConfirm={onStart}>
       {busy ? tr(busyLabel) : tr('Update')}
     </HoldButton>
   );
@@ -223,16 +224,25 @@ export function JobProgress({ job }: { job: UpdateJob }) {
 }
 
 /** Update from a list row: the button, then the step it's on, then how it ended. */
-export function RowUpdate({ name }: { name: string }) {
+/** `waiting`: an update still waits. Without one, the last job's result is what the row has to say. */
+export function RowUpdate({ name, waiting }: { name: string; waiting: boolean }) {
   const u = useUpdateJob(name);
   const j = u.job;
+  // Yesterday's finished update is no answer to today's.
+  const ran = useRef(false);
+  if (j && active(j)) ran.current = true;
+  // The button goes once it starts: the keyboard waits on the row's name.
+  const going = !!j && active(j);
+  useEffect(() => {
+    if (going) focusLost(() => document.querySelector(`.srow[href="/c/${CSS.escape(name)}"]`));
+  }, [going, name]);
   if (j && active(j))
     return (
       <span className="row-update-note" role="status">
         <JobProgress job={j} />
       </span>
     );
-  if (j?.status === 'done') return <span className="row-update-note ok-text">{tr('Updated')}</span>;
+  if (j?.status === 'done' && (ran.current || !waiting)) return <span className="row-update-note ok-text" role="status">{tr('Updated')}</span>;
   if (j?.refused)
     return (
       <Link to={`/c/${encodeURIComponent(name)}`} className="row-update-note">
@@ -245,6 +255,8 @@ export function RowUpdate({ name }: { name: string }) {
         {tr('Failed. Open it')}
       </Link>
     );
+  // Dismissed, or updated somewhere else: nothing left to press.
+  if (!waiting) return null;
   return (
     <>
       {/* The reason in words, not a tooltip a phone never shows. */}

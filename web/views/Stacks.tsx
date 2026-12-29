@@ -40,6 +40,9 @@ export function Stacks() {
   const { hash } = useLocation();
   // Its trouble decides its place for as long as the page is open: one started here stays under the finger.
   const placed = useRef(new Map<string, number>());
+  // The same for updates: a row stays in their list once updated, and says so there.
+  const waited = useRef(new Set<string>());
+  if (!onlyUpdates) waited.current.clear();
   // Every stack folds. A phone starts with the healthy ones folded, a wider
   // screen with all open; a tap flips one, and arriving at a stack opens it.
   const [flipped, setFlipped] = useState<Map<string, boolean>>(() => new Map(hash ? [[decodeURIComponent(hash.slice(1)), true]] : []));
@@ -69,7 +72,8 @@ export function Stacks() {
   const ran = new Set(run.batch?.items.map((i) => i.container));
   const match = (c: Container) => {
     const t = q.trim().toLowerCase();
-    if (onlyUpdates && !hasUpdate(c) && !ran.has(c.name)) return false;
+    if (onlyUpdates && hasUpdate(c)) waited.current.add(c.name);
+    if (onlyUpdates && !waited.current.has(c.name) && !ran.has(c.name)) return false;
     return !t || c.name.includes(t) || (c.project ?? '').includes(t) || c.image.toLowerCase().includes(t);
   };
 
@@ -115,7 +119,7 @@ export function Stacks() {
   const totalMem = shownCtrs.reduce((n, c) => n + (s[c.name]?.memBytes ?? 0), 0);
   const { running, of, meant } = fleet(shownCtrs);
   const updateCount = shownCtrs.filter(hasUpdate).length;
-  const quietOf = (list: Container[]) => list.every((c) => ['up', 'idle', 'none'].includes(ctrState(c))) && !list.some(hasUpdate);
+  const quietOf = (list: Container[]) => list.every((c) => ['up', 'idle', 'none'].includes(ctrState(c))) && !list.some((c) => hasUpdate(c) || waited.current.has(c.name));
   const openOf = (project: string, list: Container[]) => flipped.get(project) ?? !(phone && quietOf(list));
   // One tap folds every stack, or opens every one once all are folded.
   const anyOpen = ordered.some(([p, l]) => openOf(p, l));
@@ -217,7 +221,7 @@ export function Stacks() {
                 // Updating from the row, where the update is the reason the row is here.
                 // In an Update all run, its place in the run; a cancelled one gets its own button back.
                 const inRun = run.batch?.items.find((i) => i.container === c.name && i.status !== 'cancelled');
-                const act = onlyUpdates && canUpdate && (hasUpdate(c) || !!inRun);
+                const act = onlyUpdates && canUpdate && (waited.current.has(c.name) || !!inRun);
                 // Stopped with nobody saying it was meant: Start is beside it.
                 const fix = !act && !snap.readOnly && placeOf(c) === rank.down && !keepsRestarting(c);
                 return (
@@ -237,7 +241,7 @@ export function Stacks() {
                     {fix && <span className="srow-act"><StartHere name={c.name} up={c.state === 'running'} /></span>}
                     {act && (
                       <span className="srow-act">
-                        {inRun ? <BatchRowStatus item={inRun} /> : <RowUpdate name={c.name} />}
+                        {inRun ? <BatchRowStatus item={inRun} /> : <RowUpdate name={c.name} waiting={hasUpdate(c)} />}
                       </span>
                     )}
                   </li>
