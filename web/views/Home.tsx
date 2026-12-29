@@ -10,7 +10,8 @@ import { IgnoreAlert, IgnoreDevice, StartButton, StopButton } from '../component
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
-import type { ListeningData } from '../../shared/types.ts';
+import type { ListeningData, SourceState } from '../../shared/types.ts';
+import { Silent } from '../components/Rows.tsx';
 import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWidget } from '../board/widget-context.ts';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
@@ -722,7 +723,7 @@ export function Inbox({ now }: { now: number }) {
           ))}
         </ul>
       ) : (
-        <Empty>{data ? 'Nothing in the inbox.' : 'Connecting to Fastmail.'}</Empty>
+        !data && state.error ? null : <Empty>{data ? 'Nothing in the inbox.' : t('Waiting for {name}.', { name: 'Fastmail' })}</Empty>
       )}
     </Section>
   );
@@ -760,7 +761,7 @@ export function FeedsBrief({ now }: { now: number }) {
           ))}
         </ul>
       ) : (
-        <Empty>You're caught up on feeds.</Empty>
+        !data && state.error ? null : <Empty>{data ? "You're caught up on feeds." : t('Waiting for {name}.', { name: 'Miniflux' })}</Empty>
       )}
     </Section>
   );
@@ -781,7 +782,7 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
     const h = nowSnap?.catalog.groups.flatMap((g) => g.services).find((x) => x.container === id || x.name.toLowerCase() === id)?.href;
     return h && isExternal(h) ? h : undefined;
   };
-  const { servers, configured } = useMediaServers();
+  const { servers, configured, states } = useMediaServers();
   const all = useDownloadClients();
   const clients = downloads ? all.clients : [];
   const anyClient = downloads && all.configured;
@@ -943,12 +944,14 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
         );
       })}
       </div>
+      {/* A server that isn't answering is said, so "nobody is watching" isn't taken for it too. */}
+      <Silent states={[...states, ...(downloads ? all.states : []), abs.state, navi.state]} />
     </Section>
   );
 }
 
 /** Merge Sonarr, Radarr and Trakt, preferring the *arr entry for duplicates. */
-export function useReleases(): { items: ReleaseItem[]; any: boolean; all: ReleaseItem[] } {
+export function useReleases(): { items: ReleaseItem[]; any: boolean; all: ReleaseItem[]; /** The apps set up, answering or not. */ states: SourceState[] } {
   const page = useStore().snap?.pages?.upcoming;
   const sonarr = useSource<ArrData>('sonarr');
   const radarr = useSource<ArrData>('radarr');
@@ -969,11 +972,12 @@ export function useReleases(): { items: ReleaseItem[]; any: boolean; all: Releas
   const hideSrc = new Set((page?.hideSources ?? []).map((x) => x.toLowerCase()));
   const hideShow = new Set(page?.hideShows ?? []);
   const shown = items.filter((it) => !hideSrc.has(it.source) && !hideShow.has(it.title));
-  return { items: shown, all: items, any: !!(sonarr.state || radarr.state || trakt.state) };
+  const states = [sonarr, radarr, trakt].flatMap((s) => (s.state ? [s.state] : []));
+  return { items: shown, all: items, any: states.length > 0, states };
 }
 
 export function UpcomingBrief({ now }: { now: number }) {
-  const { items, any } = useReleases();
+  const { items, any, states } = useReleases();
   const { limit = 9, days = 7 } = useWidget();
   if (!any) return null;
   const week = items.filter((i) => {
@@ -1014,8 +1018,9 @@ export function UpcomingBrief({ now }: { now: number }) {
           ))}
         </div>
       ) : (
-        <Empty>Nothing on the calendar for the next seven days.</Empty>
+        states.some((s) => s.data) && <Empty>Nothing out in the next {days > 7 ? 'two weeks' : 'seven days'}.</Empty>
       )}
+      <Silent states={states} />
     </Section>
   );
 }
@@ -1216,35 +1221,47 @@ function useShelf(items: MergedItem[], limit: number) {
 
 /** Newest first, one copy of each. */
 export function RecentlyAdded({ now }: { now: number }) {
-  const { servers } = useMediaServers();
+  const { servers, configured, states } = useMediaServers();
   const { limit = 24 } = useWidget();
   const items = mergeRecent(servers);
   const { shelf, shown, fit } = useShelf(items, limit);
-  if (!items.length) return null;
+  if (!configured) return null;
   const title = servers.length === 1 ? `Recently added to ${servers[0].label}` : 'Recently added';
   return (
     <Section title={title} className="recent">
-      <div ref={shelf} className="shelf-measure">
-        <PosterShelf items={shown} now={now} showServer={servers.length > 1} fit={fit} />
-      </div>
+      {items.length > 0 ? (
+        <div ref={shelf} className="shelf-measure">
+          <PosterShelf items={shown} now={now} showServer={servers.length > 1} fit={fit} />
+        </div>
+      ) : (
+        servers.length > 0 && <Empty>{t('Nothing added lately.')}</Empty>
+      )}
+      <Silent states={states} />
     </Section>
   );
 }
 
 /** Jellyfin and Emby: the next episode of each show you're watching. */
 export function NextUp() {
-  const { servers } = useMediaServers();
+  const { servers, states } = useMediaServers();
   const { limit = 12 } = useWidget();
   const all = servers.flatMap((server) => ('nextUp' in server.data ? server.data.nextUp.map((r) => ({ ...r, server })) : []));
   // Jellyfin and Emby on one library suggest the same episode: show it once.
   const items = all.filter((r, i) => !all.slice(0, i).some((o) => sameRelease(o, r)));
   const { shelf, shown, fit } = useShelf(items, limit);
-  if (!items.length) return null;
+  // Plex keeps no such list; only Jellyfin and Emby do.
+  const kept = states.filter((s) => s.id !== 'tautulli');
+  if (!kept.length) return null;
   return (
     <Section title="Next up" className="recent">
-      <div ref={shelf} className="shelf-measure">
-        <PosterShelf items={shown} showServer={servers.length > 1} fit={fit} />
-      </div>
+      {items.length > 0 ? (
+        <div ref={shelf} className="shelf-measure">
+          <PosterShelf items={shown} showServer={servers.length > 1} fit={fit} />
+        </div>
+      ) : (
+        kept.some((s) => s.data) && <Empty>{t('No next episodes. Start a show and its next one waits here.')}</Empty>
+      )}
+      <Silent states={kept} />
     </Section>
   );
 }

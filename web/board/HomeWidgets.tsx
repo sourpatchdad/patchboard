@@ -14,12 +14,12 @@ import type { BookRequest, BooksData, CalendarData, CarData, DnsData, GlancesDat
 import { Spark } from '../components/Spark.tsx';
 import { Button } from '../components/Button.tsx';
 import { Result } from '../components/Result.tsx';
-import { Figure, Figures, Gauge, Gauges, More, Note, Row, Rows, RowsHead, Unread } from '../components/Rows.tsx';
-import { Empty, Meter, Section } from '../components/ui.tsx';
+import { Figure, Figures, Gauge, Gauges, More, Note, Row, Rows, RowsHead, Silent, Unread } from '../components/Rows.tsx';
+import { Empty, Section } from '../components/ui.tsx';
 import { ConnectOne } from '../components/ConnectOne.tsx';
-import { t as tr } from '../lib/i18n.ts';
+import { t as tr, tn } from '../lib/i18n.ts';
 import { useAppearance } from '../lib/appearance.ts';
-import { ago, agoLong, deg, pct, plural, size, uptime } from '../lib/format.ts';
+import { ago, agoLong, dayLabel, deg, pct, plural, size, uptime } from '../lib/format.ts';
 import { storageLevel, useLimits, useSource, useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
@@ -80,6 +80,7 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!state) return null;
+  if (!data && ids.length) return <Unread title="Home" source={state} />;
   async function act(id: string, action: 'toggle' | 'run') {
     setBusy(id);
     setError(null);
@@ -92,7 +93,7 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
     }
   }
   return (
-    <Section title="Home" count={ids.length ? undefined : 'Home Assistant'} source={state} className="ha">
+    <Section title="Home" source={state} className="ha">
       {ids.length === 0 ? (
         <Empty>
           Nothing picked yet. <SetupLink>Pick lights, switches and scenes</SetupLink>
@@ -104,8 +105,8 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
             if (!e) {
               return (
                 <li key={id} className="ha-tile is-muted">
-                  <span className="ha-name mono">{id}</span>
-                  <span className="ha-state">{data ? 'Save the board to load it' : 'Loading'}</span>
+                  <span className="ha-name">{id}</span>
+                  <span className="ha-state">Save the board to load it</span>
                 </li>
               );
             }
@@ -146,7 +147,7 @@ export function HomeAssistantWidget({ entities: list }: { entities?: string }) {
           })}
         </ul>
       )}
-      {error && <p className="settings-note crit-text">{error}</p>}
+      <Result failed={error ?? undefined} />
     </Section>
   );
 }
@@ -484,7 +485,8 @@ export function CalendarWidget({ now }: { now: number }) {
   const { state, data } = useSource<CalendarData>('calendar');
   const { limit = 8 } = useWidget();
   const { clock24 } = useAppearance();
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Calendar" source={state} />;
   const upcoming = data.events.filter((e) => (e.end ?? e.start + (e.allDay ? 86_400_000 : 0)) > now || e.start > now).slice(0, limit);
   const calendars = new Set(data.events.map((e) => e.calendar).filter(Boolean));
   const dayKey = (t: number) => new Date(t).toDateString();
@@ -493,41 +495,34 @@ export function CalendarWidget({ now }: { now: number }) {
   const shownDay = (e: (typeof upcoming)[number]) => dayKey(Math.max(e.start, now));
   const days = [...new Set(upcoming.map(shownDay))];
   const time = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', hour12: !clock24 }).replace(':00', '');
-  const label = (k: string) => {
-    const d = new Date(k);
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    const diff = Math.round((d.getTime() - today.getTime()) / 86_400_000);
-    return diff <= 0 ? 'Today' : diff === 1 ? 'Tomorrow' : d.toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' });
-  };
   return (
-    <Section title="Calendar" source={state} className="cal-widget" count={data.failed ? `${data.failed} calendar${data.failed === 1 ? '' : 's'} unreachable` : undefined}>
+    <Section title="Calendar" source={state} className="cal-widget">
       {!upcoming.length ? (
-        <Empty>Nothing on the calendar.</Empty>
+        <Empty>{data.failed ? tr("Nothing in the calendars that loaded.") : 'Nothing on the calendar.'}</Empty>
       ) : (
         <div className="calw-days">
-        {days.map((k) => (
-          <div key={k} className="calw-day">
-            <h3>{label(k)}</h3>
-            <ul>
-              {upcoming
-                .filter((e) => shownDay(e) === k)
-                .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start)
-                .map((e) => (
-                  <li key={e.id}>
-                    <span className="calw-time num">{e.allDay ? 'All day' : time(e.start)}</span>
-                    <span className="calw-title">
-                      {e.title}
-                      {e.location && <span className="calw-where"> {e.location}</span>}
-                    </span>
-                    {calendars.size > 1 && e.calendar && <span className="calw-cal">{e.calendar}</span>}
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
+          {days.map((k) => (
+            <div key={k} className="calw-day">
+              <RowsHead>{dayLabel(new Date(k).getTime(), now)}</RowsHead>
+              <ul>
+                {upcoming
+                  .filter((e) => shownDay(e) === k)
+                  .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start)
+                  .map((e) => (
+                    <li key={e.id}>
+                      <span className="calw-time">{e.allDay ? 'All day' : time(e.start)}</span>
+                      <span className="calw-main">
+                        <span className="calw-title">{e.title}</span>
+                        {(e.location || (calendars.size > 1 && e.calendar)) && <span className="calw-where">{[e.location, calendars.size > 1 ? e.calendar : ''].filter(Boolean).join(', ')}</span>}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
         </div>
       )}
+      {!!data.failed && <Note tone="warn">{tn(data.failed, "{n} calendar isn't answering.", "{n} calendars aren't answering.")}</Note>}
     </Section>
   );
 }
@@ -543,44 +538,44 @@ export function BooksWidget() {
   const komga = useSource<BooksData>(BOOK_SOURCES[2]);
   const { limit = 4 } = useWidget();
   const set = [books, kavita, komga].filter((x) => x.state);
+  if (!set.length) return null;
   const lists = set.flatMap((x) => (x.data ? [x.data] : []));
-  if (!set.length || !lists.length) return null;
-  const one = lists.length === 1 ? lists[0] : undefined;
+  if (set.length === 1 && !lists.length) return <Unread title="Books" source={set[0].state!} />;
+  const one = set.length === 1 ? lists[0] : undefined;
   return (
-    <Section title="Books" source={set.length === 1 ? set[0].state : undefined} className="books" count="reading now" action={one ? { label: `Open ${one.source}`, href: one.webUrl } : undefined}>
-      {lists.every((d) => !d.books.length) && <Empty>{one && one.source !== 'Kavita' && one.source !== 'Komga' ? 'Nothing on the currently-reading shelf.' : 'Nothing in progress.'}</Empty>}
+    <Section title="Books" source={set.length === 1 ? set[0].state : undefined} count={lists.some((d) => d.books.length) ? 'reading now' : undefined} action={one ? { label: `Open ${one.source}`, href: one.webUrl } : undefined}>
+      {lists.length > 0 && lists.every((d) => !d.books.length) && <Empty>{one && one.source !== 'Kavita' && one.source !== 'Komga' ? 'Nothing on the currently-reading shelf.' : 'Nothing in progress.'}</Empty>}
       {lists.map(
         (d) =>
           d.books.length > 0 && (
             <Fragment key={d.source}>
-              {!one && (
-                <h3 className="listen-sub">
-                  <a href={d.webUrl} target="_blank" rel="noreferrer">
-                    {d.source}
-                  </a>
-                </h3>
-              )}
-              <ul className="book-list">
+              {!one && <RowsHead href={d.webUrl}>{d.source}</RowsHead>}
+              <Rows>
                 {d.books.slice(0, limit).map((b, i) => (
-                  <li key={`${b.title}-${i}`}>
-                    {b.cover ? (
-                      <img className="book-cover" src={b.cover} alt="" />
-                    ) : (
-                      <span className="book-cover book-blank" aria-hidden>
-                        {b.title.trim().charAt(0)}
-                      </span>
-                    )}
-                    <span className="book-text">
-                      <span className="book-title">{b.title}</span>
-                      {(b.author || b.progress !== undefined) && <span className="book-author">{[b.author, b.progress !== undefined ? `${Math.round(b.progress * 100)}%` : ''].filter(Boolean).join(' · ')}</span>}
-                      {b.progress !== undefined && <Meter value={b.progress * 100} label={`${b.title}, ${Math.round(b.progress * 100)}%`} />}
-                    </span>
-                  </li>
+                  <Row
+                    key={`${b.title}-${i}`}
+                    name={b.title}
+                    sub={b.author}
+                    stacked
+                    lead={
+                      b.cover ? (
+                        <img className="book-cover" src={b.cover} alt="" loading="lazy" />
+                      ) : (
+                        <span className="book-cover book-blank" aria-hidden>
+                          {b.title.trim().charAt(0)}
+                        </span>
+                      )
+                    }
+                    value={b.progress !== undefined ? `${Math.round(b.progress * 100)}%` : undefined}
+                    meter={b.progress !== undefined ? { value: b.progress * 100, label: `${b.title}, ${Math.round(b.progress * 100)}%` } : undefined}
+                  />
                 ))}
-              </ul>
+              </Rows>
+              <More n={d.books.length - limit} where={d.source} href={d.webUrl} />
             </Fragment>
           ),
       )}
+      {set.length > 1 && <Silent states={set.map((x) => x.state)} />}
     </Section>
   );
 }
@@ -640,9 +635,13 @@ export function NotesWidget({ id }: { id: string }) {
   if (text === null)
     return unreached ? (
       <Section title="Notes" className="notes" action={{ label: 'Try again', onClick: load }}>
-        <p className="warn-text" role="status">{tr("Can't load this note right now. Nothing in it has changed.")}</p>
+        <p className="note warn-text" role="status">{tr("Can't load this note right now. Nothing in it has changed.")}</p>
       </Section>
-    ) : null;
+    ) : (
+      <Section title="Notes" className="notes">
+        <Empty>{tr('Loading')}</Empty>
+      </Section>
+    );
   /** Tick one box. Another device saved first: tick the same line in their copy, so both changes stay. */
   const toggle = async (i: number) => {
     const flip = (lines: string[], n: number) => {
@@ -670,24 +669,22 @@ export function NotesWidget({ id }: { id: string }) {
         <div className="notes-edit">
           <textarea className="field" value={draft} rows={Math.min(14, Math.max(4, draft.split('\n').length + 1))} onChange={(e) => setDraft(e.target.value)} placeholder={'Groceries\n- [ ] milk\n- [ ] coffee'} autoFocus />
           <div className="notes-actions">
-            <button type="button" className="button" onClick={() => void save(draft).then((ok) => ok && setEditing(false))}>
-              Save
-            </button>
-            <button type="button" className="text-button" onClick={() => setEditing(false)}>
+            <Button onClick={() => void save(draft).then((ok) => ok && setEditing(false))}>Save</Button>
+            <Button kind="word" onClick={() => setEditing(false)}>
               Cancel
-            </button>
+            </Button>
             {err && <span className="warn-text" role="alert">{err}</span>}
           </div>
         </div>
       ) : !text.trim() ? (
         <Empty>Nothing here yet. A shopping list, the Wi-Fi password for guests, who feeds the cat.</Empty>
       ) : (
-        <ul className="notes-lines">
+        <ul className="ticks notes-lines">
           {text.split('\n').map((l, i) => {
             const box = /^\s*- \[( |x)\]\s?(.*)$/i.exec(l);
             if (box)
               return (
-                <li key={i} className={`notes-check ${box[1].toLowerCase() === 'x' ? 'is-done' : ''}`}>
+                <li key={i} className={box[1].toLowerCase() === 'x' ? 'is-done' : undefined}>
                   <label>
                     <input type="checkbox" checked={box[1].toLowerCase() === 'x'} disabled={readOnly} onChange={() => void toggle(i)} />
                     <span>{box[2]}</span>
@@ -698,8 +695,8 @@ export function NotesWidget({ id }: { id: string }) {
           })}
         </ul>
       )}
-      {!editing && err && <p className="warn-text" role="alert">{err}</p>}
-      {!editing && !err && unreached && <p className="warn-text" role="status">{tr("Can't reach Patchboard. This is the last copy it had.")}</p>}
+      {!editing && err && <p className="note warn-text" role="alert">{err}</p>}
+      {!editing && !err && unreached && <p className="note warn-text" role="status">{tr("Can't reach Patchboard. This is the last copy it had.")}</p>}
     </Section>
   );
 }
@@ -1238,6 +1235,12 @@ function seasonsText(s: number[]): string {
   return run ? `Seasons ${sorted[0]} to ${sorted[sorted.length - 1]}` : `${s.length} seasons`;
 }
 
+/** A request's poster, small; a plain block where there is none, so the names line up. */
+function Art({ src }: { src?: string }) {
+  const [broken, setBroken] = useState(false);
+  return src && !broken ? <img className="req-art" src={src} alt="" loading="lazy" onError={() => setBroken(true)} /> : <span className="req-art" aria-hidden />;
+}
+
 /** Where an audiobook request stands, in a few words. */
 function bookState(b: BookRequest): string {
   if (b.status === 'awaiting_approval') return 'waiting for approval';
@@ -1264,7 +1267,7 @@ export function RequestsWidget({ now }: { now: number }) {
     const t = setTimeout(() => setDone(null), 6000);
     return () => clearTimeout(t);
   }, [done]);
-  if (!data && !rmab.data) return null;
+  if (!state && !rmab.state) return null;
   const requests = data?.requests ?? [];
   const coming = data?.coming ?? [];
   // ReadMeABook's audiobooks: waiting first, then downloading. Its failures
@@ -1322,50 +1325,38 @@ export function RequestsWidget({ now }: { now: number }) {
       action={data ? (snap?.household ? undefined : { label: 'All requests', to: '/requests' }) : rmab.data ? { label: 'Open ReadMeABook', href: booksUrl } : undefined}
     >
       {shown.length === 0 && coming.length === 0 && books.length === 0 ? (
-        <Empty>Nothing waiting for approval.</Empty>
+        (data || rmab.data) && <Empty>Nothing waiting for approval.</Empty>
       ) : shown.length === 0 ? null : (
-        <ul className="req-list">
+        <Rows>
           {shown.map((r) => (
-            <li key={r.id} className="req">
-              {r.art ? <img className="req-art" src={r.art} alt="" loading="lazy" /> : <span className="req-art req-art-none" aria-hidden />}
-              <div className="req-main">
-                {r.href && r.href !== '#' ? (
-                  <a className="req-title" href={r.href} target="_blank" rel="noreferrer">
-                    {r.title}
-                    {r.year ? <span className="req-year"> {r.year}</span> : null}
-                  </a>
-                ) : (
-                  <span className="req-title">
-                    {r.title}
-                    {r.year ? <span className="req-year"> {r.year}</span> : null}
-                  </span>
-                )}
-                <span className="req-sub">
-                  {[r.by, ago(r.at, now), r.seasons ? seasonsText(r.seasons) : null, r.is4k ? '4K' : null].filter(Boolean).join(', ')}
-                </span>
-              </div>
-              {!snap?.readOnly && (
-                <span className="req-actions">
-                  <button type="button" className="text-button" disabled={busy === r.id} aria-label={`Approve ${r.title}`} onClick={() => void act(r.id, 'approve')}>
-                    Approve
-                  </button>
-                  <HoldButton className="text-button req-quiet" danger disabled={busy === r.id} label={`Decline ${r.title}`} hint="Hold to decline" onConfirm={() => void act(r.id, 'decline')}>
-                    Decline
-                  </HoldButton>
-                </span>
-              )}
-            </li>
+            <Row
+              key={r.id}
+              lead={<Art src={r.art} />}
+              name={r.title}
+              aside={r.year}
+              href={r.href}
+              sub={[r.by, agoLong(r.at, now), r.seasons ? seasonsText(r.seasons) : null, r.is4k ? '4K' : null].filter(Boolean).join(', ')}
+              stacked
+              actions={
+                snap?.readOnly ? undefined : (
+                  <>
+                    <Button kind="word" disabled={busy === r.id} aria-label={`Approve ${r.title}`} onClick={() => void act(r.id, 'approve')}>
+                      Approve
+                    </Button>
+                    <HoldButton className="text-button" danger disabled={busy === r.id} label={`Decline ${r.title}`} hint="Hold to decline" onConfirm={() => void act(r.id, 'decline')}>
+                      Decline
+                    </HoldButton>
+                  </>
+                )
+              }
+            />
           ))}
-        </ul>
+        </Rows>
       )}
       {data && data.pending > shown.length && (
-        <p className="req-more">
-          {snap?.household ? (
-            `${data.pending - shown.length} more waiting in Overseerr.`
-          ) : (
-            <Link to="/requests">{data.pending - shown.length} more waiting</Link>
-          )}
-        </p>
+        <Note>
+          {snap?.household ? `${data.pending - shown.length} more waiting in Overseerr` : <Link to="/requests">{data.pending - shown.length} more waiting</Link>}
+        </Note>
       )}
       {done && !(doneBook && booksShown.length > 0) && (
         <p className="req-done" role="status" tabIndex={-1} id="req-done">
@@ -1374,97 +1365,71 @@ export function RequestsWidget({ now }: { now: number }) {
       )}
       {coming.length > 0 && (
         <>
-          <h3 className="req-head">On the way{data && data.processing > coming.length ? <span className="req-year"> {data.processing}</span> : null}</h3>
-          <ul className="req-coming">
-            {comingShown.map((r) => {
-              const body = (
-                <>
-                  <span className="req-title">
-                    {r.title}
-                    {r.year ? <span className="req-year"> {r.year}</span> : null}
-                  </span>
-                  <span className="req-sub">{[r.by, ago(r.at, now), r.seasons ? seasonsText(r.seasons) : null].filter(Boolean).join(', ')}</span>
-                </>
-              );
-              return (
-                <li key={r.id}>
-                  {r.href && r.href !== '#' ? (
-                    <a href={r.href} target="_blank" rel="noreferrer" className="req-come">
-                      {body}
-                    </a>
-                  ) : (
-                    <span className="req-come">{body}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <RowsHead aside={data && data.processing > coming.length ? data.processing : undefined}>On the way</RowsHead>
+          <Rows>
+            {comingShown.map((r) => (
+              <Row key={r.id} name={r.title} aside={r.year} href={r.href} stacked sub={[r.by, agoLong(r.at, now), r.seasons ? seasonsText(r.seasons) : null].filter(Boolean).join(', ')} />
+            ))}
+          </Rows>
         </>
       )}
       {booksShown.length > 0 && (
         <>
-          <h3 className="req-head">
-            {/* With Seerr's count up top, the audiobooks waiting for approval get their own. */}
-            <span>
-              Audiobooks
-              {data && rmab.data?.waiting ? (
-                <span className="req-year"> {tr('{n} waiting', { n: rmab.data.waiting })}</span>
-              ) : bookTotal > booksShown.length ? (
-                <span className="req-year"> {bookTotal}</span>
-              ) : null}
-            </span>
-            {/* Its rows open ReadMeABook; with Seerr's link up top, this says so. */}
-            {data && (
-              <a className="req-head-link" href={booksUrl} target="_blank" rel="noreferrer">
-                {tr('Open ReadMeABook')}
-              </a>
-            )}
-          </h3>
+          {/* With Seerr's count up top, the audiobooks waiting for approval get their own. Its rows open ReadMeABook; with Seerr's link up top, this says so. */}
+          <RowsHead
+            aside={data && rmab.data?.waiting ? tr('{n} waiting', { n: rmab.data.waiting }) : bookTotal > booksShown.length ? bookTotal : undefined}
+            actions={
+              data && (
+                <a className="text-button" href={booksUrl} target="_blank" rel="noreferrer">
+                  {tr('Open ReadMeABook')}
+                </a>
+              )
+            }
+          >
+            Audiobooks
+          </RowsHead>
           {done && doneBook && (
             <p className="req-done" role="status" tabIndex={-1} id="req-done">
               {done}
             </p>
           )}
-          {/* With an approval token, a waiting audiobook gets Seerr's buttons. ReadMeABook lets no token decline, so Decline opens it. */}
-          {bookAsks.length > 0 && (
-            <ul className="req-list">
-              {bookAsks.map((b) => (
-                <li key={b.id} className="req req-book">
-                  <div className="req-main">
-                    <a className="req-title" href={booksUrl} target="_blank" rel="noreferrer">
-                      {b.title}
-                      {b.author ? <span className="req-year"> by {b.author}</span> : null}
-                    </a>
-                    <span className="req-sub">{[b.by, ago(b.at, now), b.ebook ? 'ebook' : null].filter(Boolean).join(', ')}</span>
-                  </div>
-                  <span className="req-actions">
-                    <button type="button" className="text-button" disabled={busy === b.id} aria-label={tr('Approve {title}', { title: b.title })} onClick={() => void approveBook(b)}>
+          <Rows>
+            {/* With an approval token, a waiting audiobook gets Seerr's buttons. ReadMeABook lets no token decline, so Decline opens it. */}
+            {bookAsks.map((b) => (
+              <Row
+                key={b.id}
+                name={b.title}
+                aside={b.author ? `by ${b.author}` : undefined}
+                href={booksUrl}
+                sub={[b.by, agoLong(b.at, now), b.ebook ? 'ebook' : null].filter(Boolean).join(', ')}
+                stacked
+                actions={
+                  <>
+                    <Button kind="word" disabled={busy === b.id} aria-label={tr('Approve {title}', { title: b.title })} onClick={() => void approveBook(b)}>
                       {tr('Approve')}
-                    </button>
-                    <a className="text-button req-quiet" href={booksUrl} target="_blank" rel="noreferrer" aria-label={tr('Decline {title} in ReadMeABook', { title: b.title })}>
+                    </Button>
+                    <a className="text-button" href={booksUrl} target="_blank" rel="noreferrer" aria-label={tr('Decline {title} in ReadMeABook', { title: b.title })}>
                       {tr('Decline')}
                     </a>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <ul className="req-coming">
-            {booksRest.map((b) => (
-              <li key={b.id}>
-                <a href={booksUrl} target="_blank" rel="noreferrer" className="req-come">
-                  <span className="req-title">
-                    {b.title}
-                    {b.author ? <span className="req-year"> by {b.author}</span> : null}
-                  </span>
-                  <span className="req-sub">{[b.by, ago(b.at, now), b.ebook ? 'ebook' : null, bookState(b)].filter(Boolean).join(', ')}</span>
-                </a>
-              </li>
+                  </>
+                }
+              />
             ))}
-          </ul>
+            {booksRest.map((b) => (
+              <Row
+                key={b.id}
+                name={b.title}
+                aside={b.author ? `by ${b.author}` : undefined}
+                href={booksUrl}
+                sub={[b.by, agoLong(b.at, now), b.ebook ? 'ebook' : null, bookState(b)].filter(Boolean).join(', ')}
+                stacked
+              />
+            ))}
+          </Rows>
         </>
       )}
-      {error && <p className="dns-error warn-text">{error}</p>}
+      <Result failed={error ?? undefined} />
+      {states.length > 1 && <Silent states={states} />}
     </Section>
   );
 }

@@ -1654,7 +1654,6 @@
  "Maintainerr has nothing set to delete.": "O Maintainerr não tem nada para apagar.",
  "{n} item is set to delete. Its title didn't load.": "{n} item vai ser apagado. O título não carregou.",
  "{n} items are set to delete. Their titles didn't load.": "{n} itens vão ser apagados. Os títulos não carregaram.",
- "{n} more in Maintainerr": "Mais {n} no Maintainerr",
  "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.": "O que o Maintainerr apaga a seguir, para você salvar a tempo: o bloco do app conta o que sai nesta semana, a página dele lista cada coleção e os primeiros títulos a sair, e um widget Saindo em breve mostra os próximos em um painel. Uma coleção que apaga algo nos próximos 3 dias aparece em Precisa de atenção.",
  "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Pedidos de audiolivros no widget Pedidos ao lado dos do Seerr, no bloco do app e na página dele: o que espera aprovação, o que está baixando, o que falhou e o que chegou. Um pedido que falhou na última semana, ou um problema na verificação de saúde do próprio ReadMeABook, aparece em Precisa de atenção.",
  "{n} from Autobrr": "{n} do Autobrr",
@@ -1861,5 +1860,18 @@
  "Volumes": "Volumes",
  "Waiting for {name}.": "Aguardando {name}.",
  "Wake {name}": "Ligar {name}",
- "Wake signal sent": "Sinal para ligar enviado"
+ "Wake signal sent": "Sinal para ligar enviado",
+ "{n} calendar isn't answering.": "{n} calendário não responde.",
+ "{n} calendars aren't answering.": "{n} calendários não respondem.",
+ "{name} last answered {ago}.": "{name} respondeu pela última vez {ago}.",
+ "Can't reach Patchboard": "Não foi possível acessar o Patchboard",
+ "GitHub's releases didn't load. Patchboard tries again in half an hour.": "Os lançamentos do GitHub não carregaram. O Patchboard tenta de novo em meia hora.",
+ "Loading": "Carregando",
+ "No answer": "Sem resposta",
+ "Nothing in the calendars that loaded.": "Nada nos calendários que carregaram.",
+ "Stuck": "Travados",
+ "These feeds didn't load. Patchboard tries again in five minutes.": "Estes feeds não carregaram. O Patchboard tenta de novo em cinco minutos.",
+ "Nothing added lately.": "Nada adicionado ultimamente.",
+ "No next episodes. Start a show and its next one waits here.": "Nenhum próximo episódio. Comece uma série e o seguinte espera por você aqui.",
+ "Home Assistant has no 3D printer yet.": "O Home Assistant ainda não tem uma impressora 3D."
 }

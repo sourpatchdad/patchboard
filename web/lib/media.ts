@@ -2,7 +2,7 @@
 // media widgets work with whichever servers you run, or all three.
 
 import { dedupeRecent } from '../../shared/media.ts';
-import type { MediaServerData, RecentItem, SourceId, Stream, TautulliData } from '../../shared/types.ts';
+import type { MediaServerData, RecentItem, SourceId, SourceState, Stream, TautulliData } from '../../shared/types.ts';
 import type { MediaService } from './themes.ts';
 import { findContainer } from './services.ts';
 import { useSource, useStore } from './store.tsx';
@@ -23,7 +23,7 @@ const SERVERS: { id: SourceId; label: string; container: string }[] = [
   { id: 'emby', label: 'Emby', container: 'emby' },
 ];
 
-export function useMediaServers(): { servers: MediaServer[]; configured: boolean } {
+export function useMediaServers(): { servers: MediaServer[]; configured: boolean; /** The servers set up, answering or not. */ states: SourceState[] } {
   const plex = useSource<TautulliData>('tautulli');
   const jelly = useSource<MediaServerData>('jellyfin');
   const emby = useSource<MediaServerData>('emby');
@@ -40,7 +40,8 @@ export function useMediaServers(): { servers: MediaServer[]; configured: boolean
     const href = data.webUrl && !tile?.startsWith('https:') ? data.webUrl : tile;
     servers.push({ ...s, container: app?.container ?? findContainer(snap, s.container, s.label), data, href });
   });
-  return { servers, configured: states.some((s) => s.state) };
+  const set = states.flatMap((s) => (s.state ? [s.state] : []));
+  return { servers, configured: set.length > 0, states: set };
 }
 
 /**

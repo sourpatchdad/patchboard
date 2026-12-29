@@ -71,6 +71,12 @@
 
 ### Better
 
+- **The rest of the widgets follow the same pattern.** Downloads, requests,
+  books, feeds, shades, chores and rooms share one row, one meter and the same
+  words for the same thing. Buttons are easier to hit on a phone.
+- **A widget with several apps says which one isn't answering.** Right now,
+  Downloads, Listening and others used to leave a silent app out, as if it had
+  nothing to show.
 - **Server and app widgets read the same way.** The name leads, one number or
   word sits at the right, and trouble comes first with its reason under it. One
   text size, one meter, bigger main numbers.

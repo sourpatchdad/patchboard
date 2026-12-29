@@ -9,7 +9,9 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { SourceState } from '../../shared/types.ts';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
+import { agoLong } from '../lib/format.ts';
 import { t } from '../lib/i18n.ts';
+import { useStore } from '../lib/store.tsx';
 import { Empty, Meter, Section } from './ui.tsx';
 
 export type Tone = 'warn' | 'crit';
@@ -24,12 +26,14 @@ export function Rows({ label, className = '', children }: { label?: string; clas
 }
 
 /** One thing in a list. With somewhere to go and nothing to press, the whole row is the link. */
-export function Row({ name, aside, sub, value, tone, why, to, href, title, lead, meter, actions, end, onPress, open, muted = false, className = '', children }: {
+export function Row({ name, aside, sub, stacked = false, value, tone, why, to, href, title, lead, meter, actions, end, onPress, open, muted = false, className = '', children }: {
   name: ReactNode;
   /** Said with the name, on its line: a year. */
   aside?: ReactNode;
   /** What else there is to know, quieter. Beside the name where there's room, else under it. */
   sub?: ReactNode;
+  /** The rest always goes under the name: who and when, for a title. */
+  stacked?: boolean;
   /** The one number or word at the right. */
   value?: ReactNode;
   /** Trouble: the value is its word, in its color. */
@@ -77,7 +81,7 @@ export function Row({ name, aside, sub, value, tone, why, to, href, title, lead,
   const body = (
     <>
       {lead && <span className="row-lead">{lead}</span>}
-      <span className="row-main">
+      <span className={stacked ? 'row-main is-stacked' : 'row-main'}>
         {linked && !whole ? link(words, 'row-name') : <span className="row-name">{words}</span>}
         {sub != null && sub !== '' && <span className="row-sub">{sub}</span>}
       </span>
@@ -98,7 +102,7 @@ export function Row({ name, aside, sub, value, tone, why, to, href, title, lead,
       ) : (
         <div className="row-in">{body}</div>
       )}
-      {actions && <div className="row-actions">{actions}</div>}
+      {actions && <div className="row-actions row-acts">{actions}</div>}
       {children}
     </li>
   );
@@ -165,6 +169,24 @@ export function More({ n, where, to, href }: { n: number; /** The app that has t
   if (n <= 0) return null;
   const words = where ? t('{n} more in {name}', { n, name: where }) : t('{n} more', { n });
   return <p className="note">{to ? <Link to={to}>{words}</Link> : href ? <a href={href} target="_blank" rel="noopener noreferrer">{words}</a> : words}</p>;
+}
+
+/** For a widget fed by several apps: a line for each that isn't answering, so what's shown isn't taken for everything. */
+export function Silent({ states }: { states: (SourceState | null | undefined)[] }) {
+  const { snap } = useStore();
+  // A screen set to say nothing about problems.
+  if (snap?.household?.trouble === 'none') return null;
+  const lines = states.flatMap((s) => {
+    if (!s || s.ok) return [];
+    const name = INTEGRATIONS.find((i) => i.id === s.id)?.name ?? s.label;
+    if (s.data && s.updatedAt) return [{ name, text: t('{name} last answered {ago}.', { name, ago: agoLong(s.updatedAt) }), tone: 'warn' as const }];
+    return [s.error ? { name, text: t("{name} isn't answering.", { name }), tone: 'warn' as const } : { name, text: t('Waiting for {name}.', { name }), tone: undefined }];
+  });
+  return lines.map((l) => (
+    <Note key={l.name} tone={l.tone}>
+      {l.text}
+    </Note>
+  ));
 }
 
 /** The widget before its app has ever answered: there, saying which app it waits for. Once that failed, the header says why. */

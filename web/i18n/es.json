@@ -1654,7 +1654,6 @@
  "Maintainerr has nothing set to delete.": "Maintainerr no tiene nada previsto para borrar.",
  "{n} item is set to delete. Its title didn't load.": "{n} elemento se va a borrar. Su título no se cargó.",
  "{n} items are set to delete. Their titles didn't load.": "{n} elementos se van a borrar. Sus títulos no se cargaron.",
- "{n} more in Maintainerr": "{n} más en Maintainerr",
  "What Maintainerr deletes next, so you can save it in time: its app tile counts what leaves this week, its page lists each collection and the first titles to go, and a Leaving soon widget lists the next ones on a board. A collection that deletes something in the next 3 days shows in Needs attention.": "Lo próximo que borrará Maintainerr, para que puedas salvarlo a tiempo: su icono de app cuenta lo que se va esta semana, su página muestra cada colección y los primeros títulos en irse, y un widget Se va pronto muestra los siguientes en un tablero. Una colección que borra algo en los próximos 3 días aparece en Requiere atención.",
  "Audiobook requests in the Requests widget beside Seerr's, and on its app tile and its page: what waits for approval, what is downloading, what failed and what arrived. A request that failed in the last week, or ReadMeABook's own health check going wrong, shows in Needs attention.": "Solicitudes de audiolibros en el widget Solicitudes junto a las de Seerr, en su icono de app y en su página: lo que espera aprobación, lo que se está descargando, lo que falló y lo que llegó. Una solicitud que falló en la última semana, o un fallo en la comprobación de estado de ReadMeABook, aparece en Requiere atención.",
  "{n} from Autobrr": "{n} de Autobrr",
@@ -1861,5 +1860,18 @@
  "Volumes": "Volúmenes",
  "Waiting for {name}.": "Esperando a {name}.",
  "Wake {name}": "Despertar {name}",
- "Wake signal sent": "Señal de encendido enviada"
+ "Wake signal sent": "Señal de encendido enviada",
+ "{n} calendar isn't answering.": "{n} calendario no responde.",
+ "{n} calendars aren't answering.": "{n} calendarios no responden.",
+ "{name} last answered {ago}.": "{name} respondió por última vez {ago}.",
+ "Can't reach Patchboard": "No se puede conectar con Patchboard",
+ "GitHub's releases didn't load. Patchboard tries again in half an hour.": "No se cargaron las versiones de GitHub. Patchboard lo intenta de nuevo en media hora.",
+ "Loading": "Cargando",
+ "No answer": "Sin respuesta",
+ "Nothing in the calendars that loaded.": "Nada en los calendarios que se cargaron.",
+ "Stuck": "Atascadas",
+ "These feeds didn't load. Patchboard tries again in five minutes.": "Estos feeds no se cargaron. Patchboard lo intenta de nuevo en cinco minutos.",
+ "Nothing added lately.": "Nada añadido últimamente.",
+ "No next episodes. Start a show and its next one waits here.": "No hay próximos episodios. Empieza una serie y el siguiente te esperará aquí.",
+ "Home Assistant has no 3D printer yet.": "Home Assistant todavía no tiene ninguna impresora 3D."
 }
