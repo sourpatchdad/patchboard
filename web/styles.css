@@ -1812,6 +1812,16 @@ html[data-eink] .palette-item[aria-selected='true'] {
   text-overflow: ellipsis;
 }
 
+/* On a phone a name takes a second line before it is cut. */
+@media (max-width: 760px) {
+  .palette-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+
 .palette-hint {
   font: 400 var(--t-meta)/1 var(--f-body);
   color: var(--ink-3);
@@ -3639,6 +3649,8 @@ details[open] > summary::before,
     grid-row: 2;
     padding-left: 28px;
     font-size: var(--t-small);
+    /* Why it stopped is read whole here: a phone has nothing to hover. */
+    white-space: normal;
   }
 
   .srow .srow-num {
@@ -21287,7 +21299,7 @@ html[data-eink] .home-header .today {
 
   /* Four don't fit the narrowest phones: two rows of two. */
   @media (max-width: 380px) {
-    .sort-seg:has(> :nth-child(4)) {
+    .page-toolbar > .sort-seg:has(> :nth-child(4)) {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

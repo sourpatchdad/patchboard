@@ -772,7 +772,7 @@
  "Replace": "Reemplazar",
  "Replaced. Every open tab shows the new boards.": "Reemplazado. Todas las pestañas abiertas muestran los tableros nuevos.",
  "request {id}": "solicitud {id}",
- "Required. Containers, stacks, logs, stats, health, actions and updates.": "Obligatorio. Contenedores, pilas, registros, estadísticas, salud, acciones y actualizaciones.",
+ "Required. Containers, stacks, logs, stats, health, actions and updates.": "Obligatorio. Contenedores, stacks, registros, estadísticas, salud, acciones y actualizaciones.",
  "reset the Home board": "restableció el tablero de Inicio",
  "Reset to defaults": "Restablecer valores por defecto",
  "restarted": "reinició",
