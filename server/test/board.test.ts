@@ -99,6 +99,21 @@ test('a board keeps its own colors, and nothing unsafe in them', () => {
   const ok = validateBoard({ widgets: [], look: { theme: 'forest', scheme: 'light', accent: '#AABBCC' } });
   assert.ok('board' in ok);
   assert.deepEqual(ok.board.look, { theme: 'forest', scheme: 'light', accent: '#aabbcc' });
+  const whole = { heading: 'dm', density: 'compact', play: 'gray', lead: 'day', header: { status: 'large', server: 'hidden', clock: 'medium', weather: 'hourly' } };
+  const all = validateBoard({ widgets: [], look: whole });
+  assert.ok('board' in all);
+  assert.deepEqual(all.board.look, whole);
+  const junk = validateBoard({ widgets: [], look: { heading: 'x;}', density: 'huge', play: 1, lead: 'me', header: { status: '<b>', clock: null } } });
+  assert.ok('board' in junk);
+  assert.equal(junk.board.look, undefined);
+  // From a newer version: kept for whoever edits the board, and not sent to a household device.
+  const newer = { header: { status: 'small', tide: 'k' } };
+  const kept = validateBoard({ widgets: [], look: newer });
+  assert.ok('board' in kept);
+  assert.deepEqual(kept.board.look, newer);
+  const plain = validateBoard({ widgets: [], look: newer }, false);
+  assert.ok('board' in plain);
+  assert.deepEqual(plain.board.look, { header: { status: 'small' } });
   const bad = validateBoard({ widgets: [], look: { theme: 'x;}body{', scheme: 'sepia', accent: 'url(x)' } });
   assert.ok('board' in bad);
   assert.equal(bad.board.look, undefined);

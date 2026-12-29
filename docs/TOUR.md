@@ -420,11 +420,14 @@ start from a layout.
 - So does a screen with room for fewer columns than the board has, such as an
   upright tablet: its order, sides and widths are its own.
 - Cards keep full previews and fitted counts. The floating arrange bar
-  holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
-  Reset sit under More, grouped as layout, colors and starting over.
+  holds Add widget, Cancel and Save; Columns, Fit, Look, layouts and
+  Reset sit under More, grouped as layout, look and starting over.
 - Escape leaves Arrange when nothing has changed.
-- **Colors** gives a board its own theme, mode and accent everywhere, so
-  the kitchen board stays light. E-ink keeps its ink.
+- **Look,** under More, gives a board its own theme, mode, accent, headings,
+  density, playback bars and header on every screen, so the kitchen board
+  stays light. Its header can start with the day instead of the server.
+  What you leave alone follows each screen's own setting. Phones, and any
+  screen set to Large, keep their density. E-ink keeps its ink.
 - **Fit the window** trims lists to end the board at the screen's bottom.
   Recently added keeps posters in one row; Right now drops its download
   rows first and folds to a line per service last. If that fails, lists stay full, the page scrolls, and

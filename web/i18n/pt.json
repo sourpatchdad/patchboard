@@ -1898,5 +1898,15 @@
  "Value {n}": "Valor {n}",
  "Values to show": "Valores a mostrar",
  "What came back": "O que voltou",
- "Your changes to {name} aren't saved.": "Suas alterações em {name} não foram salvas."
+ "Your changes to {name} aren't saved.": "Suas alterações em {name} não foram salvas.",
+ "An e-ink screen has no colors to set. Change them from another screen.": "Uma tela de tinta eletrônica não tem cores para ajustar. Mude em outra tela.",
+ "Each screen's own": "O de cada tela",
+ "Headings": "Títulos",
+ "Phones keep their own.": "Os telefones mantêm a sua.",
+ "The day": "O dia",
+ "The header starts with": "O cabeçalho começa com",
+ "The server": "O servidor",
+ "This board's look": "Visual deste painel",
+ "This board's own": "Próprio deste painel",
+ "This screen is set to Large, and stays there.": "Esta tela está em Grande e continua assim."
 }

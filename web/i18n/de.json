@@ -1898,5 +1898,15 @@
  "Value {n}": "Wert {n}",
  "Values to show": "Angezeigte Werte",
  "What came back": "Was zurückkam",
- "Your changes to {name} aren't saved.": "Deine Änderungen an {name} sind nicht gespeichert."
+ "Your changes to {name} aren't saved.": "Deine Änderungen an {name} sind nicht gespeichert.",
+ "An e-ink screen has no colors to set. Change them from another screen.": "Ein E-Ink-Bildschirm hat keine Farben. Ändere sie auf einem anderen Bildschirm.",
+ "Each screen's own": "Wie der Bildschirm",
+ "Headings": "Überschriften",
+ "Phones keep their own.": "Telefone behalten ihre eigene.",
+ "The day": "Der Tag",
+ "The header starts with": "Der Kopfbereich beginnt mit",
+ "The server": "Der Server",
+ "This board's look": "Optik dieses Boards",
+ "This board's own": "Eigener für dieses Board",
+ "This screen is set to Large, and stays there.": "Dieser Bildschirm ist auf Groß gestellt und bleibt so."
 }

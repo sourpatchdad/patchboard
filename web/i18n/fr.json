@@ -1898,5 +1898,15 @@
  "Value {n}": "Valeur {n}",
  "Values to show": "Valeurs à afficher",
  "What came back": "Ce qui est revenu",
- "Your changes to {name} aren't saved.": "Vos modifications de {name} ne sont pas enregistrées."
+ "Your changes to {name} aren't saved.": "Vos modifications de {name} ne sont pas enregistrées.",
+ "An e-ink screen has no colors to set. Change them from another screen.": "Un écran à encre électronique n'a pas de couleurs à régler. Changez-les depuis un autre écran.",
+ "Each screen's own": "Celui de chaque écran",
+ "Headings": "Titres",
+ "Phones keep their own.": "Les téléphones gardent la leur.",
+ "The day": "La journée",
+ "The header starts with": "L'en-tête commence par",
+ "The server": "Le serveur",
+ "This board's look": "Aspect de ce tableau",
+ "This board's own": "Propre à ce tableau",
+ "This screen is set to Large, and stays there.": "Cet écran est réglé sur Grand et le reste."
 }

@@ -6035,6 +6035,12 @@ a.jw-title:hover {
 /* Room to bring a low card above the sheet that sets it. */
 .board-wrap.is-setting:has(> .editor:is(.is-foot, .is-sheet)) { padding-bottom: calc(60vh / var(--zoom)); }
 
+/* A board's look: short groups side by side, low enough to judge the board above them. */
+.editor.look-tray { max-height: calc(min(300px, 46vh) / var(--zoom)); }
+.editor.look-tray.is-sheet { max-height: calc(50dvh / var(--zoom)); }
+.look-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); align-items: start; gap: var(--s20) var(--s32); }
+.look-grid .header-switches, .look-grid .header-options-details { margin-top: var(--s8); }
+
 /* The card being set. */
 .cell.is-set > .cell-inner > .cell-body { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-lg); }
 
@@ -14053,8 +14059,9 @@ html[data-eink] .cell-tools { border: 1px solid #000; }
 
 @media (max-width: 760px) {
   /* The board has the screen while it is arranged. One line still says how things are. */
-  .home:has(.is-arranging) .home-header > :not(.masthead-status),
-  .home:has(.is-arranging) :is(.head-alerts, .overnight, .board-tabs-row),
+  .home:has(.is-arranging:not(.is-looking)) .home-header > :not(.masthead-status),
+  .home:has(.is-arranging:not(.is-looking)) :is(.head-alerts, .overnight),
+  .home:has(.is-arranging) .board-tabs-row,
   body:has(.is-arranging) nav.nav { display: none; }
   .is-arranging .board-bar { left: 0; right: 0; bottom: 0; padding: var(--s8) var(--s16) calc(var(--s8) + env(safe-area-inset-bottom)); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   .is-arranging .board-bar > .board-bar-row:not(.board-bar-tools) { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(124px, auto); gap: var(--s6) var(--s8); }
@@ -21362,6 +21369,8 @@ html[data-eink] .wd-icon .wd-sun path {
 .home-header.clock-medium .today { flex-basis: 244px; }
 .home-header.clock-large .today { flex-basis: 276px; }
 a.today:hover .weather-text { color: var(--head); }
+/* The day first: it takes the start of the row, and what follows it keeps its order. */
+.home-header.day-first .today { margin-left: 0; }
 .home-header .today.no-clock { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'temp sky' 'more more' 'alert alert'; }
 .home-header .today.no-weather { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'clock' 'date'; }
 

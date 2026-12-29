@@ -29,7 +29,7 @@ import { boardChanges } from '../../shared/boardchange.ts';
 import { dayAndTime, sayChange, sayChanges } from '../lib/changes.ts';
 import { type OldVersion, Versions } from './Versions.tsx';
 import { type Draft, dropDraft, keepDraft, type Kept, keptDraft, newSlot, thisTab } from '../lib/draft.ts';
-import { BoardColors } from '../components/BoardColors.tsx';
+import { LookPanel } from '../components/LookPanel.tsx';
 import { forThisServer, leftOut } from './ready.ts';
 import { HeaderPanel } from '../components/HeaderSettings.tsx';
 import { WidgetCtx, useWidget } from './widget-context.ts';
@@ -60,7 +60,7 @@ import { HealthStrip } from '../components/Squares.tsx';
 import { Arrow, Empty, Grip, Icon, Meter, Section } from '../components/ui.tsx';
 import { VersionLine } from '../components/WhatsNew.tsx';
 import { useHistory, useJson } from '../lib/api.ts';
-import { holdBoardLook, useAppearance } from '../lib/appearance.ts';
+import { dropLastLook, holdBoardLook, useAppearance, useShown } from '../lib/appearance.ts';
 import { useLanding } from '../lib/landing.ts';
 import { agoLong, deg, pct, size, uptime, weatherText } from '../lib/format.ts';
 import { WeatherDisplay } from './WeatherDisplay.tsx';
@@ -991,7 +991,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const { board, custom, missing, failed, unreadable, retry, save, rev, show } = useBoard(id);
   /** Nothing on a board can be changed while the last load of it failed. */
   const canEdit = !!board && !failed && !snap?.readOnly;
-  const { homeApps, homeStatusSize } = useAppearance();
+  const { homeApps, homeStatusSize } = useShown();
   // An alert that points at a widget (#w-power) lands on it once the board is drawn.
   useLanding(!!board);
   const types = board ? widgetTypes(board, homeStatusSize).join(',') : '';
@@ -1062,6 +1062,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   /** A saved version someone is looking at, in place of the board until they decide. */
   const [viewing, setViewing] = useState<OldVersion | null>(null);
   const [versions, setVersions] = useState(false);
+  /** The tray with the board's look is out. */
+  const [looking, setLooking] = useState(false);
   /** The bar is out and cards can be moved. One card's settings, opened from the board at rest, leave it at rest. */
   const arranging = editing && !quick && !quickAdd && !viewing;
   /** The widget just added, until its settings are closed. */
@@ -1174,9 +1176,11 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     return () => window.removeEventListener('keydown', onKey);
   }, [editing, quick, dirty]);
   const shown = viewing?.board ?? draft ?? board;
-  // The board's colors while it's on screen, and a draft's while arranging.
-  const lookKey = JSON.stringify(shown?.look ?? null);
-  useEffect(() => holdBoardLook(shown?.look), [lookKey]);
+  // The board's look while it's on screen, and a draft's while arranging. Until it has loaded,
+  // the one from the last visit stays (lib/appearance.ts).
+  const lookKey = shown ? JSON.stringify(shown.look ?? null) : '';
+  useLayoutEffect(() => (lookKey ? holdBoardLook(shown?.look) : undefined), [lookKey]);
+  useEffect(() => dropLastLook, []);
   // Columns: the board's choice, fewer when the window can't fit them.
   const [boardEl, setBoardEl] = useState<HTMLDivElement | null>(null);
   // Touch: hold a card to arrange, as on a phone's home screen. Not on a wall board, where
@@ -1476,7 +1480,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     setSaid(what ? `${back ? t('Undone.') : t('Redone.')} ${what}.` : back ? t('Undone.') : t('Redone.'));
   };
   useEffect(() => {
-    if (!editing) setGone('');
+    if (!editing) (setGone(''), setLooking(false));
     if (!editing || quickAdd) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('[aria-modal="true"]') || (e.target as HTMLElement).closest('input, textarea')) return;
@@ -1580,7 +1584,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const tiles = shown.widgets.some((w) => w.type === 'apps' && (w.config?.style || homeApps) !== 'patchbay');
 
   return (
-    <div className={`board-wrap ${arranging || viewing ? 'is-editing' : ''} ${setting ? 'is-setting' : ''} ${arranging ? 'is-arranging' : ''} ${listed ? 'is-listed' : ''} ${saving ? 'is-saving' : ''}`}>
+    <div className={`board-wrap ${arranging || viewing ? 'is-editing' : ''} ${setting || looking ? 'is-setting' : ''} ${looking ? 'is-looking' : ''} ${arranging ? 'is-arranging' : ''} ${listed ? 'is-listed' : ''} ${saving ? 'is-saving' : ''}`}>
       {/* Editing pins the arrange bar to the top; otherwise Customize waits
           at the foot of the board and the widgets start right under the masthead. */}
       {/* Cards from before it was saved elsewhere, and the new version didn't load: why they can't be arranged. */}
@@ -1668,7 +1672,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             </Button>
             {draft.widgets.filter((w) => w.type === 'attention' && w.config?.style !== 'card' && homeStatusSize !== 'hidden').map((w) => (
               <Fragment key={w.id}>
-                <button type="button" className="button button-quiet" onClick={() => setSetting(w.id)}>{t('Edit Needs attention')}</button>
+                <button type="button" className="button button-quiet" onClick={() => (setLooking(false), setSetting(w.id))}>{t('Edit Needs attention')}</button>
                 {!home && (
                   <button type="button" className="button button-quiet" onClick={() => (update((ws) => ws.filter((x) => x.id !== w.id)), setSaid(t('{name} removed.', { name: t('Needs attention') })))}>
                     {t('Remove Needs attention')}
@@ -1711,8 +1715,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
               {t('For a wall screen')}
             </label>
             </div>
-            <div className="board-tools-group" role="group" aria-label={t('Colors')}>
-            <BoardColors look={draft.look} onChange={(look) => setDraft((d) => (d ? { ...d, look } : d))} />
+            <div className="board-tools-group" role="group" aria-label={t('Look')}>
+              <Button onClick={() => (setSetting(null), setLooking(true))}>{t('Look')}</Button>
             </div>
             <div className="board-tools-group" role="group" aria-label={t('Start over')}>
             {board && <Button kind="word" onClick={() => setVersions(true)}>{t('Saved versions')}</Button>}
@@ -1786,7 +1790,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
           onHold={(on) => (setHolding(on), on && setGone(''))}
           onCancel={revert}
           onOrder={(ids) => setDraft((d) => (d ? { ...d, phone: within(phoneOrder(d).map((w) => w.id), ids) } : d))}
-          onEdit={(w) => setSetting(w.id)}
+          onEdit={(w) => (setLooking(false), setSetting(w.id))}
           onRemove={removeWidget}
           onSay={(w, n) => setSaid(t('{name} moved to {n} of {count}.', { name: nameOf(w), n, count: visibleWidgets.length }))}
         />
@@ -1843,7 +1847,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
               setTimeout(() => (next ? document.getElementById(`w-${next.id}`)?.querySelector<HTMLButtonElement>('.cell-btn:not(:disabled)') : document.querySelector<HTMLButtonElement>('.board-turn button'))?.focus(), 30);
             }}
             removable={w.type === 'attention' && !home}
-            onConfigure={() => setSetting(w.id)}
+            onConfigure={() => (setLooking(false), setSetting(w.id))}
             onQuick={!canEdit || editing || !knownWidget(w.type) ? undefined : () => (setError(''), setNotice(''), setDraft(begin(board)), setQuick(true), setSetting(w.id))}
             onTake={arranging || (!editing && canEdit && !shown.wall) ? (e) => lift.take(w.id, e) : undefined}
             onStart={() => {
@@ -1964,6 +1968,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
           />
         </div>
       )}
+
+      {looking && arranging && <LookPanel look={draft.look} wall={!!draft.wall} onChange={(look) => setDraft((d) => (d ? { ...d, look } : d))} onClose={() => setLooking(false)} />}
 
       {setting && draft && !viewing && draft.widgets.some((x) => x.id === setting) && (
         <Editor
@@ -2413,7 +2419,7 @@ function WidgetBody(props: BodyProps) {
 
 function WidgetContent({ w, board, now, saved, editing, downloadsOnBoard }: BodyProps) {
   const { snap } = useStore();
-  const { homeApps, homeStatusSize } = useAppearance();
+  const { homeApps, homeStatusSize } = useShown();
   if (!snap) return null;
   // From a newer Patchboard: kept with its settings, and it can be moved or removed.
   if (!knownWidget(w.type))

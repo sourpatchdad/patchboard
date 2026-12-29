@@ -82,6 +82,9 @@
   arrange the board first.
 - **Drag a widget from Add widget onto the board.** It opens a space where it will land.
   Pressing it still adds it, and each size now has its own picture to pick from.
+- **A board can have its own look, header included.** Arrange, More, Look sets its
+  colors, headings, density, playback bars and header, and whether the day or the
+  server comes first. What you leave alone follows each screen's own setting.
 - **Clocks finds places by city.** Type Dallas or Seoul and pick it. Name each one,
   drag them into order, or take one out. Your lines of zones still work, under Edit
   as text.

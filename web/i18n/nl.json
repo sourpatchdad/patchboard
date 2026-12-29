@@ -1898,5 +1898,15 @@
  "Value {n}": "Waarde {n}",
  "Values to show": "Te tonen waarden",
  "What came back": "Wat er terugkwam",
- "Your changes to {name} aren't saved.": "Je wijzigingen aan {name} zijn niet opgeslagen."
+ "Your changes to {name} aren't saved.": "Je wijzigingen aan {name} zijn niet opgeslagen.",
+ "An e-ink screen has no colors to set. Change them from another screen.": "Een e-inkscherm heeft geen kleuren om in te stellen. Wijzig ze op een ander scherm.",
+ "Each screen's own": "Van elk scherm zelf",
+ "Headings": "Koppen",
+ "Phones keep their own.": "Telefoons houden hun eigen.",
+ "The day": "De dag",
+ "The header starts with": "De kop begint met",
+ "The server": "De server",
+ "This board's look": "Uiterlijk van dit bord",
+ "This board's own": "Eigen aan dit bord",
+ "This screen is set to Large, and stays there.": "Dit scherm staat op Groot en blijft zo."
 }
