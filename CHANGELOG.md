@@ -121,6 +121,23 @@
 - **Household devices show what's playing, not who's watching.** Tablets
   and family phones leave out who watches, listens and asks for titles, and whose
   phone is whose. To show them again: Settings, Devices.
+- **Unsaved changes to a board survive a reload.** Close the tab or let your phone
+  drop the app: the board offers them back, undo steps included. If it was saved
+  again since, it says so and you keep both.
+- **Each board keeps its last 20 saves.** Arrange, More, Saved versions says when each
+  was and what changed. Look at one on the board, then use it or go back.
+- **Undo says what it takes back.** "Undo: Moved Weather", and the same for Redo.
+- **A widget's settings change the card itself.** They open beside it on a wide
+  screen and as a sheet on a phone. Point at a card and press Edit: no need to
+  arrange the board first.
+- **Drag a widget from Add widget onto the board.** It opens a space where it will land.
+  Pressing it still adds it, and each size now has its own picture to pick from.
+- **A board can have its own look, header included.** Arrange, More, Look sets its
+  colors, headings, density, playback bars and header, and whether the day or the
+  server comes first. What you leave alone follows each screen's own setting.
+- **Clocks finds places by city.** Type Dallas or Seoul and pick it. Name each one,
+  drag them into order, or take one out. Your lines of zones still work, under Edit
+  as text.
 
 ### Fixed
 

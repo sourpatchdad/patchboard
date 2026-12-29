@@ -181,6 +181,8 @@ Only the values in the last row below are encrypted.
 |---|---|
 | Settings, boards, layout, notes, holds, mutes | the `kv` table, through `kvGet` and `kvSet` in `server/db.ts` |
 | History, events, audit log | their own tables in `server/db.ts` |
+| The last 20 versions of each board | `board_versions`, written in the same transaction as the save (`server/versions.ts`) |
+| A board being arranged, not saved yet | the browser's own storage, without typed keys (`web/lib/draft.ts`) |
 | Keys and passwords saved from the UI | sealed with `server/vault.ts` before they are stored |
 
 A setting read through `config` takes the first of these that has it:

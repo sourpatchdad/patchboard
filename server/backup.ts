@@ -236,6 +236,10 @@ const COLUMNS = {
   audit: ['id', 'at', 'who', 'action', 'target', 'detail'],
   samples: ['key', 'at', 'v'],
 };
+/** Tables a backup from an earlier version doesn't have. */
+const LATER: Record<string, string[]> = {
+  board_versions: ['id', 'board', 'at', 'who', 'what', 'kept', 'data'],
+};
 
 /** Copy the rows of a database somebody sent into a new one of ours. It is only read, and refused if it is anything but plain tables. */
 export function rebuildDatabase(received: string, to: string): void {
@@ -251,8 +255,13 @@ export function rebuildDatabase(received: string, to: string): void {
     known.close();
     for (const r of from.prepare('select type, name, sql from sqlite_master').all())
       if (!ours.has(`${String(r.type)} ${String(r.name)}`) || (r.type === 'table' && !/^create table /i.test(String(r.sql)))) throw new BackupError(DAMAGED);
-    for (const [table, columns] of Object.entries(COLUMNS)) {
+    const missing = new Set<string>();
+    for (const [table, columns] of Object.entries({ ...COLUMNS, ...LATER })) {
       const has = from.prepare(`select name, hidden from pragma_table_xinfo('${table}')`).all();
+      if (!has.length && table in LATER) {
+        missing.add(table);
+        continue;
+      }
       if (has.some((c) => Number(c.hidden) !== 0) || columns.some((c) => !has.some((h) => h.name === c))) throw new BackupError(DAMAGED);
     }
     if (from.prepare('pragma integrity_check(1)').get()?.integrity_check !== 'ok') throw new BackupError(DAMAGED);
@@ -271,6 +280,11 @@ export function rebuildDatabase(received: string, to: string): void {
       'insert into audit (id, at, who, action, target, detail) values (?, ?, ?, ?, ?, ?)',
     );
     copy("select key, at, v from samples where typeof(key) = 'text' and typeof(at) = 'integer' and typeof(v) in ('real', 'integer')", 'insert into samples (key, at, v) values (?, ?, ?)');
+    if (!missing.has('board_versions'))
+      copy(
+        "select id, board, at, who, what, kept, data from board_versions where typeof(board) = 'text' and typeof(at) = 'integer' and typeof(who) = 'text' and typeof(kept) = 'integer' and typeof(what) = 'text' and json_valid(what) and typeof(data) = 'text' and json_valid(data)",
+        'insert into board_versions (id, board, at, who, what, kept, data) values (?, ?, ?, ?, ?, ?, ?)',
+      );
     const put = db.prepare('insert into kv (k, v) values (?, ?)');
     for (const { k, v } of from.prepare('select k, v from kv').iterate()) {
       if (typeof k !== 'string' || typeof v !== 'string') throw new BackupError(DAMAGED);

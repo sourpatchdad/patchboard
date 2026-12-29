@@ -31,7 +31,7 @@ import type {
   UnifiData,
 } from '../../shared/types.ts';
 import { Board, cachedWidgetTypes, type OpenBoard, Vitals } from '../board/Board.tsx';
-import { getAppearance, useAppearance } from '../lib/appearance.ts';
+import { getShown, useShown } from '../lib/appearance.ts';
 import { Ago, Empty, Episode, Ident, Led, Meter, Poster, Section, WithSubject } from '../components/ui.tsx';
 import {
   count,
@@ -64,7 +64,7 @@ export function Home() {
   const now = useNow(15_000);
   // From a board fetched ahead when there is one, so a wall board drawn out
   // of sight (a household device's next page) is already a wall board.
-  const [widgets, setWidgets] = useState<string[]>(() => cachedWidgetTypes(board, getAppearance().homeStatusSize));
+  const [widgets, setWidgets] = useState<string[]>(() => cachedWidgetTypes(board, getShown().homeStatusSize));
   /** How tightly the wall board below is drawn, for the status line. */
   const [tight, setTight] = useState(0);
   /** Opens Arrange or Add widget on the board below, once it can be changed. */
@@ -131,6 +131,7 @@ function useChromeOnDemand(on: boolean) {
  * measurement that already divides that out (Fit, the board's rows) holds.
  */
 function useWallScale(on: boolean) {
+  const { density } = useShown();
   useLayoutEffect(() => {
     if (!on) return;
     const html = document.documentElement;
@@ -162,7 +163,7 @@ function useWallScale(on: boolean) {
     start();
     window.addEventListener('resize', start);
     return () => (window.clearTimeout(timer), window.removeEventListener('resize', start), clear());
-  }, [on]);
+  }, [on, density]);
 }
 
 /** The first-run sheet, until someone on this server finishes it. ?setup opens it again to look. */
@@ -215,7 +216,7 @@ function HomeSkeleton() {
 function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tight }: { now: number; weatherOnBoard: boolean; attentionCard: boolean; attentionOff: boolean; slim?: boolean; tight?: boolean }) {
   const { snap } = useStore();
   const { data: weather } = useSource<WeatherData>('weather');
-  const { clock24, temp: unit, homeClockSize, homeStatusSize, homeWeather, homeServer } = useAppearance();
+  const { clock24, temp: unit, homeClockSize, homeStatusSize, homeWeather, homeServer, dayFirst } = useShown();
   const d = new Date(now);
   // The time and its AM or PM apart, in whatever words the region uses for them.
   const parts = new Intl.DateTimeFormat(locale(), { hour: clock24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !clock24 }).formatToParts(d);
@@ -333,10 +334,19 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
     </>
   );
 
+  const day = (showClock || showWeather) && (showWeather ? (
+    <Link to="/weather" className={todayClass} title={t('{place}: the hourly forecast and weather alerts', { place: weather!.label })}>
+      {today}
+    </Link>
+  ) : (
+    <div className={todayClass}>{today}</div>
+  ));
+
   return (
     <>
     {homeStatusSize === 'hidden' && <StaleLine />}
-    <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' && !house ? ' is-quiet' : ''}${house ? ' is-house' : ''}`}>
+    <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' && !house ? ' is-quiet' : ''}${house ? ' is-house' : ''}${dayFirst && (showClock || showWeather) ? ' day-first' : ''}`}>
+      {dayFirst && day}
       {homeStatusSize !== 'hidden' && (shows !== 'none' || stale) && <div className={`masthead-status tone-${status.tone}`}>
         <div className="status-copy">
           {!attentionCard && !alerts.length ? (
@@ -361,13 +371,7 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
       </div>}
       {homeServer === 'card' ? <div className="header-board-vitals"><Vitals compact /></div>
         : homeServer !== 'hidden' && <HeaderServer storage={homeServer === 'full'} />}
-      {(showClock || showWeather) && (showWeather ? (
-        <Link to="/weather" className={todayClass} title={t('{place}: the hourly forecast and weather alerts', { place: weather!.label })}>
-          {today}
-        </Link>
-      ) : (
-        <div className={todayClass}>{today}</div>
-      ))}
+      {!dayFirst && day}
     </header>
     </>
   );

@@ -6,8 +6,9 @@ import type { RouteDeps } from './deps.ts';
 import { getSecret } from '../secrets.ts';
 import { kvGet, kvSet, recordAudit } from '../db.ts';
 import { boardList, boardRev, getBoard, isSaved, putBoard, removeBoard, revOf, UNREADABLE } from '../boards.ts';
+import { COPY, copyKept, versionOf, versionsOf } from '../versions.ts';
 import { householdOf } from '../household.ts';
-import { noteKey, validateBoard, boardId } from '../../shared/board.ts';
+import { type Board, noteKey, validateBoard, boardId, DEFAULT_BOARD } from '../../shared/board.ts';
 import { who } from './util.ts';
 import { pinnedEntities } from '../../shared/ha.ts';
 import { config } from '../config.ts';
@@ -109,7 +110,7 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
     if (now.unreadable) return c.json({ error: UNREADABLE, unreadable: true }, 409);
     const other = clash(id, base);
     if (other) return isSaved(id, v.board) ? c.json({ ...now, rev: boardRev(id) }) : c.json(other, 409);
-    const put = putBoard(id, v.board);
+    const put = putBoard(id, v.board, { who: who(c) });
     if ('error' in put) return c.json({ error: put.error }, 400);
     recordAudit(who(c), 'board.save', id, `${v.board.widgets.length} widgets`);
     // Entities pinned just now show at once, not at Home Assistant's next poll.
@@ -128,11 +129,33 @@ export function registerLayout(app: Hono, { hub }: RouteDeps): void {
     if (getBoard(id)?.unreadable && c.req.query('unreadable') !== '1') return c.json({ error: UNREADABLE, unreadable: true }, 409);
     const other = getBoard(id) ? clash(id, c.req.query('base')) : null;
     if (other) return c.json(other, 409);
-    if (!removeBoard(id)) return c.json({ error: 'No such board' }, 404);
+    if (!removeBoard(id, { who: who(c) })) return c.json({ error: 'No such board' }, 404);
     recordAudit(who(c), id === 'home' ? 'board.reset' : 'board.delete', id);
     hub.emitBoards(id);
     const now = getBoard(id);
     return c.json(now ? { ...now, rev: boardRev(id) } : { deleted: true });
+  });
+
+  // The last versions of a board. Their own address, since a household device
+  // reads everything under /api/boards/ and nothing here is for it.
+  app.get('/api/board-versions/:id', (c) => {
+    const id = c.req.param('id');
+    const now = getBoard(id);
+    if (!now) return c.json({ error: 'No such board' }, 404);
+    return c.json({ versions: versionsOf(id, now.custom && !now.unreadable ? now.board : null), ...(copyKept() ? { copy: COPY } : {}) });
+  });
+
+  const oldVersion = (id: string, version: string): { at: number; board: Board; custom: boolean } | { error: string; status: 404 | 409 } => {
+    const kept = getBoard(id) && /^\d{1,15}$/.test(version) ? versionOf(id, Number(version)) : undefined;
+    if (!kept) return { error: "That version isn't kept any more.", status: 404 };
+    if (kept.data === null) return { at: kept.at, board: DEFAULT_BOARD, custom: false };
+    const v = validateBoard(kept.data);
+    return 'board' in v ? { at: kept.at, board: v.board, custom: true } : { error: "This Patchboard can't read that version.", status: 409 };
+  };
+
+  app.get('/api/board-versions/:id/:version', (c) => {
+    const old = oldVersion(c.req.param('id'), c.req.param('version'));
+    return 'error' in old ? c.json({ error: old.error }, old.status) : c.json(old);
   });
 }
 

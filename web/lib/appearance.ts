@@ -144,9 +144,28 @@ function read(): Appearance {
   }
 }
 
+/** What the page shows: this screen's settings with the board's look over them. */
+export interface Shown extends Appearance {
+  /** The board's own headings. */
+  heading?: FontSet;
+  /** The board's header starts with the time and weather. */
+  dayFirst?: boolean;
+}
+
+const BOARD_LOOK_KEY = 'pb-board-look';
+/** The look of the board this page opens on, from its last visit, so its header isn't drawn twice. */
+function lastLook(): BoardLook | null {
+  try {
+    const { at, look } = JSON.parse(localStorage.getItem(BOARD_LOOK_KEY) ?? '{}') as { at?: string; look?: BoardLook };
+    return look && at === location.pathname ? look : null;
+  } catch {
+    return null;
+  }
+}
+
 let current = read();
-/** The colors of the board on screen, over this browser's own. Never saved. */
-let boardLook: BoardLook | null = null;
+/** The look of the board on screen, over this browser's own. Never saved as this browser's. */
+let boardLook: BoardLook | null = typeof location === 'undefined' ? null : lastLook();
 let boardLookOwner = 0;
 const listeners = new Set<() => void>();
 const media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
@@ -169,10 +188,13 @@ export function tokensFor(a: Appearance, scheme: 'dark' | 'light'): Tokens {
   return t;
 }
 
-function varsFor(a: Appearance, scheme: 'dark' | 'light'): Record<string, string> {
+function varsFor(a: Shown, scheme: 'dark' | 'light'): Record<string, string> {
   const t = tokensFor(a, scheme);
   const def = THEMES.find((x) => x.id === a.theme);
-  const fonts = FONTS[a.font === 'theme' ? (def?.fonts ?? 'geist') : a.font];
+  const own = FONTS[a.font === 'theme' ? (def?.fonts ?? 'geist') : a.font];
+  // A board can set the face of its headings and big figures. What's read stays in the screen's own.
+  const { display, weight, tracking, clock } = a.heading ? FONTS[a.heading] : own;
+  const fonts = { ...own, display, weight, tracking, clock };
   const v: Record<string, string> = {
     'color-scheme': scheme,
     '--bg': t.bg,
@@ -205,8 +227,11 @@ function resolvedScheme(a: Appearance): 'dark' | 'light' {
   return a.scheme === 'auto' ? (media?.matches ? 'light' : 'dark') : a.scheme;
 }
 
-/** What the page shows: this browser's look, with the board's colors over it. */
-function shown(a: Appearance = current): Appearance {
+/** A board's density waits for a wide screen: on a phone the size of things is the person's own. */
+const roomy = typeof matchMedia === 'function' ? matchMedia('(min-width: 761px)') : null;
+
+/** What the page shows: this browser's look, with the board's over it. */
+function shown(a: Appearance = current): Shown {
   const b = boardLook;
   if (!b) return a;
   const theme = b.theme && THEMES.some((t) => t.id === b.theme) ? b.theme : undefined;
@@ -217,13 +242,22 @@ function shown(a: Appearance = current): Appearance {
     // A custom theme decides dark or light by its background: a board's mode needs a built-in one.
     ...(b.scheme ? { scheme: b.scheme, ...(!theme && a.theme === 'custom' ? { theme: THEMES[0].id } : {}) } : {}),
     ...(b.accent ? (preset ? { accent: b.accent } : { accent: 'custom', accentHex: b.accent }) : {}),
+    ...(b.heading && Object.hasOwn(FONTS, b.heading) ? { heading: b.heading as FontSet } : {}),
+    // Someone who asked for Large needs it on every board.
+    ...(b.density && a.density !== 'large' && roomy?.matches ? { density: b.density } : {}),
+    ...(b.play ? { play: b.play } : {}),
+    ...(b.header?.status ? { homeStatusSize: b.header.status } : {}),
+    ...(b.header?.server ? { homeServer: b.header.server } : {}),
+    ...(b.header?.clock ? { homeClockSize: b.header.clock } : {}),
+    ...(b.header?.weather ? { homeWeather: b.header.weather } : {}),
+    ...(b.lead === 'day' ? { dayFirst: true } : {}),
   };
 }
 
 /**
- * Show a board's colors until the returned function is called. The last
- * board to ask wins, and only it can hand the colors back, so a wall device
- * hiding one page as it shows the next never ends up on the wrong ones.
+ * Show a board's look until the returned function is called. The last board
+ * to ask wins, and only it can hand the look back, so a wall device hiding
+ * one page as it shows the next never ends up on the wrong one.
  */
 export function holdBoardLook(look: BoardLook | null | undefined): () => void {
   const me = ++boardLookOwner;
@@ -231,16 +265,43 @@ export function holdBoardLook(look: BoardLook | null | undefined): () => void {
   if (JSON.stringify(next) !== JSON.stringify(boardLook)) {
     boardLook = next;
     apply(current);
+    tell();
+  }
+  try {
+    if (next) localStorage.setItem(BOARD_LOOK_KEY, JSON.stringify({ at: location.pathname, look: next }));
+    else if (localStorage.getItem(BOARD_LOOK_KEY)) localStorage.removeItem(BOARD_LOOK_KEY);
+  } catch {
+    // Private mode: the header is drawn again once the board loads.
   }
   return () => {
     if (boardLookOwner !== me || !boardLook) return;
     boardLook = null;
     apply(current);
+    tell();
   };
 }
 
+/** Nothing took over the look of this page's last visit: the board is gone, or never loaded. */
+export function dropLastLook(): void {
+  if (boardLookOwner === 0) holdBoardLook(null);
+}
+
+const tell = () => {
+  for (const fn of listeners) fn();
+};
+
+/** The look on screen, the board's included. Settings read `useAppearance` instead: what this screen has of its own. */
+export const useShown = (): Shown => useSyncExternalStore(listen, () => onScreen);
+export const getShown = (): Shown => onScreen;
+const listen = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
+let onScreen: Shown = current;
+
 function apply(base: Appearance): void {
   const a = shown(base);
+  onScreen = a;
   const r = document.documentElement;
   const scheme = resolvedScheme(a);
   const vars = { dark: varsFor(a, 'dark'), light: varsFor(a, 'light') };
@@ -392,6 +453,12 @@ media?.addEventListener('change', () => {
   if (shown().scheme === 'auto') apply(current);
 });
 
+roomy?.addEventListener('change', () => {
+  if (!boardLook?.density) return;
+  apply(current);
+  tell();
+});
+
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
 
 /**
@@ -441,7 +508,7 @@ function keep(): void {
     // Private mode: the choice lasts for this visit only.
   }
   apply(current);
-  for (const fn of listeners) fn();
+  tell();
 }
 
 let askTimer: ReturnType<typeof setTimeout> | undefined;
@@ -530,7 +597,8 @@ export function onAppearance(fn: () => void): void {
 /** Draw again with the same look: the words arrived. */
 export function redraw(): void {
   current = { ...current };
-  for (const fn of listeners) fn();
+  onScreen = shown();
+  tell();
 }
 
 export function getAppearance(): Appearance {

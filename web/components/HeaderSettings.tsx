@@ -10,20 +10,22 @@ import { usePhone } from '../lib/phone.ts';
 
 const LABELS: Partial<Record<keyof Appearance, string>> = { homeStatusSize: msg('Status size'), homeClockSize: msg('Clock size'), homeWeather: msg('Weather view') };
 
-export function HeaderSettings() {
-  const a = useAppearance();
+export type HeaderLook = Pick<Appearance, 'homeStatusSize' | 'homeServer' | 'homeClockSize' | 'homeWeather'>;
+
+/** What the header shows, for this device or for one board. */
+export function HeaderChoices({ value: a, onChange: set }: { value: HeaderLook; onChange: (patch: Partial<HeaderLook>) => void }) {
   // A phone shows the time itself, so its header keeps only the date.
   const phone = usePhone();
-  const seg = <K extends keyof Appearance>(key: K, options: [Appearance[K], string][], disabled = false) => (
-    <Segmented label={tr(LABELS[key] ?? '')} options={options.map(([v, words]) => [v as string | boolean, tr(words)] as const)} value={a[key] as string | boolean} disabled={disabled} onChange={(v) => setAppearance({ [key]: v } as Partial<Appearance>)} />
+  const seg = <K extends keyof HeaderLook>(key: K, options: [HeaderLook[K], string][], disabled = false) => (
+    <Segmented label={tr(LABELS[key] ?? '')} options={options.map(([v, words]) => [v as string | boolean, tr(words)] as const)} value={a[key] as string | boolean} disabled={disabled} onChange={(v) => set({ [key]: v } as Partial<HeaderLook>)} />
   );
   return (
     <>
       <div className="header-switches">
-        <label className="check"><input type="checkbox" checked={a.homeStatusSize !== 'hidden'} onChange={(e) => setAppearance({ homeStatusSize: e.target.checked ? 'medium' : 'hidden' })} />{tr('Show status')}</label>
-        <label className="check"><input type="checkbox" checked={a.homeServer !== 'hidden'} onChange={(e) => setAppearance({ homeServer: e.target.checked ? 'card' : 'hidden' })} />{tr('Show server details')}</label>
-        <label className="check"><input type="checkbox" checked={a.homeClockSize !== 'hidden'} onChange={(e) => setAppearance({ homeClockSize: e.target.checked ? 'small' : 'hidden' })} />{phone ? tr('Show date') : tr('Show time and date')}</label>
-        <label className="check"><input type="checkbox" checked={a.homeWeather !== 'hidden'} onChange={(e) => setAppearance({ homeWeather: e.target.checked ? 'current' : 'hidden' })} />{tr('Show weather')}</label>
+        <label className="check"><input type="checkbox" checked={a.homeStatusSize !== 'hidden'} onChange={(e) => set({ homeStatusSize: e.target.checked ? 'medium' : 'hidden' })} />{tr('Show status')}</label>
+        <label className="check"><input type="checkbox" checked={a.homeServer !== 'hidden'} onChange={(e) => set({ homeServer: e.target.checked ? 'card' : 'hidden' })} />{tr('Show server details')}</label>
+        <label className="check"><input type="checkbox" checked={a.homeClockSize !== 'hidden'} onChange={(e) => set({ homeClockSize: e.target.checked ? 'small' : 'hidden' })} />{phone ? tr('Show date') : tr('Show time and date')}</label>
+        <label className="check"><input type="checkbox" checked={a.homeWeather !== 'hidden'} onChange={(e) => set({ homeWeather: e.target.checked ? 'current' : 'hidden' })} />{tr('Show weather')}</label>
       </div>
       <p className="settings-note">{tr('With status off, Needs attention moves onto the board.')}</p>
       <details className="header-options-details">
@@ -34,6 +36,14 @@ export function HeaderSettings() {
           <div><span>{tr('Weather view')}</span>{seg('homeWeather', [['current', msg('Current')], ['summary', msg('Forecast')], ['hourly', msg('Hourly chart')]], a.homeWeather === 'hidden')}</div>
         </div>
       </details>
+    </>
+  );
+}
+
+export function HeaderSettings() {
+  return (
+    <>
+      <HeaderChoices value={useAppearance()} onChange={setAppearance} />
       <button type="button" className="button button-quiet" onClick={() => setAppearance({ homeStatusSize: 'medium', homeServer: 'card', homeWeather: 'current', homeClockSize: 'small' })}>{tr('Restore default header')}</button>
     </>
   );

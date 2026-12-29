@@ -114,6 +114,8 @@ test('a server with everything on it makes a backup, and only for who may', asyn
   const sizes = Object.fromEntries([64, 180, 192, 512].map((n) => [n, png(n)]));
   await put('PUT /api/app-icon', { color: sizes, mono: sizes });
   await put('POST /api/boards', BOARD);
+  await put('PUT /api/boards/kitchen', { ...BOARD, name: 'Kitchen wall' });
+  await put('PUT /api/boards/kitchen', BOARD);
   await put('PUT /api/app-order', { groups: ['Media'], apps: { Media: ['Made up'] }, added: [{ name: 'Made up', group: 'Media', href: 'http://made-up.lan', icon }] });
   await put('PUT /api/setup/integrations/sonarr', { values: { SONARR_URL: 'http://127.0.0.1:9', SONARR_KEY: 'synthetic-sonarr-key' } });
   keyText = String((await put('POST /api/keys', { name: 'Script' })).key);
@@ -161,6 +163,8 @@ test('it restores onto an empty folder, and every board, key, device and picture
   const board = ok(await ask(s, 'GET /api/boards/kitchen', undefined, me)).body.board as typeof BOARD;
   assert.equal(board.name, 'Kitchen');
   assert.deepEqual(board.narrow, BOARD.narrow, "a tablet's own arrangement included");
+  const versions = ok(await ask(s, 'GET /api/board-versions/kitchen', undefined, me)).body.versions as { id: number }[];
+  assert.ok(versions.length >= 3, `its saved versions too, not ${versions.length}`);
   assert.deepEqual(((ok(await ask(s, 'GET /api/secrets', undefined, me)).body as unknown) as { name: string }[]).map((x) => x.name), ['SYNTHETIC']);
   const sonarr = (ok(await ask(s, 'GET /api/setup/integrations', undefined, me)).body.integrations as { id: string; fields: { name: string; set: boolean; value?: string }[] }[]).find((i) => i.id === 'sonarr')!;
   assert.deepEqual(sonarr.fields.filter((f) => f.set).map((f) => f.name).sort(), ['SONARR_KEY', 'SONARR_URL']);

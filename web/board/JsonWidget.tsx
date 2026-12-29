@@ -1,17 +1,18 @@
 // "API numbers": up to four values from any JSON API. The view asks the
-// server for its widget by id (never by URL). The editor previews a draft
-// configuration through the server before anything is saved.
+// server for its widget by id (never by URL). Test, in its settings, tries an
+// unsaved one through the server, and the card shows what came back.
 
 import { send } from '../lib/send.ts';
-import { Sheet } from '../components/Sheet.tsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FORMATS, type FieldFormat, type JsonField, type JsonWidgetConfig, toneFor } from '../../shared/jsonwidget.ts';
 import { ago, agoLong, duration, size } from '../lib/format.ts';
-import { t } from '../lib/i18n.ts';
 import { Note } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
 import { locale } from '../lib/region.ts';
 import { Button } from '../components/Button.tsx';
+import { Field } from '../components/Field.tsx';
+import { Stepper } from '../components/Stepper.tsx';
+import { msg, t, tx } from '../lib/i18n.ts';
 
 interface Result {
   values: { label: string; value: unknown }[];
@@ -21,7 +22,7 @@ interface Result {
 }
 
 export function formatValue(v: unknown, f: JsonField): string {
-  if (v == null) return 'no value';
+  if (v == null) return t('no value');
   if (f.format === 'text' || typeof v !== 'number') return `${String(v)}${f.suffix ?? ''}`;
   const n = v * (f.scale ?? 1);
   switch (f.format) {
@@ -46,10 +47,18 @@ export function parseConfig(json?: string): JsonWidgetConfig | null {
   }
 }
 
-/** The widget on the board. Saved widgets only; a draft shows its preview in the editor. */
+// The last test of each unsaved request, for its card. Labels and limits can change after it; what is asked for can't.
+const tested = new Map<string, Result>();
+const watching = new Set<() => void>();
+const asks = (c: JsonWidgetConfig) => JSON.stringify([c.url, c.headers, c.fields.map((f) => f.path)]);
+const watch = (f: () => void) => (watching.add(f), () => void watching.delete(f));
+
+/** The widget on the board. The server reads a saved one; an unsaved one shows its last test. */
 export function JsonWidgetView({ board, id, json, saved }: { board: string; id: string; json?: string; saved: boolean }) {
   const cfg = parseConfig(json);
-  const [r, setR] = useState<Result | null>(null);
+  const [live, setR] = useState<Result | null>(null);
+  const trial = useSyncExternalStore(watch, () => (cfg && !saved ? tested.get(asks(cfg)) : undefined));
+  const r = saved ? live : (trial ?? null);
   useEffect(() => {
     if (!cfg || !saved) return;
     let gone = false;
@@ -72,15 +81,18 @@ export function JsonWidgetView({ board, id, json, saved }: { board: string; id: 
       clearInterval(timer);
     };
   }, [id, json, saved]);
-  if (!cfg) return null;
+  if (!cfg)
+    return (
+      <Section title={t('API numbers')} className="jw">
+        <Empty>{t('Shows up to four numbers once it has an address.')}</Empty>
+      </Section>
+    );
 
   const have = !!r?.values.length;
   return (
-    <Section title={cfg.title} className="jw" action={cfg.href ? { label: 'Open', href: cfg.href } : undefined}>
-      {!saved ? (
-        <Empty>Save the board to start.</Empty>
-      ) : !r ? (
-        <Empty>{t('Loading')}</Empty>
+    <Section title={cfg.title || t('API numbers')} count={!saved && r && !r.error ? t('Tested') : undefined} className="jw" action={cfg.href ? { label: 'Open', href: cfg.href } : undefined}>
+      {!r ? (
+        <Empty>{saved ? t('Loading') : t('Save the board to start')}</Empty>
       ) : (
         <>
           {have && (
@@ -107,133 +119,124 @@ export function JsonWidgetView({ board, id, json, saved }: { board: string; id: 
 
 const EMPTY_FIELD: JsonField = { label: '', path: '', format: 'number' };
 
-/** Build and test a configuration. Calls onSave with the validated JSON string. */
-export function JsonEditor({ initial, onSave, onClose }: { initial: JsonWidgetConfig | null; onSave: (json: string) => void; onClose: () => void }) {
-  const [cfg, setCfg] = useState<JsonWidgetConfig>(
-    initial ?? { title: '', url: '', headers: {}, interval: 60, fields: [{ ...EMPTY_FIELD }] },
+const NEW: JsonWidgetConfig = { title: '', url: '', headers: {}, interval: 60, fields: [EMPTY_FIELD] };
+const WAYS: Record<FieldFormat, string> = { number: msg('Number'), percent: msg('Percent'), bytes: msg('File size'), duration: msg('Length of time'), relative: msg('Time ago'), text: msg('Text') };
+const linesOf = (headers?: Record<string, string>) => Object.entries(headers ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n');
+const headersIn = (text: string) =>
+  Object.fromEntries(
+    text
+      .split('\n')
+      .filter((l) => l.indexOf(':') > 0)
+      .map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]),
   );
-  const [headersText, setHeadersText] = useState(Object.entries(initial?.headers ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n'));
-  const [preview, setPreview] = useState<Result | null>(null);
+
+/** Its settings: where to ask, what to pick out of the answer, and a test. Every change reaches the card. */
+export function JsonOptions({ json, onChange }: { json?: string; onChange: (json: string) => void }) {
+  const start = parseConfig(json) ?? NEW;
+  const [cfg, setCfg] = useState<JsonWidgetConfig>(start.fields.length ? start : { ...start, fields: [EMPTY_FIELD] });
+  const [headers, setHeaders] = useState(linesOf(start.headers));
+  const [answer, setAnswer] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-
-  const full = (): JsonWidgetConfig => {
-    const headers: Record<string, string> = {};
-    for (const line of headersText.split('\n')) {
-      const i = line.indexOf(':');
-      if (i > 0) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-    }
-    return { ...cfg, headers, fields: cfg.fields.filter((f) => f.label || f.path) };
+  // Half a header or a value with no name yet stays here, so the form is read again only when the
+  // change came from somewhere else, such as Undo.
+  const mine = useRef(json);
+  useEffect(() => {
+    if (json === mine.current) return;
+    mine.current = json;
+    const now = parseConfig(json) ?? NEW;
+    setCfg(now.fields.length ? now : { ...now, fields: [EMPTY_FIELD] });
+    setHeaders(linesOf(now.headers));
+  }, [json]);
+  const full = (c: JsonWidgetConfig, text: string): JsonWidgetConfig => ({ ...c, headers: headersIn(text), fields: c.fields.filter((f) => f.label || f.path) });
+  const put = (next: JsonWidgetConfig, text = headers) => {
+    setCfg(next);
+    setHeaders(text);
+    mine.current = JSON.stringify(full(next, text));
+    onChange(mine.current);
   };
+  const setField = (i: number, patch: Partial<JsonField>) => put({ ...cfg, fields: cfg.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
 
   const test = async () => {
     setBusy(true);
     setError('');
-    const sent = await send<Result>('/api/widgets/preview', { body: full(), act: true, ms: 30_000 });
+    const what = full(cfg, headers);
+    const sent = await send<Result>('/api/widgets/preview', { body: what, act: true, ms: 30_000 });
     setBusy(false);
-    if (!sent.ok) {
-      setError(sent.error);
-      setPreview(null);
-    } else setPreview(sent.data);
+    if (!sent.ok) return (setError(sent.error), setAnswer(null));
+    setAnswer(sent.data);
+    tested.set(asks(what), sent.data);
+    watching.forEach((f) => f());
   };
 
-  const setField = (i: number, patch: Partial<JsonField>) => setCfg((c) => ({ ...c, fields: c.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) }));
-  const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
-
   return (
-    <Sheet title="API numbers" name="API numbers widget" onClose={onClose} className="jw-editor">
-      <div className="jw-form">
-        <label>
-          <span>Title</span>
-          <input className="field" value={cfg.title} placeholder="Pi-hole" onChange={(e) => setCfg({ ...cfg, title: e.target.value })} />
-        </label>
-        <label className="jw-wide">
-          <span>URL that returns JSON</span>
-          <input className="field mono" value={cfg.url} placeholder="http://192.168.1.10/api/stats" onChange={(e) => setCfg({ ...cfg, url: e.target.value })} />
-        </label>
-        <label className="jw-wide">
-          <span>
-            Headers, one per line. Paste a key as it is: saving the board moves it to Settings, Keys and leaves{' '}
-            <code>{'${secret:NAME}'}</code> here, so it never reaches a browser.
-          </span>
-          <textarea className="field mono" rows={2} value={headersText} placeholder={'X-Api-Key: paste the key'} onChange={(e) => setHeadersText(e.target.value)} />
-        </label>
-        <label>
-          <span>Refresh every (seconds)</span>
-          <input className="field" type="number" min={15} value={cfg.interval} onChange={(e) => setCfg({ ...cfg, interval: Number(e.target.value) || 60 })} />
-        </label>
-        <label>
-          <span>Clicking the title opens</span>
-          <input className="field" value={cfg.href ?? ''} placeholder="http://192.168.1.10/admin" onChange={(e) => setCfg({ ...cfg, href: e.target.value || undefined })} />
-        </label>
-      </div>
-
-      <h3 className="jw-sub">Values to show</h3>
-      <div className="jw-fields">
-        <span>Label</span>
-        <span>Path</span>
-        <span>Format</span>
-        <span title="Amber at or past this">Warn at</span>
-        <span title="Red at or past this">Red at</span>
-        <span />
+    <>
+      <Field label={t('Address that returns JSON')}>{(input) => <input {...input} className="field mono" inputMode="url" value={cfg.url} placeholder="http://192.168.1.10/api/stats" onChange={(e) => put({ ...cfg, url: e.target.value })} />}</Field>
+      <Field label={t('Headers')} hint={tx('One per line. Paste a key as it is: Save moves it to Settings, Keys and leaves {name} here.', { name: <code>{'${secret:NAME}'}</code> })}>
+        {(input) => <textarea {...input} className="field mono" rows={2} value={headers} placeholder="X-Api-Key: ..." onChange={(e) => put(cfg, e.target.value)} />}
+      </Field>
+      <fieldset className="jw-fields">
+        <legend>{t('Values to show')}</legend>
         {cfg.fields.map((f, i) => (
-          <FieldRow key={i} f={f} onChange={(p) => setField(i, p)} onRemove={() => setCfg((c) => ({ ...c, fields: c.fields.filter((_, j) => j !== i) }))} num={num} />
+          <ValueRow key={i} n={i + 1} f={f} onChange={(p) => setField(i, p)} onRemove={() => put({ ...cfg, fields: cfg.fields.length > 1 ? cfg.fields.filter((_, j) => j !== i) : [EMPTY_FIELD] })} />
         ))}
-      </div>
-      {cfg.fields.length < 4 && (
-        <button type="button" className="text-button" onClick={() => setCfg((c) => ({ ...c, fields: [...c.fields, { ...EMPTY_FIELD }] }))}>
-          Add a value
-        </button>
-      )}
-      <p className="settings-note">
-        Paths read into the response with dots: <code>queries.blocked</code>, <code>items[0].count</code>. If red is above amber, higher is worse; if below,
-        lower is worse.
-      </p>
-
+        {cfg.fields.length < 4 && <Button kind="word" onClick={() => setCfg({ ...cfg, fields: [...cfg.fields, { ...EMPTY_FIELD }] })}>{t('Add a value')}</Button>}
+        <small className="ws-hint">
+          {tx('A path reads into the answer with dots: {one} or {two}. Red above amber means higher is worse; below it, lower is worse.', { one: <code>queries.blocked</code>, two: <code>items[0].count</code> })}
+        </small>
+      </fieldset>
       <div className="jw-actions">
-        <Button kind="quiet" busy={busy} working="Testing..." onClick={() => void test()}>
-          Test
+        <Button busy={busy || !cfg.url} working={busy ? t('Testing...') : undefined} onClick={() => void test()}>
+          {t('Test')}
         </Button>
-        <button type="button" className="button board-save" onClick={() => onSave(JSON.stringify(full()))}>
-          Apply
-        </button>
         {error && <span className="crit-text" role="alert">{error}</span>}
+        {answer?.error && <span className="crit-text" role="alert">{answer.error}</span>}
       </div>
-
-      {preview && (
-        <div className="jw-preview">
-          <div className="jw-values">
-            {full().fields.map((f, i) => (
-              <div className="jw-value" key={i} data-tone={toneFor(f, preview.values[i]?.value)}>
-                <span className="jw-num">{preview.error ? '...' : formatValue(preview.values[i]?.value, f)}</span>
-                <span className="jw-label">{f.label || 'unnamed'}</span>
-              </div>
-            ))}
-          </div>
-          {preview.error ? <p className="crit-text" role="alert">{preview.error}</p> : <pre className="jw-sample">{preview.sample}</pre>}
-        </div>
+      {answer && !answer.error && (
+        <details className="ws-more" open>
+          <summary>{t('What came back')}</summary>
+          <pre className="jw-sample" tabIndex={0}>{answer.sample}</pre>
+        </details>
       )}
-    </Sheet>
+      <Field label={t('Name')}>{(input) => <input {...input} value={cfg.title} maxLength={60} placeholder="Pi-hole" onChange={(e) => put({ ...cfg, title: e.target.value })} />}</Field>
+      <details className="ws-more">
+        <summary>{t('Link and refresh')}</summary>
+        <Field label={t('Its name opens')}>{(input) => <input {...input} className="field mono" inputMode="url" value={cfg.href ?? ''} placeholder="http://192.168.1.10/admin" onChange={(e) => put({ ...cfg, href: e.target.value || undefined })} />}</Field>
+        <Stepper label={t('Seconds between refreshes')} value={String(cfg.interval)} usual={60} min={15} max={86_400} onChange={(v) => put({ ...cfg, interval: Number(v) || 60 })} />
+      </details>
+    </>
   );
 }
 
-function FieldRow({ f, onChange, onRemove, num }: { f: JsonField; onChange: (p: Partial<JsonField>) => void; onRemove: () => void; num: (s: string) => number | undefined }) {
+/** A number that may be empty, or half typed. */
+function Limit({ label, value, onChange }: { label: string; value?: number; onChange: (n: number | undefined) => void }) {
+  const [text, setText] = useState(value === undefined ? '' : String(value));
+  const read = (s: string) => (s.trim() === '' || !Number.isFinite(Number(s)) ? undefined : Number(s));
+  useEffect(() => {
+    if (read(text) !== value) setText(value === undefined ? '' : String(value));
+  }, [value]);
+  return <Field label={label}>{(input) => <input {...input} inputMode="decimal" value={text} onChange={(e) => (setText(e.target.value), onChange(read(e.target.value)))} />}</Field>;
+}
+
+function ValueRow({ n, f, onChange, onRemove }: { n: number; f: JsonField; onChange: (p: Partial<JsonField>) => void; onRemove: () => void }) {
   return (
-    <>
-      <input className="field" aria-label="Label" value={f.label} placeholder="Blocked" onChange={(e) => onChange({ label: e.target.value })} />
-      <input className="field mono" aria-label="Path" value={f.path} placeholder="queries.blocked" onChange={(e) => onChange({ path: e.target.value })} />
-      <select className="field" aria-label="Format" value={f.format} onChange={(e) => onChange({ format: e.target.value as FieldFormat })}>
-        {FORMATS.map((x) => (
-          <option key={x} value={x}>
-            {x}
-          </option>
-        ))}
-      </select>
-      <input className="field" aria-label="Warn at" inputMode="decimal" value={f.warn ?? ''} onChange={(e) => onChange({ warn: num(e.target.value) })} />
-      <input className="field" aria-label="Red at" inputMode="decimal" value={f.crit ?? ''} onChange={(e) => onChange({ crit: num(e.target.value) })} />
-      <button type="button" className="cell-btn cell-remove" aria-label="Remove value" onClick={onRemove}>
-        ×
-      </button>
-    </>
+    <div className="jw-row" role="group" aria-label={f.label || t('Value {n}', { n })}>
+      <Field label={t('Label')}>{(input) => <input {...input} value={f.label} placeholder={t('Blocked')} onChange={(e) => onChange({ label: e.target.value })} />}</Field>
+      <Field label={t('Path')}>{(input) => <input {...input} className="field mono" autoCapitalize="none" value={f.path} placeholder="queries.blocked" onChange={(e) => onChange({ path: e.target.value })} />}</Field>
+      <Field label={t('Format')}>
+        {(input) => (
+          <select {...input} value={f.format} onChange={(e) => onChange({ format: e.target.value as FieldFormat })}>
+            {FORMATS.map((x) => (
+              <option key={x} value={x}>
+                {t(WAYS[x])}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Limit label={t('Amber at')} value={f.warn} onChange={(warn) => onChange({ warn })} />
+      <Limit label={t('Red at')} value={f.crit} onChange={(crit) => onChange({ crit })} />
+      <Button kind="word" onClick={onRemove} aria-label={t('Remove {name}', { name: f.label || t('Value {n}', { n }) })}>{t('Remove')}</Button>
+    </div>
   );
 }

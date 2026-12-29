@@ -196,6 +196,13 @@ test('a database that does anything, or is not one, never becomes the live one',
   await refused(await file(plain(torn)), DAMAGED);
 });
 
+test('a backup from before boards kept versions still opens', async () => {
+  const p = await restore(await file(plain(database((db) => db.exec('drop table board_versions')))));
+  assert.equal(p.boards, 1);
+  dropUpload();
+  await refused(await file(plain(database((db) => db.exec('drop table board_versions; create table board_versions (id integer primary key, board text)')))), DAMAGED);
+});
+
 test('a sign-in nobody could use is refused, and who was signed in never comes along', async () => {
   const lost = { AUTH: { value: seal('password'), at: 1 }, PATCHBOARD_PASSWORD_HASH: { value: seal('scrypt$a$b'), at: 1 } };
   await refused(await file(plain(database(undefined, { 'integration-settings': lost }))), /sign-in in this backup can't be read/);

@@ -277,13 +277,15 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
 
 /**
  * Undo and redo over one value. While `busy`, changes are gathered into the step that ends when it is over.
- * `typing`: two values a keystroke apart, which join the step before them.
+ * `typing`: what is being typed into, when two values are a keystroke apart. Those join the step before them.
+ * `from`: the steps a value taken up again already has. They're used once.
  */
-export function useTurns<T>(value: T | null, set: (v: T) => void, busy: boolean, typing: (a: T, b: T) => boolean) {
+export function useTurns<T>(value: T | null, set: (v: T) => void, busy: boolean, typing: (a: T, b: T) => string, from?: { current: { past: T[]; next: T[] } | null }) {
   const past = useRef<T[]>([]);
   const next = useRef<T[]>([]);
   const settled = useRef<T | null>(null);
   const lastAt = useRef(0);
+  const lastOf = useRef('');
   const [, bump] = useState(0);
   const same = (a: T | null, b: T | null) => a === b || JSON.stringify(a) === JSON.stringify(b);
   useEffect(() => {
@@ -293,13 +295,21 @@ export function useTurns<T>(value: T | null, set: (v: T) => void, busy: boolean,
       settled.current = null;
       return;
     }
-    if (settled.current === null) return void (settled.current = value);
+    if (settled.current === null) {
+      settled.current = value;
+      if (!from?.current) return;
+      past.current = from.current.past;
+      next.current = from.current.next;
+      from.current = null;
+      return bump((n) => n + 1);
+    }
     if (busy || same(value, settled.current)) return;
     // Letters typed into a name are one change; two cards removed are two.
     const now = performance.now();
     const typed = typing(settled.current, value);
-    if (!typed || now - lastAt.current > 900 || !past.current.length) past.current.push(settled.current);
-    lastAt.current = typed ? now : 0;
+    if (!typed || typed !== lastOf.current || now - lastAt.current > 900 || !past.current.length) past.current.push(settled.current);
+    lastAt.current = now;
+    lastOf.current = typed;
     next.current = [];
     settled.current = value;
     bump((n) => n + 1);
@@ -314,5 +324,5 @@ export function useTurns<T>(value: T | null, set: (v: T) => void, busy: boolean,
     bump((n) => n + 1);
     return true;
   };
-  return { undo: () => go(past, next), redo: () => go(next, past), canUndo: past.current.length > 0, canRedo: next.current.length > 0, settled };
+  return { undo: () => go(past, next), redo: () => go(next, past), canUndo: past.current.length > 0, canRedo: next.current.length > 0, settled, past, next };
 }

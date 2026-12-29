@@ -420,7 +420,14 @@ start from a layout.
 - The card follows your hand, an open slot shows where it lands, and the
   others move aside. Escape puts it back. Hover or focus a card for
   controls, or set its Column.
-- Undo and Redo are in the bar, or Ctrl+Z and Ctrl+Shift+Z.
+- Undo and Redo are in the bar, or Ctrl+Z and Ctrl+Shift+Z. Each says what
+  it takes back.
+- Changes you haven't saved stay on that device through a reload or a
+  closed tab, and the board offers them back. Keys typed into an API numbers
+  widget are left out, so type those again.
+- **Saved versions,** under More, lists the last 20 times the board was
+  saved and what changed. Pick one to see it on the board, then use it
+  and save. Household devices can't open them.
 - A phone keeps its own order. Hold a card there to pick it up: the order you
   save is the phone's, and wider screens keep theirs. Match the wide
   layout, under More, drops it. List arranges names instead of cards, and
@@ -428,11 +435,14 @@ start from a layout.
 - So does a screen with room for fewer columns than the board has, such as an
   upright tablet: its order, sides and widths are its own.
 - Cards keep full previews and fitted counts. The floating arrange bar
-  holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
-  Reset sit under More, grouped as layout, colors and starting over.
+  holds Add widget, Cancel and Save; Columns, Fit, Look, layouts and
+  Reset sit under More, grouped as layout, look and starting over.
 - Escape leaves Arrange when nothing has changed.
-- **Colors** gives a board its own theme, mode and accent everywhere, so
-  the kitchen board stays light. E-ink keeps its ink.
+- **Look,** under More, gives a board its own theme, mode, accent, headings,
+  density, playback bars and header on every screen, so the kitchen board
+  stays light. Its header can start with the day instead of the server.
+  What you leave alone follows each screen's own setting. Phones, and any
+  screen set to Large, keep their density. E-ink keeps its ink.
 - **Fit the window** trims lists to end the board at the screen's bottom.
   Recently added keeps posters in one row; Right now drops its download
   rows first and folds to a line per service last. If that fails, lists stay full, the page scrolls, and
@@ -453,13 +463,22 @@ start from a layout.
 - Every widget, live, in Everyday, Media, Server, Files and work, and House
   and network.
 - Unconnected ones show sample data marked Sample, and what they need.
-- Pick one: set width and options against a large preview, then Add to
-  Home. A widget that needs an app puts Connect first.
+- Pick one to see each size it comes in, and add the one you want. Or drag
+  it out onto the board: a space opens where it will land.
+- One that has to be told what to show opens its settings as it lands.
 
 ![Add widget: every widget as a live preview](screenshots/widget-gallery.webp)
 
-**Widget settings** work the same: a large preview beside name, width,
-column and items. Cancel undoes it all.
+**Widget settings** open beside the card, and the card follows every change
+with your own data. On a phone they are a sheet under it.
+
+- Point at a card, or Tab to it, and press **Edit**. Save keeps the change;
+  Cancel drops it. While arranging, the settings button does the same and
+  Undo takes each change back.
+- What it shows comes first, then how much, its name and its width. Column
+  is under More details.
+- **Clocks** finds places by city, with no request to anyone. Name them,
+  drag them into order or remove them. Edit as text takes one zone a line.
 
 ![Widget settings](screenshots/widget-settings.webp)
 

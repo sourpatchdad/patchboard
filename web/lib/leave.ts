@@ -37,8 +37,8 @@ export function whenSaved(f: () => void): () => void {
   return () => void waiting.delete(f);
 }
 
-/** `about` says what would be lost. */
-export function useLeaveGuard(dirty: boolean, about: string): void {
+/** `about` says what would be lost. `kept`: it is all there again after a reload, so closing the tab needs no question. */
+export function useLeaveGuard(dirty: boolean, about: string, kept = false): void {
   useUnsaved(dirty);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
@@ -54,9 +54,9 @@ export function useLeaveGuard(dirty: boolean, about: string): void {
     return () => over.abort();
   }, [blocker.state, dirty]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || kept) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, kept]);
 }

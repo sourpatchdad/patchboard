@@ -224,14 +224,15 @@ export const RESTORE_STAGES = ['board', 'boards', 'apps', 'pages', 'brand', 'not
  * written and the error goes to the caller. `after` runs once each stage is
  * written, inside the transaction; tests make it throw.
  */
-export function applySetup(plan: SetupPlan, after: (stage: (typeof RESTORE_STAGES)[number]) => void = () => {}): void {
+export function applySetup(plan: SetupPlan, after: (stage: (typeof RESTORE_STAGES)[number]) => void = () => {}, who = ''): void {
+  const by = { who, how: { kind: 'imported' as const } };
   try {
     transaction(() => {
       const home = plan.unread.find((b) => b.id === HOME_ID);
       if (home) kvSet('board', home.board);
-      else saveHome(plan.board);
+      else saveHome(plan.board, by);
       after('board');
-      saveExtras(plan.boards, plan.unread.filter((b) => b.id !== HOME_ID));
+      saveExtras(plan.boards, plan.unread.filter((b) => b.id !== HOME_ID), by);
       after('boards');
       kvSet('app-order', plan.apps ? sealOrder(plan.apps) : null);
       after('apps');

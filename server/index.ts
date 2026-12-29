@@ -22,6 +22,8 @@ import { appIconFor } from './appicon.ts';
 import { apiRoutes } from './api.ts';
 import { markExistingInstall } from './firstrun.ts';
 import { frameSources, sealSavedBoards } from './boards.ts';
+import { copyBeforeChange } from './versions.ts';
+import { exportSetup } from './restore.ts';
 import { loadSavedSettings, signInUnreadable, signInLost, replaceLostSignIn } from './setup.ts';
 import { resealAtStart } from './reseal.ts';
 import { limitBodies, onUncaught } from './limits.ts';
@@ -125,6 +127,15 @@ hub.start();
 whenTraktConnects(() => void hub.pollNow('trakt'));
 // Keys typed into API widgets before they moved to the key store.
 sealSavedBoards();
+// Before this version saves a board for the first time: the boards as an older one left them.
+if (!config.demo) {
+  try {
+    const copy = copyBeforeChange(exportSetup);
+    if (copy) console.log(`patchboard: boards, apps, pages and notes as they were before 2.0 are copied to ${copy}. Any Patchboard can restore that file in Settings, Connections, Backup.`);
+  } catch (err) {
+    console.error(`patchboard: couldn't copy the boards to the data folder before changing them: ${(err as Error).message}. Each board's own first version is still kept.`);
+  }
+}
 markExistingInstall();
 console.log(`patchboard: ${config.demo ? 'DEMO mode, ' : ''}${adapters.map((a) => a.id).join(', ')}`);
 

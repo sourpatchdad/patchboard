@@ -252,3 +252,10 @@ export function Arrow({ to }: { to: 'up' | 'down' | 'left' | 'right' }) {
     </svg>
   );
 }
+
+/** Six dots: hold here to move. */
+export const Grip = () => (
+  <svg viewBox="0 0 12 18" width="12" height="18" aria-hidden fill="currentColor">
+    {[3, 9, 15].map((y) => [3, 9].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.35" />))}
+  </svg>
+);

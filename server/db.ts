@@ -37,6 +37,16 @@ export const SCHEMA = `
     v real not null,
     primary key (key, at)
   ) without rowid;
+  create table if not exists board_versions (
+    id integer primary key,
+    board text not null,
+    at integer not null,
+    who text not null,
+    what text not null,
+    kept integer not null default 0,
+    data text not null
+  );
+  create index if not exists board_versions_board on board_versions(board, id);
 `;
 
 const db = new DatabaseSync(join(config.dataDir, 'patchboard.db'));
@@ -225,3 +235,32 @@ export function listAudit(limit = 200): { id: number; at: number; who: string; a
 export function pruneAudit(): void {
   pruneAuditStmt.run(Date.now() - 180 * 86_400_000);
 }
+
+// Each board as it was saved, newest last (server/versions.ts). `data` is the
+// board as stored, or null for Home's default. `kept` rows are outside the cap.
+export interface VersionRow {
+  id: number;
+  at: number;
+  who: string;
+  what: unknown;
+  kept: boolean;
+}
+
+const insertVersion = db.prepare('insert into board_versions (board, at, who, what, kept, data) values (?, ?, ?, ?, ?, ?)');
+const updateVersion = db.prepare('update board_versions set at = ?, what = ?, data = ? where id = ?');
+const selectVersions = db.prepare('select id, at, who, what, kept from board_versions where board = ? order by id desc');
+const selectVersion = db.prepare('select id, at, who, what, kept, data from board_versions where board = ? and id = ?');
+const lastVersionStmt = db.prepare('select id, at, who, what, kept, data from board_versions where board = ? order by id desc limit 1');
+const capVersions = db.prepare('delete from board_versions where board = ? and kept = 0 and id not in (select id from board_versions where board = ? and kept = 0 order by id desc limit ?)');
+const clearVersionsStmt = db.prepare('delete from board_versions where board = ?');
+
+const asVersion = (r: Record<string, unknown>): VersionRow => ({ id: Number(r.id), at: Number(r.at), who: String(r.who), what: JSON.parse(String(r.what)), kept: Number(r.kept) === 1 });
+const withData = (r: Record<string, unknown> | undefined): (VersionRow & { data: unknown }) | null => (r ? { ...asVersion(r), data: JSON.parse(String(r.data)) } : null);
+
+export const addVersion = (board: string, v: { at: number; who: string; what: unknown; kept?: boolean; data: unknown }): void => void insertVersion.run(board, v.at, v.who.slice(0, 200), JSON.stringify(v.what), v.kept ? 1 : 0, JSON.stringify(v.data));
+export const replaceVersion = (id: number, v: { at: number; what: unknown; data: unknown }): void => void updateVersion.run(v.at, JSON.stringify(v.what), JSON.stringify(v.data), id);
+export const listVersions = (board: string): VersionRow[] => selectVersions.all(board).map(asVersion);
+export const getVersion = (board: string, id: number) => withData(selectVersion.get(board, id));
+export const lastVersion = (board: string) => withData(lastVersionStmt.get(board));
+export const trimVersions = (board: string, keep: number): void => void capVersions.run(board, board, keep);
+export const clearVersions = (board: string): void => void clearVersionsStmt.run(board);

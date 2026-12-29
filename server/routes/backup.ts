@@ -53,7 +53,7 @@ export function registerBackup(app: Hono, { hub, restart }: RouteDeps): void {
     if ('error' in checked) return c.json({ error: checked.error }, checked.status);
     const { plan } = checked;
     try {
-      applySetup(plan);
+      applySetup(plan, undefined, who(c));
     } catch (err) {
       console.error('patchboard: setup restore failed, nothing changed:', (err as Error).message);
       return c.json({ error: "Patchboard couldn't save that setup, so it kept the one it had. Try again." }, 500);

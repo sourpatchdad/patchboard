@@ -141,16 +141,43 @@ export function phoneOrder(b: { widgets: Widget[]; phone?: string[] }): Widget[]
   return out;
 }
 
-/** A board's colors. A field left out keeps the screen's own. */
+/** What a board's own header shows, in the words each screen's setting uses. */
+export interface BoardHeader {
+  status?: 'hidden' | 'small' | 'medium' | 'large';
+  server?: 'hidden' | 'card';
+  clock?: 'hidden' | 'small' | 'medium' | 'large';
+  weather?: 'hidden' | 'current' | 'summary' | 'hourly';
+}
+
+/** How a board looks. A field left out keeps the screen's own. */
 export interface BoardLook {
   /** A built-in theme's id. */
   theme?: string;
   scheme?: 'dark' | 'light';
   /** A preset accent's id, or a color as #rrggbb. */
   accent?: string;
+  /** The typeface of headings, as Settings, Look names it. */
+  heading?: string;
+  density?: 'compact' | 'comfortable' | 'large';
+  /** Playback bars. */
+  play?: 'color' | 'gray';
+  header?: BoardHeader;
+  /** The time and weather come first in the header, before the server's state. */
+  lead?: 'day';
 }
 
-const LOOK_KEYS = new Set(['theme', 'scheme', 'accent']);
+const LOOK_KEYS = new Set(['theme', 'scheme', 'accent', 'heading', 'density', 'play', 'header', 'lead']);
+const SIZES_SHOWN = ['hidden', 'small', 'medium', 'large'];
+const HEADER: Record<keyof BoardHeader, string[]> = { status: SIZES_SHOWN, server: ['hidden', 'card'], clock: SIZES_SHOWN, weather: ['hidden', 'current', 'summary', 'hourly'] };
+const HEADER_KEYS = new Set(Object.keys(HEADER));
+
+function cleanHeader(raw: unknown, keep: boolean): BoardHeader | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: Record<string, unknown> = keep ? { ...unknownFields(r, HEADER_KEYS) } : {};
+  for (const [k, ok] of Object.entries(HEADER)) if (ok.includes(r[k] as string)) out[k] = r[k];
+  return Object.keys(out).length ? (out as BoardHeader) : undefined;
+}
 
 /** A board look from untrusted input, or nothing when it sets nothing. */
 export function cleanBoardLook(raw: unknown, keep = true): BoardLook | undefined {
@@ -160,6 +187,12 @@ export function cleanBoardLook(raw: unknown, keep = true): BoardLook | undefined
   if (typeof r.theme === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(r.theme)) look.theme = r.theme;
   if (r.scheme === 'dark' || r.scheme === 'light') look.scheme = r.scheme;
   if (typeof r.accent === 'string' && /^([a-z][a-z0-9-]{0,23}|#[0-9a-f]{6})$/i.test(r.accent)) look.accent = r.accent.toLowerCase();
+  if (typeof r.heading === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(r.heading)) look.heading = r.heading;
+  if (r.density === 'compact' || r.density === 'comfortable' || r.density === 'large') look.density = r.density;
+  if (r.play === 'color' || r.play === 'gray') look.play = r.play;
+  const header = cleanHeader(r.header, keep);
+  if (header) look.header = header;
+  if (r.lead === 'day') look.lead = 'day';
   return Object.keys(look).length ? look : undefined;
 }
 
@@ -216,6 +249,13 @@ export const MIN_COLUMN_PX = 320;
 export function spanOf(w: Widget, cols: number): number {
   const raw = w.span ?? Math.round((SPAN[w.size] / 12) * cols);
   return Math.min(cols, Math.max(1, raw));
+}
+
+/** The widths, in columns, a widget is good at, and the one it has now. */
+export function widthsOf(w: Widget, cols: number): number[] {
+  const good = widgetInfo(w.type).sizes.map((size) => spanOf({ ...w, size, span: undefined }, cols));
+  const [from, to] = [Math.min(...good), Math.max(...good)];
+  return Array.from({ length: cols }, (_, i) => i + 1).filter((n) => (n >= from && n <= to) || n === spanOf(w, cols));
 }
 
 export const SPAN: Record<WidgetSize, number> = { s: 3, m: 4, l: 6, w: 8, xl: 12 };
@@ -631,7 +671,7 @@ export function validateBoard(input: unknown, keep = true): { board: Board } | {
   const wall = (raw as { wall?: unknown }).wall === true;
   const look = cleanBoardLook((raw as { look?: unknown }).look, keep);
   const more = extra(raw, BOARD_KEYS);
-  if (kept + (look ? sizeOf(unknownFields(look, LOOK_KEYS)) : 0) > KEEP_MAX) return { error: KEEP_ERROR };
+  if (kept + (look ? sizeOf(unknownFields(look, LOOK_KEYS)) + sizeOf(unknownFields(look.header ?? {}, HEADER_KEYS)) : 0) > KEEP_MAX) return { error: KEEP_ERROR };
   const rawPhone = (raw as { phone?: unknown }).phone;
   const phone = Array.isArray(rawPhone) ? [...new Set(rawPhone.filter((x): x is string => typeof x === 'string' && seen.has(x)))] : [];
   const narrow = cleanNarrow((raw as { narrow?: unknown }).narrow, seen);
