@@ -4533,6 +4533,11 @@ details[open] > summary::before,
     padding: var(--s4) var(--s6);
   }
 
+  /* A lost line is the news: what the device is waits, so search stays on the screen. */
+  .topbar-end:has(.live) .pill {
+    display: none;
+  }
+
   /* Search opens as a sheet at the top, clear of the keyboard. */
   .palette {
     width: auto;
@@ -17960,7 +17965,7 @@ html.wall-swipe .widget-page {
 
 .device-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: var(--s12) var(--s16);
 }
 
