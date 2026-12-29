@@ -260,8 +260,8 @@
 - **The open board's tab is in view on a phone.** With several boards it could
   sit past the edge of the row.
 - **Widgets read right in other languages.** Decimals follow your region, movie
-  releases and episode runs are translated, and Changes no longer says a
-  container stopped someone. Sun and moon fits a phone in Portuguese.
+  releases and episode runs are translated, and Sun and moon fits a phone.
+  Calendar says 19:00, not 19, on a 24-hour clock.
 
 ### Behind the scenes
 

@@ -495,7 +495,8 @@ export function CalendarWidget({ now }: { now: number }) {
   // day it's showing in; the grouping below uses the same day, so it can't vanish.
   const shownDay = (e: (typeof upcoming)[number]) => dayKey(Math.max(e.start, now));
   const days = [...new Set(upcoming.map(shownDay))];
-  const time = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', hour12: !clock24 }).replace(':00', '');
+  // "7 PM" on the hour, but always "19:00" on a 24-hour clock: a bare 19 isn't a time.
+  const time = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', hour12: !clock24 }).replace(clock24 ? '' : ':00', '');
   return (
     <Section title="Calendar" source={state} className="cal-widget">
       {!upcoming.length ? (
