@@ -60,7 +60,7 @@ export function PicturesWidget({ board, id, config, now, saved }: { board: strin
   const { snap } = useStore();
   const height = config?.height === 'short' || config?.height === 'tall' ? config.height : 'medium';
   const [from, album, ticked] = [config?.from ?? '', config?.album ?? '', config?.pictures ?? ''];
-  const { list, error } = usePictures(saved ? `/api/pictures/of/${encodeURIComponent(board)}/${encodeURIComponent(id)}` : `/api/pictures/try?${new URLSearchParams({ from, album, pictures: ticked })}`, [from, album, ticked].join());
+  const { list, error } = usePictures(saved ? `/api/pictures/of/${encodeURIComponent(board)}/${encodeURIComponent(id)}` : `/api/pictures/try?${new URLSearchParams({ from, album, pictures: ticked.split('\n').slice(0, 60).join('\n') })}`, [from, album, ticked].join());
   const [pressed, setPressed] = useState(0);
   const [bad, setBad] = useState<string[]>([]);
   const [up, setUp] = useState<Up | null>(null);

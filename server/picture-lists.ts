@@ -3,8 +3,7 @@
 // pictures are named by ids, and its key opens every one of them, so an id is
 // only served while it is on a list handed out here.
 
-import { savedBoards, savedHome } from './boards.ts';
-import { boardList } from './boards.ts';
+import { boardList, savedBoards } from './boards.ts';
 import { config } from './config.ts';
 import { immichPictures, type ImmichAsk, type ImmichPicture } from './adapters/immich.ts';
 import { ownPictures } from './pictures.ts';
@@ -17,8 +16,7 @@ type Config = Record<string, string> | undefined;
 /** Every Pictures widget on a saved board, with the board's name. */
 function pictureWidgets(): { board: string; name: string; w: Widget }[] {
   const names = new Map(boardList().map((b) => [b.id, b.name]));
-  const home = savedHome();
-  return [...(home ? [{ id: 'home', board: home }] : []), ...savedBoards().filter((b) => b.id !== 'home')].flatMap(({ id, board }) =>
+  return savedBoards().flatMap(({ id, board }) =>
     board.widgets.filter((w) => w.type === 'pictures').map((w) => ({ board: id, name: names.get(id) ?? id, w })),
   );
 }
