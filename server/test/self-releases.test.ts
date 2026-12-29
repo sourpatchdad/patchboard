@@ -105,3 +105,12 @@ test('who hears of what: releases for everyone, pre-releases only for those on t
   // One answer from GitHub serves every version asked about.
   assert.deepEqual((await selfReleases('1.36.0-rc.2', clock, github())).map((r) => r.version), ['1.36.0-rc.10', '1.36.0-rc.2', '1.36.0-rc.1', '1.35.0']);
 });
+
+test("the demo's releases never offer an update", () => {
+  for (const running of ['2.0.0-rc.1', '2.0.0-rc.1+dev.8d30c69', '2.0.0', '2.1.0', '2.0.1', '1.36.0', '1.0.0']) {
+    const [own, ...past] = demoSelfReleases(running);
+    assert.equal(own.version, running);
+    assert.deepEqual(past.filter((r) => compareVersions(r.version, running) >= 0), [], running);
+  }
+  assert.deepEqual(demoSelfReleases('2.0.0').map((r) => r.version), ['2.0.0', '1.36.1', '1.36.0', '1.35.0', '1.34.0']);
+});

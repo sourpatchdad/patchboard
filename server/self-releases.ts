@@ -42,7 +42,8 @@ export async function selfReleases(running: string, now = Date.now(), fetcher: t
 export function demoSelfReleases(version: string): SelfRelease[] {
   const url = `https://github.com/${REPO}/releases`;
   const [major, minor] = version.split('.').map(Number);
-  const earlier = (back: number, patch = 0) => `${major}.${Math.max(0, minor - back)}.${patch}`;
+  // Before 2.0 came 1.36, the last of 1.x.
+  const earlier = (back: number, patch = 0) => (minor < back && major === 2 ? `1.${37 + minor - back}.${patch}` : `${major}.${Math.max(0, minor - back)}.${patch}`);
   const day = 24 * HOUR;
   const list: SelfRelease[] = [
     {
@@ -77,5 +78,5 @@ export function demoSelfReleases(version: string): SelfRelease[] {
     },
   ];
   // A version so early it has no releases before it keeps just its own.
-  return list.filter((r, i) => i === 0 || r.version !== version);
+  return list.filter((r, i) => i === 0 || compareVersions(r.version, version) < 0);
 }
