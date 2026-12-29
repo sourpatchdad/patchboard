@@ -42,11 +42,6 @@ Welcome to our newest contributor.
 
 Thanks for helping make Patchboard better.
 
-### Behind the scenes
-
-- **An older release can get a fix after the next is out.** It is built and checked
-  on a branch of its own and never touches the `dev` or `edge` images.
-
 ## 1.36.0-rc.3 (2026-12-25)
 
 A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To
