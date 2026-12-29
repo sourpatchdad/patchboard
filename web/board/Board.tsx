@@ -16,7 +16,6 @@ import { useLeaveGuard } from '../lib/leave.ts';
 import {
   type Board as BoardData,
   cleanBoardName,
-  DEFAULT_BOARD,
   DEFAULT_COLUMNS,
   EMPTY_BOARD,
   HOME_ID,
@@ -38,6 +37,7 @@ import { PrinterWidget } from './PrinterWidget.tsx';
 import { DocumentsWidget, GitWidget, ManagersWidget, MinersWidget, MonitoringWidget, NextcloudWidget } from './AppWidgets.tsx';
 import { ChoresWidget, ListWidget, PeopleWidget, RoomsWidget, ShadesWidget, ThermostatWidget } from './HaWidgets.tsx';
 import { HoldButton } from '../components/Hold.tsx';
+import { LoadFailed } from '../components/LoadFailed.tsx';
 import { BoardColors } from '../components/BoardColors.tsx';
 import { forThisServer, leftOut } from './ready.ts';
 import { HeaderPanel } from '../components/HeaderSettings.tsx';
@@ -126,41 +126,68 @@ export async function warmBoard(id: string): Promise<void> {
   }
 }
 
+/** How long a board that didn't load waits before it is asked for again, and how long one request may take. */
+const RETRY_MS = 5_000;
+const LOAD_MS = 20_000;
+
+/** A board from the server, null where there is none. Anything else an address can answer with (an error, a proxy's page) throws. */
+async function loadBoard(id: string): Promise<{ board: BoardData; custom: boolean } | null> {
+  const res = await fetch(`/api/boards/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(LOAD_MS) });
+  const body = (await res.json()) as { board?: BoardData; custom?: boolean; error?: string };
+  // Patchboard says why in JSON. A 404 without that is a proxy's, and Home is never missing.
+  if (res.status === 404 && body.error && id !== HOME_ID) return null;
+  if (!res.ok || !Array.isArray(body.board?.widgets)) throw new Error(String(res.status));
+  return { board: body.board, custom: !!body.custom };
+}
+
 function useBoard(id: string) {
   const [board, setBoard] = useState<BoardData | null>(() => boardCache.get(id)?.board ?? null);
   const [custom, setCustom] = useState(() => boardCache.get(id)?.custom ?? false);
   const [missing, setMissing] = useState(false);
+  /** The last load failed: no board to show, or an older version of it. Nothing stands in for it, and nothing is saved until one loads. */
+  const [failed, setFailed] = useState(false);
+  const ask = useRef<() => Promise<void>>(async () => {});
   // Saved from another device or tab: load it again, without a blank frame.
   const saved = useStore().snap?.boardSaved;
   const stamp = saved && (saved.id === id || saved.id === '*') ? saved.at : 0;
   const shownId = useRef(id);
   useEffect(() => {
-    let gone = false;
+    let turn = 0;
+    let again: ReturnType<typeof setTimeout> | undefined;
     if (shownId.current !== id) {
       shownId.current = id;
       setBoard(boardCache.get(id)?.board ?? null);
       setCustom(boardCache.get(id)?.custom ?? false);
+      setFailed(false);
     }
     setMissing(false);
-    void (async () => {
+    const load = async () => {
+      clearTimeout(again);
+      const mine = ++turn;
       try {
-        const res = await fetch(`/api/boards/${encodeURIComponent(id)}`);
-        if (gone) return;
-        if (res.status === 404) return setMissing(true);
-        const body = (await res.json()) as { board: BoardData; custom: boolean };
-        boardCache.set(id, body);
-        setBoard(body.board);
-        setCustom(body.custom);
+        const got = await loadBoard(id);
+        if (mine !== turn) return;
+        setFailed(false);
+        if (!got) return setMissing(true);
+        boardCache.set(id, got);
+        setBoard(got.board);
+        setCustom(got.custom);
       } catch {
-        if (!gone && id === HOME_ID) setBoard(DEFAULT_BOARD);
+        if (mine !== turn) return;
+        setFailed(true);
+        again = setTimeout(() => void load(), RETRY_MS);
       }
-    })();
+    };
+    ask.current = load;
+    void load();
     return () => {
-      gone = true;
+      turn = -1;
+      clearTimeout(again);
     };
   }, [id, stamp]);
   /** Save, or with null reset Home or delete another board. */
   const save = async (b: BoardData | null): Promise<string | null> => {
+    if (!board || failed) return t("Can't load the latest version of this board. You can change it once it loads.");
     const res = await fetch(`/api/boards/${encodeURIComponent(id)}`, { method: b ? 'PUT' : 'DELETE', headers: ACTION, body: b ? JSON.stringify(b) : undefined });
     const body = (await res.json()) as { board?: BoardData; custom?: boolean; error?: string; deleted?: boolean };
     if (!res.ok) return body.error ?? `HTTP ${res.status}`;
@@ -171,7 +198,7 @@ function useBoard(id: string) {
     } else boardCache.delete(id);
     return null;
   };
-  return { board, custom, missing, save };
+  return { board, custom, missing, failed, retry: () => ask.current(), save };
 }
 
 /**
@@ -662,7 +689,9 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string): Recor
 export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
-  const { board, custom, missing, save } = useBoard(id);
+  const { board, custom, missing, failed, retry, save } = useBoard(id);
+  /** Nothing on a board can be changed while the last load of it failed. */
+  const canEdit = !!board && !failed && !snap?.readOnly;
   const { homeApps, homeStatusSize } = useAppearance();
   // An alert that points at a widget (#w-power) lands on it once the board is drawn.
   useLanding(!!board);
@@ -733,6 +762,17 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
     setNotice('');
   }, [id]);
   const editing = draft !== null;
+  // The board a draft began from, and whether a load failed since. A draft that sat through a
+  // failed load may be older than what loads next, so saving it would undo another device's save.
+  const began = useRef({ from: '', failed: false });
+  useEffect(() => {
+    if (editing) began.current = { from: JSON.stringify(board), failed };
+  }, [editing]);
+  useEffect(() => {
+    if (failed) began.current.failed = true;
+  }, [failed]);
+  const saveDraft = async (b: BoardData): Promise<string | null> =>
+    !failed && began.current.failed && JSON.stringify(board) !== began.current.from ? t('This board was saved on another device while you changed it. Discard your changes to see that version.') : save(b);
   // Undo belongs to one round of arranging.
   useEffect(() => {
     if (!editing) setUndo(null);
@@ -768,7 +808,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
   }, []);
   const boardRef = useRef(board);
   boardRef.current = board;
-  useLongPress(boardEl, '.cell', holdToArrange, !editing && !snap?.readOnly && !board?.wall);
+  useLongPress(boardEl, '.cell', holdToArrange, !editing && canEdit && !board?.wall);
   const footPhone = usePhone();
   /**
    * Each card's column as it's shown now, written into the board when it's
@@ -850,7 +890,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
         That board was deleted. <Link to="/">Back to {snap?.boards?.[0]?.name ?? 'Home'}</Link>
       </Empty>
     );
-  if (!shown) return <div className="board board-loading" aria-busy="true" />;
+  if (!shown) return failed ? <BoardFailed retry={retry} /> : <div className="board board-loading" aria-busy="true" />;
 
   const update = (fn: (w: Widget[]) => Widget[]) => setDraft((d) => (d ? { ...d, widgets: fn(d.widgets) } : d));
   const move = (from: number, to: number) =>
@@ -882,6 +922,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
     <div className={`board-wrap ${editing ? 'is-editing' : ''}`}>
       {/* Editing pins the arrange bar to the top; otherwise Customize waits
           at the foot of the board and the widgets start right under the masthead. */}
+      {/* Cards from before it was saved elsewhere, and the new version didn't load: why they can't be arranged. */}
+      {failed && !editing && !snap?.readOnly && !shown.wall && <LoadFailed text={t("Can't load the latest version of this board. You can change it once it loads.")} retry={retry} />}
       {editing && (
         <div className="board-bar">
           {/* Too tall stays in sight. It's the bar's top line: the bar grows
@@ -945,7 +987,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               type="button"
               className="button board-save"
               onClick={async () => {
-                const err = await save({ ...draft, widgets: pinColumns(draft.widgets), name: draft.name?.trim() || undefined });
+                const err = await saveDraft({ ...draft, widgets: pinColumns(draft.widgets), name: draft.name?.trim() || undefined });
                 if (err) setError(err);
                 // Saved: back to where arranging started.
                 else doneArranging();
@@ -1104,7 +1146,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
             }}
             removable={w.type === 'attention' && !home}
             onConfigure={() => (w.type === 'json' ? setJsonEdit(w.id) : setSetting(w.id))}
-            onQuick={snap?.readOnly || editing || w.type === 'json' || !board ? undefined : () => (setError(''), setNotice(''), setDraft(structuredClone(board)), setQuick(true), setSetting(w.id))}
+            onQuick={!canEdit || editing || w.type === 'json' ? undefined : () => (setError(''), setNotice(''), setDraft(structuredClone(board)), setQuick(true), setSetting(w.id))}
             bind={editing ? sort.bind(w.id) : undefined}
             dragging={sort.dragging === w.id}
           >
@@ -1118,7 +1160,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
       </p>
 
       {/* Nothing here shows anything yet: the three ways to fill it, where the widgets would be. */}
-      {!editing && !snap?.readOnly && snap && visibleWidgets.every((w) => waitsForApp(w.type, snap) || (NEEDS_APPS.has(w.type) && !snap.catalog.groups.some((g) => g.services.length))) && (
+      {!editing && canEdit && snap && visibleWidgets.every((w) => waitsForApp(w.type, snap) || (NEEDS_APPS.has(w.type) && !snap.catalog.groups.some((g) => g.services.length))) && (
         <div className="board-start">
           <h2>{visibleWidgets.length ? t('Fill this board with your own') : t('An empty board')}</h2>
           <div className="board-start-actions">
@@ -1143,18 +1185,19 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               {footPhone ? t('Header') : t('Edit header')}
             </button>
           )}
-          {!snap?.readOnly && <><button type="button" className="text-button board-customize board-add-widget" onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)), setQuickAdd(true), setAdding(true))}>
+          {canEdit && <><button type="button" className="text-button board-customize board-add-widget" onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)), setQuickAdd(true), setAdding(true))}>
             {t('Add widget')}
           </button>
           <button type="button" className="text-button board-customize" aria-label={t('Arrange board')} onClick={() => (setError(''), setNotice(''), setDraft(structuredClone(board!)))}>
             {footPhone ? t('Arrange') : t('Arrange board')}
           </button>
-          <button type="button" className="text-button board-customize" onClick={() => setCreating(true)}>
+          </>}
+          {!snap?.readOnly && <button type="button" className="text-button board-customize" onClick={() => setCreating(true)}>
             {t('New board')}
-          </button></>}
+          </button>}
         </div>
       {/* The faster way in on a phone, said once where the slower one sits. */}
-      {footPhone && !snap?.readOnly && !editing && <p className="board-foot-hint">{t('Hold a card to arrange.')}</p>}
+      {footPhone && canEdit && !editing && <p className="board-foot-hint">{t('Hold a card to arrange.')}</p>}
 
       {headerOpen && <HeaderPanel onClose={() => setHeaderOpen(false)} />}
       {creating && <NewBoard onClose={() => setCreating(false)} />}
@@ -1185,7 +1228,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
               setQuickAdd(false);
               const d = draftRef.current;
               if (d)
-                void save(withNew({ ...d, widgets: pinColumns(d.widgets) }, w)).then((err) => {
+                void saveDraft(withNew({ ...d, widgets: pinColumns(d.widgets) }, w)).then((err) => {
                   if (err) return setError(err);
                   setDraft(null);
                   setTimeout(() => document.getElementById(`w-${w.id}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 120);
@@ -1223,7 +1266,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight }: { id?: string; 
             if (!quick) return;
             setQuick(false);
             const d = draftRef.current;
-            if (d) void save({ ...d, widgets: pinColumns(d.widgets) }).then((err) => (err ? setError(err) : setDraft(null)));
+            if (d) void saveDraft({ ...d, widgets: pinColumns(d.widgets) }).then((err) => (err ? setError(err) : setDraft(null)));
           }}
         />
       )}
@@ -1460,14 +1503,23 @@ function settingsOf(w: Widget, fitLimit?: number, phone = false) {
   };
 }
 
+/** Where a board would be when it didn't load. */
+function BoardFailed({ retry }: { retry: () => Promise<void> }) {
+  return (
+    <div className="board board-loading">
+      <LoadFailed text={t("Can't load this board right now. Nothing on it has changed.")} retry={retry} />
+    </div>
+  );
+}
+
 /** One widget on its own, filling a page: for a small screen that shows only it. */
 export function WidgetAlone({ boardId, widgetId }: { boardId: string; widgetId: string }) {
-  const { board, missing } = useBoard(boardId);
+  const { board, missing, failed, retry } = useBoard(boardId);
   const now = useNow(15_000);
   const w = board?.widgets.find((x) => x.id === widgetId);
   useEffect(() => holdBoardLook(board?.look), [JSON.stringify(board?.look ?? null)]);
   if (missing || (board && !w)) return <p className="widget-alone-missing">{t("This widget isn't on its board any more. Pick another in Settings, Devices.")}</p>;
-  if (!w) return null;
+  if (!w) return failed ? <BoardFailed retry={retry} /> : null;
   return (
     <div className={`widget-alone cell-body ${w.config?.view ? `is-${w.config.view}` : ''}`}>
       <WidgetCtx.Provider value={settingsOf(w)}>
@@ -1622,6 +1674,9 @@ function WidgetBody({ w, board, now, saved, editing, downloadsOnBoard }: { w: Wi
       return <RoomsWidget entities={w.config?.entities} />;
     case 'miners':
       return <MinersWidget />;
+    default:
+      // A widget type with no case above does not compile, rather than drawing an empty card.
+      return w.type satisfies never;
   }
 }
 

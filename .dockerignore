@@ -9,4 +9,5 @@ config
 data-*
 docs
 site
+server/test
 wrangler.jsonc

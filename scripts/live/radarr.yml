@@ -1,0 +1,19 @@
+# Throwaway Radarr instances for `node scripts/check-live.mjs radarr`. They
+# answer on this machine only and hold no films. Each makes up its own API
+# key, and the check reads it from the container.
+x-radarr: &radarr
+  restart: "no"
+
+services:
+  # The last 4.x release: same v3 API, before 5 made sign-in a must.
+  old:
+    <<: *radarr
+    image: lscr.io/linuxserver/radarr:version-4.7.5.7809
+    ports: ["127.0.0.1:38371:7878"]
+
+  # Whatever Radarr released last, pulled fresh.
+  latest:
+    <<: *radarr
+    image: lscr.io/linuxserver/radarr:latest
+    pull_policy: always
+    ports: ["127.0.0.1:38372:7878"]

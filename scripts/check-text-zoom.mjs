@@ -9,19 +9,17 @@
 // `npx playwright-core install firefox`.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { firefox } from 'playwright-core';
+import { startServer } from './start-server.ts';
 
 const ZOOM = 2;
-const dir = mkdtempSync(join(tmpdir(), 'pb-text-zoom-'));
-const port = process.env.CHECK_PORT ?? '3293';
 const marionette = Number(process.env.MARIONETTE_PORT ?? 2831);
-const base = `http://localhost:${port}`;
-const server = spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: port }, stdio: 'ignore' });
-const profile = join(dir, 'firefox');
+const server = await startServer({ vars: { DEMO: '1' } });
+const base = server.base;
+const profile = join(server.dir, 'firefox');
 mkdirSync(profile);
 // Text-only zoom, the same for every site.
 writeFileSync(join(profile, 'user.js'), [`user_pref("marionette.port", ${marionette});`, 'user_pref("browser.zoom.full", false);', 'user_pref("browser.zoom.siteSpecific", false);', 'user_pref("browser.shell.checkDefaultBrowser", false);', ''].join('\n'));
@@ -68,12 +66,6 @@ function problems() {
 }
 
 try {
-  let ready = false;
-  for (let i = 0; i < 100 && !ready; i++) {
-    try { ready = (await fetch(`${base}/api/session`)).ok; } catch {}
-    if (!ready) await new Promise((r) => setTimeout(r, 100));
-  }
-  assert(ready, 'demo server started');
   for (let i = 0; i < 150 && !socket; i++) {
     await new Promise((r) => setTimeout(r, 200));
     socket = await new Promise((resolve) => {
@@ -128,11 +120,7 @@ try {
   console.log(`Firefox 200% text-only zoom passed on ${paths.length} views.`);
 } finally {
   socket?.end();
-  browser.kill();
-  server.kill();
-  await new Promise((r) => setTimeout(r, 800));
-  // Windows can hold the server's files a moment after it stops: retry, and never fail a check that passed over a temp folder.
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {}
+  // Firefox keeps its profile in the server's folder: gone first, so the folder can be.
+  await new Promise((r) => (browser.exitCode !== null || browser.signalCode !== null ? r() : (browser.once('exit', r), browser.kill())));
+  await server.stop();
 }

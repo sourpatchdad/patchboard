@@ -95,14 +95,14 @@ export class ProblemFeed {
       backlog: this.lines.filter((l) => l.at >= this.now() - MAX_AGE),
       unsubscribe: () => {
         this.listeners.delete(onLine);
-        if (!this.listeners.size) this.stopTimer = setTimeout(() => this.stop(), LINGER_MS);
+        if (!this.listeners.size) this.stopTimer = setTimeout(() => this.stop(), LINGER_MS).unref();
       },
     };
   }
 
   private start(): void {
     this.scan();
-    this.rescan = setInterval(() => this.scan(), RESCAN_MS);
+    this.rescan = setInterval(() => this.scan(), RESCAN_MS).unref();
   }
 
   stop(): void {

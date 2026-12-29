@@ -119,6 +119,12 @@ browser, OS, assistive technology and result:
    landmarks and headings, then follow Home links, read server measurements,
    open playback previews, and edit and cancel a board. Check announced names,
    values, expanded states, dialog boundaries and focus return.
+   Also, with VoiceOver on an iPhone: the first-run sheet with no password
+   and the box unticked (the error is read with the box), and Settings,
+   Backup, restoring a setup file (the preview is read when it appears,
+   Replace is named for the file and can be held, and focus comes back to
+   Restore after Cancel or Replace). Automated tests cover the focus and
+   names; only a screen reader confirms what is spoken.
 2. Repeat 200% and 400% zoom in supported browsers. Check every view and
    editor for clipped controls, unreadable truncation, lost content and
    horizontal document scrolling. Poster rows should keep their items and

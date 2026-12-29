@@ -1,3 +1,4 @@
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';

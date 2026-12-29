@@ -1,3 +1,4 @@
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { boardId, cleanBoardName, DEFAULT_BOARD, EMPTY_BOARD, MAX_BOARDS, validateBoard } from '../../shared/board.ts';

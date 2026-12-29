@@ -3,11 +3,8 @@
 // painted on: 4.5:1, or 3:1 for large text. Plain e-ink must show no color.
 // Uses an isolated demo database. Run after building, with Chrome or Chromium.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { startServer } from './start-server.ts';
 
 const PAGES = ['/', '/server', '/stacks', '/reading', '/upcoming', '/logs', '/apps', '/media', '/downloads', '/library', '/requests', '/blocking', '/settings', '/settings?tab=connections', '/c/plex', '/monitor', '/weather'];
 const THEMES = ['graphite', 'midnight', 'forest', 'dusk', 'paper', 'blueprint'];
@@ -17,12 +14,8 @@ const LOOKS = [
   { name: 'color e-ink', look: { theme: 'graphite', scheme: 'light', eink: true, einkColor: true } },
 ];
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-contrast-check-'));
-const port = 3305;
-const base = `http://localhost:${port}`;
-const server = spawn(process.execPath, ['server/index.ts'], {
-  env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(port) }, stdio: 'ignore',
-});
+const server = await startServer({ vars: { DEMO: '1' } });
+const base = server.base;
 
 /** Runs in the page: every failing text, and in plain e-ink every colored text, fill or border. */
 function measure(noColor) {
@@ -97,12 +90,6 @@ function measure(noColor) {
 
 let browser;
 try {
-  let ready = false;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`${base}/api/session`)).ok) { ready = true; break; } } catch {}
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  assert(ready, 'demo server started');
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try { browser = await chromium.launch(options); break; } catch {}
   }
@@ -123,9 +110,5 @@ try {
   console.log(`Contrast passes on ${PAGES.length} pages in ${LOOKS.length} looks.`);
 } finally {
   await browser?.close();
-  server.kill();
-  // Windows can hold the server's files a moment after it stops: retry, and never fail a check that passed over a temp folder.
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {}
+  await server.stop();
 }

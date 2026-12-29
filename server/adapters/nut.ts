@@ -81,7 +81,10 @@ export function nutAdapter(): Adapter<NutData> {
       const upses = parseList(list, 'UPS');
       const names = Object.keys(upses);
       const vars = names.length ? await session(host, port, names.map((n) => `LIST VAR ${n}`)) : [];
-      return { ups: names.map((n, i) => toUps(n, upses[n], parseList(vars[i] ?? '', 'VAR'))) };
+      const read = vars.map((v) => parseList(v, 'VAR'));
+      // No status, or a driver still starting, is not mains power.
+      const unread = names.filter((_, i) => /^(WAIT)?$/.test((read[i]?.['ups.status'] ?? '').trim())).flatMap((n) => [`ups-power-${n}`, `ups-rb-${n}`]);
+      return { ups: names.map((n, i) => toUps(n, upses[n], read[i] ?? {})), ...(unread.length ? { unreadAlerts: unread } : {}) };
     },
   };
 }

@@ -3,7 +3,7 @@
 // compose project ("media" becomes "Media"), so the board starts organized.
 
 import type { AddedApp, AppOrder } from '../../shared/order.ts';
-import type { DiscoveredService } from '../../shared/types.ts';
+import type { Catalog, DiscoveredService, Snapshot } from '../../shared/types.ts';
 
 const pretty = (project?: string) =>
   project
@@ -34,6 +34,32 @@ export function adoptAll(found: DiscoveredService[], existing: AppOrder | null):
   const apps: Record<string, string[]> = { ...(existing?.apps ?? {}) };
   for (const a of added) apps[a.group] = [...new Set([...(apps[a.group] ?? []), a.name])];
   return { ...(existing ?? {}), groups, apps, added };
+}
+
+/**
+ * The layout as saved, null when nobody has saved one. Anything else (no
+ * answer, an error, a proxy's page) throws, so it is never taken for an empty
+ * layout and saved over the real one.
+ */
+export async function readLayout(): Promise<AppOrder | null> {
+  const res = await fetch('/api/app-order', { signal: AbortSignal.timeout(20_000) });
+  const body = (await res.json()) as AppOrder | null;
+  if (!res.ok || (body !== null && !Array.isArray(body.groups))) throw new Error(`HTTP ${res.status}`);
+  return body;
+}
+
+/**
+ * The apps as they are on the server now, and their saved live numbers: what
+ * an edit starts from. Both come fresh, since a save leaves out the live
+ * number of any app its list doesn't have, and after an outage the list on
+ * screen can be older than the layout. Throws like readLayout.
+ */
+export async function readApps(): Promise<{ catalog: Catalog; stats: NonNullable<AppOrder['stats']> }> {
+  const layout = await readLayout();
+  const res = await fetch('/api/snapshot', { signal: AbortSignal.timeout(20_000) });
+  const body = (await res.json()) as Partial<Snapshot> | null;
+  if (!res.ok || !Array.isArray(body?.catalog?.groups)) throw new Error(`HTTP ${res.status}`);
+  return { catalog: body.catalog, stats: layout?.stats ?? {} };
 }
 
 export async function saveLayout(layout: AppOrder): Promise<string | null> {

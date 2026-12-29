@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { finish, type OidcSettings, start, verifyIdToken } from '../oidc.ts';
+import { allowedClaims, allowedIn, finish, type OidcSettings, start, verifyIdToken } from '../oidc.ts';
 
 // A fake provider: discovery, keys, and a token endpoint that checks PKCE
 // and the client secret, then signs an ID token with the nonce it was given.
@@ -109,4 +109,19 @@ test('a tampered signature fails; ES256 keys work', () => {
 
 test('an unknown state is refused', async () => {
   await assert.rejects(finish(settings(), 'code', 'made-up-state'), /expired/);
+});
+
+test('one list written two ways reads the same, and a change of who gets in does not', () => {
+  const same = (a: string, b: string) => assert.deepEqual(allowedClaims(a.split(',')), allowedClaims(b.split(',')), `${a} | ${b}`);
+  const differ = (a: string, b: string) => assert.notDeepEqual(allowedClaims(a.split(',')), allowedClaims(b.split(',')), `${a} | ${b}`);
+  same('email:sam@example.org,group:family', ' group: Family , Sam@Example.org,sam@example.org');
+  same('family', 'group:family,sub:family');
+  differ('user:sam', 'group:sam');
+  differ('family', 'group:family');
+  differ('user:sam', 'user:sam,user:alex');
+  assert.equal(allowedClaims([]), null);
+  assert.deepEqual(allowedClaims(['email:', ' ']), ['group:email:', 'sub:email:'], 'a slip in the list does not open it to everyone');
+  // No claim missing from a token matches an entry left empty.
+  const claims = { iss: 'x', sub: 'u1', aud: 'a', exp: 1 };
+  for (const entry of ['user:', 'email:', 'user: ', 'group:']) assert.equal(allowedIn({ issuer: '', clientId: '', scopes: '', allowed: [entry] }, claims), false, entry);
 });

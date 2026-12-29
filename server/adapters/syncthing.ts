@@ -28,7 +28,8 @@ export interface StDeviceConfig {
 }
 
 /** A folder in words Patchboard can sort and alert on. */
-export function toFolder(cfg: StFolderConfig, st: StFolderStatus): SyncFolder {
+export function toFolder(cfg: StFolderConfig, answer: StFolderStatus | null): SyncFolder {
+  const st = answer ?? { state: 'error', error: 'No status' };
   const failing = (st.pullErrors ?? 0) + (st.errors ?? 0);
   const total = st.globalBytes ?? 0;
   const need = st.needBytes ?? 0;
@@ -49,6 +50,8 @@ export function toFolder(cfg: StFolderConfig, st: StFolderStatus): SyncFolder {
     pct: total ? Math.round(((total - need) / total) * 100) : 100,
     failing,
     error: st.error || undefined,
+    ...(st.state === 'idle' && !failing && !st.error && !cfg.paused && { clean: true as const }),
+    ...(!answer && !cfg.paused && { noStatus: true as const }),
   };
 }
 
@@ -84,7 +87,7 @@ export function syncthingAdapter(): Adapter<SyncthingData> {
         get<{ connections: Record<string, { connected?: boolean }> }>('/rest/system/connections'),
         get<Record<string, { lastSeen?: string }>>('/rest/stats/device'),
       ]);
-      const states = await Promise.all(folders.slice(0, 60).map((f) => get<StFolderStatus>(`/rest/db/status?folder=${encodeURIComponent(f.id)}`).catch(() => ({ state: 'error', error: 'No status' }))));
+      const states = await Promise.all(folders.slice(0, 60).map((f) => get<StFolderStatus>(`/rest/db/status?folder=${encodeURIComponent(f.id)}`).catch(() => null)));
       return {
         webUrl: url,
         folders: folders.slice(0, 60).map((f, i) => toFolder(f, states[i])),

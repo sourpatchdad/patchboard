@@ -6,4 +6,6 @@ export const HELP = {
   integrations: `${DOCS}/INTEGRATIONS.md`,
   configuration: `${DOCS}/CONFIGURATION.md`,
   api: `${DOCS}/API.md`,
+  install: `${DOCS}/INSTALL.md`,
+  backup: `${DOCS}/BACKUP.md`,
 };

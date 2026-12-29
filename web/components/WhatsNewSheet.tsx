@@ -2,7 +2,7 @@
 // can update itself, the button that does it. Loaded only when opened, so
 // the Markdown renderer stays out of the first page load.
 
-import { baseVersion, showVersion } from '../../shared/version.ts';
+import { baseVersion, isPrerelease, isVersionTag, showVersion } from '../../shared/version.ts';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import type { SelfRelease } from '../../shared/types.ts';
@@ -45,7 +45,10 @@ export default function WhatsNew({
   const image = me.container ? containerMap(snap).get(me.container)?.image : undefined;
   const tag = image?.split(':').pop() ?? '';
   // An exact version tag never moves, so the newer release needs a new tag, not a pull.
-  const pinned = /^\d+\.\d+\.\d+(-slim)?$/.test(tag);
+  // With no newer one listed, a pre-release stays put: latest would be a step back.
+  const pinned = isVersionTag(tag) && (newer.length > 0 || !isPrerelease(tag.replace(/-slim$/, '')));
+  // Nothing people follow points at a pre-release, so the next one is named outright.
+  const next = newer.length && isPrerelease(newer[0].version) ? `${newer[0].version}${tag.endsWith('-slim') ? '-slim' : ''}` : null;
   const canUpdate = !snap!.readOnly && !!me.container && !!snap!.features?.includes('updates');
   // An edge build shows the notes of the release it grew from.
   const shown = newer.length ? newer : releases.filter((r) => r.version === baseVersion(version));
@@ -103,7 +106,7 @@ export default function WhatsNew({
           {(newer.length > 0 || newImage) &&
             (pinned ? (
               <p className="settings-note">
-                Your compose file pins <code>{tag}</code>, which never moves. Change it to <code>latest</code> or <code>1</code>, then run{' '}
+                Your compose file pins <code>{tag}</code>, which never moves. Change it to {next ? <code>{next}</code> : <><code>latest</code> or <code>1</code></>}, then run{' '}
                 <code>docker compose pull &amp;&amp; docker compose up -d</code>.
               </p>
             ) : canUpdate ? (

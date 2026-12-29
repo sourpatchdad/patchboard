@@ -2,6 +2,7 @@
 // apps. It shows until someone finishes it, once per server. An install that
 // already has a saved board, apps or name skips it.
 
+import { authLocked, config } from './config.ts';
 import { kvGet, kvSet } from './db.ts';
 import { getJson } from './http.ts';
 
@@ -11,6 +12,23 @@ export function firstRunPending(): boolean {
 
 export function finishFirstRun(): void {
   kvSet('first-run-done', true);
+}
+
+/**
+ * Finishing the sheet with sign-in off has to be a choice, not a skipped
+ * field. Only where nobody chose yet: sign-in set in the environment, a
+ * password or a proxy already chose, and a demo has nothing real behind it.
+ * The answer is a record of the choice, not a lock: with sign-in off, anyone
+ * who reaches Patchboard can send it.
+ */
+export function openChoiceNeeded(s: { mode: string; locked: boolean; demo: boolean } = { mode: config.auth.mode, locked: authLocked(), demo: config.demo }): boolean {
+  return s.mode === 'none' && !s.locked && !s.demo;
+}
+
+/** Why the sheet can't finish yet, or null. Body is what POST /api/first-run/done was sent. */
+export function finishRefusal(body: unknown, needed = openChoiceNeeded()): string | null {
+  if (!needed) return null;
+  return (body as { open?: unknown } | null)?.open === true ? null : 'Set a password, or confirm Patchboard stays open without one.';
 }
 
 /** An upgrade from before the sheet existed: anything saved means it's set up. */

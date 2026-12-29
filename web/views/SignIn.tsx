@@ -4,8 +4,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Busy } from '../components/Busy.tsx';
+import { t } from '../lib/i18n.ts';
 
-export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' }) {
+export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' | 'removed' }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(() => new URLSearchParams(location.search).get('signin_error') ?? '');
   const [busy, setBusy] = useState(false);
@@ -32,6 +33,15 @@ export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' }) {
             {error}
           </p>
         )}
+      </div>
+    );
+  }
+
+  if (mode === 'removed') {
+    return (
+      <div className="signin">
+        <h1 className="page-title">{t('This device was removed')}</h1>
+        <p className="page-lede">{t('Its link to Patchboard no longer works. A new link from Settings, Devices brings it back.')}</p>
       </div>
     );
   }

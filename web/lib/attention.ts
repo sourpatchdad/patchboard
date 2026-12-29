@@ -3,10 +3,14 @@
 // never raise the count.
 
 import type { Alert } from '../../shared/types.ts';
+import { agoLong } from './format.ts';
 import { t } from './i18n.ts';
 
 /** An alert's title in this device's language: the server sends the English template with it. */
 export const alertTitle = (a: Alert): string => (a.say ? t(a.say.key, a.say.vars) : a.title);
+
+/** How old it is. One whose source can't be read now says when it last was, so it never passes for current. */
+export const alertAge = (a: Alert, now: number): string => (a.stale ? t('last read {ago}', { ago: agoLong(a.stale, now) }) : a.since ? agoLong(a.since, now) : '');
 
 const ORDER: Record<Alert['level'], number> = { critical: 0, warn: 1, info: 2 };
 

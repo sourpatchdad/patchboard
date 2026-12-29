@@ -74,10 +74,11 @@ export function speedtestAdapter(): Adapter<SpeedData> {
       // Failed runs have no speeds; they count as a failure, not a zero.
       const all = list.data.filter((r) => r.status !== 'failed');
       const runs = all.map(toRun).filter((r): r is SpeedRun => r !== null).sort((a, b) => a.at - b.at);
-      const lastAny = list.data[0];
+      // The newest failed one, whatever has been queued or skipped since.
+      const failed = list.data.filter((r) => r.status === 'failed').map((r) => stTime(r.created_at));
       return {
         latest: runs[runs.length - 1] ?? null,
-        lastFailed: lastAny?.status === 'failed' ? stTime(lastAny.created_at) : undefined,
+        lastFailed: failed.length ? Math.max(...failed) : undefined,
         runs: runs.filter((r) => r.at > Date.now() - 86_400_000),
       };
     },

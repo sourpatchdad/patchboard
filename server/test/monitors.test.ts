@@ -1,3 +1,4 @@
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import type { Catalog, SourceId, SourceState } from '../../shared/types.ts';

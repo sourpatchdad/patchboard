@@ -1,3 +1,4 @@
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { DEFAULT_BOARD, EMPTY_BOARD, noteKey } from '../../shared/board.ts';

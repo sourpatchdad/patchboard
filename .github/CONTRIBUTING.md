@@ -2,7 +2,8 @@
 
 Bug reports, integration requests and pull requests are welcome. Below:
 running Patchboard locally, the checks a change has to pass, and what a new
-integration or widget needs.
+integration or widget needs. [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md)
+explains how the server and the app fit together.
 
 ## Run it
 
@@ -23,7 +24,10 @@ install.
 ```sh
 npm run typecheck
 npm test
+npm run i18n:check
 npm run docs:check
+npm run changelog:check
+npm run site:check
 npm run test:ui
 ```
 
@@ -32,9 +36,23 @@ Chrome, Chromium (`CHROMIUM_PATH` can select it), or a browser installed with
 `npx playwright-core install chromium`. It checks Fit, saved boards, poster
 rows, responsive layout and keyboard paths.
 
-CI runs these checks, builds the image, scans history for committed keys,
-and fails when code changes without a CHANGELOG.md entry. The pull request
-template has the rest of the checklist.
+CI runs these checks on Node 24 and 26, starts both images and asks each for
+every file it serves, scans history for committed keys,
+and fails when code changes without a CHANGELOG.md entry. It also checks
+that every page fits at each screen size (`scripts/check-fit.mjs`, about 35
+minutes on one machine, split across jobs in CI), so you don't need to run
+that one locally. The pull request template has the rest of the checklist.
+
+A CHANGELOG.md entry goes under Unreleased, in one of the groups New,
+Better, Fixed or Behind the scenes. It starts with a bold headline of at most
+12 words, and the whole line stays within 40 words. `changelog:check` reads what
+is there; only CI notices that an entry is missing.
+
+Every word a person reads goes through `t()`. `i18n:check` fails until a
+new string is in all six catalogs in `web/i18n/`: add it at the end of each
+file, indented one space like the lines above it. Write only the languages you
+speak. For the others, put the English in as the value too and name them in
+the pull request; the maintainer translates them before a release.
 
 ### Checking against the real app
 
@@ -46,12 +64,25 @@ machine, fills it with known data, runs the adapter and compares.
 ```sh
 node scripts/check-live.mjs paperless          # start, check, remove
 node scripts/check-live.mjs paperless --keep   # leave it running to look at
+node scripts/check-live.mjs --pinned --jobs=3  # every app, older releases only
+node scripts/check-live.mjs --latest --jobs=3  # every app, newest releases only
 ```
 
 It needs Docker and is not part of CI. Run it when you change an adapter it
-covers; `scripts/live/` lists them, each on an older release and the latest.
-With no name it runs them all, which takes about ten minutes once the images
-are pulled.
+covers; `scripts/live/` lists them, most on an older release and the latest.
+
+The two levels mean different things. A pinned release stays put, or takes
+fixes only (Traefik's `v2.11`), so a failure there is nearly always
+Patchboard's. When only the latest fails, the app changed:
+read its release notes, fix the adapter so both pass, and add a fixture of
+the new answer to its test. A service counts as the latest when its compose
+file gives it `pull_policy: always`.
+
+With no name it runs every app, which takes about ten minutes one at a time
+once the images are pulled. `--jobs` runs up to six side by side; three suit
+a machine with 16 GB of memory. It exits with 0 when every app passed, 1 when
+one failed or was cut short, and 3 when there was nothing to check.
+
 To cover another app, add two files to `scripts/live/`: `<name>.yml`, a
 compose file whose ports bind to `127.0.0.1`, and `<name>.mjs`, which exports
 the addresses to test, a readiness probe and the check itself.
@@ -66,8 +97,9 @@ House rules:
   matching file in `docs/`, CHANGELOG.md and the example compose files.
   Run `npm run screenshots` when the change shows on screen.
 - **Check every screen size.** Look at a change at 1440 by 900, 1920 by 1080
-  and a 390-pixel phone. Pages should fit a desktop screen with little or no
-  scrolling, and nothing on a phone should scroll sideways.
+  and on phones 402 and 360 pixels wide, with touch. Pages should fit a
+  desktop screen with little or no scrolling, and nothing on a phone should
+  scroll sideways.
 - **Color means trouble.** Healthy things stay neutral. Styles use the theme
   tokens in `web/lib/themes.ts`, never raw colors.
   [docs/DESIGN.md](../docs/DESIGN.md) has the reasons.
@@ -81,8 +113,13 @@ House rules:
 ## Adding an integration
 
 An integration reads one app's API on a timer and hands the browser typed
-data. Uptime Kuma (`server/adapters/uptimekuma.ts`) is a small, complete
-example. A new one touches these files:
+data. Maintainerr is the one to copy: a small adapter
+(`server/adapters/maintainerr.ts`) with a plain list widget of its own
+(`web/board/LeavingWidget.tsx`). Search the repository for
+`maintainerr` and for its widget's type, `leaving`, and you see every step
+below. Uptime Kuma (`server/adapters/uptimekuma.ts`)
+shows one that feeds a widget that already exists. A new one touches these
+files:
 
 1. **`shared/types.ts`:** add the id to `SourceId` and an interface for the
    data the browser gets. Keep it to what a screen shows.
@@ -92,40 +129,66 @@ example. A new one touches these files:
    mapping function so a test can feed it a recorded response.
 3. **`server/config.ts`:** read the variables. Settings saved from the UI
    arrive through the same lookup, so there is nothing else to wire.
-4. **`server/index.ts`:** one line in `FACTORIES`. The same factory builds
-   the live adapter and the Test connection check.
+4. **`server/adapter-registry.ts`:** one line in `FACTORIES`. The same
+   factory builds the live adapter and the Test connection check.
+   `npm run typecheck` fails until it is there.
 5. **`shared/integrations.ts`:** name, what it adds, its variables and where
-   to find a key. `npm run docs` turns this into docs/INTEGRATIONS.md.
-6. **`shared/setup.ts`:** add the id to `UI_SETUP` so Settings can set it up.
-   Patchboard encrypts secrets at rest and never sends them back to a
+   to find a key, and the id in one of the `CATEGORIES`. `npm run docs`
+   turns this into docs/INTEGRATIONS.md. The sentence on what it adds goes
+   into the six catalogs, like any other text.
+6. **`shared/setup.ts`:** only when a variable needs its own words: a label,
+   an example, or a menu of choices. Settings offers the integration by
+   itself, encrypts its secrets at rest and never sends them back to a
    browser.
-7. **`server/demo.ts`:** invented data in the same shape. Demo mode has to
-   keep working.
+7. **`server/demo.ts`:** invented data in the same shape. Every widget and
+   page needs it from at least one of the apps it reads.
 8. **`server/test/<name>.test.ts`:** the mapping, against a fixture shaped
    like the app's real response. If the app runs in a container, a live
    check in `scripts/live/` (above) is welcome too.
-9. **A place on screen:** a widget (below), a line in Needs attention
-   (`server/alerts.ts`), or both.
+9. **`site/icons/<id>.svg`** (or `.png`): its icon for patchboard.run. The
+   site check stops without one.
+10. **A place on screen:** a widget (below), a line in Needs attention
+    (`server/alerts.ts`), or both. An alert rule also says when its subject
+    is `fine`, or the warning never sends "Fixed", and an adapter that goes on
+    without a reading names the alerts it decides in `unreadAlerts`. Add yours to
+    the table in `server/test/alert-recovery.test.ts`.
+
+If its data is personal (mail, documents), add its id to `HOUSEHOLD_HIDDEN`
+in `server/routes/live.ts`, so household devices never get it.
 
 Read-only comes first. An integration that can act (Pause, Toggle, Wake)
 needs a POST route with the action header, a check that the target is one
-the user chose, and an audit entry.
+the user chose, and an audit entry. Routes live in `server/routes/`, one
+file per area. A new route also goes in the route table in
+`server/test/route-guards.test.ts`.
 
 ## Adding a widget
 
 1. **`shared/board.ts`:** add the type to `WidgetType` and an entry in
    `WIDGET_INFO`. That entry sets the name, description, default width and
    whether a board can hold more than one.
-2. **`web/board/`:** the component. It renders inside `Section`, returns
-   nothing while its integration is off, and handles an empty state.
-3. **`web/board/Board.tsx`:** one case in the render switch. If the widget
-   depends on an integration, add a line to `ready` in `AddDrawer`, so
-   Customize only offers it once the integration is on.
+2. **`web/board/`:** the component. It reads its data with
+   `useSource(id)`, renders inside `Section` and handles an empty state.
+3. **`web/board/Board.tsx`:** one case in the render switch. `npm run
+   typecheck` fails until it is there.
+4. **`shared/feeds.ts`:** if the widget depends on an integration, its
+   sources in `WIDGET_SOURCES`. The board then names the apps that would
+   fill it until one is connected, and the gallery's sample preview works.
+5. **`web/board/ready.ts`:** the type in one of the `KINDS`, the gallery's
+   sections.
+6. **`web/styles.css`:** its rules, with theme tokens only.
+7. **Two lists no check covers,** both optional: `PHONE_SHORT` in
+   `web/board/Board.tsx`, when a phone should show only the first five rows,
+   and `ALSO` in `web/board/Gallery.tsx`, for other words people search by.
+
+To see it, run `npm run dev:demo` and add it to a board. Nothing checks for
+missing styles, words outside `t()` or an adapter without a test, so look
+for those yourself.
 
 ## The site
 
-[patchboard.run](https://patchboard.run) is three static pages, the home
-page, `/docker` and `/integrations/truenas`, built from this repository by
+[patchboard.run](https://patchboard.run) is four static pages, the home
+page, `/docker`, `/integrations/truenas` and `/wall-display`, built from this repository by
 `site/build.mjs`, with their styles in `site/site.css`. They share one head,
 header, footer and install block in that file, and every asset is addressed
 from the site root so a page in a folder finds it. The integration list comes from `shared/integrations.ts`,

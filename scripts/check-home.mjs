@@ -1,25 +1,12 @@
 // Uses an isolated demo database. Run after building, with Chrome or Chromium.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { startServer } from './start-server.ts';
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-home-check-'));
-const port = 3296;
-const base = `http://localhost:${port}`;
-const server = spawn(process.execPath, ['server/index.ts'], {
-  env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(port) }, stdio: 'ignore',
-});
+const server = await startServer({ vars: { DEMO: '1' } });
+const base = server.base;
 let browser;
 try {
-  let ready = false;
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(`${base}/api/session`)).ok) { ready = true; break; } } catch {}
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  assert(ready, 'demo server started');
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try { browser = await chromium.launch(options); break; } catch {}
   }
@@ -313,6 +300,35 @@ try {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), setupImport.press('Enter')]);
   await chooser.setFiles([]);
   assert.deepEqual(await setupState(), unedited, 'canceling the keyboard file picker preserves setup');
+  // A restore, as a screen reader meets it: focus goes to the preview and back, and the result is
+  // announced. The status has to be on the page before its words are: one that arrives with them can go unread.
+  const setupSection = page.locator('.section').filter({ has: setupImport });
+  const restored = setupSection.locator('> [role="status"]');
+  const restoreFrom = async () => {
+    const [files] = await Promise.all([page.waitForEvent('filechooser'), setupImport.press('Enter')]);
+    await files.setFiles({ name: 'setup.json', mimeType: 'application/json', buffer: Buffer.from(await (await fetch(base + '/api/setup')).text()) });
+    await page.getByRole('group', { name: 'What this file brings' }).waitFor();
+    assert(await setupSection.locator('.setup-preview-focus').evaluate((el) => el === document.activeElement), 'the preview takes focus');
+  };
+  const backOnRestore = () => setupImport.evaluate((el) => el === document.activeElement);
+  assert.equal(await restored.count(), 1, 'the restore result has a status region before there is a result');
+  assert.equal((await restored.textContent()).trim(), '', 'the status region starts empty');
+  assert.equal(await restored.evaluate((el) => el.getBoundingClientRect().height), 0, 'an empty status region takes no room');
+  await restored.evaluate((el) => { window.restoreStatus = el; });
+  await restoreFrom();
+  await setupSection.getByRole('button', { name: 'Cancel', exact: true }).click();
+  assert(await backOnRestore(), 'canceling a restore returns focus');
+  assert.equal((await restored.textContent()).trim(), '', 'canceling announces no result');
+  await restoreFrom();
+  // A plain click with no pointer is how a screen reader presses: once arms Replace, twice confirms.
+  const replace = setupSection.locator('.hold');
+  await replace.evaluate((el) => el.click());
+  await setupSection.getByText(/again to confirm\.$/).waitFor({ state: 'attached' });
+  await replace.evaluate((el) => el.click());
+  await setupSection.getByText('Replaced. Every open tab shows the new boards.', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.restoreStatus.isConnected && window.restoreStatus.textContent.trim()), 'Replaced. Every open tab shows the new boards.', 'the result is announced in the region that was already there');
+  assert(await backOnRestore(), 'a finished restore returns focus');
+  assert.deepEqual(await setupState(), unedited, 'restoring the setup it already has changes nothing');
   await page.goto(base + '/settings?tab=connections&part=apps');
   const importButton = page.getByRole('button', { name: 'Import from Homepage', exact: true });
   await importButton.click();
@@ -371,13 +387,206 @@ try {
     assert.equal(await cold.locator('h1').textContent(), 'Settings', `Settings, ${tab}, opens cold`);
   }
   await cold.close();
+  // Clocks, typed with real key presses: the preview redraws after each one,
+  // and a time zone that isn't finished yet must never reach the clock.
+  const keys = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const typist = await keys.newPage();
+  typist.on('pageerror', (err) => errors.push(err.message));
+  const sheet = typist.locator('.widget-sheet');
+  const places = sheet.locator('textarea');
+  const shown = () => sheet.locator('.ws-stage .clock-place').allInnerTexts();
+  const problem = sheet.locator('.ws-form [role="alert"]');
+  const alive = async (at) => {
+    assert.deepEqual(errors, [], `Clocks, after ${at}`);
+    assert.equal(await sheet.count(), 1, `the Clocks sheet is still open after ${at}`);
+  };
+  const type = async (text) => {
+    for (const ch of text) {
+      await typist.keyboard.press(ch === '\n' ? 'Enter' : ch === ' ' ? 'Space' : ch);
+      await alive(`typing ${JSON.stringify(ch)} of ${JSON.stringify(text)}`);
+      assert.equal(await problem.count(), 0, `no error while typing ${JSON.stringify(text)}, at ${JSON.stringify(ch)}`);
+    }
+  };
+  const clear = async () => { await typist.keyboard.press('Control+A'); await typist.keyboard.press('Delete'); await alive('clearing'); };
+  const paste = async (text) => { await typist.evaluate((x) => navigator.clipboard.writeText(x), text); await typist.keyboard.press('Control+V'); await alive(`pasting ${JSON.stringify(text)}`); };
+  await typist.goto(base + '/');
+  await typist.locator('.board .cell').first().waitFor();
+  for (const look of ['List', 'Big clock']) {
+    await typist.getByRole('button', { name: 'Add widget' }).first().click();
+    await typist.locator('.gallery-card button').filter({ has: typist.locator('strong', { hasText: /^\s*Clocks/ }) }).first().click();
+    await sheet.getByRole('button', { name: look, exact: true }).click();
+    await places.click();
+    await type('Uncle=Europe/London');
+    assert.deepEqual(await shown(), ['Uncle'], `${look}: the finished place shows`);
+    await type('\nAunt May=Asia/Tokyo');
+    assert.deepEqual(await shown(), ['Uncle', 'Aunt May'], `${look}: a second line, with a space in its name`);
+    for (let i = 0; i < 'Asia/Tokyo'.length; i++) { await typist.keyboard.press('Backspace'); await alive('deleting'); assert.equal(await problem.count(), 0, 'no error while deleting'); }
+    assert.deepEqual(await shown(), ['Uncle'], `${look}: the other place stays while this one is edited`);
+    await type('Mars/Base');
+    // Leaving the line, then the field, names the entry. Going back to it keeps the error until it is edited.
+    await typist.keyboard.press('ArrowUp');
+    await problem.waitFor();
+    assert.match(await problem.innerText(), /^Can't use "Aunt May=Mars\/Base"\./, 'the wrong entry is named once its line is left');
+    await sheet.locator('.ws-foot .board-save').click();
+    await alive('Add with a wrong entry');
+    assert.equal(await problem.count(), 1, 'a wrong entry keeps the sheet open and says why');
+    assert(await places.evaluate((el) => el === document.activeElement && el.getAttribute('aria-invalid') === 'true'), 'and goes back to the field');
+    assert.equal(await places.inputValue(), 'Uncle=Europe/London\nAunt May=Mars/Base', 'with everything typed still there');
+    await clear();
+    assert.equal(await problem.count(), 0, 'an empty field is not an error');
+    await type('  \n ');
+    await clear();
+    await paste('Home=America/Chicago\nNowhere/Land\n\n  Tokyo = Asia/Tokyo ');
+    assert.deepEqual(await shown(), ['Home', 'Tokyo'], `${look}: what can be used of a paste shows`);
+    assert.match(await problem.innerText(), /"Nowhere\/Land"/, 'a wrong line in a paste is named');
+    await clear();
+    await paste('Home=America/Chicago\nAmerica/New_York\n  Aunt May = Asia/Tokyo ');
+    await typist.keyboard.press('Tab');
+    assert.equal(await problem.count(), 0, 'valid entries have no error once the field is left');
+    assert.deepEqual(await shown(), ['Home', 'New York', 'Aunt May']);
+    await sheet.locator('.ws-foot .board-save').click();
+    await sheet.waitFor({ state: 'detached' });
+    const saved = async () => (await (await typist.request.get(`${base}/api/boards/home`)).json()).board.widgets.filter((w) => w.type === 'clocks').at(-1);
+    for (let i = 0; i < 40 && (await saved())?.config?.style !== (look === 'List' ? undefined : 'big'); i++) await typist.waitForTimeout(100);
+    for (let i = 0; i < 40 && !(await saved()); i++) await typist.waitForTimeout(100);
+    assert.equal((await saved()).config.zones, 'Home=America/Chicago\nAmerica/New_York\nAunt May = Asia/Tokyo', `${look}: names and order are saved`);
+  }
+  // A board that already holds a zone this browser doesn't know: that place says so and the rest keep time.
+  await typist.route('**/api/boards/home', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const w of body.board?.widgets ?? []) if (w.type === 'clocks') w.config.zones = 'Uncle=U\nHome=America/Chicago';
+    await route.fulfill({ response, json: body });
+  });
+  await typist.reload();
+  await typist.locator('.board .clocks .clock-unknown').nth(1).waitFor();
+  assert.equal(await typist.locator('.board .clocks .clock-time').count(), 2, 'List and Big clock both keep the place that works');
+  await keys.close();
+
+  // A board that didn't load: it says so, asks again, and nothing can be saved over the one on the server.
+  const kept = { version: 1, columns: 3, name: 'Kept', widgets: ['attention', 'clocks', 'search'].map((type) => ({ id: type, type, size: 'm', span: 1 })) };
+  const ways = {
+    'a cut connection': (route) => route.abort('connectionreset'),
+    'a proxy error page': (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }),
+    'a sign-in page': (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Sign in</h1>' }),
+    'a proxy without the page': (route) => route.fulfill({ status: 404, contentType: 'text/html', body: '<h1>Not found</h1>' }),
+    'a server error': (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Internal"}' }),
+    'an answer without a board': (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+  };
+  const opened = async (options = {}) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', ...options });
+    const p = await context.newPage();
+    p.on('pageerror', (err) => errors.push(err.message));
+    p.failing = '';
+    p.failed = 0;
+    await p.route('**/api/boards/home', (route) => {
+      if (route.request().method() !== 'GET' || !p.failing) return route.continue();
+      p.failed++;
+      return ways[p.failing](route);
+    });
+    return p;
+  };
+  const failsAgain = async (p, why) => {
+    const before = p.failed;
+    for (let i = 0; i < 150 && p.failed === before; i++) await p.waitForTimeout(100);
+    assert(p.failed > before, `${why}: the board was asked for again`);
+  };
+  const names = async () => { const { board: b } = await board(); return [b.name, ...b.widgets.map((w) => w.type)].join(); };
+  const editors = (p) => p.locator('.board-customize, .board-start').filter({ hasText: /Arrange|Add widget/ });
+  const asleep = (p) => p.locator('.load-failed', { hasText: "Can't load" });
+  for (const [at, how] of Object.keys(ways).entries()) {
+    await action('/api/boards/home', kept);
+    // Every other one on a phone, and arriving on a link that opens Arrange.
+    const p = await opened(at % 2 ? { viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true } : {});
+    p.failing = how;
+    await p.goto(base + (at % 2 ? '/?arrange=1' : '/'));
+    await asleep(p).waitFor({ timeout: 10_000 });
+    assert.equal(await p.locator('.board .cell').count(), 0, `${how}: no other board stands in for the one that didn't load`);
+    assert.equal(await editors(p).count() + await p.locator('.board-bar').count(), 0, `${how}: nothing to arrange or save`);
+    // Right after it asked by itself, so the next request within a second is the button's.
+    await failsAgain(p, how);
+    await p.waitForTimeout(200);
+    const before = p.failed;
+    await p.getByRole('button', { name: 'Try again' }).click();
+    await p.waitForTimeout(1000);
+    assert(p.failed > before, `${how}: Try again asks again`);
+    assert.equal(await names(), 'Kept,attention,clocks,search', `${how}: the saved board is untouched`);
+    p.failing = '';
+    // It may have come back by itself just before the press.
+    await p.getByRole('button', { name: 'Try again' }).click({ timeout: 2000 }).catch(() => {});
+    await p.locator('.board .cell[data-type="clocks"]').waitFor();
+    assert.equal(await asleep(p).count(), 0, `${how}: the message goes once it loads`);
+    await (at % 2 ? p.locator('.board-bar') : editors(p).first()).waitFor();
+    await p.context().close();
+  }
+  // A proxy's 404 is not a deleted board; Patchboard's own is.
+  {
+    const p = await opened();
+    await p.route('**/api/boards/other-board', (route) => (p.failing ? ways[p.failing](route) : route.continue()));
+    p.failing = 'a proxy without the page';
+    await p.goto(base + '/b/other-board');
+    await asleep(p).waitFor({ timeout: 10_000 });
+    p.failing = '';
+    await p.locator('.board-start').waitFor({ timeout: 15_000 });
+    await p.goto(base + '/b/nothing-here');
+    await p.getByText('That board was deleted.').waitFor();
+    await p.context().close();
+  }
+  // It comes back without a tap, for a screen nobody touches: Home, and a page showing one widget.
+  for (const path of ['/', '/w/home/clocks']) {
+    const p = await opened();
+    p.failing = 'a cut connection';
+    await p.goto(base + path);
+    await asleep(p).waitFor({ timeout: 10_000 });
+    p.failing = '';
+    await p.locator('.clocks').first().waitFor({ timeout: 15_000 });
+    await p.context().close();
+  }
+  // Saved on another device, and the new version doesn't load here: the cards stay, and saving waits for it.
+  {
+    const p = await opened();
+    await p.goto(base + '/');
+    await p.locator('.board .cell[data-type="clocks"]').waitFor();
+    await p.waitForTimeout(1000);
+    p.failing = 'a cut connection';
+    await action('/api/boards/home', { ...kept, name: 'Elsewhere' });
+    await asleep(p).waitFor({ timeout: 10_000 });
+    assert.equal(await p.locator('.board .cell[data-type="clocks"]').count(), 1, 'a failed refresh keeps the cards');
+    assert.equal(await editors(p).count(), 0, 'and no arranging from the old version');
+    p.failing = '';
+    await editors(p).first().waitFor({ timeout: 15_000 });
+    // The same while arranging: Save says why, and keeps the draft.
+    await p.getByRole('button', { name: 'Arrange board' }).click();
+    p.failing = 'a server error';
+    await Promise.all([failsAgain(p, 'saved elsewhere while arranging'), action('/api/boards/home', { ...kept, name: 'Elsewhere again' })]);
+    await p.waitForTimeout(300);
+    await p.locator('.board-name').fill('From here');
+    await p.locator('.board-bar .board-save').click();
+    await p.locator('.board-bar [role="alert"]').waitFor();
+    assert.match(await names(), /^Elsewhere again,/, 'a draft of the old version is not saved over the new one');
+    assert.equal(await p.locator('.board-name').inputValue(), 'From here', 'and what was typed stays');
+    // Once the new version has loaded, the draft is still older than it.
+    p.failing = '';
+    await p.waitForResponse((r) => r.url().endsWith('/api/boards/home') && r.ok(), { timeout: 15_000 });
+    await p.waitForTimeout(300);
+    await p.locator('.board-bar .board-save').click();
+    await p.locator('.board-bar [role="alert"]', { hasText: 'another device' }).waitFor();
+    assert.match(await names(), /^Elsewhere again,/, 'nor after the new version loads');
+    await p.context().close();
+  }
+  // Nobody has saved a Home yet: the default still shows, ready to arrange.
+  {
+    assert((await page.request.delete(`${base}/api/boards/home`, { headers: { 'X-Patchboard': 'action' } })).ok());
+    const p = await opened();
+    await p.goto(base + '/');
+    await p.locator('.board .cell').first().waitFor();
+    await editors(p).first().waitFor();
+    assert.equal(await asleep(p).count(), 0, 'a Home nobody has saved is not a failed load');
+    await p.context().close();
+  }
   assert.deepEqual(errors, []);
-  console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows and keyboard paths passed.');
+  console.log('Compact header, clear failure states, settings toggles, aligned lists, editing gutters, saved placement, poster rows, keyboard paths, typing into Clocks and a failed board load passed.');
 } finally {
   await browser?.close();
-  await new Promise((resolve) => server.exitCode !== null ? resolve() : (server.once('exit', resolve), server.kill()));
-  // Windows can hold the server's files a moment after it stops: retry, and never fail a check that passed over a temp folder.
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  } catch {}
+  await server.stop();
 }

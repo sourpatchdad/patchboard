@@ -8,7 +8,7 @@ import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { tidyTitles } from '../../shared/bookmarks.ts';
 import { WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
 import { isConnected } from '../lib/connect.ts';
-import { NEEDS } from '../board/ready.ts';
+import { needsTerms } from '../board/ready.ts';
 import { appLike } from './ServiceSheet.tsx';
 import { HELP } from '../lib/docs.ts';
 import { useModal } from '../lib/modal.ts';
@@ -17,7 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import type { FastmailData, LinkdingBookmark, MinifluxData } from '../../shared/types.ts';
 import { setAppearance, THEMES } from '../lib/appearance.ts';
 import { useStore } from '../lib/store.tsx';
-import { alertTitle, needsYou } from '../lib/attention.ts';
+import { alertAge, alertTitle, needsYou } from '../lib/attention.ts';
 import { containerMap, isExternal } from '../lib/services.ts';
 import { Icon, Led } from './ui.tsx';
 
@@ -157,7 +157,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       }
       for (const w of Object.keys(WIDGET_INFO) as WidgetType[]) {
         if (w === 'attention') continue;
-        out.push({ id: `w-${w}`, label: `Add widget: ${WIDGET_INFO[w].name}`, hint: 'Widget', terms: `${WIDGET_INFO[w].about} ${NEEDS[w]?.label ?? ''}`, run: go(`/?arrange=1&add=${w}`) });
+        out.push({ id: `w-${w}`, label: `Add widget: ${WIDGET_INFO[w].name}`, hint: 'Widget', terms: `${WIDGET_INFO[w].about} ${needsTerms(w)}`, run: go(`/?arrange=1&add=${w}`) });
       }
     }
     const ctrs = containerMap(snap);
@@ -261,7 +261,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
           return {
             id: `al-${a.id}`,
             label: alertTitle(a),
-            hint: a.level === 'critical' ? 'Down' : 'Warning',
+            hint: a.stale ? alertAge(a, Date.now()) : a.level === 'critical' ? 'Down' : 'Warning',
             group: 'Needs attention',
             led: a.level === 'critical' ? 'crit' : 'warn',
             run: () => (isExternal(to) ? window.open(to, '_blank', 'noopener') : navigate(to)),

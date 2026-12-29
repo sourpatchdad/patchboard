@@ -84,7 +84,8 @@ export function readmeabookAdapter(): Adapter<ReadMeABookData> {
         // Admin only: a user's token is turned away here, and that's fine.
         getJson<RmabMetrics>(`${url}/api/admin/metrics`, { headers }).catch(() => undefined),
       ]);
-      return { ...toReadMeABook(url, { waiting, active, failed, arrived }, metrics), ...(config.readmeabook!.approveKey ? { canApprove: true } : {}) };
+      if (!Array.isArray(failed.requests)) throw new Error("ReadMeABook didn't list its requests");
+      return { ...toReadMeABook(url, { waiting, active, failed, arrived }, metrics), ...(config.readmeabook!.approveKey ? { canApprove: true } : {}), ...(metrics?.systemHealth?.status ? {} : { unreadAlerts: ['readmeabook-health'] }) };
     },
   };
 }

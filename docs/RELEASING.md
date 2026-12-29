@@ -7,16 +7,40 @@
 | `dev` | Where work lands. Features and fixes go here first. | `dev`, and `dev-<sha>` per commit |
 | `main` | The beta: what the next release will be, running on the maintainer's own server before it ships. | `edge`, and `edge-<sha>` per commit |
 | `v1.2.0` | A tag on `main`: one released version, never moved or deleted. | `1.2.0`, `1.2`, `1`, `latest`, and the same with `-slim` (`latest-slim`) |
-| `v1.2.0-rc.1` | A pre-release tag, for a change that needs testing on real installs first. | `1.2.0-rc.1` only |
+| `v1.2.0-rc.1` | A pre-release tag, for a change that needs testing on real installs first. | `1.2.0-rc.1` and `1.2.0-rc.1-slim` only |
 | GitHub Release | The page for a tag, with that version's CHANGELOG section. The release workflow writes it. | |
 
 Demo mode ships in every image (`DEMO=1`), so the demo needs no branch or
 image of its own.
 
+An image follows its checks. A push to `dev` or `main` runs CI, and only
+when every check has passed on that commit does the same run build its image
+for amd64 and arm64, push it as `dev-<sha>` or `edge-<sha>`, and then move
+`dev` or `edge` to it. A failed, cancelled or unfinished run publishes
+nothing. Running it again publishes once it passes. When a newer commit is
+already published, an older one changes nothing, whichever finished first,
+and neither does a commit that changes only documents.
+
 The per-commit tags (`dev-<sha>`, `edge-<sha>`) are for trying or rolling
-back a recent build. A weekly workflow, Prune images, keeps the newest ten
-of each and deletes older ones. It never prunes releases, `edge`, `dev` or
-`latest`.
+back a recent build. A workflow, Prune images, keeps `dev` and `edge` and
+the ten builds before each, however long ago the last push was. Each week
+it lists the older ones, and it removes them only when someone runs it by
+hand with dry run unticked. What it never removes:
+
+- every release, full and slim, from 1.0.0 on, with the tags that follow
+  them. A version tag is what a rollback pins, so none expires.
+- pre-releases, `edge`, `dev`, and any tag it doesn't know.
+- the platform images and attestations inside anything it keeps.
+- an untagged image less than a day old, which a release may still be
+  about to name.
+
+It lists everything first, what stays and what goes with the reason, and a
+run that removes takes that list and nothing else. If any image can't be
+read, or the registry has a tag the list lacks, it removes nothing. GitHub
+refuses to delete a public image pulled more than 5,000 times, and a run
+stops there. A run by hand from the Actions tab lists too, unless you untick
+dry run. One that is cut off leaves loose pieces for the next removal, never
+a tag that can't be pulled. Docker Hub has releases only, and nothing there is pruned.
 
 ## Which tag to pull
 
@@ -24,6 +48,8 @@ of each and deletes older ones. It never prunes releases, `edge`, `dev` or
 - `1`: every 1.x release, never a breaking 2.0.
 - `1.2`: fixes to 1.2 only.
 - `1.2.0`: exactly that build, for rollbacks and reproducible setups.
+- `1.2.0-rc.1`: a pre-release, for trying 1.2.0 before it is out. No other
+  tag ever points at one.
 - `edge`: the beta. Every change on `main`, run for about a week on a real
   server before it's tagged. It updates often, and a change can land here
   before it's polished.
@@ -86,7 +112,8 @@ this, and CI runs it:
    in `package-lock.json` too.
 4. Run `npm run typecheck`, `npm test`, `npm run docs:check`,
    `npm run build`, and `npm run screenshots` when the change shows on screen.
-   Run `npm run test:ui` for Home, Fit or board keyboard changes, and
+   Run `npm run test:ui` for Home, Fit or board keyboard changes,
+   `npm run test:settings` for Settings, and
    `npm run test:a11y` for accessible names, reflow and high-contrast graphics.
    Run `npm run test:zoom` for browser zoom and enlarged-text checks, and
    `npm run test:fit` for anything that changes layout, taps or hovers.
@@ -102,19 +129,136 @@ this, and CI runs it:
 5. Run `npm run release:check -- v1.2.0`. It checks the tag against
    `package.json` and both lockfile versions, and requires one matching,
    nonempty changelog section.
-6. Merge `dev` into `main`, then tag and push:
+6. Merge `dev` into `main` and push both:
 
    ```sh
    git checkout main
    git merge --ff-only dev
-   git tag -a v1.2.0 -m "Patchboard 1.2.0"
-   git push --atomic origin main dev v1.2.0
+   git push --atomic origin main dev
    ```
 
-The release workflow runs this preflight before it publishes any image. A
-version or notes mismatch stops the publication jobs. When the check passes,
-the workflow builds the image, moves `latest`, `1` and `1.2`, and publishes
-the GitHub Release. It fails when CHANGELOG.md has no section for the tag.
+7. Wait for CI on `main` to pass on that commit, then tag it and push the
+   tag. A tag can't be moved, so it goes last:
+
+   ```sh
+   git tag -a v1.2.0 -m "Patchboard 1.2.0"
+   git push origin v1.2.0
+   ```
+
+The release workflow then goes step by step, and a step that fails stops
+every one after it:
+
+1. **Preflight.** The version and notes agree, the commit is on `main`, and
+   CI passed there on this very commit. It waits up to 45 minutes for a CI
+   run still going. A pre-release may come from `dev`.
+2. **Build.** The full and slim images for amd64 and arm64, pushed without
+   a tag.
+3. **Check.** Each image is pulled and started on both kinds of processor:
+   healthy, every packaged file served, the right version, the Docker CLI
+   only in the full one.
+4. **Publish.** `1.2.0-slim` and `1.2.0`, then the tags people follow:
+   `1.2`, `1` and `latest`, each after its `-slim` twin, `latest` last. One
+   that already points at a newer version stays there.
+5. **Docker Hub and the notes**, side by side: the copy, in the same order,
+   and the GitHub Release.
+
+### A pre-release
+
+The same steps, with these differences:
+
+- The version is `1.2.0-rc.1`, and `## Unreleased` becomes
+  `## 1.2.0-rc.1 (date)`. Its opening says it is a pre-release and which image
+  to name, since no tag people follow points at one.
+- It is tagged on `dev`, once CI there has passed on that commit. Nothing
+  merges into `main` for it, and the checks by hand run on its `dev` image.
+- Only its two version tags are published. `1.2`, `1` and `latest` stay.
+- What lands after it goes under a new `## Unreleased`. For the next
+  pre-release or the release itself, fold that into the section, rename the
+  section and write its opening again, so each change is in the changelog
+  once. `release:check` refuses a release that still opens as a pre-release.
+- If its code is at fault, the next one is `1.2.0-rc.2`.
+- Someone running it is told of the next pre-release of the same version and of
+  the release. Everyone else is told of releases only.
+
+## If a release stops halfway
+
+Open the run, fix what it names, and choose Re-run all jobs. Version tags
+it already made are kept and used, never rebuilt, so running it again is
+safe at any point. That is true from 1.36.0 on. Never re-run a release
+before it: GitHub runs a tag's own workflow, and the old one moves `latest`
+back.
+
+| It stopped at | What people have | What to do |
+|---|---|---|
+| Preflight, Build or Check | Nothing changed. No tag was made. | Re-run. If the code is at fault, fix it on `dev` and release the next patch version: the tag stays where it is. |
+| Publish, at a version tag | Nothing changed for anyone following a tag. | Re-run. |
+| Publish, at a tag people follow | Both version tags are whole. Some followed tags have moved. | Re-run: it finishes them. |
+| Docker Hub | GHCR is complete. Docker Hub may be part way, in the same order. | Re-run, or run the Docker Hub workflow by hand with the tag. |
+| Notes | Every image is out. The GitHub Release is missing. | Re-run. |
+
+Tags can't move together. A registry moves one at a time and the two
+registries know nothing of each other, so for some seconds `1` can be the
+new version while `latest` is the old one, and Docker Hub is minutes behind
+GHCR. Each tag always points at one whole, checked image. Prune images
+counts the untagged builds of a stopped run as old after a day, and the next
+removal takes them, which is why to re-run all jobs and not only the failed
+ones.
+
+## If a release is bad
+
+A version tag never moves, and neither does its image. What moves is the
+tags people follow.
+
+1. Point `latest`, `1` and the minor tag back at the previous release, and
+   the `-slim` tags with them, on both registries:
+
+   ```sh
+   docker buildx imagetools create -t ghcr.io/sourpatchdad/patchboard:latest ghcr.io/sourpatchdad/patchboard:1.1.4
+   docker buildx imagetools create -t ghcr.io/sourpatchdad/patchboard:latest-slim ghcr.io/sourpatchdad/patchboard:1.1.4-slim
+   ```
+
+   When the bad release is the first of its minor (1.2.0), leave its minor
+   tag alone: `1.2` never means 1.1.4.
+
+   Don't run the bad version's release workflow again afterward: it would
+   move those tags forward to it. The same goes for its Docker Hub copy.
+
+2. Say so at the top of the bad version's GitHub Release, with what to do
+   for people who already have it. [BACKUP.md](BACKUP.md#going-back-a-version) covers
+   going back a version: some releases save data an older one can't read.
+   Tell them to pin the bad version until the fix is out. To Patchboard any
+   other image behind `latest` is a newer one, so its Update button, or an
+   automatic updater, would put the old version on the new version's data.
+3. Fix it on `dev` and ship a patch release the usual way.
+
+## Before a release candidate goes out
+
+The checks can't stand in for these. Do them on the `edge` image of the
+commit you mean to tag, or its `dev` image for a pre-release, and write down
+what you saw:
+
+- a real TrueNAS: pull it, open it, turn on a password, restart it
+- the installed iPhone app: open it, sign out, sign in
+- VoiceOver on the first-run sheet and the restore preview
+- a wall left open through the update, then reconnecting by itself
+- an install of the last release: back it up, update it, restore the backup
+  with the last release's image
+- for a release, a run of CI on `main` that published `edge`, and one failed run that
+  published nothing
+- `node scripts/check-live.mjs --pinned` and `--latest`
+- `node scripts/check-update-parity.mjs <the image>`, on a computer with
+  Docker: an update from Patchboard and one from the host give the same
+  container, with its files, whichever came last. It takes three minutes and
+  removes what it made. A server's Compose version can follow the image.
+
+## Upgrades to test
+
+An upgrade is tested from the latest release: start its image on an empty
+volume, set it up, then start the new image on the same volume. Once a
+release ships it becomes the version to upgrade from. Keep an older one in
+the test as well when it was the last to save something in an old form:
+1.35.0 is the last release that kept Trakt's sign-in unencrypted, so an
+upgrade straight from it stays worth testing.
 
 ## Docker Hub
 

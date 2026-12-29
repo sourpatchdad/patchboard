@@ -7,16 +7,13 @@ import type { Adapter } from './adapters/adapter.ts';
 import { demoAdapters } from './demo.ts';
 import type { SourceState } from '../shared/types.ts';
 
-/** The most sources one request may ask for: every widget in the gallery at once. */
-export const MAX_SAMPLES = 64;
-
 let adapters: Map<string, Adapter> | undefined;
 
-/** Sample states for these sources. An id demo mode doesn't know is left out. */
+/** Sample states for these sources, each once. An id demo mode doesn't know is left out, so one request never makes more than demo mode has. */
 export async function samples(ids: string[]): Promise<Record<string, SourceState>> {
   adapters ??= new Map(demoAdapters().map((a) => [a.id, a as Adapter]));
   const out: Record<string, SourceState> = {};
-  for (const id of [...new Set(ids)].slice(0, MAX_SAMPLES)) {
+  for (const id of new Set(ids)) {
     const a = adapters.get(id);
     if (!a) continue;
     try {

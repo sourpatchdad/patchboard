@@ -5,38 +5,113 @@
 
 import { INTEGRATIONS, type Integration } from '../shared/integrations.ts';
 import { fieldHint, fieldKind, fieldLabel, fieldsOf, type SetupIntegration, UI_SETUP, CHOICES, THRESHOLDS, type ThresholdState } from '../shared/setup.ts';
-import { envHas, envValue, setSavedSettings } from './config.ts';
+import { authLocked, envHas, envValue, setSavedSettings } from './config.ts';
 import { kvGet, kvSet } from './db.ts';
-import { seal, unsealOr } from './vault.ts';
+import { seal, sealingHeld, unsealOr } from './vault.ts';
 
 const KV = 'integration-settings';
 type Stored = Record<string, { value: string; at: number }>;
 
 /**
- * Saved values, unsealed. One no key can open (a new PATCHBOARD_SECRET_KEY
- * with secret.key gone) is left out with a warning instead of stopping
- * Patchboard; values that opened with the old key are sealed again.
+ * Saved values no key could open on the last read, still sealed. They stay
+ * in the store as they are, so putting the right key back brings them
+ * back; only setting one again, clearing it, or replaceLostSignIn changes
+ * them. Nothing drops them on its way to saving something else.
+ */
+let lost: Stored = {};
+
+/**
+ * Saved values, unsealed. Reading never writes: one no key can open is left
+ * out with a warning, and one that wants sealing again (plain, or opened
+ * only with the old secret.key) waits for resealSettings.
  */
 function read(): Stored {
+  return readAll().out;
+}
+
+/** Readable values as they are stored, for a save while sealing is held. */
+let asStored: Stored = {};
+
+function readAll(quiet = false): { out: Stored; stale: boolean } {
   const out: Stored = {};
-  let reseal = false;
+  let stale = false;
+  const now: Stored = {};
+  const stored: Stored = {};
   for (const [k, v] of Object.entries(kvGet<Stored>(KV) ?? {})) {
     const r = unsealOr(v.value);
     if (!r) {
-      console.warn(`settings: ${k} can't be read with this secret key; set it again in Settings`);
+      if (!quiet) console.warn(`settings: ${k} can't be read with this secret key; set it again in Settings`);
+      now[k] = v;
       continue;
     }
-    if (r.stale) reseal = true;
+    if (r.stale) stale = true;
     out[k] = { ...v, value: r.value };
+    stored[k] = v;
   }
-  if (reseal) write(out);
-  return out;
-}
-function write(s: Stored): void {
-  kvSet(KV, Object.fromEntries(Object.entries(s).map(([k, v]) => [k, { ...v, value: seal(v.value) }])));
+  lost = now;
+  asStored = stored;
+  return { out, stale };
 }
 
-/** Apply what's saved to the live configuration. Call at startup and after each change. */
+/** Saved settings as stored, sealed or not, for deciding which key they need. */
+export const storedSettingValues = (): string[] =>
+  Object.values(kvGet<Stored>(KV) ?? {})
+    .map((v) => v?.value)
+    .filter((v): v is string => typeof v === 'string');
+
+/** Names of saved settings no key opens. Reads only, and says nothing. */
+export function unreadableSettings(): string[] {
+  readAll(true);
+  return Object.keys(lost).sort();
+}
+
+/**
+ * Seal again what wants it, once sign-in is known to be sound (index.ts).
+ * One write of the whole store, so a stop part way leaves the old store or
+ * the new one, never a mix; values no key opens are kept as they are.
+ * Returns whether anything was written.
+ */
+export function resealSettings(): boolean {
+  const { out, stale } = readAll();
+  if (!stale) return false;
+  write(out);
+  return true;
+}
+
+/**
+ * Sign-in turned on in Settings that this secret key can't read: the
+ * database came back without the secret.key it was sealed with. Read as
+ * missing, it would start with no sign-in at all, so the server refuses to
+ * start instead (index.ts), unless the environment decides sign-in.
+ */
+export const signInLost = (): boolean => 'AUTH' in lost || 'PATCHBOARD_PASSWORD_HASH' in lost;
+
+export function signInUnreadable(locked = authLocked()): string | null {
+  if (locked || !signInLost()) return null;
+  return "sign-in was turned on in Settings, but this secret key can't read it, so Patchboard won't start without sign-in. Put back the secret.key that was in the data folder with this patchboard.db, or set PATCHBOARD_SECRET_KEY to the key it was saved with. To sign in without it, set PATCHBOARD_PASSWORD; docs/BACKUP.md says how to replace the lost sign-in for good.";
+}
+
+/**
+ * The deliberate way past a key that is gone for good: the unreadable
+ * sign-in becomes this password sign-in, sealed with the key in use, in one
+ * write. Every other unreadable value stays as it is.
+ */
+export function replaceLostSignIn(passwordHash: string, hookToken: string): void {
+  saveValues({ AUTH: 'password', PATCHBOARD_PASSWORD_HASH: passwordHash, ...('HOOK_TOKEN' in lost ? { HOOK_TOKEN: hookToken } : {}) });
+}
+
+/** Save these values, sealed. Unreadable ones not set here are kept, unless named in `drop`. */
+function write(s: Stored, drop: string[] = []): void {
+  const kept = Object.entries(lost).filter(([k]) => !(k in s) && !drop.includes(k));
+  // While sealing is held (server/vault.ts), a value this save leaves alone stays exactly as it was stored.
+  const sealed = (k: string, value: string): string => {
+    const was = asStored[k]?.value;
+    return sealingHeld() && was !== undefined && unsealOr(was)?.value === value ? was : seal(value);
+  };
+  kvSet(KV, Object.fromEntries([...kept, ...Object.entries(s).map(([k, v]) => [k, { ...v, value: sealed(k, v.value) }] as const)]));
+}
+
+/** Apply what's saved to the live configuration. Call at startup and after each change. It only reads. */
 export function loadSavedSettings(): void {
   setSavedSettings(Object.fromEntries(Object.entries(read()).map(([k, v]) => [k, v.value])));
 }
@@ -140,7 +215,7 @@ export function saveValues(values: Record<string, string | null>): void {
     if (v === null) delete s[k];
     else s[k] = { value: v, at };
   }
-  write(s);
+  write(s, Object.keys(values).filter((k) => values[k] === null));
   loadSavedSettings();
 }
 
@@ -228,6 +303,6 @@ export function checkThresholds(input: unknown): { error: string } | { values: R
 export function clearIntegration(i: Integration): void {
   const s = read();
   for (const n of fieldsOf(i)) delete s[n];
-  write(s);
+  write(s, fieldsOf(i));
   loadSavedSettings();
 }

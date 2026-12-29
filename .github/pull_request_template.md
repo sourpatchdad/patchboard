@@ -2,7 +2,7 @@
 
 ## Checklist
 
-- [ ] `npm run typecheck`, `npm test` and `npm run docs:check` pass
+- [ ] `npm run typecheck`, `npm test`, `i18n:check`, `docs:check`, `changelog:check` and `site:check` pass
 - [ ] CHANGELOG.md has an entry
 - [ ] README, docs/ and examples/ match the change
 - [ ] `npm run screenshots` if it shows on screen

@@ -194,8 +194,10 @@ export function tessieAdapter(): Adapter<CarData> {
     intervalMs: 2 * MINUTE,
     async fetch() {
       const r = await getJson<{ results: Vehicle[] }>('https://api.tessie.com/vehicles?only_active=false', { headers });
-      const cars = r.results
-        .filter((v) => !vin || v.vin === vin)
+      const mine = r.results.filter((v) => !vin || v.vin === vin);
+      // A car with no state yet is left out, not fixed.
+      const unread = mine.filter((v) => !toCar(v)).map((v) => `car-tire-${v.vin}`);
+      const cars = mine
         .map(toCar)
         .filter((c): c is Car => c !== null)
         .map((c) => ({ ...c, art: artFor(picked, c.model) }));
@@ -205,7 +207,7 @@ export function tessieAdapter(): Adapter<CarData> {
         // A car on the move is parked nowhere.
         car.parked = car.driving ? undefined : x.parked;
       }
-      return { cars };
+      return { cars, ...(unread.length ? { unreadAlerts: unread } : {}) };
     },
   };
 }

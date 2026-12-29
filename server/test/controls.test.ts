@@ -3,6 +3,7 @@
 // the alternative speed limits, a stuck download blocklisted and searched
 // again, and searches for what's missing.
 
+import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';

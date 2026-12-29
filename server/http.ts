@@ -11,6 +11,22 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * A list an app's answer has to hold. Without it the answer is some other
+ * page or a newer API, and reading it as "none" would clear what the last
+ * good one showed. `missing` is the sentence people see.
+ */
+export function expectList<T>(value: T[] | null | undefined, missing: string): T[] {
+  if (!Array.isArray(value)) throw new Error(missing);
+  return value;
+}
+
+/** The same for an answer keyed by name. */
+export function expectKeyed<T>(value: Record<string, T> | null | undefined, missing: string): Record<string, T> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(missing);
+  return value;
+}
+
 /** A header that carries a credential: fetch forwards custom ones like X-Api-Key across redirects. */
 const CREDENTIAL = /^(authorization|cookie|x-api-key|x-gotify-key|x-plex-token|x-emby-token|x-mediabrowser-token|.*(api-?key|token|secret|password).*)$/i;
 

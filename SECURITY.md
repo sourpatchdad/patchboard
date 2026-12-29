@@ -35,17 +35,64 @@ it anywhere.
 
 ## Three choices when you deploy
 
+[docs/INSTALL.md](docs/INSTALL.md) compares the standard and hardened
+installs and how to move between them. This part explains each choice.
+
 ### Who can reach it
+
+A new install starts with sign-in off. The first-run sheet recommends a
+password, and finishing without one takes a tick on Use it without a
+password; the server refuses to finish without either. That tick records
+a choice. It protects nothing: until a password is set, anyone who can
+reach the port can open the sheet and finish it themselves. If others
+can reach the port before you do, set `PATCHBOARD_PASSWORD` or `AUTH` in
+the environment before the first start. Where `AUTH` or
+`PATCHBOARD_PASSWORD` is set, the sheet asks nothing.
 
 | `AUTH` | Use it when |
 |---|---|
 | `none` (default) | Only you can reach the address: Tailscale, or a LAN you control. On a shared network, publish the port on a private address only, such as `"100.64.0.5:3200:3200"`. |
 | `forward` | A reverse proxy (Authelia, Authentik, Cloudflare Access, oauth2-proxy) signs people in and passes the user in `TRUSTED_USER_HEADER`. Bind Patchboard to `127.0.0.1` or a network only the proxy shares, or anyone can send that header. |
 | `oidc` | You have an identity provider: Authentik, Authelia, Keycloak, Pocket ID, Zitadel, Google. Patchboard uses the authorization-code flow with PKCE and checks the ID token's signature, issuer, audience, expiry and nonce. Set `OIDC_ALLOWED` to who may sign in: `email:you@example.com` (or a bare address) matches an email your provider has verified; `group:admins` (or a bare name) a group or the provider's own user id; `user:name` a username, only where people can't pick their own. Without it, anyone your provider signs in gets in, and Needs attention says so until you list people or set `OIDC_ALLOW_ANYONE=1`. |
-| `password` | You have no proxy or provider. Turn it on in Settings, Connections, Sign-in and keys, which stores a salted scrypt hash, or set `PATCHBOARD_PASSWORD` (which turns password sign-in on by itself). A new password signs out every other device; changing or removing it needs the current one. Sessions use random 256-bit tokens in an HttpOnly, SameSite=Strict cookie, stored hashed, for 30 days. After five wrong tries, Patchboard locks that address out for a doubling wait, up to 15 minutes. Behind a tunnel or proxy on your network it counts each visitor by the address the proxy passes on, so a stranger's guesses never lock you out, and recent failures from anywhere slow every new try. The current password asked for in Settings counts the same way. |
+| `password` | You have no proxy or provider. Turn it on in Settings, Connections, Sign-in and keys, which stores a salted scrypt hash, or set `PATCHBOARD_PASSWORD` (which turns password sign-in on by itself). A new password signs out every other device, whether it is changed in Settings or, at the next start, in the environment; changing or removing it in Settings needs the current one. Sessions use random 256-bit tokens in an HttpOnly, SameSite=Strict cookie, stored hashed, for 30 days. After five wrong tries, Patchboard locks that address out for a doubling wait, up to 15 minutes. Recent failures from anywhere slow every new try. The current password asked for in Settings counts the same way. Proxies and remembered browsers are below the table. |
+
+**Password sign-in behind a proxy.** Patchboard counts failed tries by the
+address that connected. Behind a tunnel or reverse proxy, list the proxy in
+`TRUSTED_PROXIES` and it counts each visitor by the address the proxy passes
+on; until then everyone who comes through the proxy shares one count, and
+Settings says so.
+
+**Browsers you've signed in on.** A browser that signs in with the password
+keeps a random device cookie, and its later tries keep their own count, so
+strangers' guesses can't lock you out of it. Five wrong tries from that
+browser lock it out for the same doubling wait, and a new password forgets
+every such browser.
 
 With sign-in on, webhooks send `HOOK_TOKEN` as `Authorization: Bearer <token>`
 or `?token=`. Turning on a password in Settings generates one.
+
+Moving to another sign-in or provider, or changing who `OIDC_ALLOWED` lets
+in, signs every browser out at the next start. Everyone still allowed signs
+in again; the same list in another order or spelling signs nobody out. The
+start that updates from 1.35.0 or earlier only takes note of what is set.
+Household devices stay, since their links are their own. A person or group
+you change at the provider itself takes effect at their next sign-in, which
+can be 30 days away: change `OIDC_ALLOWED` as well to bring it forward.
+
+Live updates, logs and camera pictures stay open while a page is. Patchboard
+closes them when the browser that opened them signs out, its session runs
+out, or its household link is replaced or removed.
+
+With `AUTH=forward` only the proxy knows whether someone may still be here,
+and it is asked once, when a page connects. So Patchboard ends each open
+connection within an hour, and the page connects again through the proxy
+without a flicker, each screen at its own moment. Once the proxy asks for a
+sign-in instead, the page clears what it showed and says so, and it goes on
+by itself after someone signs in. Someone you take away at the proxy can see
+updates for up to an hour; `FORWARD_RECHECK_MINUTES` makes that shorter.
+A proxy that signs people out after a short time without a click does so to a
+wall too, so give walls a long or remembered session there.
+Behind such a proxy with `AUTH=none`, an open page isn't asked again.
 
 OIDC sessions use the same hashed tokens with a SameSite=Lax cookie, so the
 cookie arrives on the redirect back from the provider. Changes still need the
@@ -54,7 +101,16 @@ cookie arrives on the redirect back from the provider. Changes still need the
 ### Whether it can change anything
 
 `READ_ONLY=1` refuses every change for everyone and hides the controls.
-Marking articles read still works.
+Marking articles read still works. So does removing a household device when
+sign-in is on, so a lost tablet can be shut out without a restart: Settings,
+Devices, Remove device. Its page, its link and its panel address stop at
+once. Making a device, or changing one, needs `READ_ONLY` off.
+
+With `AUTH=forward`, sign a lost device out at the proxy as well. Patchboard
+refuses a browser that still carries a removed link, but the proxy goes on
+vouching for whoever signed in on it, and clearing its cookies leaves only
+that. The same goes for a browser of your own that was a household device
+once: clear this site's cookies there to use it as yourself again.
 
 For one device instead of everyone, make it a household device: Settings,
 Devices, Make a link, then open the link once on that phone or tablet. It
@@ -78,9 +134,10 @@ Patchboard stores the hash of a device's link (SHA-256) and keeps the link's
 token in an HttpOnly, SameSite=Lax cookie for 400 days. Settings, Devices
 sets each device's pages, Monitor color and look; the device follows at
 once, and no other browser hears about it. New link there retires the old
-link, and Remove ends the device on its next request. With sign-in off, a
+link, and Remove ends the device at once, on a page it has open too. With sign-in off, a
 removed device goes back to full access like any browser on your network;
-with sign-in on, it sees the sign-in page.
+with a password or OIDC, it sees the sign-in page; behind a sign-in proxy,
+it is told it was removed.
 
 An e-paper panel with no browser gets its own address, `/panel/<token>.png`,
 from Settings, Devices. That token shows the picture and nothing else: it
@@ -173,12 +230,32 @@ container it read, without the key. Each try counts toward the same one-per-two-
   sign-in. With sign-in off, a visitor from the internet puts "Patchboard is
   open to the internet" at the top of Needs attention.
   The setup file export carries no keys and no addresses.
-- **Saved keys are encrypted at rest** with AES-256-GCM. The key that seals
+- **Saved keys are encrypted at rest** with AES-256-GCM, Trakt's sign-in
+  included. The key that seals
   them sits apart from the database, in `DATA_DIR/secret.key` (owner-only),
-  or in `PATCHBOARD_SECRET_KEY` if you set one. A copy of `patchboard.db` on
-  its own reveals nothing. Anyone who can read both files, or the running
-  process, can read the keys, the same as an env file; protect `DATA_DIR`
-  the same way.
+  or in `PATCHBOARD_SECRET_KEY` if you set one. This covers connections, with
+  their addresses and keys, saved secrets, where alerts go, alert thresholds
+  and the sign-in set in Settings. Anyone who can read both the database and
+  the key, or the running process, can read them all, the same as an env file.
+- **The rest of the database is not encrypted.** Without any key, a copy of
+  `patchboard.db` or its `patchboard.db-wal` shows your boards and what is
+  typed into their widgets, the text of your notes, app and container names,
+  history, household device names, and the activity log with names and
+  visitors' addresses. A feed address with a token in it, typed into a widget,
+  can be read there too.
+- **Protect the data folder and every backup of it** like the server itself.
+  Keep them where only you can read them (`chmod 600` on an archive), encrypt
+  a backup that leaves your network, and keep the key apart from it if you can
+  ([how](docs/BACKUP.md#keeping-backups-safe)). Never attach the database to a
+  bug report, with or without the key.
+- **A missing key doesn't open Patchboard.** Without the key, a database
+  brought back can't read the password turned on in Settings, so Patchboard
+  refuses to start rather than start with no sign-in. Setting `PATCHBOARD_PASSWORD` or
+  `AUTH` lets it start while the key is missing, and changes nothing saved:
+  take the variable out without the key and it refuses again, put the key
+  back and the saved sign-in returns. Only `REPLACE_LOST_SIGN_IN=1` beside
+  `PATCHBOARD_PASSWORD` replaces the lost sign-in, with that password
+  ([BACKUP.md](docs/BACKUP.md#without-the-key)).
 - **Setting up an integration in the UI gets the same guards as any
   change:** sign-in when it's on, the action header, refused under `READ_ONLY`, recorded in
   Activity. An environment variable always wins and shows as locked.

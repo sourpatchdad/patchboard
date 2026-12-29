@@ -21,7 +21,9 @@ const opening = (text: string) => {
 const byId = new Map(INTEGRATIONS.map((i) => [i.id, i]));
 const listed = CATEGORIES.flatMap(([, ids]) => ids);
 const unlisted = INTEGRATIONS.filter((i) => !listed.includes(i.id)).map((i) => i.id);
-if (unlisted.length || listed.some((id) => !byId.has(id))) throw new Error(`CATEGORIES and INTEGRATIONS disagree: ${unlisted.join(', ')}`);
+const unknown = listed.filter((id) => !byId.has(id));
+if (unlisted.length) throw new Error(`Put these in one of the CATEGORIES in shared/integrations.ts: ${unlisted.join(', ')}`);
+if (unknown.length) throw new Error(`CATEGORIES in shared/integrations.ts lists ids that INTEGRATIONS there doesn't have: ${unknown.join(', ')}`);
 const anchor = (name: string) => name.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ /g, '-');
 
 const integrations = [

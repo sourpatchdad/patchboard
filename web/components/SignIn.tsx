@@ -16,7 +16,7 @@ interface AuthSettings {
 }
 
 const ABOUT: Record<AuthSettings['mode'], string> = {
-  none: msg('Anyone who can reach Patchboard can use it. Fine on Tailscale or a firewalled home network.'),
+  none: msg('Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.'),
   password: msg('Patchboard asks for a password. A sign-in lasts 30 days on each device.'),
   forward: msg('Your reverse proxy signs people in and passes their name along.'),
   oidc: msg('People sign in through your identity provider.'),

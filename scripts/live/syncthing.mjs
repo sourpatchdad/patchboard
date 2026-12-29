@@ -86,7 +86,7 @@ export async function check(target, { until, withSettings, exec }) {
   assert.equal(data.webUrl, target.url);
   const folders = Object.fromEntries(data.folders.map((f) => [f.id, f]));
   assert.deepEqual(Object.keys(folders).sort(), ['live-broken', 'live-check', 'live-paused']);
-  assert.deepEqual(folders['live-check'], { id: 'live-check', label: 'Live check', state: 'idle', bytes: 4096, pct: 100, failing: 0, error: undefined });
+  assert.deepEqual(folders['live-check'], { id: 'live-check', label: 'Live check', state: 'idle', bytes: 4096, pct: 100, failing: 0, error: undefined, clean: true });
   assert.deepEqual(folders['live-paused'], { id: 'live-paused', label: 'live-paused', state: 'paused', bytes: 0, pct: 100, failing: 0, error: undefined });
   const { error, ...broken } = folders['live-broken'];
   assert.deepEqual(broken, { id: 'live-broken', label: 'Broken', state: 'error', bytes: 0, pct: 100, failing: 0 });

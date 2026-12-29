@@ -44,8 +44,9 @@ export function portainerAdapter(): Adapter<PortainerData> {
     label: 'Portainer',
     intervalMs: MINUTE,
     async fetch() {
-      const envs = toEnvs(await getJson<RawEndpoint[]>(`${url}/api/endpoints`, { headers: { 'X-API-Key': key, Accept: 'application/json' } }));
-      return { envs, webUrl: url };
+      const raw = await getJson<RawEndpoint[]>(`${url}/api/endpoints`, { headers: { 'X-API-Key': key, Accept: 'application/json' } });
+      const unread = raw.filter((e) => !e.Status).map((e) => `pt-down-${e.Id}`);
+      return { envs: toEnvs(raw), webUrl: url, ...(unread.length ? { unreadAlerts: unread } : {}) };
     },
   };
 }

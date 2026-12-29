@@ -8,18 +8,26 @@
 // process memory, can read the keys: the same protection your .env file
 // has.
 //
-// Setting PATCHBOARD_SECRET_KEY later is safe: while secret.key is still
-// there, values sealed with it still open, and setup.ts seals them again
-// with the new key on the next start.
+// Setting PATCHBOARD_SECRET_KEY later never moves saved values on its own.
+// While the variable opens none of them and secret.key does, Patchboard keeps
+// using secret.key, so a mistyped variable changes nothing and correcting it
+// is enough. CHANGE_SECRET_KEY=1 for one start moves them to the variable
+// (server/reseal.ts).
+//
+// secret.key is written only when something is sealed. Opening a value never
+// creates one, so a start that stops at the sign-in check leaves the data
+// folder as it found it.
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fchmodSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, unlinkSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from './config.ts';
 
 const PREFIX = 'enc1:';
 let key: Buffer | null = null;
 let fileKey: Buffer | null | undefined;
+// PATCHBOARD_SECRET_KEY is set but opens nothing saved: secret.key stays in use.
+let fileKept = false;
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
@@ -27,29 +35,81 @@ const digest = (s: string) => createHash('sha256').update(s).digest();
 function existingFileKey(): Buffer | null {
   if (fileKey === undefined) {
     const file = join(config.dataDir, 'secret.key');
-    fileKey = existsSync(file) ? digest(readFileSync(file, 'utf8').trim()) : null;
+    const text = existsSync(file) ? readFileSync(file, 'utf8').trim() : null;
+    if (text === '') console.warn('vault: secret.key is empty, so it protects nothing; put back the key file from a backup, or set PATCHBOARD_SECRET_KEY');
+    fileKey = text === null ? null : digest(text);
   }
   return fileKey;
 }
 
-function vaultKey(): Buffer {
+/** The key in use, if there is one yet: PATCHBOARD_SECRET_KEY, else secret.key. */
+function currentKey(): Buffer | null {
   if (key) return key;
-  const fromEnv = process.env.PATCHBOARD_SECRET_KEY?.trim();
+  const fromEnv = fileKept ? undefined : process.env.PATCHBOARD_SECRET_KEY?.trim();
   if (fromEnv) {
     key = digest(fromEnv);
     return key;
   }
+  key = existingFileKey();
+  if (key) {
+    try {
+      chmodSync(join(config.dataDir, 'secret.key'), 0o600);
+    } catch {
+      // Windows and some mounts ignore modes; the file is still apart from the database.
+    }
+  }
+  return key;
+}
+
+/**
+ * Write a new secret.key so it is on disk before anything sealed with it is:
+ * the database commits durably, so a key still in a write cache when the
+ * power goes would leave values no key opens. Never replaces a key file.
+ */
+function writeKeyFile(file: string): void {
+  const tmp = `${file}.new`;
+  // Never reuse what a stopped start left there: a new file, owner-only.
+  rmSync(tmp, { force: true });
+  const fd = openSync(tmp, 'wx', 0o600);
+  try {
+    try {
+      fchmodSync(fd, 0o600);
+    } catch {
+      // Windows and some mounts ignore modes.
+    }
+    writeSync(fd, randomBytes(32).toString('base64'));
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  if (existsSync(file)) {
+    unlinkSync(tmp);
+    return;
+  }
+  renameSync(tmp, file);
+  try {
+    const dir = openSync(config.dataDir, 'r');
+    try {
+      fsyncSync(dir);
+    } finally {
+      closeSync(dir);
+    }
+  } catch {
+    // Windows can't open a folder to sync it; the rename is still in place.
+  }
+}
+
+/** The key to seal with, writing secret.key first if there is none. */
+function vaultKey(): Buffer {
+  const k = currentKey();
+  if (k) return k;
   const file = join(config.dataDir, 'secret.key');
   if (!existsSync(file)) {
     mkdirSync(config.dataDir, { recursive: true });
-    writeFileSync(file, randomBytes(32).toString('base64'), { mode: 0o600, flag: 'wx' });
+    writeKeyFile(file);
   }
-  try {
-    chmodSync(file, 0o600);
-  } catch {
-    // Windows and some mounts ignore modes; the file is still apart from the database.
-  }
-  key = digest(readFileSync(file, 'utf8').trim());
+  fileKey = undefined;
+  key = existingFileKey()!;
   return key;
 }
 
@@ -74,11 +134,14 @@ export function seal(plain: string): string {
  */
 export function unsealOr(stored: string): { value: string; stale: boolean } | null {
   if (!stored.startsWith(PREFIX)) return { value: stored, stale: true };
+  const k = currentKey();
+  // No key at all: secret.key is missing and none is set. Nothing sealed opens.
+  if (!k) return null;
   try {
-    return { value: open(stored, vaultKey()), stale: false };
+    return { value: open(stored, k), stale: false };
   } catch {
     const old = existingFileKey();
-    if (old && !old.equals(vaultKey())) {
+    if (old && !old.equals(k)) {
       try {
         return { value: open(stored, old), stale: true };
       } catch {
@@ -95,8 +158,59 @@ export function unseal(stored: string): string {
   return r.value;
 }
 
+/** Whether a stored value is sealed, as opposed to plain from before encryption. */
+export const isSealed = (stored: string): boolean => stored.startsWith(PREFIX);
+
+/** Which key opens a stored value: none needed, the key in use, only the older secret.key, or none. */
+export function openedBy(stored: string): 'plain' | 'current' | 'old' | null {
+  if (!isSealed(stored)) return 'plain';
+  const k = currentKey();
+  if (!k) return null;
+  try {
+    open(stored, k);
+    return 'current';
+  } catch {
+    // try the older key
+  }
+  const old = existingFileKey();
+  if (old && !old.equals(k)) {
+    try {
+      open(stored, old);
+      return 'old';
+    } catch {
+      // falls through
+    }
+  }
+  return null;
+}
+
+/** Keep sealing and opening with secret.key, though PATCHBOARD_SECRET_KEY is set (server/reseal.ts). */
+export function keepKeyFile(): void {
+  fileKept = true;
+  key = null;
+}
+
+export const keyFileKept = (): boolean => fileKept;
+
+let held = false;
+
+/**
+ * Some saved value is sealed with a key Patchboard doesn't have
+ * (server/reseal.ts). Until it opens, nothing is sealed again on its own:
+ * sealed now, a value would need a new secret.key, and the original key, put
+ * back later, couldn't open it. A value someone saves on purpose is still
+ * sealed.
+ */
+export function holdSealing(): void {
+  held = true;
+}
+
+export const sealingHeld = (): boolean => held;
+
 /** For tests: forget the cached keys. */
 export function resetVaultForTests(): void {
   key = null;
   fileKey = undefined;
+  held = false;
+  fileKept = false;
 }

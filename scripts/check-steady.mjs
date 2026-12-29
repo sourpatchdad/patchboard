@@ -13,25 +13,22 @@
 //
 // `--only=/server` checks one page.
 
-import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { knownFlags, pick } from './pick.ts';
+import { startServer } from './start-server.ts';
 
-const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
-const PAGES = ['/', '/server', '/stacks', '/reading', '/upcoming', '/apps', '/logs', '/media', '/downloads', '/library', '/requests', '/monitor'].filter((p) => !only || p === only);
+const args = process.argv.slice(2);
+knownFlags(args, [], ['--only']);
+const PAGES = pick(args, '--only', ['/', '/server', '/stacks', '/reading', '/upcoming', '/apps', '/logs', '/media', '/downloads', '/library', '/requests', '/monitor'], 'page');
 // A 1080p and 1440p screen, laptops at 100%, 125% and 150% scaling, a tablet and a phone.
 const SIZES = [[1920, 1080], [2560, 1440], [1280, 720], [1536, 864], [1707, 1067], [1366, 768], [820, 1180], [402, 874]];
 const DENSITIES = ['compact', 'comfortable', 'large'];
 // Fit trims Home to the window's height, so Home also gets every height from 600 to 1380 at two widths.
-const HOME = only && only !== '/' ? [] : [1280, 1920].flatMap((w) => Array.from({ length: 14 }, (_, i) => [w, 600 + i * 60]));
+const HOME = !PAGES.includes('/') ? [] : [1280, 1920].flatMap((w) => Array.from({ length: 14 }, (_, i) => [w, 600 + i * 60]));
 const AT_ONCE = 4;
 
-const dir = mkdtempSync(join(tmpdir(), 'pb-steady-check-'));
-const PORT = 3294;
-const base = `http://localhost:${PORT}`;
-const server = spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, DEMO: '1', DATA_DIR: dir, PORT: String(PORT) }, stdio: 'ignore' });
+const server = await startServer({ vars: { DEMO: '1' } });
+const base = server.base;
 
 // In the page: how often what's drawn changes over two seconds.
 async function watch() {
@@ -49,19 +46,13 @@ async function watch() {
 let browser;
 const failed = [];
 try {
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${base}/api/snapshot`)).ok) break;
-    } catch {}
-    if (i > 100) throw new Error('The demo server did not start.');
-    await new Promise((r) => setTimeout(r, 200));
-  }
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try {
       browser = await chromium.launch({ ...options, ignoreDefaultArgs: ['--hide-scrollbars'] });
       break;
     } catch {}
   }
+  if (!browser) throw new Error('Install Chrome/Chromium or set CHROMIUM_PATH');
   const views = DENSITIES.flatMap((density) => [
     ...SIZES.flatMap(([w, h]) => PAGES.map((path) => ({ density, w, h, path }))),
     ...HOME.filter(([w, h]) => !SIZES.some(([sw, sh]) => sw === w && sh === h)).map(([w, h]) => ({ density, w, h, path: '/' })),
@@ -95,7 +86,5 @@ try {
   }
 } finally {
   await browser?.close();
-  server.kill();
-  await new Promise((r) => setTimeout(r, 300));
-  rmSync(dir, { recursive: true, force: true });
+  await server.stop();
 }

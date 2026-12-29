@@ -1,10 +1,14 @@
 services:
   patchboard:
+    # latest follows releases. To choose when you update, pin one, such as
+    # :1.35.0 (docs/INSTALL.md, Which version).
     image: ghcr.io/sourpatchdad/patchboard:latest
     container_name: patchboard
     restart: unless-stopped
     environment:
-      - TZ=America/New_York # your time zone
+      # Where you are, as a tz database name (America/Chicago, Europe/Berlin).
+      # It decides when the server's day starts; without it, UTC.
+      - TZ=America/New_York
     ports:
       # Anyone who can reach this port can use Patchboard until you turn on
       # a password (Settings, Connections, Sign-in and keys). Before a tunnel

@@ -6,6 +6,247 @@
 
 - **Markets prices XNO as the Nano coin.** `XNO` used to fall through to a
   stock lookup, which has no such ticker, so the line never showed a price.
+- **A Home that didn't load no longer turns into the default.** Saving
+  the default there replaced your own. Now any board that doesn't load says
+  so and tries again, and you can't change it until it does.
+- **Edit apps no longer loses live numbers when a load fails.** Saving then
+  removed the live number from every app. Edit apps and an app's own sheet now
+  wait until your saved apps have loaded, and offer Try again.
+- **A new browser no longer replaces your saved look with the default.** It
+  did if the look hadn't loaded when you changed something there. Now that
+  change waits until the look loads, then joins it.
+- **Security fixes for the web server Patchboard is built on.** If a
+  sign-in proxy lets some paths through, check yours against the two rules
+  in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
+
+## 1.36.0-rc.3 (2026-12-25)
+
+A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To
+try it, set the image to `ghcr.io/sourpatchdad/patchboard:1.36.0-rc.3`.
+
+**First, stop Patchboard and back it up.** 1.35.0 can't read a Trakt sign-in
+this version has encrypted.
+[The steps, in order](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#updating-from-1350-or-earlier),
+include what to check behind a reverse proxy.
+
+### Better
+
+- **More of the app speaks your language.** Widget names such as List and
+  RSS feeds, what a widget is waiting for, and Mailcow's queue limit are
+  translated in all six languages.
+- **A new or mistyped secret key moves nothing.** Patchboard keeps
+  using `secret.key`, and Settings says so. To move saved keys to a new
+  `PATCHBOARD_SECRET_KEY`, set `CHANGE_SECRET_KEY=1` for one start.
+  [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md#changing-the-key)
+- **Uptime grids load faster on busy servers.** They read only the
+  days shown and each container's last change before them, so a restart
+  loop or a busy month of history no longer slows the page.
+- **The first-run sheet asks before leaving sign-in off.** The password
+  is recommended, and going on without one takes a tick that says who
+  can then use Patchboard. Sign-in set in the environment, and servers
+  already set up, skip it.
+- **Settings shows how your server is secured.** Sign-in and keys opens
+  with sign-in, whether changes are allowed, how Patchboard reaches Docker
+  and what comes from the environment. It names variables, never values.
+- **Restoring a setup file shows what it brings first.** Boards,
+  widgets, apps, notes and thresholds are counted, along with saved secrets
+  and uploaded icons this server lacks, from the same check Replace uses.
+- **Setup file names carry the time,** so two from one day don't collide.
+- **The README offers the hardened install beside the standard one.**
+  [INSTALL.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md) compares them, and covers the time zone,
+  pinning a version and switching an existing install.
+- **Backing up and recovering is written down.**
+  [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md) covers what a setup file leaves out,
+  copying the data folder, restoring it on a new server, and what's lost
+  without `secret.key`.
+- **Live checks tell your bug from the app's news.** `--pinned` runs
+  older, fixed releases and `--latest` what each app published last. `--jobs`
+  runs several at once. Sonarr and Radarr have live checks too.
+
+### Fixed
+
+- **Updates check for unexpected changes to storage locations.** When `~` or
+  a shell variable in a Compose file would put an app's data somewhere else,
+  Patchboard refuses before pulling and shows both places.
+- **Patchboard's own update keeps your Compose file's values.** Variables such
+  as `DATA_DIR` and `PORT` in the file now come from your project, not from
+  Patchboard's image, which could start it on an empty data folder.
+- **Updates detect missing environment settings before proceeding.** Patchboard
+  reads the file you gave Compose with `--env-file`. It refuses when it finds
+  a value only your shell had, or an env file it can't read. It can't notice
+  every case. [CONFIGURATION.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md#mounts)
+- **Update all counts refused updates apart from failed ones.** It no longer
+  says everything is up to date when it refused some.
+- **Updates check for containers that depend on another container's network.**
+  When one shares the network of the container you're updating, as apps behind
+  a VPN do, Patchboard refuses before pulling and says how to do it on the host.
+- **A screen reader now says when a setup file has been restored.** The
+  line saying it was replaced showed on the page without being read out.
+- **Typing a place into Clocks no longer breaks the page.** The preview
+  waits for a whole time zone. An entry that isn't one is named once you
+  leave its line, and has to be corrected before the widget is saved.
+- **A signed-in browser can become a household device.** Make it a
+  household device, on the page its link opens, was refused every time.
+  Opening the link in a browser that isn't signed in always worked.
+- **A household link's page is no longer kept for offline.** A signed-in
+  browser that opened one could show its question in place of Patchboard
+  while the server was away.
+- **Signing out ends what's still open.** Live updates, logs and camera
+  pictures stop when a browser signs out, its session runs out, or a
+  household device is removed or gets a new link.
+- **A household device can be removed in read-only mode.** With sign-in
+  on, Settings, Devices keeps Remove device under `READ_ONLY=1`, and says
+  so when a removal fails. Making or changing a device still needs it off.
+- **A removed household device stays out behind a sign-in proxy.** With
+  `AUTH=forward` it used to come back as whoever signed it in. Now it is
+  refused while its cookies last. Sign a lost one out at the proxy too.
+  [SECURITY.md](https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md#whether-it-can-change-anything)
+- **The sign-in page keeps its margin on a phone.** Its text and password
+  field ran to the edge of the screen.
+- **Signing out at your proxy reaches open pages.** With `AUTH=forward`,
+  every page passes the proxy again within the hour, without a flicker. One
+  the proxy turns away clears and says to sign in.
+  [SECURITY.md](https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md#who-can-reach-it)
+- **A sign-in changed in the environment signs every browser out.** Changing
+  `PATCHBOARD_PASSWORD`, the provider or `OIDC_ALLOWED` now works like a new
+  password in Settings, from the second start after this update. Household
+  devices stay.
+- **Blocking a domain never costs AdGuard Home its rules.** When its own
+  list can't be read, Patchboard changes nothing and says so, instead of
+  saving a list with one rule in it.
+- **"Fixed" is only sent after a reading shows it.** An app out of reach, a
+  missing reading or a restart now leaves its warning up, saying when it was
+  read. Disconnecting an app or removing a container clears it silently.
+- **Ten apps no longer look healthy when their answer can't be read.**
+  Scrutiny, Proxmox Backup Server, Mailcow, Netdata, Grafana, Prometheus,
+  Gatus, Healthchecks.io, Traefik and Nginx Proxy Manager now say so. TrueNAS
+  does for pools, disks and alerts it had read.
+- **Problems deep in a long queue are found.** Sonarr, Radarr, Lidarr and
+  Readarr queues are read up to 1,000 items. Patchboard used to look at the
+  first 100.
+- **A failed Proxmox backup job stays listed until it runs again.** It used to
+  drop off after two days, before a weekly job's next run. One that never
+  runs again goes after eight days.
+- **Glances 5 works.** It changed its API, so hosts that upgraded showed
+  HTTP 404. Glances 3 and 4 still work, and an upgrade is picked up on
+  its own.
+- **Trakt's sign-in is encrypted like every other saved key.** The first
+  start encrypts it, and anything an older version left unencrypted;
+  nothing needs connecting again. Back up any new `secret.key`. After
+  going back a version, connect Trakt again.
+  [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md#versions)
+- **Settings no longer holds you on Alerts or Apps.** A link that opens
+  a notification setup or the Homepage import does so once: another tab
+  stays chosen, and Back leaves Settings.
+- **Settings sections say when they can't load.** The weekly summary,
+  activity, thresholds, saved secrets, API keys, Trakt and the catalog
+  show a line instead of a blank or broken section, keep what they
+  showed, and offer Try again.
+- **The page shown when the server can't be reached is translated.**
+  When a proxy's sign-in has ended, it says to reload and sign in
+  instead of pointing at the container.
+- **Leaving Monitor early stops its log watching.** A screen closed
+  while the first lines were still arriving kept its share of the log
+  followers running until Patchboard restarted.
+- **Walls reconnect on their own.** After a dropped network, a restart,
+  a proxy error or a tablet waking, the live view comes back, asking
+  less often the longer the server is away. Reload walls once after this
+  update.
+- **Requests have a size limit.** Uploads keep room for the largest
+  icon, setup file or download each takes, and anything larger is refused
+  with a message instead of being read.
+- **An unexpected error says so plainly.** The page gets a short message,
+  and the server log keeps the details with keys taken out.
+- **Sign-in limits trust only the proxies you name.** Behind a proxy, set
+  `TRUSTED_PROXIES` to it so failed sign-ins and Activity go by visitor;
+  Settings says when it's missing. A browser you've signed in on keeps
+  its own count. [CONFIGURATION.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md#sign-in-and-safety)
+- **The first-run sheet grows with large text.** On a phone it stopped
+  at one screen's height, and the rest ran past its edge.
+- **A restore without secret.key no longer leaves Patchboard open.** It
+  used to start with no sign-in. Now it refuses to start, keeps your
+  settings and saved sign-in for the key's return, and says how to recover.
+  [BACKUP.md](https://github.com/sourpatchdad/patchboard/blob/main/docs/BACKUP.md#without-the-key)
+- **Restoring a setup on the first-run sheet keeps your password.** It
+  used to drop the password you typed, leaving sign-in off. The sheet
+  now checks sign-in is on before it closes, and a failed step stays
+  open with the reason.
+- **A failed restore leaves your setup as it was.** The whole file is
+  written in one go, and other devices hear about it once it lands. A
+  file from a newer Patchboard is refused first.
+- **Rollback survives a restart.** Patchboard saves which image to go back
+  to, and an update cut off by a restart says so. Each container keeps its
+  newest two finished updates from the last 30 days.
+- **An update cut off by a restart is listed once.** Its failed line stays as
+  it is through later restarts, and the container keeps the rest of its
+  update history.
+- **A pre-release says when the finished version is out.** Patchboard took
+  1.36.0-rc.1 and 1.36.0 for the same version. Installs on a release still
+  hear about releases only.
+- **Two people ticking one note no longer undo each other.** A ticked
+  box lands on the newer copy, so both changes stay. A note that fails
+  to load keeps its last copy on screen.
+- **The first-run sheet fits a phone in every language.** In German,
+  the longer Restore label pushed Open Patchboard off the screen. The
+  row now wraps.
+- **Restore in Settings recovers from a dropped connection.** The file
+  stays ready, so holding Replace again tries again.
+- **The installed app keeps only a real page as its offline copy.** A
+  reverse proxy's error page no longer replaces it, and Patchboard
+  leaves other apps' caches on the same address alone.
+- **Stopping waits for requests under way.** Patchboard used to leave
+  half a second after Docker asked it to stop. Now open requests get 2
+  seconds to finish, then camera streams and anything else still open
+  are closed.
+
+### Behind the scenes
+
+- **Tests and adapter checks never open your own data folder.** Each one makes
+  a temporary folder first, and stops if it has none.
+- **Updates from Patchboard and from the host are compared before a release.** A
+  check runs both on real containers and fails if settings, folders, networks or
+  files come out different.
+- **One cleanup looks after old builds.** Two weekly workflows with
+  different rules removed old `edge-` and `dev-` images. The one that stays
+  keeps the newest ten of each and only lists the rest. Removing them takes a
+  person.
+- **A release moves `latest` only when it is whole.** The full and slim
+  images are built, then started on amd64 and arm64, before any tag people
+  follow moves. A release that stops halfway can be run again.
+- **Release notes link to their own version's docs.** The links on a release
+  used to follow `main`, so a pre-release could point at a page that isn't
+  there yet.
+- **Edge and dev images wait for their checks.** Each is built once every
+  check has passed on its commit, and an older commit finishing late can't
+  replace a newer one.
+- **Adding an integration has a small example to copy.** CONTRIBUTING
+  points at one app with a plain widget, says what no check covers, and
+  takes new text in English only.
+- **A demo starts in about a second.** It wrote its day of sample history
+  one minute at a time, which took ten seconds or more on some disks. Now it
+  is one write.
+- **CI starts the images it builds.** It asks each for its icons, fonts,
+  manifests and car drawings. A check asked for a page that isn't there now
+  fails instead of passing.
+- **Forgetting a step in a new integration fails a check.** The
+  typecheck and a test now catch a missing factory, widget case, gallery
+  section, demo data, label or variable, and name the file to open.
+- **A test fetches every built-in car drawing,** so moving the route that
+  serves them can't leave the Car widget without its picture.
+- **Settings has a browser check.** `npm run test:settings` walks its
+  links and Back, and fails each section's request three ways to see it
+  say so.
+- **Every route's guards are checked.** A test reads the server's routes in
+  order and asks each what it answers signed out, from a household device,
+  in read-only mode and without the action header, and checks the guards
+  against other sites.
+- **Settings is split into a file per section.** The page keeps its tabs
+  and links. The files are in web/views/settings.
+- **The server is split into route modules.** index.ts starts Patchboard and
+  lists the routes in order; the routes are in server/routes.
+- **A guide to how Patchboard is built.** docs/ARCHITECTURE.md covers
+  startup, routes, state, tests and adding things; CONTRIBUTING has the
+  current steps for a new widget.
 
 ## 1.35.0 (2026-12-21)
 

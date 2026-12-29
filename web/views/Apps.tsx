@@ -7,12 +7,14 @@ import { HoldButton } from '../components/Hold.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlsoConnected, ServiceSheet } from '../components/ServiceSheet.tsx';
-import type { CatalogAudit, Service } from '../../shared/types.ts';
+import type { Catalog, CatalogAudit, Service } from '../../shared/types.ts';
 import { AppForm, applyAppEdit, type Draft, draftFrom, draftProblem, EditApps, layoutOf } from '../components/AppEditor.tsx';
 import { AddAppPicker } from '../components/AddAppPicker.tsx';
 import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
 import { AppTiles, TILE_SORTS, type TileSort } from '../components/AppTiles.tsx';
 import { Icon, Section } from '../components/ui.tsx';
+import { LoadFailed } from '../components/LoadFailed.tsx';
+import { readApps } from '../lib/adopt.ts';
 import { useJson } from '../lib/api.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
@@ -37,6 +39,8 @@ export function Apps() {
   /** The working layout while editing; null otherwise. */
   const [draft, setDraft] = useState<Draft | null>(null);
   useLongPress(pageEl, '.tiles .tile', holdToEdit, !draft && !!snap && !snap.readOnly);
+  /** The apps as the server had them when editing began. Saving goes by these, not by a list on screen that may be older. */
+  const [from, setFrom] = useState<Catalog | null>(null);
   /** The draft as editing began, to tell whether anything changed. */
   const [began, setBegan] = useState('');
   useLeaveGuard(!!draft && JSON.stringify(draft) !== began, 'Leave without saving your changes to the apps?');
@@ -51,30 +55,35 @@ export function Apps() {
   const [sheet, setSheet] = useState<{ app: Service; group: string; isNew: boolean; connect: boolean; stat?: JsonWidgetConfig } | null>(null);
   const [adding, setAdding] = useState(false);
   const [sheetErr, setSheetErr] = useState('');
+  /** What didn't open because the saved layout didn't load, for Try again: Edit apps, or one app's sheet. */
+  const [again, setAgain] = useState<'edit' | { app: Service; group: string; isNew: boolean; connect: boolean } | null>(null);
+  // Only the last press opens anything: a slow answer to an earlier one must not replace what is open by then.
+  const press = useRef(0);
+  const cantLoad = t("Can't load your app settings right now. Nothing in them has changed.");
   /** Open an app's sheet once its saved live number is known, so the form starts from it. */
   const openSheet = async (app: Service, group: string, isNew: boolean, connect = false) => {
     setSheetErr('');
-    let stats: Record<string, JsonWidgetConfig> = {};
-    try {
-      stats = ((await (await fetch('/api/app-order')).json()) as { stats?: Record<string, JsonWidgetConfig> } | null)?.stats ?? {};
-    } catch {
-      /* none yet */
-    }
-    setSheet({ app, group, isNew, connect, stat: isNew ? undefined : stats[app.name] });
+    const mine = ++press.current;
+    const got = await readApps().catch(() => null);
+    if (mine !== press.current) return;
+    if (!got) return setAgain({ app, group, isNew, connect });
+    setAgain(null);
+    if (isNew) return setSheet({ app, group, isNew, connect });
+    // The app as it is now, which may have changed since it was pressed. One that is gone has nothing to open.
+    const g = got.catalog.groups.find((x) => x.services.some((s) => s.name === app.name));
+    const now = g?.services.find((s) => s.name === app.name);
+    if (g && now) setSheet({ app: now, group: g.name, isNew, connect, stat: got.stats[now.name] });
   };
   /** The sheet's Done: this one app's change, applied to the saved layout and saved. */
   const saveSheet = async (app: Service, group: string, stat: JsonWidgetConfig | null) => {
     if (!snap || !sheet) return;
-    let stats: Record<string, JsonWidgetConfig> = {};
-    try {
-      stats = ((await (await fetch('/api/app-order')).json()) as { stats?: Record<string, JsonWidgetConfig> } | null)?.stats ?? {};
-    } catch {
-      /* none yet */
-    }
-    const next = applyAppEdit(draftFrom(snap.catalog, stats), sheet, app, group, stat);
+    setSheetErr('');
+    const got = await readApps().catch(() => null);
+    if (!got) return setSheetErr(cantLoad);
+    const next = applyAppEdit(draftFrom(got.catalog, got.stats), sheet, app, group, stat);
     const problem = draftProblem(next);
     if (problem) return setSheetErr(problem);
-    const res = await fetch('/api/app-order', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(layoutOf(next, snap.catalog.renamed, snap.catalog.phoneOrder)) });
+    const res = await fetch('/api/app-order', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(layoutOf(next, got.catalog.renamed, got.catalog.phoneOrder)) });
     if (!res.ok) return setSheetErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
     setSheet(null);
   };
@@ -83,15 +92,22 @@ export function Apps() {
     if (!snap) return;
     setQ('');
     setError('');
-    let stats = {};
-    try {
-      stats = ((await (await fetch('/api/app-order')).json()) as { stats?: object } | null)?.stats ?? {};
-    } catch {
-      /* none yet */
-    }
+    const mine = ++press.current;
+    const got = await readApps().catch(() => null);
+    if (mine !== press.current) return;
+    if (!got) return setAgain('edit');
+    setAgain(null);
     // A phone arranges its own order, so it starts from the order it shows.
-    const start = draftFrom(phone ? phoneCatalog(snap.catalog) : snap.catalog, stats as Parameters<typeof draftFrom>[1]);
+    const start = draftFrom(phone ? phoneCatalog(got.catalog) : got.catalog, got.stats);
     setBegan(JSON.stringify(start));
+    setFrom(got.catalog);
+    // A form waiting to open shows the app as it is now.
+    setOpenForm((f) => {
+      if (!f || f.isNew) return f;
+      const g = got.catalog.groups.find((x) => x.services.some((s) => s.name === f.app.name));
+      const app = g?.services.find((s) => s.name === f.app.name);
+      return g && app ? { ...f, app, group: g.name } : null;
+    });
     setDraft(start);
     // The Edit apps button just went away: hand focus to the editing toolbar.
     // Only when focus was lost with that button; never take it from somewhere you've moved on to.
@@ -162,9 +178,10 @@ export function Apps() {
    * along. A wide screen leaves the phone's order as it is.
    */
   const layoutToSave = (d: Draft, matchWide: boolean) => {
-    if (!phone) return layoutOf(d, snap.catalog.renamed, renamePhoneOrder(snap.catalog.phoneOrder, d.groups));
-    const kept = keepWideOrder(d.groups, snap.catalog);
-    return layoutOf({ ...d, groups: kept.groups }, snap.catalog.renamed, matchWide ? undefined : kept.phone);
+    const was = from ?? snap.catalog;
+    if (!phone) return layoutOf(d, was.renamed, renamePhoneOrder(was.phoneOrder, d.groups));
+    const kept = keepWideOrder(d.groups, was);
+    return layoutOf({ ...d, groups: kept.groups }, was.renamed, matchWide ? undefined : kept.phone);
   };
   const save = async (reset: boolean, matchWide = false) => {
     setError('');
@@ -247,6 +264,7 @@ export function Apps() {
           )}
         </div>
       )}
+      {again && !draft && <LoadFailed text={cantLoad} retry={() => (again === 'edit' ? startEditing() : openSheet(again.app, again.group, again.isNew, again.connect))} />}
       {draft ? (
         <EditApps
           draft={draft}

@@ -26,7 +26,7 @@ Every one is a `GET` that returns JSON. Times are ISO 8601.
 | Path | What it returns |
 | --- | --- |
 | `/api/v1/status` | `ok`, `warning` or `critical`, a one-line summary, every problem worst first, and how many containers run |
-| `/api/v1/alerts` | Everything in Needs attention, notes included: level, title, detail, since, source, link |
+| `/api/v1/alerts` | Everything in Needs attention, notes included: level, title, detail, since, source, link, and `lastRead` on one whose source can't be read now |
 | `/api/v1/containers` | Each container's state, health, stack, image, CPU, memory and whether an update waits. `?q=` matches a name or image, `?stack=` one compose project, `?problems=1` only stopped or unhealthy ones |
 | `/api/v1/containers/{name}` | One container |
 | `/api/v1/server` | CPU, load, memory, storage, uptime and each UPS |

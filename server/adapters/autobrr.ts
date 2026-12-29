@@ -161,6 +161,7 @@ export function toAutobrr(webUrl: string, input: { networks: AbNetwork[]; filter
     networks: input.networks.filter((n) => n.enabled).map((n) => toNetwork(n, now, seen)),
     filters: input.filters.filter((f) => f.enabled).length,
     feeds: running.length,
+    goodFeeds: running.filter((f) => !isStale(f, now)).map((f) => f.id),
     staleFeeds: running.filter((f) => isStale(f, now)).map((f) => ({ id: f.id, name: f.name, intervalMin: f.interval, lastRun: when(f.last_run) })),
     grabbedToday: today,
     ...(today >= PAGE && fullPage ? { grabbedMore: true } : {}),

@@ -3,8 +3,8 @@
 // dashboard showing stale numbers as if they were current is worse than one
 // that says it's offline.
 
-// v9: drops copies of the page that v8 could keep in place of a missing build file.
-const CACHE = 'patchboard-v9';
+// v10: keeps only a real page as the offline copy, and leaves other caches on this address alone.
+const CACHE = 'patchboard-v10';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/manifest-light.webmanifest', '/icon-192.png', '/icon-light-192.png', '/favicon.png'])));
@@ -13,7 +13,8 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
+    // Only Patchboard's own older caches: another app served from this address keeps its own.
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('patchboard-') && k !== CACHE).map((k) => caches.delete(k)))),
   );
   self.clients.claim();
 });
@@ -21,14 +22,19 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  // A household link's question isn't the app, and its address is the key to the device: never kept.
+  if (url.pathname.startsWith('/join/')) return;
 
   // Pages: network first so deploys show up, cached shell when offline.
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', copy));
+          // A proxy's error page or a sign-in redirect isn't the app: keep the last good copy instead.
+          if (res.ok && !res.redirected && (res.headers.get('content-type') ?? '').includes('text/html')) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('/', copy));
+          }
           return res;
         })
         .catch(() => caches.match('/')),

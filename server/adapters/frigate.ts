@@ -90,9 +90,21 @@ let viewers = 0;
  * 540 pixels tall, passed straight through. Nothing is held: the stream asks
  * Frigate for the next chunk only when the browser has taken the last one,
  * and stops the moment the viewer closes, leaves, or hits the time limit.
- * Patchboard never decodes or re-encodes a frame.
+ * Patchboard never decodes or re-encodes a frame. `over` is called once,
+ * when the picture stops or never started.
  */
-export async function frigateLive(camera: string, closed: AbortSignal): Promise<Response | 'busy'> {
+export async function frigateLive(camera: string, closed: AbortSignal, over: () => void = () => {}): Promise<Response | 'busy'> {
+  try {
+    const res = await openLive(camera, closed, over);
+    if (res === 'busy') over();
+    return res;
+  } catch (err) {
+    over();
+    throw err;
+  }
+}
+
+async function openLive(camera: string, closed: AbortSignal, over: () => void): Promise<Response | 'busy'> {
   if (!CAMERA.test(camera)) throw new Error('Bad camera');
   if (viewers >= LIVE_MAX) return 'busy';
   const stop = new AbortController();
@@ -108,6 +120,7 @@ export async function frigateLive(camera: string, closed: AbortSignal): Promise<
     if (ended) return;
     ended = true;
     viewers--;
+    over();
     clearTimeout(limit);
     stop.abort();
     void reader.cancel().catch(() => {});
@@ -115,6 +128,8 @@ export async function frigateLive(camera: string, closed: AbortSignal): Promise<
   const limit = setTimeout(end, LIVE_MS);
   limit.unref?.();
   closed.addEventListener('abort', end);
+  // It can have left while Frigate was answering, and a signal fires once.
+  if (closed.aborted) end();
   const body = new ReadableStream<Uint8Array>(
     {
       async pull(out) {

@@ -5,6 +5,7 @@
 import { type Board, type BoardRef, BOARD_ID, DEFAULT_BOARD, HOME_ID, MAX_BOARDS, validateBoard, withAttention } from '../shared/board.ts';
 import { frameOrigins } from '../shared/fields.ts';
 import { kvGet, kvSet } from './db.ts';
+import { sealingHeld } from './vault.ts';
 import { sealBoard } from './sealwidgets.ts';
 
 interface Stored {
@@ -77,6 +78,8 @@ export function putBoard(id: string, input: Board): { board: Board } | { error: 
 
 /** Boards saved before keys were moved out of widgets: move them now. */
 export function sealSavedBoards(): void {
+  // Moving a key seals it; wait until every saved value opens (server/vault.ts).
+  if (sealingHeld()) return;
   const home = savedHome();
   if (home) {
     const sealed = sealBoard(HOME_ID, home);

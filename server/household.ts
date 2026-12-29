@@ -6,13 +6,16 @@
 // meant for whoever runs the server (logs, settings, keys, activity).
 //
 // The link is the credential. Patchboard keeps only its hash, and removing a
-// device ends it on the next request. A removed device is then treated like
+// device ends it at once, open pages included. A removed device is then treated like
 // any other visitor: a sign-in page when sign-in is on, full access when the
-// network is the only gate.
+// network is the only gate. Behind a proxy that signs people in, it still
+// arrives with someone's name, so there it is refused.
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { config } from './config.ts';
+import { recheckLines } from './lines.ts';
 import { kvGet, kvSet, recordAudit } from './db.ts';
 import type { DeviceLook, DeviceView } from '../shared/types.ts';
 import { DIM_HOURS, MAX_PAGES, ROTATE_SECONDS } from '../shared/wall.ts';
@@ -91,6 +94,7 @@ export function newJoinToken(id: string): string | null {
   const token = randomBytes(32).toString('base64url');
   all[id].hash = sha(token);
   kvSet('household', all);
+  recheckLines();
   return token;
 }
 
@@ -131,7 +135,16 @@ export function removeHouseholdDevice(id: string): boolean {
   if (!all[id]) return false;
   delete all[id];
   kvSet('household', all);
+  recheckLines();
   return true;
+}
+
+/** The id of the household device this request's cookie belongs to right now, or null. */
+export function deviceIdNow(c: Context): string | null {
+  const token = getCookie(c, COOKIE);
+  if (!token) return null;
+  const hash = sha(token);
+  return Object.entries(devices()).find(([, d]) => d.hash === hash)?.[0] ?? null;
 }
 
 const found = new WeakMap<Request, ({ id: string; name: string } & DeviceView) | null>();
@@ -230,12 +243,18 @@ export function householdAllows(method: string, path: string): boolean {
   return method === 'POST' && (HA_ACTION.test(path) || HA_TODO.test(path) || CHORE.test(path));
 }
 
-/** Refuses what a household device may not do. A cookie for a removed device is cleared. */
+/**
+ * Refuses what a household device may not do. A cookie for a removed device is
+ * cleared, except behind a sign-in proxy: the proxy still vouches for that
+ * browser, so without the cookie it would count as whoever signed it in there.
+ */
 export function householdGuard(): MiddlewareHandler {
   return async (c, next) => {
     const device = householdOf(c);
     if (!device) {
-      if (getCookie(c, COOKIE)) deleteCookie(c, COOKIE, { path: '/' });
+      if (!getCookie(c, COOKIE)) return next();
+      if (config.auth.mode === 'forward') return c.json({ error: 'This device was removed from Patchboard, or got a new link.', auth: 'forward', removed: true }, 401);
+      deleteCookie(c, COOKIE, { path: '/' });
       return next();
     }
     if (householdAllows(c.req.method, c.req.path)) return next();

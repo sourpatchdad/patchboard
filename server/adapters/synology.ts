@@ -27,6 +27,8 @@ const SIGN_IN: Record<number, string> = {
   410: 'the password has expired',
 };
 
+const volName = (v: NonNullable<SynoStorage['volumes']>[number]) => v.display_name || v.vol_path?.replace(/^\//, '') || v.id || 'volume';
+const diskName = (d: NonNullable<SynoStorage['disks']>[number]) => d.longName || d.name || d.id || 'drive';
 const volStatus = (s?: string): NasVolume['status'] => (!s || s === 'normal' ? 'ok' : /crash|fail/.test(s) ? 'failed' : 'warn');
 const diskStatus = (d: NonNullable<SynoStorage['disks']>[number]): NasDisk['status'] => {
   const words = [d.status, d.smart_status, d.overview_status].filter(Boolean).join(' ');
@@ -36,12 +38,18 @@ const diskStatus = (d: NonNullable<SynoStorage['disks']>[number]): NasDisk['stat
 };
 
 export function toSynology(s: SynoStorage, name: string, url: string): NasSystem {
+  // Nothing said is not a clean bill of health.
+  const unread = [
+    ...(s.volumes ?? []).filter((v) => !v.status).map((v) => `nas-vol-synology-${volName(v)}`),
+    ...(s.disks ?? []).filter((d) => !d.status && !d.smart_status && !d.overview_status).map((d) => `nas-disk-synology-${diskName(d)}`),
+  ];
   return {
+    ...(unread.length ? { unreadAlerts: unread } : {}),
     platform: 'Synology',
     name,
     webUrl: url,
     volumes: (s.volumes ?? []).map((v) => ({
-      name: v.display_name || v.vol_path?.replace(/^\//, '') || v.id || 'volume',
+      name: volName(v),
       used: Number(v.size?.used ?? 0),
       total: Number(v.size?.total ?? 0),
       status: volStatus(v.status),
@@ -50,7 +58,7 @@ export function toSynology(s: SynoStorage, name: string, url: string): NasSystem
     disks: (s.disks ?? []).map((d) => {
       const status = diskStatus(d);
       return {
-        name: d.longName || d.name || d.id || 'drive',
+        name: diskName(d),
         model: d.model?.trim() || undefined,
         status,
         detail: status === 'ok' ? undefined : [d.status, d.smart_status].filter((x) => x && x !== 'normal').join(', ') || undefined,

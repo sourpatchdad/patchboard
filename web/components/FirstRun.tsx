@@ -6,11 +6,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogAudit } from '../../shared/types.ts';
 import { setAppearance, useAppearance } from '../lib/appearance.ts';
-import { adoptAll, saveLayout } from '../lib/adopt.ts';
+import { adoptAll, readLayout, saveLayout } from '../lib/adopt.ts';
 import { LANGUAGES, lang, t as tr, tn } from '../lib/i18n.ts';
 import { useModal } from '../lib/modal.ts';
 import { locale, REGIONS } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
+import { setupFinisher } from '../lib/finish-setup.ts';
 import { uploadAppIcon } from './AppIcon.tsx';
 import { Icon } from './ui.tsx';
 import { Busy } from './Busy.tsx';
@@ -92,6 +93,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const [place, setPlace] = useState<Place | null>(null);
   const [changing, setChanging] = useState(false);
   const [password, setPassword] = useState('');
+  // No password, chosen on purpose: the server won't finish an open install without it.
+  const [open, setOpen] = useState(false);
   const [auth, setAuth] = useState<{ mode: string; locked?: boolean } | null>(null);
   const [audit, setAudit] = useState<CatalogAudit | null>(null);
   const [skip, setSkip] = useState<Set<string>>(new Set());
@@ -100,11 +103,12 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const [err, setErr] = useState<{ field: string; text: string } | null>(null);
   const restore = useRef<HTMLInputElement>(null);
 
+  const loadAuth = () =>
+    fetch('/api/auth/settings')
+      .then((r) => (r.ok ? (r.json() as Promise<{ mode: string; locked?: boolean }>) : null))
+      .catch(() => null);
   useEffect(() => {
-    void fetch('/api/auth/settings')
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setAuth)
-      .catch(() => {});
+    void loadAuth().then(setAuth);
     void fetch('/api/catalog/audit')
       .then((r) => (r.ok ? r.json() : null))
       .then(setAudit)
@@ -127,9 +131,25 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     }
   })();
 
+  /** Why the sheet can't finish as it stands, or null: a short password, or no password and no choice. */
+  const unready = async (): Promise<{ field: string; text: string } | null> => {
+    if (password && password.length < 8) return { field: 'password', text: tr('Use at least 8 characters.') };
+    if (snap?.demo) return null;
+    // Sign-in wasn't known when the sheet opened: ask again, so the password and the choice show if they apply.
+    let known = auth;
+    if (!known) {
+      known = await loadAuth();
+      if (!known) return { field: 'done', text: tr("Can't reach Patchboard. Try again.") };
+      setAuth(known);
+    }
+    if (known.mode === 'none' && !known.locked && !password && !open) return { field: 'open', text: tr('Set a password, or tick Use it without a password.') };
+    return null;
+  };
+
   const finish = async () => {
     setErr(null);
-    if (password && password.length < 8) return setErr({ field: 'password', text: tr('Use at least 8 characters.') });
+    const stop = await unready();
+    if (stop) return setErr(stop);
     setBusy(true);
     const fail = (field: string, text: string) => (setErr({ field, text }), setBusy(false));
     if (name.trim() !== (snap?.brand?.name ?? '')) {
@@ -141,21 +161,23 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
       if (e) return fail('place', e);
     }
     if (chosen.length && !snap?.demo) {
-      const existing = await fetch('/api/app-order')
-        .then((r) => r.json())
-        .catch(() => null);
+      const existing = await readLayout().catch(() => 'failed' as const);
+      if (existing === 'failed') return fail('apps', tr("Can't reach Patchboard. Try again."));
       const e = await saveLayout(adoptAll(chosen, existing));
       if (e) return fail('apps', e);
     }
-    if (password && askPassword) {
-      const e = await post('/api/auth/settings', 'PUT', { mode: 'password', password });
-      if (e) return fail('password', e);
-    }
-    await post('/api/first-run/done', 'POST', {});
+    const done = await complete();
+    if (done) return fail(done.field, done.text);
     // A new language shows everywhere once the page draws again.
     if (a.lang !== startLang.current) location.reload();
     else onDone();
   };
+
+  // The password, then the sheet marked done (web/lib/finish-setup.ts). A retry skips a password already set.
+  const finisher = useRef(
+    setupFinisher(post, () => fetch('/api/auth/settings').then((r) => (r.ok ? r.json() : null)).then((b: { mode?: string } | null) => b?.mode ?? null).catch(() => null), tr),
+  ).current;
+  const complete = () => finisher(password, askPassword, open);
 
   const pickIcon = async (input: HTMLInputElement) => {
     const file = input.files?.[0];
@@ -167,18 +189,31 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     if (e) setErr({ field: 'name', text: e });
   };
 
+  /** Restore a setup file in place of this sheet. A password typed above is kept, the same as Open Patchboard keeps it. */
   const restoreFile = async (input: HTMLInputElement) => {
     const file = input.files?.[0];
-    if (!file) return;
-    const res = await fetch('/api/setup', { method: 'PUT', headers: { 'X-Patchboard': 'action', 'Content-Type': 'text/plain' }, body: await file.text() });
-    if (!res.ok) return setErr({ field: 'restore', text: (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`) });
-    await post('/api/first-run/done', 'POST', {});
+    // Cleared, so choosing the same file again after a failure still counts.
+    input.value = '';
+    if (!file || busy) return;
+    setErr(null);
+    // The same choice as Open Patchboard, before anything is replaced.
+    const stop = await unready();
+    if (stop) return setErr(stop);
+    setBusy(true);
+    const fail = (field: string, text: string) => (setErr({ field, text }), setBusy(false));
+    const body = await file.text().catch(() => null);
+    if (body === null) return fail('restore', tr("Patchboard couldn't read that file."));
+    const res = await fetch('/api/setup', { method: 'PUT', headers: { 'X-Patchboard': 'action', 'Content-Type': 'text/plain' }, body }).catch(() => null);
+    if (!res) return fail('restore', tr("Can't reach Patchboard."));
+    if (!res.ok) return fail('restore', (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`));
+    const done = await complete();
+    if (done) return fail(done.field, done.text);
     location.reload();
   };
 
   const note = (field: string) =>
     err?.field === field && (
-      <p className="crit-text" role="alert">
+      <p className="crit-text" role="alert" id={`fr-err-${field}`}>
         {err.text}
       </p>
     );
@@ -310,13 +345,25 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
           {askPassword && (
             <label className="fr-row fr-field">
               <span>{tr('Password')}</span>
-              <input className="field" type="password" value={password} placeholder={tr('Optional')} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
+              <input className="field" type="password" aria-invalid={err?.field === 'password' || undefined} aria-describedby={err?.field === 'password' ? 'fr-err-password' : undefined} value={password} placeholder={tr('Recommended')} autoComplete="new-password" onChange={(e) => setPassword(e.target.value)} />
             </label>
           )}
           {note('password')}
+          {askPassword && !password && (
+            <div className="fr-row fr-open">
+              <label className="check">
+                <input type="checkbox" checked={open} aria-invalid={err?.field === 'open' || undefined} aria-describedby={err?.field === 'open' ? 'fr-open-why fr-err-open' : 'fr-open-why'} onChange={(e) => (setOpen(e.target.checked), err?.field === 'open' && setErr(null))} />
+                {tr('Use it without a password')}
+              </label>
+              <p className="fr-muted" id="fr-open-why">
+                {tr('Anyone who can open this address can see your server and use its controls. Fine on Tailscale or a firewalled home network.')}
+              </p>
+              {note('open')}
+            </div>
+          )}
 
           <div className="fr-actions">
-            <button type="button" className="text-button" onClick={() => restore.current?.click()} disabled={!!snap?.demo}>
+            <button type="button" className="text-button" onClick={() => restore.current?.click()} disabled={!!snap?.demo || busy}>
               {tr('Restore a setup file')}
             </button>
             <input ref={restore} type="file" accept="application/json,.json,.yaml,.yml" hidden onChange={(e) => void restoreFile(e.currentTarget)} />
@@ -325,6 +372,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
             </button>
           </div>
           {note('restore')}
+          {note('done')}
         </form>
       </div>
     </div>

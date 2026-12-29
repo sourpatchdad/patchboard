@@ -7,8 +7,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { isNight } from '../../shared/wall.ts';
-import type { DeviceLook } from '../../shared/types.ts';
-import { getAppearance, setAppearance } from './appearance.ts';
+import { followLook } from './appearance.ts';
 import { useStore } from './store.tsx';
 
 // Shared across both mounts, so a page change isn't applied twice.
@@ -37,11 +36,7 @@ export function useFollowOpens(): void {
   const lookKey = JSON.stringify(look ?? {});
   useEffect(() => {
     if (!look) return;
-    const a = getAppearance();
-    const patch = Object.fromEntries(Object.entries(look).filter(([k, v]) => a[k as keyof DeviceLook] !== v));
-    if (!Object.keys(patch).length) return;
-    setAppearance(patch, { push: false });
-    if ('lang' in patch) location.reload();
+    if (followLook(look)) location.reload();
   }, [lookKey]);
   useEffect(() => {
     if (!snap?.household) return;

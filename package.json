@@ -1,6 +1,6 @@
 {
   "name": "patchboard",
-  "version": "1.35.0",
+  "version": "1.36.0-rc.3",
   "private": true,
   "description": "A self-hosted homelab dashboard and start page that tells you what's broken: it reads Docker, finds your apps and puts the fix one click away.",
   "license": "AGPL-3.0-only",
@@ -37,6 +37,8 @@
     "test:a11y": "npm run build && node scripts/check-accessibility.mjs",
     "test:contrast": "npm run build && node scripts/check-contrast.mjs",
     "test:ui": "npm run build && node scripts/check-home.mjs",
+    "test:assets": "npm run build && node scripts/check-assets.mjs",
+    "test:settings": "npm run build && node scripts/check-settings.mjs",
     "test:fit": "npm run build && node scripts/check-fit.mjs",
     "test:wall": "npm run build && node scripts/check-wall.mjs",
     "test:household": "npm run build && node scripts/check-household.mjs",
@@ -46,9 +48,9 @@
     "test": "cross-env DATA_DIR=./data-test DOCS_PATH=server/test/fixtures LOGS_PATH=server/test/fixtures CHECK_DOMAINS=example.org node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"server/test/*.test.ts\""
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.11",
-    "hono": "^5.0.2",
-    "ws": "^8.23.2",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.5",
+    "ws": "^8.23.4",
     "yaml": "^2.6.1"
   },
   "devDependencies": {

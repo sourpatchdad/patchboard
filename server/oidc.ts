@@ -119,6 +119,26 @@ export interface Claims {
 }
 
 /**
+ * OIDC_ALLOWED as the claims it lets in, each once and in one order, so two
+ * ways of writing the same list read the same. Null when the list is empty
+ * and everyone gets in; a list of nothing but unusable entries lets in nobody.
+ */
+export function allowedClaims(allowed: string[]): string[] | null {
+  if (!allowed.length) return null;
+  const out = new Set<string>();
+  for (const raw of allowed) {
+    const entry = raw.trim().toLowerCase();
+    const m = /^(email|group|user|sub):(.+)$/.exec(entry);
+    const value = m ? m[2].trim() : entry;
+    if (!value) continue;
+    if (m) out.add(`${m[1]}:${value}`);
+    else if (entry.includes('@')) out.add(`email:${value}`);
+    else out.add(`group:${value}`).add(`sub:${value}`);
+  }
+  return [...out].sort();
+}
+
+/**
  * Whether OIDC_ALLOWED lets these claims in. Each entry names one kind of
  * claim, so a username can't stand in for a group: email:me@x.org (or a bare
  * address) matches a verified email only; group:admins (or a bare name)
@@ -127,23 +147,13 @@ export interface Claims {
  * sub:id matches the provider's id.
  */
 export function allowedIn(o: OidcSettings, c: Claims): boolean {
-  if (!o.allowed.length) return true;
+  const allowed = allowedClaims(o.allowed);
+  if (!allowed) return true;
   const low = (x: unknown) => String(x ?? '').toLowerCase();
-  const email = c.email && c.email_verified === true ? low(c.email) : '';
-  const groups = Array.isArray(c.groups) ? c.groups.map(low) : [];
-  const sub = low(c.sub);
-  const user = low(c.preferred_username);
-  return o.allowed.some((raw) => {
-    const entry = raw.trim().toLowerCase();
-    const m = /^(email|group|user|sub):(.+)$/.exec(entry);
-    const [kind, value] = m ? [m[1], m[2].trim()] : [entry.includes('@') ? 'email' : 'name', entry];
-    if (!value) return false;
-    if (kind === 'email') return !!email && email === value;
-    if (kind === 'group') return groups.includes(value);
-    if (kind === 'user') return !!user && user === value;
-    if (kind === 'sub') return sub === value;
-    return groups.includes(value) || sub === value;
-  });
+  const has = new Set([`sub:${low(c.sub)}`, `user:${low(c.preferred_username)}`]);
+  if (c.email && c.email_verified === true) has.add(`email:${low(c.email)}`);
+  if (Array.isArray(c.groups)) for (const g of c.groups) has.add(`group:${low(g)}`);
+  return allowed.some((a) => has.has(a));
 }
 
 /** Check an ID token's signature and claims. Throws with a plain reason. */

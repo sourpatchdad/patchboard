@@ -19,9 +19,11 @@ You configure almost everything in the UI:
   container (`docker compose up -d`) after changing one.
 - **Apps from files** (`config/services.yaml`, Docker labels) sit under your
   UI changes. [INTEGRATIONS.md](INTEGRATIONS.md)
-- **Backup:** Settings, Connections, Backup saves boards, apps, page
-  settings, notes and thresholds as one JSON or YAML file, and imports
-  either on another server. Keys and uploaded icons stay behind.
+- **Setup file:** Settings, Connections, Backup saves boards, apps, page
+  settings, notes and alert thresholds as one JSON or YAML file, and
+  restores either on another server. Connections, saved secrets and
+  uploaded icons stay behind, so for a full backup copy the data folder.
+  [BACKUP.md](BACKUP.md)
 
 ## Moving off files
 
@@ -34,10 +36,13 @@ takes both over, so the UI is the one place you change things.
 2. **Settings, Connections, App catalog: Copy into Patchboard.** Every app,
    with its group, order, icon and flags; links join the Links row. Patchboard
    never edits the file.
-3. **Turn on a password** (Settings, Connections, Sign-in and keys) if you
-   had `AUTH=password`.
-4. **Remove what was copied:** the `.env` (all but `TZ`), `services.yaml`,
-   the `./config` mount, and the folder variables for /pool, /docs and /logs.
+3. **Remove what was copied:** the `.env` lines Settings lists as saved here
+   too, `services.yaml`, the `./config` mount, and the folder variables for
+   /pool, /docs and /logs.
+4. **Keep every other line,** such as `TZ`, `AUTH`, `PATCHBOARD_PASSWORD`,
+   `PATCHBOARD_SECRET_KEY`, `ALLOWED_HOSTS` and `READ_ONLY`. Patchboard doesn't
+   copy those: without its line, sign-in or read-only mode is off after the
+   next step, and saved keys can't be read without their secret key.
 5. **Recreate Patchboard** (`docker compose up -d`). Everything is still
    there.
 
@@ -51,8 +56,8 @@ App catalog still has **Download services.yaml** for a copy in git.
 | `ALLOWED_HOSTS` | empty | Other names you open it by, such as `dash.example.com` (or set them in Sign-in and keys). IPs, `localhost` and home names (`nas`, `.local`, `.lan`, `.home.arpa`, `.internal`) always work; any other name is refused, which blocks DNS rebinding. |
 | `PORT` | `3200` | Port inside the container. |
 | `LISTEN_HOST` | every address | The address to answer on. Set it with `network_mode: host` (Wake-on-LAN), where `ports:` doesn't apply. |
-| `DATA_DIR` | `/data` | All of Patchboard's state, a few megabytes: `patchboard.db` (boards, apps, history, settings, keys), `secret.key` (encrypts the keys), `icon-cache/` and `app-icon/`. Mount it, back it up, keep it owner-only. |
-| `PATCHBOARD_SECRET_KEY` | a random `secret.key` | Any long string, used instead of the generated file, so the database and its key can live on different disks. Set it later and saved keys move over on the next start, while `secret.key` is still there. |
+| `DATA_DIR` | `/data` | All of Patchboard's state, a few megabytes: `patchboard.db` with, when they are there, `patchboard.db-wal` and `patchboard.db-shm` (one database: boards, apps, history, settings, keys), `secret.key` (encrypts the keys, not the rest), `icons/` (the ones you uploaded), `icon-cache/` and `app-icon/`. Mount it, keep it owner-only, and [back up the whole folder](BACKUP.md#one-database-up-to-three-files), not single files. |
+| `PATCHBOARD_SECRET_KEY` | a random `secret.key` | Any long string, used instead of the generated file, so the database and its key can live on different disks. On a server with saved keys already, setting it does nothing on its own: Patchboard keeps using `secret.key` and Settings says so. Add `CHANGE_SECRET_KEY` for one start to move them ([BACKUP.md](BACKUP.md#changing-the-key)). |
 | `CATALOG_PATH` | `/config/services.yaml` | The optional catalog file. |
 | `AUTO_ROLLBACK` | `1` | Not healthy within two minutes of an update: the previous image goes back, and Changes says so. `0` leaves it for you. |
 | `DEMO` | `0` | `1` runs on demo data. Outside requests: posters (TVmaze), pictures (Wikimedia), icons (jsDelivr). |
@@ -67,16 +72,20 @@ App catalog still has **Download services.yaml** for a copy in git.
 |---|---|---|
 | `AUTH` | `none` | `none`, `forward` (a reverse proxy's user header), `oidc` or `password`. Anything else stops it starting. Sign-in and keys turns on a password without it. |
 | `TRUSTED_USER_HEADER` | `Remote-User` | The header your forward-auth proxy sets. |
+| `FORWARD_RECHECK_MINUTES` | `60` | With `AUTH=forward`, how long an open page keeps its connection before it passes the proxy again. 60 is the most. |
+| `TRUSTED_PROXIES` | empty | The reverse proxies or tunnels in front of Patchboard, comma-separated: addresses such as `172.18.0.2`, or ranges. Patchboard reads the visitor's address from `X-Forwarded-For` only when a listed proxy sent it, so failed sign-ins count per visitor and Activity shows each visitor's address. Addresses only, not names. The proxy has to add the address it heard from to that header: Caddy and Traefik do; nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Empty: it counts by the address that connected. |
 | `PATCHBOARD_PASSWORD` | empty | The password, set here instead of in Settings; turns sign-in on by itself. Also how you get back in after forgetting one. |
+| `REPLACE_LOST_SIGN_IN` | `0` | `1`, with `PATCHBOARD_PASSWORD`, when the secret key that sealed the sign-in saved in Settings is gone for good: that sign-in becomes this password, saved in Settings. Take both out after one start ([BACKUP.md](BACKUP.md#without-the-key)). |
+| `CHANGE_SECRET_KEY` | `0` | `1`, with `PATCHBOARD_SECRET_KEY`, for one start: moves saved keys from `secret.key` to the variable. Without it, a variable that opens none of them is taken as a typo and changes nothing ([BACKUP.md](BACKUP.md#changing-the-key)). |
 | `OIDC_ISSUER` | empty | Your provider's issuer URL, for `AUTH=oidc`. |
 | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | empty | The client you created at the provider. Leave the secret empty for a public client. |
 | `OIDC_REDIRECT_URL` | from the request | `https://dash.example.com/api/oidc/callback`. Set it behind a reverse proxy, and register the same URL at the provider. |
-| `OIDC_ALLOWED` | empty | Who may sign in, comma-separated: `email:`, `group:`, `user:` or `sub:`. A bare address is an email, a bare name a group or id. Empty: anyone the provider signs in. |
+| `OIDC_ALLOWED` | empty | Who may sign in, comma-separated: `email:`, `group:`, `user:` or `sub:`. A bare address is an email, a bare name a group or id. Empty: anyone the provider signs in. Changing it signs every browser out at the next start. |
 | `OIDC_ALLOW_ANYONE` | empty | `1` when your provider already decides who gets in, to quiet the warning about an empty `OIDC_ALLOWED`. |
 | `OIDC_NAME` | `your identity provider` | The name on the sign-in button. |
 | `OIDC_SCOPES` | `openid email profile` | Add `groups` if your provider needs it to send groups. |
 | `HOOK_TOKEN` | generated | What webhooks send when sign-in is on. Settings, Connections, Sign-in and keys shows Diun's address with it. |
-| `READ_ONLY` | `0` | `1` refuses every change and hides its controls. For one family tablet, use a household device instead ([SECURITY.md](../SECURITY.md)). |
+| `READ_ONLY` | `0` | `1` refuses every change and hides its controls, except marking articles read and, when sign-in is on, removing a household device. For one family tablet, use a household device instead ([SECURITY.md](../SECURITY.md)). |
 | `DOCKER_HOST` | empty | `tcp://host:port` of a Docker socket proxy, used instead of the socket. |
 | `DOCKER_HOSTS` | empty | Other Docker machines, each a socket proxy: `pi=tcp://192.168.1.20:2375, nuc=tcp://...`. Their containers read `pihole@pi`. Also under All connections, Other Docker hosts. |
 
@@ -124,6 +133,50 @@ the left to yours:
 
 `POOL_PATH`, `DOCS_PATH` and `LOGS_PATH` point somewhere else instead, and
 `COMPOSE_ROOT` limits updates to one folder.
+
+An update recreates one container and nothing else. Patchboard refuses it,
+says why, and leaves the container as it is when that would break something:
+
+- **Another container uses its network,** through `network_mode: service:...`
+  or `container:...`, as apps behind a VPN container do. Recreated alone, it
+  would leave them running with no network. The message gives the commands
+  to run on the host instead. The last one recreates the containers that
+  share the network, because `docker compose up -d` alone can leave them cut
+  off. One from another stack needs recreating there.
+
+- **A folder or volume would come out somewhere else.** Patchboard reads the
+  Compose file from inside its own container, where `~`, `${HOME}` and
+  variables you exported in a shell can differ from the host. When the file
+  read that way puts a folder or named volume in another place than the
+  running container has it, an update could start the app without its data.
+  Write out the full path, or set the variable in the project's own
+  environment file. The same goes for a folder you added or changed in the
+  file: run `docker compose up -d` on the host once, then update from here.
+
+- **A value would be lost.** An app keeps what the project's own environment
+  file sets, and what a file given with `--env-file` sets. Patchboard can't
+  see a variable you typed in a shell. When an app's environment or image
+  depends on one, put it in the project's environment file. Patchboard also
+  asks when you changed a default in the Compose file, because it can't tell
+  the two apart: run `docker compose up -d` on the host once.
+
+  It can't notice every case. Other settings, such as a port, aren't
+  compared. Neither is a shell value that replaced one your files also set,
+  or a name with no value inside an env file. Keep those in the files too.
+
+  Docker on the host can also add proxy settings to every container it
+  creates. Patchboard asks you to put those under `environment` in the
+  Compose file, because its own Docker client doesn't have them.
+
+- **An env file is out of reach.** This covers the app's own `env_file` and
+  one given with `--env-file`. Mount its folder into Patchboard at the same
+  path, read-only.
+
+**Update all** counts these as refused, apart from the ones that failed, and
+gives each reason.
+
+With Patchboard running as root, as its image does, `~` is `/root`, the same
+as for a stack started with `sudo`.
 
 Updates run the Compose bundled in the image. If the host runs a different
 version, the two can disagree about whether a service changed, and each

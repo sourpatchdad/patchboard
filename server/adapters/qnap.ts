@@ -53,6 +53,15 @@ export function toDisks(xml: string): NasDisk[] {
     .filter((d) => d.name !== 'Drive ?');
 }
 
+/** What these answers leave unsaid: a drive with no health, a volume with no status. */
+export function unreadIn(usage: string, smart: string | null): { unreadAlerts?: string[] } {
+  const known = new Set(blocks(usage, 'volume').filter((b) => tag(b, 'volumeStatus')).map((b) => tag(b, 'volumeValue')));
+  const unread = blocks(usage, 'volumeUse').flatMap((b, i) => (known.has(tag(b, 'volumeValue')) ? [] : [`nas-vol-qnap-${toVolumes(usage)[i].name}`]));
+  if (smart === null) unread.push('nas-disk-qnap-*', 'nas-temp-qnap-*');
+  else unread.push(...blocks(smart, 'entry').filter((b) => !tag(b, 'Health')).map((b) => `nas-disk-qnap-Drive ${tag(b, 'HDNo') ?? '?'}`));
+  return unread.length ? { unreadAlerts: unread } : {};
+}
+
 export function qnapAdapter(): Adapter<NasSystem> {
   const { url, username, password, verifyTls } = config.qnap!;
   const get = (path: string) => fetchText(`${url}${path}`, { verifyTls });
@@ -69,7 +78,7 @@ export function qnapAdapter(): Adapter<NasSystem> {
       try {
         const [usage, smart, sys] = await Promise.all([
           get(`/cgi-bin/management/chartReq.cgi?chart_func=disk_usage&disk_select=all&include=all&sid=${sid}`),
-          get(`/cgi-bin/disk/qsmart.cgi?func=all_hd_data&sid=${sid}`).catch(() => ''),
+          get(`/cgi-bin/disk/qsmart.cgi?func=all_hd_data&sid=${sid}`).catch(() => null),
           get(`/cgi-bin/management/manaRequest.cgi?subfunc=sysinfo&hd=no&multicpu=1&sid=${sid}`).catch(() => ''),
         ]);
         return {
@@ -77,7 +86,8 @@ export function qnapAdapter(): Adapter<NasSystem> {
           name: tag(sys, 'hostname') || tag(sys, 'serverName') || new URL(url).hostname,
           webUrl: url,
           volumes: toVolumes(usage),
-          disks: toDisks(smart),
+          disks: toDisks(smart ?? ''),
+          ...unreadIn(usage, smart),
         };
       } finally {
         void get(`/cgi-bin/authLogout.cgi?sid=${sid}`).catch(() => {});

@@ -1710,6 +1710,21 @@ html[data-eink] .palette-item[aria-selected='true'] {
   text-decoration-thickness: 1px;
 }
 
+/* A Settings section that couldn't load: the way to ask again sits after the reason. */
+.load-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5em;
+}
+
+/* On a board or the Apps page it's the one thing to press, so a finger gets room. */
+@media (pointer: coarse) {
+  :is(.board-wrap, .board-loading, .apps-page) > .load-failed .text-button {
+    min-height: 44px;
+  }
+}
+
 /* A checkbox and its words: one style everywhere, themed, with room between. */
 .toggle,
 .check {
@@ -2674,6 +2689,51 @@ ul.plain {
   min-width: 0;
   color: var(--ink);
   font-size: 14.5px;
+}
+
+/* Settings, Security: labels that wrap in a long language instead of
+   cutting off, and variable names in the face for text you copy. */
+.ledger-wrap .ledger-row dt {
+  white-space: normal;
+  line-height: 1.5;
+  padding-top: 2px;
+}
+
+.security-env {
+  font-family: var(--f-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Settings, Backup: what a setup file brings, before Replace. */
+.setup-preview {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.setup-preview p {
+  margin: 0;
+}
+
+.setup-preview-file {
+  overflow-wrap: anywhere;
+}
+
+.setup-preview-when {
+  color: var(--ink-2);
+}
+
+/* What to do after restoring: a step each, a shade above the notes around it. */
+.setup-preview-after {
+  display: grid;
+  gap: 4px;
+  max-width: 58ch;
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  color: var(--ink-2);
+  font-size: 13.5px;
 }
 
 /* A trusted certificate that changed: what happened, and the one way past it. */
@@ -5387,8 +5447,9 @@ button:has(> .arrow:only-child) {
 /* ---------- Sign-in and activity ---------- */
 
 .signin {
-  max-width: 420px;
+  max-width: 452px;
   margin: calc(12vh / var(--zoom)) auto 0;
+  padding: 0 16px;
   display: grid;
   gap: 14px;
 }
@@ -14311,6 +14372,10 @@ a.lv:hover .lv-title,
   color: var(--ink-3);
 }
 
+.clock-unknown {
+  grid-column: 2 / -1;
+}
+
 .rss-failed,
 .ws-hint {
   font-size: 12.5px;
@@ -17290,9 +17355,10 @@ html.wall-swipe body {
   text-align: left;
 }
 
-/* Across the room the title is enough; the details wait on Home. */
+/* Across the room the title is enough; the details wait on Home. Only one that
+   can't be read now says so, or it would pass for current. */
 .wall-status .head-alert-detail,
-.wall-status .head-alert-since {
+.wall-status .head-alert-since:not(.is-stale) {
   display: none;
 }
 
@@ -18859,6 +18925,29 @@ html[data-eink] .sq-none {
   color: var(--ink-2);
 }
 
+/* No password, chosen on purpose: the box, then who that lets in. */
+.fr-open {
+  gap: 2px;
+}
+
+/* Lined up with the label text: the box's width plus the .check gap. */
+.fr-open p {
+  margin: 0 0 0 24px;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .fr-open p {
+    margin-left: 28px;
+  }
+}
+
+.fr-open input[aria-invalid='true'] {
+  outline: 2px solid var(--crit);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 .fr-app-list {
   list-style: none;
   margin: -6px 0 0;
@@ -18880,16 +18969,24 @@ html[data-eink] .sq-none {
 
 .fr-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding-top: 6px;
 }
 
+/* A long Restore label in some languages wraps the row: Open stays on the right. */
+.fr-actions > .button {
+  margin-left: auto;
+}
+
 @media (max-width: 600px) {
+  /* A block, not a grid: as a grid item the sheet stopped at one screen's
+     height, and taller content (large text, many apps) ran out of it. */
   .fr-backdrop {
+    display: block;
     padding: 0;
-    place-items: stretch;
   }
 
   .fr-sheet {
@@ -22285,3 +22382,8 @@ a.demo-pill:hover { color: var(--ink); border-color: var(--ink-3); }
   .is-editing .board-bar .board-undo { flex: 1 1 100%; order: -1; }
 }
 .field[aria-invalid='true'] { border-color: var(--crit); }
+
+/* Focus lands here so a screen reader reads the preview; no ring, since nothing here is a control. */
+.setup-preview-focus:focus {
+  outline: none;
+}

@@ -47,14 +47,12 @@ const lastSample = db.prepare('select at, v from samples where key = ? order by 
 const pruneSamplesStmt = db.prepare('delete from samples where key like ? and at < ?');
 
 export function recordSamples(at: number, values: [string, number][]): void {
-  db.exec('begin');
-  try {
-    for (const [k, v] of values) if (Number.isFinite(v)) insertSample.run(k, at, v);
-    db.exec('commit');
-  } catch (err) {
-    db.exec('rollback');
-    throw err;
-  }
+  transaction(() => addSamples(at, values));
+}
+
+/** The same inside a transaction already open, for many moments written at once. */
+export function addSamples(at: number, values: [string, number][]): void {
+  for (const [k, v] of values) if (Number.isFinite(v)) insertSample.run(k, at, v);
 }
 
 /** A series averaged into at most `maxPoints` buckets, oldest first. */
@@ -102,7 +100,15 @@ export function pruneSamples(keyPrefix: string, olderThanMs: number): void {
 const insertEvent = db.prepare('insert into events (at, kind, subject, detail) values (?, ?, ?, ?)');
 const recentEvents = db.prepare('select id, at, kind, subject, detail from events where at >= ? order by at desc limit ?');
 const lastEventFor = db.prepare('select at from events where subject = ? and kind = ? order by at desc limit 1');
-const eventsSince = db.prepare('select at, kind, subject from events where at >= ? order by at');
+const STATE_KINDS = "('container.stopped', 'container.started', 'container.unhealthy', 'container.recovered')";
+// Ties at the same moment keep the order they were recorded in.
+const stateChangesFrom = db.prepare(`select at, kind, subject from events where at >= ? and kind in ${STATE_KINDS} order by at, id`);
+const lastStateChangeBefore = db.prepare(
+  `select at, kind, subject from (
+     select at, kind, subject, row_number() over (partition by subject order by at desc, id desc) as n
+     from events where at < ? and kind in ${STATE_KINDS}
+   ) where n = 1`,
+);
 const firstEvent = db.prepare('select min(at) as at from events');
 const pruneEvents = db.prepare('delete from events where at < ?');
 const getKv = db.prepare('select v from kv where k = ?');
@@ -128,8 +134,16 @@ export function listChanges(sinceMs: number, limit = 30): ChangeEvent[] {
   return rows.filter((e) => !twin(e)).slice(0, limit);
 }
 
-export function allEventsSince(at: number): { at: number; kind: string; subject: string }[] {
-  return eventsSince.all(at).map((r) => ({ at: Number(r.at), kind: String(r.kind), subject: String(r.subject) }));
+type StateChange = { at: number; kind: string; subject: string };
+const asChange = (r: Record<string, unknown>): StateChange => ({ at: Number(r.at), kind: String(r.kind), subject: String(r.subject) });
+
+/**
+ * Containers' state changes for the uptime grids: every one from `at` on,
+ * in order, and the last one before it for each container, which says how
+ * each one stood when the window opened.
+ */
+export function stateChangesSince(at: number): { from: StateChange[]; lastBefore: StateChange[] } {
+  return { from: stateChangesFrom.all(at).map(asChange), lastBefore: lastStateChangeBefore.all(at).map(asChange) };
 }
 
 export function lastEventAt(subject: string, kind: ChangeEvent['kind']): number | undefined {
@@ -153,6 +167,22 @@ export function kvGet<T>(key: string): T | undefined {
 
 export function kvSet(key: string, value: unknown): void {
   setKv.run(key, JSON.stringify(value));
+}
+
+/**
+ * Run `fn` as one write: every change it makes lands together, or, when it
+ * throws, none of them does. Not nested: `fn` doesn't call this again.
+ */
+export function transaction<T>(fn: () => T): T {
+  db.exec('begin immediate');
+  try {
+    const out = fn();
+    db.exec('commit');
+    return out;
+  } catch (err) {
+    db.exec('rollback');
+    throw err;
+  }
 }
 
 // Who did what: actions, updates, board changes, sign-ins. Kept 180 days.

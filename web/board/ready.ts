@@ -3,8 +3,10 @@
 // starting layout drops the ones that would land empty.
 
 import { type Board, WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
-import { anyOn, WIDGET_SOURCES } from '../../shared/feeds.ts';
+import { anyOn, sourceOf, WIDGET_SOURCES } from '../../shared/feeds.ts';
+import { INTEGRATIONS } from '../../shared/integrations.ts';
 import type { HomeAssistantData, Snapshot } from '../../shared/types.ts';
+import { msg } from '../lib/i18n.ts';
 
 export function widgetReady(snap: Snapshot | null | undefined): Partial<Record<WidgetType, boolean>> {
   const has = (id: string) => !!snap?.sources[id as keyof Snapshot['sources']];
@@ -15,46 +17,26 @@ export function widgetReady(snap: Snapshot | null | undefined): Partial<Record<W
   return out;
 }
 
-/** What a widget waits for: the integration to name, and the one Settings opens to set it up. */
-export const NEEDS: Partial<Record<WidgetType, { label: string; setup: string }>> = {
-  homeassistant: { label: 'Home Assistant', setup: 'homeassistant' },
-  car: { label: 'Tessie', setup: 'tessie' },
-  printer: { label: 'Home Assistant with the Bambu Lab integration', setup: 'homeassistant' },
-  uptime: { label: 'Uptime Kuma, Gatus or Healthchecks.io', setup: 'uptimekuma' },
-  dns: { label: 'Pi-hole or AdGuard Home', setup: 'pihole' },
-  speed: { label: 'Speedtest Tracker', setup: 'speedtest' },
-  photos: { label: 'Immich', setup: 'immich' },
-  cameras: { label: 'Frigate', setup: 'frigate' },
-  proxmox: { label: 'Proxmox', setup: 'proxmox' },
-  drives: { label: 'Scrutiny', setup: 'scrutiny' },
-  sync: { label: 'Syncthing', setup: 'syncthing' },
-  linkding: { label: 'Linkding', setup: 'linkding' },
-  leaving: { label: 'Maintainerr', setup: 'maintainerr' },
-  hosts: { label: 'Glances or Beszel', setup: 'glances' },
-  power: { label: 'NUT', setup: 'nut' },
-  storage: { label: 'Unraid, Synology or QNAP', setup: 'unraid' },
-  dockerhosts: { label: 'Portainer', setup: 'portainer' },
-  network: { label: 'UniFi or Tailscale', setup: 'unifi' },
-  calendar: { label: 'a calendar', setup: 'calendar' },
-  books: { label: 'Hardcover, Goodreads, Kavita or Komga', setup: 'hardcover' },
-  requests: { label: 'Seerr or ReadMeABook', setup: 'overseerr' },
-  wake: { label: 'Wake-on-LAN machines', setup: 'wake' },
-  nextup: { label: 'Jellyfin or Emby', setup: 'jellyfin' },
-  downloads: { label: 'a download client, Sonarr or Radarr', setup: 'qbit' },
-  watched: { label: 'Plex, Jellyfin or Emby', setup: 'plex' },
-  listening: { label: 'Audiobookshelf or Navidrome', setup: 'audiobookshelf' },
-  managers: { label: 'Lidarr, Readarr, Prowlarr or Bazarr', setup: 'lidarr' },
-  documents: { label: 'Paperless-ngx', setup: 'paperless' },
-  nextcloud: { label: 'Nextcloud', setup: 'nextcloud' },
-  git: { label: 'Gitea or Forgejo', setup: 'gitea' },
-  monitoring: { label: 'Netdata, Prometheus or Grafana', setup: 'netdata' },
-  halist: { label: 'Home Assistant', setup: 'homeassistant' },
-  climate: { label: 'Home Assistant', setup: 'homeassistant' },
-  shades: { label: 'Home Assistant', setup: 'homeassistant' },
-  people: { label: 'Home Assistant', setup: 'homeassistant' },
-  rooms: { label: 'Home Assistant', setup: 'homeassistant' },
-  miners: { label: 'BitAxe', setup: 'bitaxe' },
+/** Widgets whose need is not simply one of their apps. */
+export const NEEDS_OWN: Partial<Record<WidgetType, string>> = {
+  printer: msg('Home Assistant with the Bambu Lab integration'),
+  wake: msg('Wake-on-LAN machines'),
 };
+
+/** What a widget needs, by name, for the gallery's search and the palette's: every app that can feed it. */
+export function needsTerms(w: WidgetType): string {
+  const sources = WIDGET_SOURCES[w] ?? [];
+  return [NEEDS_OWN[w] ?? '', ...INTEGRATIONS.filter((i) => sources.includes(sourceOf(i.id))).map((i) => i.name)].join(' ').trim();
+}
+
+/** Gallery sections, so 60 widgets read as five short rows. A test holds every widget to one of them. */
+export const KINDS: [string, WidgetType[]][] = [
+  [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'linkding', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets', 'frame']],
+  [msg('Media'), ['now', 'upcoming', 'recent', 'nextup', 'watched', 'leaving', 'listening', 'requests', 'downloads', 'managers', 'books', 'photos']],
+  [msg('Server'), ['vitals', 'storage', 'drives', 'container', 'changes', 'uptime', 'monitoring', 'proxmox', 'dockerhosts', 'hosts', 'power', 'sync', 'releases', 'json']],
+  [msg('Files and work'), ['documents', 'nextcloud', 'git']],
+  [msg('House and network'), ['homeassistant', 'halist', 'climate', 'shades', 'people', 'rooms', 'cameras', 'car', 'printer', 'wake', 'network', 'dns', 'speed', 'miners']],
+];
 
 /** The widgets a layout would drop here, by name, for a note beside it. */
 export function leftOut(board: Board, snap: Snapshot | null | undefined): string[] {

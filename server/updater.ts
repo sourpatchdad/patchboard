@@ -8,6 +8,12 @@
 //   host's own path, which means you mounted that folder for it. COMPOSE_ROOT
 //   narrows that to one folder. TrueNAS apps (/mnt/.ix-apps) are refused.
 // - Locally built images (no registry to pull from) are refused.
+// - A container whose network another one uses is refused: recreating it alone
+//   would leave the other with no network. Asked before the pull, again before
+//   the recreate, and before a rollback.
+// - So is one whose Compose file, read from here, puts its folders or volumes
+//   somewhere other than where the running container has them, or would drop
+//   values that came from a shell or from an env file out of reach here.
 // - One job at a time, server-wide.
 // - Patchboard itself: the pull runs here, then a one-off helper container,
 //   started from the image just pulled, recreates Patchboard's service. The
@@ -16,32 +22,36 @@
 //   own variables hold API keys; if they leaked into a child process they
 //   could override a stack's own .env values with the same names. Compose
 //   reads each stack's .env itself; Patchboard never opens it.
+// - The self-update helper starts from an image that sets its own DATA_DIR,
+//   PORT and more, so its Compose runs under `env -i` with those same two
+//   variables and nothing else.
 // - COMPOSE_BINARY swaps the bundled Compose for the host's own, mounted
 //   read-only, so the host and Patchboard agree on each service's config hash.
 
 import { spawn } from 'node:child_process';
 import { hostname } from 'node:os';
-import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
-import { existsSync, statSync } from 'node:fs';
-import { isAbsolute, normalize, resolve, sep } from 'node:path';
+import { accessSync, constants, existsSync, statSync } from 'node:fs';
+import { basename, dirname, isAbsolute, normalize, resolve, sep } from 'node:path';
 import type { Container, UpdateBatch, UpdateBatchItem, UpdateEligibility, UpdateJob, UpdateStep } from '../shared/types.ts';
 import { dockerCli } from './cli.ts';
 import { config, dockerTarget } from './config.ts';
-import { kvGet, kvSet, recordEvent } from './db.ts';
+import { kvGet, kvSet, recordEvent, transaction } from './db.ts';
 import { clearUpdate, flagUpdate } from './updates.ts';
+import { envFilesNeeded, envFilesOptional, mountProblem, networkProblem, envFileVariables, hasProxy, proxies, proxyProblem, settingsChanged, shellProblem, valuesLost, type ComposeFile, type Listed, type Mount } from './update-guards.ts';
 import { recordUpdate } from './update-history.ts';
 import { redact } from './redact.ts';
 import { changesLink, localDigests, remoteDigest, verdict } from './selfcheck.ts';
 import type { SelfCheck } from '../shared/types.ts';
 
 interface Inspect {
+  Id: string;
   Name?: string;
   Image: string;
-  Config: { Image: string; Labels?: Record<string, string> };
+  Config: { Image: string; Labels?: Record<string, string>; Env?: string[] };
   State: { Status: string; Health?: { Status: string } };
-  Mounts?: { Source: string; Destination: string }[];
+  Mounts?: Mount[];
 }
 
 function dockerJson<T>(path: string): Promise<T> {
@@ -153,19 +163,36 @@ export function composeMounted(containers: Container[]): boolean {
 }
 
 /**
+ * What `~` means to Compose here. Root's home when Patchboard runs as root,
+ * as stacks started with sudo have it. Otherwise /tmp: Docker's CLI needs a
+ * home it can read, and any other user's isn't knowable from in here.
+ */
+const HOME = process.getuid?.() === 0 ? '/root' : '/tmp';
+/** The whole environment Compose gets, here and in the helper: nothing of Patchboard's own to override a stack's values. */
+const composeEnv = () => ({ PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME });
+/** The full image's own PATH, for the helper. */
+const IMAGE_PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+
+/**
  * The helper that recreates Patchboard: its own new image, run once with the
  * Docker socket and the compose folders at their host paths, removed after.
  */
-export function helperArgs(o: { sock: string; dir: string; files: string[]; image: string; project: string; service: string; at: number; compose?: string }): string[] {
-  const dirs = [...new Set([o.dir, ...o.files.map((f) => dirname(f))])];
+export function helperArgs(o: { sock: string; dir: string; files: string[]; envFiles?: string[]; image: string; project: string; service: string; at: number; compose?: string; mounts?: Mount[] }): string[] {
+  const dirs = [...new Set([o.dir, ...[...o.files, ...(o.envFiles ?? [])].map((f) => dirname(f))])];
   // `compose`: the host path of the host's own Compose, which the helper runs too.
   const own = '/usr/local/bin/host-compose';
+  // What Patchboard sees at the host's own paths, the helper sees too: a file the
+  // stack links to or names outside its folder reads the same in both.
+  for (const m of o.mounts ?? []) if (m.Type === 'bind' && m.Source === m.Destination && m.Destination !== '/var/run/docker.sock' && m.Destination !== own && !dirs.includes(m.Source)) dirs.push(m.Source);
   return [
     'run', '-d', '--rm', '--name', `patchboard-self-update-${o.at}`, '--user', '0:0',
     '-v', `${o.sock}:/var/run/docker.sock`,
     ...dirs.flatMap((d) => ['-v', `${d}:${d}:ro`]),
-    ...(o.compose ? ['-v', `${o.compose}:${own}:ro`, '-w', o.dir, '--entrypoint', own, o.image] : ['-w', o.dir, '--entrypoint', 'docker', o.image, 'compose']),
-    '-p', o.project, ...o.files.flatMap((f) => ['-f', f]),
+    ...(o.compose ? ['-v', `${o.compose}:${own}:ro`] : []),
+    '-w', o.dir, '--entrypoint', 'env', o.image,
+    '-i', `PATH=${IMAGE_PATH}`, `HOME=${composeEnv().HOME}`,
+    ...(o.compose ? [own] : ['docker', 'compose']),
+    '-p', o.project, ...o.files.flatMap((f) => ['-f', f]), ...(o.envFiles ?? []).flatMap((f) => ['--env-file', f]),
     'up', '-d', '--no-deps', '--pull', 'never', o.service,
   ];
 }
@@ -215,6 +242,150 @@ function probeCompose(bin: string): Promise<string | undefined> {
   });
 }
 
+/** Why recreating this container from here would break something, or nothing when it is safe. */
+async function unsafe(r: Inspect): Promise<string | undefined> {
+  const labels = r.Config.Labels ?? {};
+  let all: Listed[];
+  try {
+    all = await dockerJson<Listed[]>('/containers/json?all=1');
+  } catch {
+    return "Couldn't check whether other containers use this one's network, so nothing was changed.";
+  }
+  const net = networkProblem(
+    { id: r.Id, name: (r.Name ?? '').replace(/^\//, ''), project: labels['com.docker.compose.project'] ?? '', dir: labels['com.docker.compose.project.working_dir'] ?? '', compose: onHost(labels) },
+    all,
+  );
+  if (net) return net;
+  const service = labels['com.docker.compose.service'];
+  const dir = labels['com.docker.compose.project.working_dir'];
+  const compose = composeArgs(labels);
+  // The files `--env-file` named when the stack was started.
+  const given = envFilesOf(labels).find((p) => !readable(p));
+  if (given) return cantRead('The stack was started with', given);
+  let file: ComposeFile;
+  try {
+    // Without the env files, which this never needs: one that another service names can be out of reach here. An older Compose can't leave them out.
+    file = await readCompose(compose, service, dir, ['--no-env-resolution']).catch(() => readCompose(compose, service, dir));
+  } catch {
+    // What Compose printed can quote the file's values, so it stays out of this.
+    return `Docker Compose couldn't read its files here, so nothing was changed. If docker compose config works in ${dir} on the host, the stack uses a file outside the folders mounted into Patchboard, or a variable set only in a shell there.`;
+  }
+  // Only whether each can be read: Patchboard never opens one.
+  const missing = envFilesNeeded(service, file).find((p) => !readable(p));
+  if (missing) return cantRead('Its Compose file needs', missing);
+  // An older Compose leaves the list out once it has read the files.
+  const listed = file.services?.[service]?.env_file || !config.composeBinary ? file : await readCompose(compose, service, dir, ['--no-interpolate']).catch(() => file);
+  const optional = envFilesOptional(service, listed).filter((p) => !readable(p));
+  if (optional.length) {
+    const seen = await seenFolders([dir, ...filesOf(labels).map((f) => dirname(f))]);
+    const hidden = optional.find((p) => existsSync(p) || !seen.some((d) => under(d, p)));
+    if (hidden) return cantRead('Its Compose file uses', hidden);
+  }
+  const moved = mountProblem(service, dir, r.Mounts ?? [], file, onHost(labels));
+  if (moved) return moved;
+  const running = { image: r.Config.Image, values: r.Config.Env ?? [] };
+  const changed = settingsChanged(service, file, running);
+  if (!changed.length && !file.services?.[service]?.env_file && !config.composeBinary && !hasProxy(running)) return undefined;
+  try {
+    const [raw, set] = await Promise.all([readCompose(compose, service, dir, ['--no-interpolate']), variablesSet(compose, dir)]);
+    const byFile = envFileVariables(service, raw, set);
+    let proxy: string[] = [];
+    if (byFile.length || hasProxy(running)) {
+      // What the env files give counts here, so Compose reads them for this.
+      const [whole, image] = await Promise.all([readCompose(compose, service, dir), dockerJson<{ Config?: { Env?: string[] } }>(`/images/${encodeURIComponent(r.Image)}/json`)]);
+      const lost = valuesLost(service, whole, running, image.Config?.Env ?? []);
+      if (byFile.length) for (const k of lost) if (!changed.includes(k)) changed.push(k);
+      proxy = proxies(lost).filter((k) => !changed.includes(k));
+    }
+    const shell = shellProblem(service, changed, raw, set, running, { dir, compose: onHost(labels), put: envFilesOf(labels)[0] ?? "the project's environment file" }, byFile);
+    return shell ?? proxyProblem(proxy);
+  } catch {
+    return "Couldn't check where its Compose file's values come from, so nothing was changed.";
+  }
+}
+
+const cantRead = (how: string, file: string) => `${how} ${file}, which Patchboard can't read. Mount that file's folder into Patchboard at the same path, read-only, to update it here.`;
+
+/** Folders Patchboard sees as the host has them, so a file missing from one is missing there too. */
+async function seenFolders(own: string[]): Promise<string[]> {
+  const me = await whoAmI();
+  const mounts = me ? ((await inspect(me).catch(() => null))?.Mounts ?? []) : [];
+  return [...own, ...mounts.filter((m) => m.Type === 'bind' && m.Source === m.Destination).map((m) => m.Source)];
+}
+
+function readable(path: string): boolean {
+  try {
+    accessSync(path, constants.R_OK);
+    // Docker makes a folder where a mounted file is missing.
+    return !statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+const filesOf = (labels: Record<string, string>) => (labels['com.docker.compose.project.config_files'] ?? '').split(',').filter(Boolean);
+/** What `--env-file` named when the stack was started. Without it Compose reads the project's own. */
+const envFilesOf = (labels: Record<string, string>) => (labels['com.docker.compose.project.environment_file'] ?? '').split(',').filter(Boolean);
+
+/** `compose` for a container's own project and files. */
+function composeArgs(labels: Record<string, string>): string[] {
+  return ['compose', '-p', labels['com.docker.compose.project'], ...filesOf(labels).flatMap((f) => ['-f', f]), ...envFilesOf(labels).flatMap((f) => ['--env-file', f])];
+}
+
+/** The same as a person would type it in the stack's folder: with the name it runs under, so it never starts a second copy. */
+function onHost(labels: Record<string, string>): string {
+  const word = (s: string) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`);
+  const dir = labels['com.docker.compose.project.working_dir'] ?? '';
+  const files = filesOf(labels);
+  // Compose finds these by itself, an override beside its own file included.
+  const base = /^(docker-)?compose\.ya?ml$/.test(basename(files[0] ?? '')) ? files[0] : '';
+  const found = !!base && files.every((f) => dirname(f) === dir) && (files.length === 1 || (files.length === 2 && basename(files[1]) === basename(base).replace('.y', '.override.y')));
+  return ['docker compose', '-p', word(labels['com.docker.compose.project'] ?? ''), ...(found ? [] : files.flatMap((f) => ['-f', word(f)])), ...envFilesOf(labels).flatMap((f) => ['--env-file', word(f)])].join(' ');
+}
+
+/** The program and arguments that run a docker command here: the host's own Compose, when mounted, in place of `docker compose`. */
+function program(args: string[]): [string, string[]] {
+  return args[0] === 'compose' && config.composeBinary ? [config.composeBinary, args.slice(1)] : [runner.command, [...runner.prefix, ...args]];
+}
+
+function childEnv(): Record<string, string> {
+  return { ...composeEnv(), ...(config.dockerHost ? { DOCKER_HOST: config.dockerHost } : {}) };
+}
+
+/** One service as Compose would create it from here. It holds the stack's secrets: compare it, never log it or pass it on. */
+const readCompose = async (compose: string[], service: string, cwd: string, flags: string[] = []): Promise<ComposeFile> =>
+  JSON.parse(await composeSays([...compose, 'config', ...flags, '--format', 'json', service], cwd)) as ComposeFile;
+
+/** What Compose can fill in here, from the project's environment file and the few variables Patchboard gives it. Secrets too: see readCompose. */
+const variablesSet = async (compose: string[], cwd: string): Promise<Map<string, string>> =>
+  new Map((await composeSays([...compose, 'config', '--environment'], cwd)).split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+
+function composeSays(args: string[], cwd: string): Promise<string> {
+  return new Promise((ok, fail) => {
+    const child = spawn(...program(args), { cwd, env: childEnv(), timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const out: Buffer[] = [];
+    child.stdout.on('data', (b: Buffer) => out.push(b));
+    child.on('error', fail);
+    child.on('close', (code) => {
+      try {
+        if (code !== 0) throw new Error('compose config failed');
+        ok(Buffer.concat(out).toString('utf8'));
+      } catch (err) {
+        fail(err as Error);
+      }
+    });
+  });
+}
+
+/** An update that stopped itself before changing the container: not a failure. */
+class Refused extends Error {}
+
+/** The same question asked again where time has passed: an update waits its turn, and a pull can take minutes. */
+async function refuseUnsafe(name: string): Promise<void> {
+  const problem = await unsafe(await inspect(name));
+  if (problem) throw new Refused(problem);
+}
+
 /** Whether a container can be updated from Patchboard, and why not. */
 export async function eligibility(c: Container): Promise<UpdateEligibility> {
   // An update recreates from the compose files, which live on that other machine.
@@ -251,10 +422,76 @@ export async function eligibility(c: Container): Promise<UpdateEligibility> {
   if (image.startsWith('sha256:') || image === `${project}-${service}` || image === `${project}_${service}`) {
     return { ok: false, reason: 'Built locally from source. Update it by rebuilding the stack.' };
   }
+  const problem = await unsafe(r);
+  if (problem) return { ok: false, reason: problem };
   return { ok: true };
 }
 
-const jobs = new Map<string, UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[] }>();
+const jobs = new Map<string, UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[]; self?: boolean }>();
+
+// Jobs outlive a restart, with what a rollback needs: the image the container
+// ran before and the Compose command that made it. Kept: anything running or
+// waiting, the current Update all run's, and each container's newest two
+// (its update and a rollback of it) from the last 30 days.
+const SAVED = 'update-jobs';
+const KEEP_PER_CONTAINER = 2;
+const KEEP_MS = 30 * 86_400_000;
+
+/** Save the jobs as they are. Patchboard's own update isn't saved: a helper finishes it after this process ends. */
+function saveJobs(): void {
+  kvSet(
+    SAVED,
+    [...jobs.values()].filter((j) => !j.self).map(({ listeners: _, ...rest }) => rest),
+  );
+}
+
+/** Drop finished jobs past what's kept, then save the rest. */
+function persist(): void {
+  const live = (j: Job) => j.status === 'running' || j.status === 'queued';
+  const inBatch = new Set(batch?.entries.map((e) => e.jobId) ?? []);
+  const seen = new Map<string, number>();
+  for (const j of [...jobs.values()].sort((a, b) => b.startedAt - a.startedAt)) {
+    if (live(j) || inBatch.has(j.id)) continue;
+    const n = (seen.get(j.container) ?? 0) + 1;
+    seen.set(j.container, n);
+    if (n > KEEP_PER_CONTAINER || Date.now() - (j.finishedAt ?? j.startedAt) > KEEP_MS) jobs.delete(j.id);
+  }
+  saveJobs();
+}
+
+/**
+ * At startup: the saved jobs back in place. One that was running when
+ * Patchboard stopped is marked failed, so the page says so and still offers
+ * the rollback; one that was waiting its turn never started. What changed is
+ * saved in the same write as the history, so the next start finds it settled
+ * and doesn't record it again. Nothing is dropped here: that is for persist.
+ */
+function loadSaved(): void {
+  const cutOff: Job[] = [];
+  let changed = false;
+  for (const saved of kvGet<Omit<Job, 'listeners'>[]>(SAVED) ?? []) {
+    const j: Job = { ...saved, listeners: new Set() };
+    if (j.status === 'queued') {
+      j.status = 'cancelled';
+      j.waitingFor = undefined;
+      j.finishedAt = Date.now();
+      changed = true;
+    } else if (j.status === 'running') {
+      j.status = 'failed';
+      j.error = 'Patchboard restarted before this finished. Check the container, then update or roll back again.';
+      for (const st of j.steps) if (st.status === 'running') st.status = 'failed';
+      j.finishedAt = Date.now();
+      cutOff.push(j);
+      changed = true;
+    }
+    jobs.set(j.id, j);
+  }
+  if (!changed) return;
+  transaction(() => {
+    for (const j of cutOff) remember(j);
+    saveJobs();
+  });
+}
 let running: string | null = null;
 /** Containers whose update is being set up (eligibility, inspect), so a double click makes one job. */
 const preparing = new Set<string>();
@@ -262,10 +499,10 @@ const preparing = new Set<string>();
 const queue: { j: Job; begin: () => Promise<void> }[] = [];
 
 function publicJob(j: UpdateJob): UpdateJob {
-  const { id, container, kind, status, steps, log, startedAt, finishedAt, from, to, error, waitingFor } = j;
+  const { id, container, kind, status, steps, log, startedAt, finishedAt, from, to, error, refused, waitingFor } = j;
   // A step that began with the job is timed from the job's start.
   const timed = steps.map((s) => (s.status === 'running' && !s.startedAt ? { ...s, startedAt } : s));
-  return { id, container, kind, status, steps: timed, log, startedAt, finishedAt, from, to, error, waitingFor, serverNow: Date.now() };
+  return { id, container, kind, status, steps: timed, log, startedAt, finishedAt, from, to, error, refused, waitingFor, serverNow: Date.now() };
 }
 
 /** An update for this container that is running or waiting, if there is one. */
@@ -291,6 +528,7 @@ function schedule(j: Job, begin: () => Promise<void>): void {
   j.waitingFor = holder() || queue[queue.length - 1]?.j.container;
   for (const s of j.steps) s.status = 'waiting';
   queue.push({ j, begin });
+  if (!config.demo) persist();
   emit(j);
 }
 
@@ -306,6 +544,7 @@ function release(): void {
   next.j.steps[0].status = 'running';
   // Its clock starts now, not when it joined the line.
   next.j.steps[0].startedAt = next.j.startedAt;
+  if (!config.demo) persist();
   emit(next.j);
   // The rest of the line now waits for this one.
   for (const q of queue) {
@@ -354,17 +593,17 @@ function step(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, key: st
     s.status = status;
     if (note !== undefined) s.note = note;
   }
+  // Saved at each step, so a restart partway knows how far it got: one cut
+  // off while recreating may already run the new image, and can roll back.
+  if (!config.demo) persist();
   emit(j);
 }
 
 function run(j: UpdateJob & { listeners: Set<(j: UpdateJob) => void> }, args: string[], cwd: string): Promise<void> {
   return new Promise((ok, fail) => {
     // Minimal environment on purpose: see the note at the top of the file.
-    const env: Record<string, string> = { PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: '/tmp' };
-    if (config.dockerHost) env.DOCKER_HOST = config.dockerHost;
-    // The host's own Compose, when mounted, runs in place of `docker compose`.
     const own = args[0] === 'compose' ? config.composeBinary : undefined;
-    const child = own ? spawn(own, args.slice(1), { cwd, env }) : spawn(runner.command, [...runner.prefix, ...args], { cwd, env });
+    const child = spawn(...program(args), { cwd, env: childEnv() });
     const onData = (buf: Buffer) => {
       for (const line of buf.toString('utf8').split(/\r?\n|\r/)) {
         const t = line.trim();
@@ -401,8 +640,9 @@ async function waitHealthy(name: string, isAnswering: () => Promise<boolean | nu
   throw new Error(`Not healthy after ${Math.round(timeoutMs / 1000)} s (${lastHealth || 'not running'})`);
 }
 
-/** Keep a finished update or rollback in the container's history; an update that found nothing new changed nothing. */
+/** Keep a finished update or rollback in the container's history; an update that found nothing new, or refused, changed nothing. */
 function remember(j: UpdateJob, auto = false): void {
+  if (j.refused) return;
   if (j.kind === 'update' && j.status === 'done' && j.to === j.from) return;
   recordUpdate(j.container, {
     at: j.startedAt,
@@ -415,7 +655,7 @@ function remember(j: UpdateJob, auto = false): void {
   });
 }
 
-type Job = UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[] };
+type Job = UpdateJob & { listeners: Set<(j: UpdateJob) => void>; oldImageId?: string; compose?: string[]; self?: boolean };
 
 export async function startUpdate(c: Container, isAnswering: () => Promise<boolean | null>, onDone: () => void): Promise<UpdateJob> {
   // Pressed again while it runs or waits: the same job, not a second one.
@@ -436,7 +676,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
   const project = labels['com.docker.compose.project'];
   const service = labels['com.docker.compose.service'];
   const files = labels['com.docker.compose.project.config_files'].split(',').filter(Boolean);
-  const compose = ['compose', '-p', project, ...files.flatMap((f) => ['-f', f])];
+  const compose = composeArgs(labels);
 
   const j: Job = {
     id: randomUUID(),
@@ -456,10 +696,14 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
     compose,
   };
   jobs.set(j.id, j);
+  persist();
 
   schedule(j, async () => {
     try {
       const self = c.name === (await whoAmI());
+      j.self = self;
+      if (self) persist();
+      await refuseUnsafe(c.name);
       // Asked before the pull: if the pull then brings nothing new, this
       // digest is the image Patchboard runs, and the hourly check knows it.
       const before = self ? await remoteDigest(r.Config.Image) : null;
@@ -482,11 +726,13 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       }
       j.to = fresh.replace(/^sha256:/, '').slice(0, 12);
       step(j, 'pull', 'done', `New image ${j.to}`);
+      // Nothing is recreated yet, so a refusal here leaves nothing to roll back.
+      await refuseUnsafe(c.name);
       step(j, 'recreate', 'running');
       recordEvent('container.action', c.name, 'update');
       if (self) {
         // Recreating our own container ends this process, so a helper does it.
-        await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, image: r.Config.Image, project, service, at: Date.now(), compose: await hostCompose() }), dir);
+        await run(j, helperArgs({ sock: (await selfSocket())!, dir, files, envFiles: envFilesOf(labels), image: r.Config.Image, project, service, at: Date.now(), compose: await hostCompose(), mounts: r.Mounts }), dir);
         step(j, 'recreate', 'done', 'Handed to a helper. Patchboard restarts on the new image and this page reconnects.');
         step(j, 'healthy', 'skipped');
         j.status = 'done';
@@ -502,9 +748,14 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
       const current = j.steps.find((s) => s.status === 'running');
       if (current) current.status = 'failed';
       j.status = 'failed';
+      if (err instanceof Refused) {
+        j.refused = true;
+        if (current) current.status = 'skipped';
+      }
     } finally {
       j.finishedAt = Date.now();
       remember(j);
+      persist();
       // Recreated on the new image and it never came back healthy: put the
       // previous one back now, instead of leaving it broken until someone looks.
       const unhealthy = j.status === 'failed' && j.steps.find((s) => s.key === 'healthy')?.status === 'failed';
@@ -530,7 +781,7 @@ export async function startUpdate(c: Container, isAnswering: () => Promise<boole
 /** Put the previous image back under the same tag and recreate on it. `auto`: Patchboard did it after a failed update. */
 export async function startRollback(fromJobId: string, onDone: () => void, auto = false): Promise<UpdateJob> {
   const prev = jobs.get(fromJobId);
-  if (!prev?.oldImageId || !prev.compose) throw new Error('Nothing to roll back to.');
+  if (!prev?.oldImageId || !prev.compose || prev.self) throw new Error('Nothing to roll back to.');
   // Only after a recreate: a failed pull left the container on its old image.
   if (prev.steps.find((s) => s.key === 'recreate')?.status === 'waiting') throw new Error('Nothing changed, so there is nothing to roll back.');
   // A rollback is urgent, so it doesn't wait in line: it asks you to wait instead.
@@ -539,6 +790,8 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
   let r: Inspect;
   try {
     r = await inspect(prev.container);
+    const problem = await unsafe(r);
+    if (problem) throw new Error(problem);
   } catch (err) {
     release();
     throw err;
@@ -564,10 +817,11 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
     from: r.Image.replace(/^sha256:/, '').slice(0, 12),
     to: prev.oldImageId.replace(/^sha256:/, '').slice(0, 12),
     listeners: new Set(),
-    compose: prev.compose,
+    compose: composeArgs(labels),
   };
   jobs.set(j.id, j);
   running = j.id;
+  persist();
 
   void (async () => {
     try {
@@ -585,7 +839,7 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
       step(j, 'tag', 'done');
       step(j, 'recreate', 'running');
       recordEvent('container.action', prev.container, auto ? 'auto-rollback' : 'rollback');
-      await run(j, [...prev.compose!, 'up', '-d', '--no-deps', '--pull', 'never', service], dir);
+      await run(j, [...j.compose!, 'up', '-d', '--no-deps', '--pull', 'never', service], dir);
       step(j, 'recreate', 'done');
       step(j, 'healthy', 'running');
       step(j, 'healthy', 'done', await waitHealthy(prev.container, async () => null));
@@ -598,6 +852,7 @@ export async function startRollback(fromJobId: string, onDone: () => void, auto 
     } finally {
       j.finishedAt = Date.now();
       remember(j, auto);
+      persist();
       emit(j);
       onDone();
       release();
@@ -619,7 +874,7 @@ export function getBatch(): UpdateBatch | null {
     const j = e.jobId ? jobs.get(e.jobId) : undefined;
     if (!j) return { container: e.container, status: 'skipped', reason: e.reason };
     if (j.status === 'done') return { container: e.container, status: j.to === j.from ? 'current' : 'done' };
-    if (j.status === 'failed') return { container: e.container, status: 'failed', reason: j.error };
+    if (j.status === 'failed') return { container: e.container, status: j.refused ? 'skipped' : 'failed', reason: j.error };
     if (j.status === 'running') {
       const step = j.steps.find((x) => x.status === 'running');
       return { container: e.container, status: 'running', step: step?.key, stepStartedAt: step?.startedAt ?? j.startedAt };
@@ -693,17 +948,28 @@ export function stopBatch(): UpdateBatch | null {
     j.finishedAt = Date.now();
     emit(j);
   }
+  persist();
   return getBatch();
 }
 
 /** Tests start from an empty line. */
 export function resetUpdaterForTests(): void {
   jobs.clear();
+  kvSet(SAVED, null);
   queue.length = 0;
   running = null;
   batch = null;
   toldBatch = '';
   onBatchEnd = null;
+}
+
+/** Tests: forget what's in memory and start the way a restarted Patchboard does. */
+export function restartUpdaterForTests(): void {
+  jobs.clear();
+  queue.length = 0;
+  running = null;
+  batch = null;
+  loadSaved();
 }
 
 /** Demo mode: a rollback with the same steps as the real one, timed. */
@@ -805,3 +1071,6 @@ export function startDemoUpdate(name: string, onDone: () => void): UpdateJob {
   });
   return publicJob(j);
 }
+
+// Jobs saved before a restart, back in place. The demo starts empty every time.
+if (!config.demo) loadSaved();

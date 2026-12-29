@@ -1,12 +1,8 @@
 # Throwaway Lidarr instances for `node scripts/check-live.mjs lidarr`.
-# They answer on this machine only and hold no music. The API key below
-# protects nothing: never reuse it.
+# They answer on this machine only and hold no music.
 x-lidarr: &lidarr
   restart: "no"
   environment:
-    # Lidarr takes its key from here instead of inventing one, so the check
-    # knows it without reading the config file.
-    LIDARR__AUTH__APIKEY: patchboardlivecheckpatchboardlive
     LIDARR__LOG__ANALYTICSENABLED: "false"
     LIDARR__UPDATE__AUTOMATICALLY: "false"
 

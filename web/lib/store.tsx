@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from '
 import { setParked } from './services.ts';
 import { useAppearance } from './appearance.ts';
 import { EINK_MS, einkOn, setEink, useEink } from './eink.ts';
+import { readSession, startLive } from './live.ts';
 import type { ServerEvent, Snapshot, SourceId, SourceState } from '../../shared/types.ts';
 
 interface Store {
@@ -10,11 +11,13 @@ interface Store {
   /** The live connection was refused or lost, as against not opened yet. */
   dropped: boolean;
   failed: boolean;
+  /** A proxy in front of Patchboard asked to sign in again. */
+  proxySignIn: boolean;
   /** The server answered 401: sign-in needed, and how. */
-  auth: 'password' | 'forward' | 'oidc' | null;
+  auth: 'password' | 'forward' | 'oidc' | 'removed' | null;
 }
 
-const Ctx = createContext<Store>({ snap: null, live: false, dropped: false, failed: false, auth: null });
+const Ctx = createContext<Store>({ snap: null, live: false, dropped: false, failed: false, proxySignIn: false, auth: null });
 
 function apply(prev: Snapshot, e: ServerEvent): Snapshot {
   switch (e.type) {
@@ -53,11 +56,14 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState(false);
   const [dropped, setDropped] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [proxySignIn, setProxySignIn] = useState(false);
   const [auth, setAuth] = useState<Store['auth']>(null);
 
   useEffect(() => {
     let closed = false;
-    // With no answer, ask again every few seconds: a proxy's error page ends the event stream for good.
+    // The live line is open: a snapshot that failed is asked for again every
+    // few seconds. While the line is down, opening it again loads one.
+    let lineOpen = false;
     let again: ReturnType<typeof setTimeout> | undefined;
     // A demo that started over under this page has none of what the page
     // holds: boards, devices, a half-made change. It reloads to start fresh.
@@ -65,10 +71,25 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     const load = async () => {
       clearTimeout(again);
       try {
-        const res = await fetch('/api/snapshot');
+        const res = await fetch('/api/snapshot', { redirect: 'manual' });
+        // Patchboard never redirects this: a proxy sent it to its own sign-in.
+        if (res.type === 'opaqueredirect') {
+          if (!closed) setProxySignIn(true);
+          throw new Error('redirected');
+        }
         if (res.status === 401) {
-          const body = (await res.json().catch(() => ({}))) as { auth?: 'password' | 'forward' | 'oidc' };
-          if (!closed) setAuth(body.auth ?? 'password');
+          const body = (await res.json().catch(() => ({}))) as { auth?: 'password' | 'forward' | 'oidc'; removed?: boolean };
+          // A 401 without Patchboard's answer is a proxy's own: a failed load, not a sign-in.
+          if (!body.auth) {
+            if (!closed) setProxySignIn(true);
+            throw new Error('401');
+          }
+          // Signed out underneath an open page (a session ended, a password
+          // changed): what it showed goes, and the page asks to sign in.
+          if (!closed) {
+            setAuth(body.removed ? 'removed' : body.auth);
+            setSnap(null);
+          }
           return;
         }
         if (!res.ok) throw new Error(String(res.status));
@@ -79,23 +100,17 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
           setParked(s.alerts);
           setSnap(s);
           setFailed(false);
+          setProxySignIn(false);
+          setAuth(null);
         }
       } catch {
         if (!closed) {
           setFailed(true);
-          again = setTimeout(() => void load(), 5000);
+          if (lineOpen) again = setTimeout(() => void load(), 5000);
         }
       }
     };
 
-    const es = new EventSource('/api/events');
-    // Resync on every (re)connect so nothing missed while offline lingers.
-    es.onopen = () => {
-      setLive(true);
-      setDropped(false);
-      void load();
-    };
-    es.onerror = () => (setLive(false), setDropped(true));
     const take = (events: ServerEvent[]) =>
       setSnap((prev) => {
         const next = prev ? events.reduce(apply, prev) : prev;
@@ -108,19 +123,70 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     const flush = setInterval(() => {
       if (held.length) take(held.splice(0));
     }, EINK_MS);
-    es.onmessage = (m) => {
-      const e = JSON.parse(m.data as string) as ServerEvent;
-      // A mute answers a tap here, so it shows now, not at the next minute.
-      if (einkOn() && e.type !== 'household' && e.type !== 'feedMutes') held.push(e);
-      else take([...held.splice(0), e]);
+    const live = startLive({
+      open: () => new EventSource('/api/events'),
+      // Before opening the line again: is the server there, and does it still let this page in?
+      check: async () => {
+        try {
+          return await readSession(await fetch('/api/session', { redirect: 'manual', signal: AbortSignal.timeout(10_000) }));
+        } catch {
+          return 'down';
+        }
+      },
+      // Resync on every (re)connect so nothing missed while offline lingers.
+      onOpen: () => {
+        lineOpen = true;
+        // Held for an e-ink screen from the line before: the snapshot loading now is newer.
+        held = [];
+        setLive(true);
+        setDropped(false);
+        void load();
+      },
+      onDown: () => {
+        lineOpen = false;
+        // Held for an e-ink screen: older than the snapshot the next line loads, so dropped.
+        held = [];
+        clearTimeout(again);
+        setLive(false);
+        setDropped(true);
+      },
+      // The snapshot's 401 says which sign-in, and the page shows it.
+      onAuth: () => void load(),
+      // Signed out at the proxy: what the page showed goes, as with any sign-out.
+      onProxy: () => {
+        setProxySignIn(true);
+        setFailed(true);
+        setSnap(null);
+      },
+      onMessage: (data) => {
+        const e = JSON.parse(data) as ServerEvent;
+        // A mute answers a tap here, so it shows now, not at the next minute.
+        if (einkOn() && e.type !== 'household' && e.type !== 'feedMutes') held.push(e);
+        else take([...held.splice(0), e]);
+      },
+      now: () => Date.now(),
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+      setInterval: (fn, ms) => setInterval(fn, ms),
+      clearInterval: (t) => clearInterval(t as ReturnType<typeof setInterval>),
+      random: () => Math.random(),
+    });
+    // Back online, or back to the front of a tablet that slept: check now.
+    const nudge = () => live.nudge();
+    const shown = () => {
+      if (document.visibilityState === 'visible') live.nudge();
     };
+    window.addEventListener('online', nudge);
+    document.addEventListener('visibilitychange', shown);
 
     void load();
     return () => {
       closed = true;
       clearTimeout(again);
       clearInterval(flush);
-      es.close();
+      live.stop();
+      window.removeEventListener('online', nudge);
+      document.removeEventListener('visibilitychange', shown);
     };
   }, []);
 
@@ -129,7 +195,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   const screen = snap?.household?.screen;
   useEffect(() => setEink(!!screen || look.eink, screen === 'eink-color' || (!screen && look.eink && look.einkColor)), [screen, look.eink, look.einkColor]);
 
-  return <Ctx.Provider value={{ snap, live, dropped, failed, auth }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ snap, live, dropped, failed, proxySignIn, auth }}>{children}</Ctx.Provider>;
 }
 
 /**

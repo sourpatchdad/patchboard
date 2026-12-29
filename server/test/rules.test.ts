@@ -1,6 +1,7 @@
 // The decisions Patchboard makes on its own: what raises an alert, which
 // links get checked, and how Diun notices map to containers.
 
+import './isolate.ts';
 import { nextPollIn } from '../hub.ts';
 import { reasonIn } from '../http.ts';
 import assert from 'node:assert/strict';

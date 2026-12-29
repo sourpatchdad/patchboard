@@ -1,11 +1,14 @@
-// Glances for scripts/check-live.mjs: version 3 and the latest release. A
+// Glances for scripts/check-live.mjs: versions 3, 4 and 5, each with its own
+// API path and fields, and the latest release. A
 // container has no data to seed, so the check compares the adapter with what
 // the same Glances says when asked directly.
 import assert from 'node:assert/strict';
 
 export const targets = [
   { name: 'Glances 3.4.0.5', url: 'http://127.0.0.1:38263', api: 3, hostname: 'live-check-three' },
-  { name: 'Glances latest', url: 'http://127.0.0.1:38262', api: 4, hostname: 'live-check-latest' },
+  { name: 'Glances 4.5.10', url: 'http://127.0.0.1:38295', api: 4, hostname: 'live-check-four' },
+  { name: 'Glances 5.0.0.1', url: 'http://127.0.0.1:38296', api: 5, hostname: 'live-check-five' },
+  { name: 'Glances latest', url: 'http://127.0.0.1:38262', api: 5, hostname: 'live-check-latest' },
 ];
 
 // Nothing listens here: the host that is switched off.
@@ -14,7 +17,9 @@ const DEAD = 'http://127.0.0.1:38289';
 const raw = async (target, plugin) => {
   const res = await fetch(`${target.url}/api/${target.api}/${plugin}`, { signal: AbortSignal.timeout(8000) });
   assert(res.ok, `GET /api/${target.api}/${plugin} answered ${res.status}`);
-  return res.json();
+  const body = await res.json();
+  // Glances 5 wraps a list as {data: [...]}.
+  return Array.isArray(body.data) ? body.data : body;
 };
 
 /** Up once the memory plugin has a reading; the web server answers before the first refresh. */

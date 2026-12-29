@@ -1,6 +1,7 @@
 // Parsers for the server's own files: backup logs, audit reports, runbook.
 // Fixtures in ./fixtures mirror the formats of a real TrueNAS audit script.
 
+import './isolate.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

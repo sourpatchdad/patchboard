@@ -15,6 +15,21 @@ services:
     hostname: live-check-three
     ports: ["127.0.0.1:38263:61208"]
 
+  # The last Glances 4: /api/4 only, network rates per second. It still gets
+  # security releases beside 5.
+  four:
+    <<: *glances
+    image: docker.io/nicolargo/glances:4.5.10
+    hostname: live-check-four
+    ports: ["127.0.0.1:38295:61208"]
+
+  # Glances 5: /api/5 only, lists wrapped in {data: [...]}, uptime in seconds.
+  five:
+    <<: *glances
+    image: docker.io/nicolargo/glances:5.0.0.1
+    hostname: live-check-five
+    ports: ["127.0.0.1:38296:61208"]
+
   # Whatever Glances released last, pulled fresh, so a change upstream shows
   # here before a user reports it.
   latest:

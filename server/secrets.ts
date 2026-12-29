@@ -4,11 +4,12 @@
 // the server makes a request, and never appear in a response or an error.
 //
 // Sealed with AES-256-GCM before they reach SQLite (server/vault.ts), with the
-// key kept apart from the database. Keys saved before encryption existed are
-// sealed the next time the store is written.
+// key kept apart from the database. Keys saved before encryption existed, or
+// sealed with an earlier key, are sealed again at the next start
+// (server/reseal.ts) and whenever the store is written.
 
 import { kvGet, kvSet } from './db.ts';
-import { seal, unsealOr } from './vault.ts';
+import { seal, sealingHeld, unsealOr } from './vault.ts';
 
 const KEY = 'secrets';
 export const SECRET_NAME = /^[A-Z0-9_]{1,40}$/;
@@ -35,11 +36,47 @@ export function setSecret(name: string, value: string): void {
   // A new value may be for another server: it binds again on first use.
   forgetOrigin(`secret:${name}`);
   // Everything else is sealed again with the current key; one no key opens stays as it was.
-  for (const k of Object.keys(s)) {
+  // While sealing is held (server/vault.ts) the others stay exactly as they are.
+  if (!sealingHeld()) for (const k of Object.keys(s)) {
+    if (k === name) continue;
     const r = unsealOr(s[k].value);
     if (r) s[k].value = seal(r.value);
   }
   kvSet(KEY, s);
+}
+
+/** Saved keys as stored, sealed or not, for deciding which key they need. */
+export const storedSecretValues = (): string[] =>
+  Object.values(read())
+    .map((v) => v?.value)
+    .filter((v): v is string => typeof v === 'string');
+
+/** Names of saved keys no key opens. Reads only. */
+export function unreadableSecrets(): string[] {
+  return Object.entries(read())
+    .filter(([, v]) => typeof v?.value !== 'string' || !unsealOr(v.value))
+    .map(([k]) => k)
+    .sort();
+}
+
+/**
+ * Seal again the keys that want it, in one write of the whole store. Keys no
+ * key opens are kept as they are; their names are returned, never values.
+ */
+export function resealSecrets(): { sealed: number; unreadable: string[] } {
+  const s = read();
+  let sealed = 0;
+  const unreadable: string[] = [];
+  for (const [k, v] of Object.entries(s)) {
+    const r = typeof v?.value === 'string' ? unsealOr(v.value) : null;
+    if (!r) unreadable.push(k);
+    else if (r.stale) {
+      s[k] = { ...v, value: seal(r.value) };
+      sealed++;
+    }
+  }
+  if (sealed) kvSet(KEY, s);
+  return { sealed, unreadable: unreadable.sort() };
 }
 
 export function deleteSecret(name: string): boolean {

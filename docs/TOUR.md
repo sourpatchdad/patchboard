@@ -46,6 +46,12 @@ Patchboard"), and the tab icon gets a dot.
 - Home always keeps it. Another board, say for media, can drop it; its
   status line then links to Home's list.
 
+A warning stays until its app reports that it's fixed. While the app or that
+one reading can't be reached, the warning says when it was last read, and
+nothing is sent. Disconnect the app, or stop the container from Patchboard,
+and the warning goes without a "Fixed" message. So does one about a drive or
+a monitor that is no longer there.
+
 **Ignore** sits beside a container you stopped on purpose, and on its page.
 The container stays out of Needs attention until it runs again, so a later
 crash shows. An offline UniFi device has Ignore too: it stays quiet until it
@@ -477,13 +483,19 @@ household link.
 
 ![Settings, Devices: a kitchen tablet's pages, screen and look](screenshots/settings-devices.webp)
 
-**Connections** holds sign-in, your app catalog and backups.
+**Connections** holds sign-in, your app catalog and the setup file.
 
 - **All connections:** every service, one line each, set up in place:
   address, key, test, Save.
 - **Connect for me:** Sonarr, Radarr, Lidarr, Readarr and Prowlarr running
   here connect in one press.
 - Keys are encrypted and never shown again. Environment values show locked.
+- **Sign-in and keys** opens with Security: sign-in, whether changes are
+  allowed, how Patchboard reaches Docker and what the environment sets.
+- **Backup** downloads the setup file and restores one. Before Replace, a
+  preview counts the boards, widgets, apps, notes and thresholds in the
+  file and says what stays. The setup file isn't a full backup;
+  [BACKUP.md](BACKUP.md) covers that.
 
 **Settings, Alerts:**
 
@@ -536,7 +548,17 @@ still guards it.
 One prefilled sheet: name and icon, your town, this browser's language,
 clock, units and region, and running containers that look like apps,
 grouped by stack. Open Patchboard accepts it; Restore a setup file brings
-another server's boards and apps. All of it lives in Settings later.
+another server's boards and apps. A password typed on the sheet is set
+either way. All of it lives in Settings later.
+
+With sign-in off, the sheet recommends a password. Going on without one
+takes a tick on Use it without a password, which says who can then see
+the server and use its controls. Where sign-in comes from the
+environment, a proxy or OIDC, the sheet doesn't ask.
+
+A restore checks the whole file first and writes it in one go: when it
+fails, the setup you had stays. A file from a newer Patchboard is refused
+with a note to update first.
 
 ![First run](screenshots/first-run.webp)
 
