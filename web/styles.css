@@ -12572,6 +12572,11 @@ p.update-notes {
     column-gap: 14px;
   }
 
+  /* "1 h" is narrower than a finger: its room is on the free side. */
+  .dlp-pause .text-button {
+    min-width: var(--tap);
+  }
+
   /* Stacked alert links share the gap between them instead of overlapping. */
   .head-alert a::after {
     inset: -5px -8px;
@@ -14523,6 +14528,8 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   position: absolute;
   top: 6px;
   right: 0;
+  /* Its reach past the row answers before the next row does. */
+  z-index: 1;
 }
 
 /* With a poster the title spans the row, so Search takes the empty spot
