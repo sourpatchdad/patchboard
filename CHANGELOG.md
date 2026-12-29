@@ -71,6 +71,12 @@
 
 ### Better
 
+- **Unsaved changes to a board survive a reload.** Close the tab or let your phone
+  drop the app: the board offers them back, undo steps included. If it was saved
+  again since, it says so and you keep both.
+- **Each board keeps its last 20 saves.** Arrange, More, Saved versions says when each
+  was and what changed. Look at one on the board, then use it or go back.
+- **Undo says what it takes back.** "Undo: Moved Weather", and the same for Redo.
 - **Needs attention names two more setup problems.** A proxy Patchboard doesn't
   know, and a PATCHBOARD_SECRET_KEY it can't use. Notes about the server's setup,
   and Tracearr's about people, stay off household devices.

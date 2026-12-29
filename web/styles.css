@@ -14083,6 +14083,24 @@ html[data-eink] .cell.is-dragging .cell-body { box-shadow: 0 0 0 2px var(--ink);
 .board-turn [aria-disabled='true'] { opacity: 0.35; cursor: default; }
 .board-bar-hint.is-gone { color: var(--ink); }
 
+/* Changes from before a reload, over the board they belong to. */
+.board-waiting { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8) var(--s16); margin-bottom: var(--s16); padding: var(--s12) var(--s16); border-radius: var(--radius-lg); background: var(--surface); }
+.board-waiting > div { flex: 1 1 320px; display: grid; gap: var(--s4); }
+.board-waiting p { margin: 0; color: var(--ink-2); font-size: var(--t-body); line-height: 1.45; text-wrap: pretty; }
+.board-waiting strong { color: var(--head); font-weight: 600; }
+
+/* A saved version on the board, until it is used or put away. */
+.is-editing .board-bar.board-viewing { flex-flow: row wrap; align-items: center; gap: var(--s8) var(--s20); padding: var(--s12) var(--s16); }
+.board-viewing p { flex: 1 1 320px; margin: 0; color: var(--ink-2); font-size: var(--t-body); }
+.board-viewing strong { color: var(--head); }
+.version-list { list-style: none; margin: 0; padding: 0; }
+.version-list .gallery-tag { margin-left: var(--s8); }
+.version-list button:disabled { cursor: default; background: none; border-color: transparent; }
+.version-copy { margin: var(--s12) 0 0; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .board-waiting :is(.button, .hold), .board-viewing :is(.button, .text-button) { min-height: var(--tap); }
+}
+
 /* Nothing changes between Save and its answer, so nothing is lost there. */
 .is-saving :is(.board, .board-turn, .board-bar input) { pointer-events: none; }
 

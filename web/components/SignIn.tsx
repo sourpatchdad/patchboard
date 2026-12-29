@@ -1,6 +1,7 @@
 // Settings, Connections, Sign-in: off or one password, set here. A reverse
 // proxy or OIDC is set in the environment and shows here as locked.
 
+import { dropDrafts } from '../lib/draft.ts';
 import { send, sendOr } from '../lib/send.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store.tsx';
@@ -107,6 +108,7 @@ export function SignIn() {
             onClick={async () => {
               const failed = await sendOr('/api/logout', { act: true });
               if (failed) return setErr(failed);
+              dropDrafts();
               location.assign('/');
             }}
           >

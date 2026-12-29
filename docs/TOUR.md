@@ -405,7 +405,14 @@ start from a layout.
 - The card follows your hand, an open slot shows where it lands, and the
   others move aside. Escape puts it back. Hover or focus a card for
   controls, or set its Column.
-- Undo and Redo are in the bar, or Ctrl+Z and Ctrl+Shift+Z.
+- Undo and Redo are in the bar, or Ctrl+Z and Ctrl+Shift+Z. Each says what
+  it takes back.
+- Changes you haven't saved stay on that device through a reload or a
+  closed tab, and the board offers them back. Keys typed into an API numbers
+  widget are left out, so type those again.
+- **Saved versions,** under More, lists the last 20 times the board was
+  saved and what changed. Pick one to see it on the board, then use it
+  and save. Household devices can't open them.
 - A phone keeps its own order. Hold a card there to pick it up: the order you
   save is the phone's, and wider screens keep theirs. Match the wide
   layout, under More, drops it. List arranges names instead of cards, and

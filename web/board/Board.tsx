@@ -26,6 +26,10 @@ import { einkOn } from '../lib/eink.ts';
 import { Guard } from '../components/Guard.tsx';
 import { HoldButton } from '../components/Hold.tsx';
 import { LoadFailed } from '../components/LoadFailed.tsx';
+import { boardChanges } from '../../shared/boardchange.ts';
+import { dayAndTime, sayChange, sayChanges } from '../lib/changes.ts';
+import { type OldVersion, Versions } from './Versions.tsx';
+import { type Draft, dropDraft, keepDraft, type Kept, keptDraft, newSlot, thisTab } from '../lib/draft.ts';
 import { BoardColors } from '../components/BoardColors.tsx';
 import { forThisServer, leftOut } from './ready.ts';
 import { HeaderPanel } from '../components/HeaderSettings.tsx';
@@ -57,7 +61,7 @@ import { VersionLine } from '../components/WhatsNew.tsx';
 import { useHistory, useJson } from '../lib/api.ts';
 import { holdBoardLook, useAppearance } from '../lib/appearance.ts';
 import { useLanding } from '../lib/landing.ts';
-import { deg, pct, size, uptime, weatherText } from '../lib/format.ts';
+import { agoLong, deg, pct, size, uptime, weatherText } from '../lib/format.ts';
 import { WeatherDisplay } from './WeatherDisplay.tsx';
 import { WeatherSheet } from './WeatherSheet.tsx';
 import { checkFor, containerMap, ctrState, serviceFor, statusLine } from '../lib/services.ts';
@@ -809,9 +813,7 @@ function seatsOf(el: HTMLElement, cols: number): Record<string, Seat> {
   return out;
 }
 
-/** A board being arranged. `sides`: with fewer columns than the board has, the one each card was seen in, by how many
-    columns there are, since a tablet can be turned. Never saved. */
-type Draft = BoardData & { sides?: Record<number, Record<string, number>> };
+/** A draft as it's saved: without what only this screen needs to know. */
 const plain = ({ sides: _, ...board }: Draft): BoardData => board;
 
 /** While a list is open past its cut, every card keeps its column and its place: only what
@@ -1068,9 +1070,25 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   // The version a draft began from. The board may load again under it, so a save says which it was
   // and the server refuses one that would undo another device's (VersionClash asks).
   const began = useRef<string | undefined>(undefined);
+  /** A draft from before a reload that someone went on with: its own beginning and its undo steps. */
+  const again = useRef<Kept | null>(null);
+  const steps = useRef<{ past: Draft[]; next: Draft[] } | null>(null);
+  /** This stretch of arranging, as it's kept on this device (lib/draft.ts), and the board it began from. */
+  const slot = useRef('');
+  const from = useRef<BoardData | null>(null);
   useEffect(() => {
     heldRev.current = undefined;
-    if (editing) began.current = rev();
+    if (!editing) {
+      // Saved, or discarded: either way it's over. Leaving the page never comes by here, so then it stays.
+      if (slot.current) dropDraft(id, slot.current);
+      slot.current = '';
+      return;
+    }
+    const k = again.current;
+    again.current = null;
+    began.current = k ? k.base : rev();
+    from.current = k ? k.from : board;
+    slot.current = k?.slot ?? newSlot();
   }, [editing]);
   const lateCopy: Tried = useRef(null);
   /** The newer version a refused Reset or Delete named. Only the second hold uses it: a Save still asks. */
@@ -1113,7 +1131,9 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   // Ask before discarding unsaved arranging: leaving the page, the
   // tab, or switching boards.
   const dirty = editing && !quick && JSON.stringify(plain(draft)) !== JSON.stringify(board);
-  useLeaveGuard(dirty, t("Your changes to this board aren't saved."));
+  /** Whether this browser could keep the draft: when it couldn't, closing the tab still asks. */
+  const [safe, setSafe] = useState(false);
+  useLeaveGuard(dirty, safe ? t("Your changes to this board aren't saved. They wait here, on this device, until you come back.") : t("Your changes to this board aren't saved."), safe);
   // Escape leaves Arrange when there is nothing to lose, as it closes every sheet.
   const leave = useRef(doneArranging);
   leave.current = doneArranging;
@@ -1126,7 +1146,10 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [editing, quick, dirty]);
-  const shown = draft ?? board;
+  /** A saved version someone is looking at, in place of the board until they decide. */
+  const [viewing, setViewing] = useState<OldVersion | null>(null);
+  const [versions, setVersions] = useState(false);
+  const shown = viewing?.board ?? draft ?? board;
   // The board's colors while it's on screen, and a draft's while arranging.
   const lookKey = JSON.stringify(shown?.look ?? null);
   useEffect(() => holdBoardLook(shown?.look), [lookKey]);
@@ -1231,7 +1254,49 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const short = over;
   /** A drag or a resize in hand: everything until it ends is one step to undo. */
   const [holding, setHolding] = useState(false);
-  const hist = useTurns<Draft>(quick || quickAdd ? null : draft, setDraft, holding || saving || setting !== null, (a, b) => a.name !== b.name);
+  const hist = useTurns<Draft>(quick || quickAdd ? null : draft, setDraft, holding || saving || setting !== null, (a, b) => a.name !== b.name, steps);
+  const keep = useRef<(open: boolean) => void>(() => {});
+  keep.current = (open) => {
+    const d = draftRef.current;
+    if (!d || !slot.current || !from.current) return;
+    if (JSON.stringify(plain(d)) === JSON.stringify(from.current)) return void (dropDraft(id, slot.current), setSafe(false));
+    setSafe(keepDraft(id, { slot: slot.current, tab: thisTab(), at: Date.now(), open, base: began.current, from: from.current, draft: d, past: hist.past.current, next: hist.next.current }));
+  };
+  // Written a moment after each change, and at once when the page goes out of sight: a phone may never bring it back.
+  useEffect(() => {
+    if (!editing || holding) return;
+    const timer = setTimeout(() => keep.current(true), 250);
+    return () => clearTimeout(timer);
+  }, [draft, holding]);
+  useEffect(() => {
+    if (!editing) return;
+    const seen = () => keep.current(document.visibilityState === 'visible');
+    const gone = () => keep.current(false);
+    document.addEventListener('visibilitychange', seen);
+    window.addEventListener('pagehide', gone);
+    return () => {
+      document.removeEventListener('visibilitychange', seen);
+      window.removeEventListener('pagehide', gone);
+      gone();
+    };
+  }, [editing]);
+  /** Changes from before a reload, waiting for someone to go on with them or let them go. */
+  const [waiting, setWaiting] = useState<Kept | null>(null);
+  useEffect(() => {
+    if (editing || !(canEdit || missing)) return setWaiting(null);
+    const k = keptDraft(id);
+    // Saved after all, and the answer got lost: nothing is waiting.
+    if (k && board && JSON.stringify(plain(k.draft)) === JSON.stringify(board)) return (dropDraft(id, k.slot), setWaiting(null));
+    setWaiting(k);
+  }, [editing, canEdit, missing, id, board]);
+  const goOn = (k: Kept) => {
+    again.current = k;
+    steps.current = { past: k.past, next: k.next };
+    setError('');
+    const typed = k.draft.widgets.filter((w) => k.keys?.includes(w.id)).map(nameOf);
+    setNotice(typed.length ? t("Type the key for {names} again. Patchboard doesn't keep an unsaved key in this browser.", { names: typed.join(', ') }) : '');
+    setDraft(k.draft);
+  };
   /** What was just taken off the board, said in the bar beside Undo. */
   const [gone, setGone] = useState('');
   /** A drag or a resize given up: the board as it was before it. */
@@ -1352,10 +1417,17 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   // Ctrl+Z and Ctrl+Shift+Z, as everywhere else. A text field keeps its own.
   const turn = useRef(hist);
   turn.current = hist;
+  /** What Undo or Redo would take back or bring again, by name. */
+  const named = (step: Draft | undefined, back: boolean): string => {
+    const now = hist.settled.current;
+    const c = now && step ? boardChanges(...(back ? [plain(step), plain(now)] as const : [plain(now), plain(step)] as const))[0] : undefined;
+    return c ? sayChange(c) : '';
+  };
   const goBack = (back: boolean) => {
+    const what = named((back ? hist.past : hist.next).current.at(-1), back);
     if (!(back ? turn.current.undo() : turn.current.redo())) return;
     setGone('');
-    setSaid(back ? t('Undone.') : t('Redone.'));
+    setSaid(what ? `${back ? t('Undone.') : t('Redone.')} ${what}.` : back ? t('Undone.') : t('Redone.'));
   };
   useEffect(() => {
     if (!editing) setGone('');
@@ -1374,6 +1446,15 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     return (
       <Empty>
         That board was deleted. <Link to="/">Back to {snap?.boards?.[0]?.name ?? 'Home'}</Link>
+        {waiting && !snap?.readOnly && (
+          <Waiting kept={waiting} deleted onGo={async () => {
+            const made = await addBoard((waiting.draft.name || t('My board')).slice(0, 32), plain(waiting.draft), lateCopy);
+            if ('error' in made) return made.error;
+            dropDraft(id, waiting.slot);
+            navigate(`/b/${made.id}`);
+            return null;
+          }} onDrop={() => (dropDraft(id, waiting.slot), setWaiting(keptDraft(id)))} />
+        )}
       </Empty>
     );
   if (!shown) return failed ? <BoardFailed retry={retry} unreadable={unreadable} remove={snap && !snap.readOnly ? id : undefined} /> : <div className="board board-loading" aria-busy="true" />;
@@ -1427,8 +1508,10 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     lift.take(held, at);
     heldAt.current = { id: held, top: card.getBoundingClientRect().top };
   };
-  const arranging = editing && !quick && !quickAdd;
+  const arranging = editing && !quick && !quickAdd && !viewing;
   const listed = arranging && footPhone && asList;
+  // Not worked out while a card is in hand: nobody reads it then, and each step of a drag draws this again.
+  const [undoing, redoing] = arranging && !lift.lifted ? [named(hist.past.current.at(-1), true), named(hist.next.current.at(-1), false)] : ['', ''];
   const removeWidget = (w: Widget) => {
     update((ws) => ws.filter((x) => x.id !== w.id));
     setSaid(t('{name} removed.', { name: nameOf(w) }));
@@ -1445,7 +1528,28 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
           at the foot of the board and the widgets start right under the masthead. */}
       {/* Cards from before it was saved elsewhere, and the new version didn't load: why they can't be arranged. */}
       {failed && !editing && !snap?.readOnly && !shown.wall && <LoadFailed text={t("Can't load the latest version of this board. You can change it once it loads.")} retry={retry} />}
-      {editing && (
+      {waiting && !editing && (
+        <Waiting kept={waiting} changed={!!rev() && waiting.base !== rev()} onGo={async () => (goOn(waiting), null)} onDrop={() => (dropDraft(id, waiting.slot), setWaiting(keptDraft(id)))} />
+      )}
+      {viewing && (
+        <div className="board-bar board-viewing" role="group" aria-label={t('Saved version')}>
+          <p>
+            <strong>{dayAndTime(viewing.at)}</strong> {t('Your board as it was. Nothing changes until you save.')}
+          </p>
+          <Button kind="word" onClick={() => (setViewing(null), setVersions(true))}>{t('All versions')}</Button>
+          <Button kind="word" onClick={() => setViewing(null)}>{t('Cancel')}</Button>
+          <Button kind="solid" autoFocus onClick={() => {
+            const old = viewing.board;
+            setViewing(null);
+            // Its name goes with it. The draft keeps its undo steps, so this is one of them.
+            setDraft(structuredClone(old));
+            setSaid(t('{when} is on the board. Save to keep it.', { when: dayAndTime(viewing.at) }));
+            setGone(t('{when} is on the board. Save to keep it.', { when: dayAndTime(viewing.at) }));
+          }}>{t('Use this version')}</Button>
+        </div>
+      )}
+      {versions && <Versions board={id} onClose={() => setVersions(false)} onPick={(v) => (setVersions(false), setViewing(v))} />}
+      {editing && !viewing && (
         <div className="board-bar">
           {/* Too tall stays in sight. It's the bar's top line: the bar grows
               upward from the bottom, so nothing under your finger moves. */}
@@ -1473,17 +1577,17 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             {notice && !error && <span className="drawer-note">{notice}</span>}
             <span className="board-turn" role="group" aria-label={t('Undo and redo')}>
               {/* Busy, not disabled, when there is nothing to undo: focus stays on the one you are pressing. */}
-              <Button kind="word" busy={!hist.canUndo} onClick={() => goBack(true)} aria-label={t('Undo')} title={t('Undo')}>
+              <Button kind="word" busy={!hist.canUndo} onClick={() => goBack(true)} aria-label={undoing ? t('Undo: {change}', { change: undoing }) : t('Undo')} title={undoing ? t('Undo: {change}', { change: undoing }) : t('Undo')}>
                 <TurnIcon />
               </Button>
-              <Button kind="word" busy={!hist.canRedo} onClick={() => goBack(false)} aria-label={t('Redo')} title={t('Redo')}>
+              <Button kind="word" busy={!hist.canRedo} onClick={() => goBack(false)} aria-label={redoing ? t('Redo: {change}', { change: redoing }) : t('Redo')} title={redoing ? t('Redo: {change}', { change: redoing }) : t('Redo')}>
                 <TurnIcon redo />
               </Button>
             </span>
             {/* The everyday moves stay in this row; columns, fit, layouts and reset wait under More. */}
-            <button type="button" className="button button-quiet board-add" onClick={() => setAdding(true)}>
+            <Button className="board-add" onClick={() => setAdding(true)}>
               {t('Add widget')}
-            </button>
+            </Button>
             <button type="button" className="text-button board-tools-toggle" aria-expanded={tools} aria-controls="board-tools" onClick={() => setTools(!tools)}>
               {/* One label; aria-expanded and the pressed look say whether it's open. */}
               {t('More')}
@@ -1513,9 +1617,9 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             </button>
           </div>
           <div id="board-tools" className={`board-bar-row board-bar-tools ${tools ? 'is-open' : ''}`}>
-            <button type="button" className="button button-quiet board-add-phone" onClick={() => setAdding(true)}>
+            <Button className="board-add-phone" onClick={() => setAdding(true)}>
               {t('Add widget')}
-            </button>
+            </Button>
             {draft.widgets.filter((w) => w.type === 'attention' && w.config?.style !== 'card' && homeStatusSize !== 'hidden').map((w) => (
               <Fragment key={w.id}>
                 <button type="button" className="button button-quiet" onClick={() => setSetting(w.id)}>{t('Edit Needs attention')}</button>
@@ -1565,6 +1669,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             <BoardColors look={draft.look} onChange={(look) => setDraft((d) => (d ? { ...d, look } : d))} />
             </div>
             <div className="board-tools-group" role="group" aria-label={t('Start over')}>
+            {board && <Button kind="word" onClick={() => setVersions(true)}>{t('Saved versions')}</Button>}
             <select
               className="field starter-pick"
               aria-label={t('Start over from a layout')}
@@ -1881,6 +1986,38 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Changes that were never saved, from before a reload or a closed tab: what
+ * is in them, and the two things that can be done with them. `changed`: the
+ * board was saved again since, so going on with these ends in a choice.
+ */
+function Waiting({ kept, changed, deleted, onGo, onDrop }: { kept: Kept; changed?: boolean; deleted?: boolean; onGo: () => Promise<string | null>; onDrop: () => void }) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const what = sayChanges(boardChanges(kept.from, plain(kept.draft)));
+  return (
+    <section className="board-waiting" aria-label={t('Unsaved changes')}>
+      <div>
+        <p>
+          <strong>{t('You have changes here that were never saved, from {when}.', { when: agoLong(kept.at) })}</strong> {what && `${what}.`}
+        </p>
+        {changed && <p>{t('This board was saved again since. If you go on, Save asks which version to keep, and nothing is lost until you pick.')}</p>}
+        {error && <p className="crit-text" role="alert">{error}</p>}
+      </div>
+      <Button kind="plain" busy={busy} onClick={async () => {
+        setBusy(true);
+        setError((await onGo()) ?? '');
+        setBusy(false);
+      }}>
+        {deleted ? t('Keep them as a new board') : t('Go on with them')}
+      </Button>
+      <HoldButton className="text-button" danger hint={t('Hold to discard changes')} label={t('Discard changes')} onConfirm={onDrop}>
+        {t('Discard')}
+      </HoldButton>
+    </section>
   );
 }
 
