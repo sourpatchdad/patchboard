@@ -9,6 +9,7 @@
 import { Button } from '../components/Button.tsx';
 import { sendOr, sendOrThrow } from '../lib/send.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { focusLost, pageHeading } from '../lib/focus.ts';
 import { Link } from 'react-router-dom';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
@@ -112,8 +113,11 @@ export function Downloads() {
   const [said, setSaid] = useState('');
   const [failed, setFailed] = useState<Said | null>(null);
   // What became of the last one removed, said in the place it left.
-  const [gone, setGone] = useState<{ index: number; key: string; text: string } | null>(null);
+  const [gone, setGone] = useState<{ index: number; key: string | null; text: string } | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   useEffect(() => setGone(null), [filter, q]);
+  // Hidden only until its client's list agrees: the same torrent can be added again.
+  useEffect(() => setGone((g) => (g?.key && !rows.some((r) => keyOf(r) === g.key) ? { ...g, key: null } : g)), [lists]);
 
   const rows: Row[] = useMemo(
     () =>
@@ -138,6 +142,9 @@ export function Downloads() {
         const text = action === 'remove' ? tr('Removed {name}. Its files stay.', { name: r.name }) : tr('Removed {name} and its files.', { name: r.name });
         setSaid(text);
         setGone({ index, key, text });
+        // Its buttons went with it: on to the row that took its place.
+        const row = (i: number) => list.current?.children[i]?.querySelector('button');
+        focusLost(() => row(index + 1), () => row(index - 1), pageHeading);
       }
       reload();
     } catch (e) {
@@ -189,7 +196,7 @@ export function Downloads() {
         ))}
       </ul>
 
-      {!ro && <AddDownload clients={clients} onAdded={(name) => (setSaid(tr('Added {name}.', { name })), reload())} />}
+      {!ro && <AddDownload clients={clients} onAdded={(name) => (setGone(null), setSaid(tr('Added {name}.', { name })), reload())} />}
 
       {/* Its place is kept until the lists are in: which filters there are depends on them. */}
       <div className={`page-toolbar dlp-toolbar${lists.size || errors.size ? '' : ' is-coming'}`}>
@@ -210,7 +217,7 @@ export function Downloads() {
         <Empty>{needle ? tr('Nothing matches.') : filter === 'all' ? tr('Nothing in any client.') : tr('Nothing here right now.')}</Empty>
       ) : (
         <>
-          <ul className="dlp-list">
+          <ul ref={list} className="dlp-list">
             {withGone(
               shown.slice(0, more).map((r) => <EntryRow key={keyOf(r)} r={r} many={clients.length > 1} ro={ro} busy={busy === keyOf(r)} failed={failed} onAct={(a) => void act(r, a)} />),
               gone && { index: gone.index, row: <li key="gone" className="lib-gone"><p className="req-done said-here">{gone.text}</p></li> },

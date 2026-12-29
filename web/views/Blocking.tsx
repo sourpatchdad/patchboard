@@ -3,7 +3,8 @@
 // lists. The log is read from the blocker while the page is open.
 
 import { Button } from '../components/Button.tsx';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { focusLost, pageHeading } from '../lib/focus.ts';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import type { DnsBlockedBy, DnsData, DnsLists, DnsLog, DnsQuery } from '../../shared/types.ts';
 import { Empty } from '../components/ui.tsx';
@@ -250,6 +251,21 @@ function Lists({ lists, loadErr, ro, put, said }: { lists: DnsLists | null; load
   // The last one taken off, said in the place it left.
   const [gone, setGone] = useState<{ title: string; index: number; domain: string } | null>(null);
 
+  const lost = useRef<{ list: Element | null; index: number } | null>(null);
+  async function take(title: string, index: number, d: string) {
+    const list = document.activeElement?.closest('ul') ?? null;
+    setGone({ title, index, domain: d });
+    if (await put(d, 'forget', `list:${d}`)) lost.current = { list, index };
+  }
+  // Its button goes with it: on to the row that took its place.
+  useEffect(() => {
+    if (!lost.current) return;
+    const { list, index } = lost.current;
+    lost.current = null;
+    const row = (i: number) => list?.children[i]?.querySelector('button');
+    focusLost(() => row(index + 1), () => row(index - 1), pageHeading);
+  }, [lists]);
+
   if (loadErr) return <p className="crit-text" role="alert">{loadErr}</p>;
   if (!lists) return <div className="dlp-loading" aria-busy="true" />;
   const section = (title: string, domains: string[]) => (
@@ -269,7 +285,7 @@ function Lists({ lists, loadErr, ro, put, said }: { lists: DnsLists | null; load
               </div>
               {!ro && (
                 <div className="lib-actions">
-                  <Button kind="word" onClick={() => (setGone({ title, index: domains.indexOf(d), domain: d }), void put(d, 'forget', `list:${d}`))}>
+                  <Button kind="word" onClick={() => void take(title, domains.indexOf(d), d)}>
                     {tr('Remove')}
                   </Button>
                 </div>

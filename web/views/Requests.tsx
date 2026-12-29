@@ -316,7 +316,7 @@ function Ask({ onSaid }: { onSaid: (s: string) => void }) {
                   title={f.title}
                   actions={
                     done ? (
-                      <span className="lib-have">{tr('Requested')}</span>
+                      <span className="lib-have said-here">{tr('Requested')}</span>
                     ) : open ? (
                       <Button busy={!!busy} onClick={() => void ask(f)}>
                         {f.state === 'partial' ? tr('Request the rest') : tr('Request')}
