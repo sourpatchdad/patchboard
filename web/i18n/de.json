@@ -3302,5 +3302,6 @@
  "No miners yet.": "Noch keine Miner.",
  "Run this where Patchboard's compose file lives.": "Führe das dort aus, wo die Compose-Datei von Patchboard liegt.",
  "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run this.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {latest} oder {one} und führe dann das hier aus.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run this.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {next} und führe dann das hier aus."
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run this.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {next} und führe dann das hier aus.",
+ "The restore on {when} found its files damaged on the disk, so nothing was changed. Restore the backup again.": "Die Wiederherstellung am {when} hat ihre Dateien beschädigt auf dem Datenträger vorgefunden, deshalb wurde nichts geändert. Stell die Sicherung noch einmal wieder her."
 }

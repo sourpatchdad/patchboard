@@ -4,16 +4,20 @@ import { createCipheriv, createHash, createHmac, scryptSync } from 'node:crypto'
 import fs, { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, StatementSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import { mock, test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
+import { Hono } from 'hono';
 import { BackupError, type BackupSource, readHeader, writeBackup } from '../backup-file.ts';
-import { dropUpload, openBackup, rebuildDatabase, receiveBackup } from '../backup.ts';
+import { commitPrevious, commitRestore, dropPrevious, dropUpload, makeBackup, openBackup, rebuildDatabase, receiveBackup } from '../backup.ts';
 import { config } from '../config.ts';
 import { kvGet, kvSet, SCHEMA } from '../db.ts';
 import { APP_VERSION } from '../hub.ts';
+import type { RouteDeps } from '../routes/deps.ts';
+import { registerBackup } from '../routes/backup.ts';
+import { readPlan } from '../swap.ts';
 import { keyOf, seal, sealWith } from '../vault.ts';
 
 // Damaged, cut, hostile and newer files against the reading side: each is
@@ -54,14 +58,60 @@ const restore = async (bytes: Buffer, pass = PASS) => {
 kvSet('brand', { name: 'This server' });
 // This server's own key, made on its first use.
 seal('anything');
-/** Everything in the data folder but the test's own files and an emptied work folder. */
-const here = () => JSON.stringify([kvGet('brand'), readdirSync(config.dataDir).filter((f) => f !== 'made' && f !== 'restore' && !f.startsWith('patchboard.db')).sort()]);
+const live = new DatabaseSync(join(config.dataDir, 'patchboard.db'));
+const tablesOf = (db: DatabaseSync) => db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name").all().map((r) => String(r.name));
+/** A row in every table there is, in words that are also JSON for the columns that hold some. */
+function fill(db: DatabaseSync): void {
+  for (const t of tablesOf(db)) {
+    const columns = db.prepare(`select name, type from pragma_table_info('${t}')`).all();
+    const value = (type: unknown) => (/int/i.test(String(type)) ? 7 : /real/i.test(String(type)) ? 1.5 : '{}');
+    db.prepare(`insert into ${t} (${columns.map((c) => c.name).join(', ')}) values (${columns.map(() => '?').join(', ')})`).run(...columns.map((c) => value(c.type)));
+  }
+}
+fill(live);
+for (const f of ['icons/0123456789abcdef.svg', 'app-icon/color-64.png', `pictures/${'a'.repeat(32)}.jpg`, 'before-restore-old/patchboard.db', 'before-restore-old/secret.key']) {
+  mkdirSync(join(config.dataDir, f, '..'), { recursive: true });
+  writeFileSync(join(config.dataDir, f), `live ${f}`);
+}
+/** All of what is live: every row of every table, and every byte of every other file. Only the test's own files and the work folder are left out. */
+function here(): Record<string, unknown> {
+  const out: Record<string, unknown> = Object.fromEntries(tablesOf(live).map((t) => [t, live.prepare(`select * from ${t} order by 1, 2`).all()]));
+  const walk = (at: string) => {
+    for (const f of readdirSync(join(config.dataDir, at), { withFileTypes: true })) {
+      const path = `${at}${f.name}`;
+      if (path === 'made' || path === 'restore' || /^patchboard\.db(-wal|-shm)?$/.test(path)) continue;
+      if (f.isDirectory()) walk(`${path}/`);
+      else out[path] = readFileSync(join(config.dataDir, path)).toString('base64');
+    }
+  };
+  walk('');
+  return out;
+}
 const before = here();
+const unchanged = (why: string) => {
+  assert.deepEqual(here(), before, why);
+  assert.equal(readPlan(), null, `${why}: no plan for the next start`);
+};
+
+test('what a refusal is compared with holds something of everything', () => {
+  const tables = tablesOf(live);
+  assert.ok(tables.length >= 4);
+  for (const t of tables) assert.ok((before[t] as unknown[]).length > 0, t);
+  for (const f of ['secret.key', 'icons/0123456789abcdef.svg', 'app-icon/color-64.png', `pictures/${'a'.repeat(32)}.jpg`, 'before-restore-old/patchboard.db']) assert.ok(before[f], f);
+  // And it sees one byte and one row.
+  writeFileSync(join(config.dataDir, 'icons/0123456789abcdef.svg'), 'live icons/0123456789abcdef.svG');
+  assert.throws(() => unchanged('a byte'));
+  writeFileSync(join(config.dataDir, 'icons/0123456789abcdef.svg'), 'live icons/0123456789abcdef.svg');
+  live.exec("update samples set v = 2 where key = '{}'");
+  assert.throws(() => unchanged('a row'));
+  live.exec("update samples set v = 1.5 where key = '{}'");
+  unchanged('put back');
+});
 
 async function refused(bytes: Buffer, says: RegExp, pass = PASS): Promise<void> {
   await assert.rejects(restore(bytes, pass), (e: Error) => e instanceof BackupError && says.test(e.message), String(says));
   dropUpload();
-  assert.equal(here(), before, 'nothing changed');
+  unchanged(String(says));
   assert.deepEqual(readdirSync(join(config.dataDir, 'restore')), [], 'and nothing is left behind');
 }
 
@@ -79,7 +129,7 @@ test('a backup opens with its passphrase and says what it holds', async () => {
   assert.equal(p.name, 'The other server');
   assert.deepEqual([p.connections, p.secrets, p.icons, p.leftOut, p.unreadable], [1, 2, 1, 1, 1]);
   assert.deepEqual([p.devices, p.keys, p.signIn, p.since], [['Kitchen tablet'], ['Script'], 'off', 1000]);
-  assert.equal(here(), before, 'checking changes nothing');
+  unchanged('checking changes nothing');
   dropUpload();
 });
 
@@ -148,7 +198,9 @@ test('a list that names another place, repeats a name or lies about a size write
   const good = [{ name: 'patchboard.db', size: db.length }, { name: 'secret.key', size: KEY.length }];
   const body = Buffer.concat([db, Buffer.from(KEY)]);
   assert.equal((await restore(byHand(good, body))).name, 'The other server', 'made the right way it opens');
+  unchanged('a good backup, opened and not restored');
   dropUpload();
+  unchanged('and left again');
   for (const name of ['../evil', '/etc/passwd', 'C:\\evil', 'icons/../../evil', 'icons\\0123456789abcdef.png', 'icons/0123456789abcdef.png\0', 'icons/0123456789abcdef.exe', 'icons/', 'plan.json', 'patchboard.db-wal', 'app-icon/color-65.png', 7, null])
     await refused(byHand([...good, { name, size: 1 }], Buffer.concat([body, Buffer.from('x')])), /doesn't know/);
   assert.equal(existsSync(join(config.dataDir, '..', 'evil')), false);
@@ -213,6 +265,151 @@ test('a refused backup says why, and leaves nothing open or behind', async (t) =
   assert.deepEqual(folders(), []);
 });
 
+test('a disk that fails partway changes nothing live, leaves no plan, and is what the person is told', async (t) => {
+  const good = await file(plain());
+  const real = { write: fs.write, writev: fs.writev, writeSync: fs.writeSync, writeFileSync: fs.writeFileSync, fsyncSync: fs.fsyncSync, renameSync: fs.renameSync, rmSync: fs.rmSync, statfsSync: fs.statfsSync };
+  const { exec } = DatabaseSync.prototype;
+  t.after(() => (mock.restoreAll(), syncBuiltinESMExports()));
+  mock.method(console, 'error', () => {});
+  const FULL = Object.assign(new Error('no space, write a path'), { code: 'ENOSPC' });
+  const BROKEN = Object.assign(new Error('input output error, a path'), { code: 'EIO' });
+  let fault: { on: string; error: Error; skip?: number; path?: RegExp } | null = null;
+  let hit = 0;
+  const fails = (on: string, path = ''): boolean => fault?.on === on && (!fault.path || fault.path.test(path)) && hit++ >= (fault.skip ?? 0);
+  type Done = (e: Error | null, n?: number) => void;
+  for (const name of ['write', 'writev'] as const) mock.method(fs, name, (...a: unknown[]) => (fails('stream') ? void setImmediate(() => (a.at(-1) as Done)(fault!.error)) : (real[name] as (...x: unknown[]) => void)(...a)));
+  for (const name of ['writeSync', 'writeFileSync', 'fsyncSync', 'renameSync', 'rmSync'] as const)
+    mock.method(fs, name, (...a: unknown[]) => {
+      if (fails(name, String(name === 'renameSync' ? a[1] : a[0]))) throw fault!.error;
+      return (real[name] as (...x: unknown[]) => unknown)(...a);
+    });
+  mock.method(fs, 'statfsSync', (...a: unknown[]) => (fails('statfsSync') ? { bavail: 1, bsize: 4096 } : (real.statfsSync as (...x: unknown[]) => unknown)(...a)));
+  mock.method(DatabaseSync.prototype, 'exec', function (this: DatabaseSync, sql: string) {
+    if (sql === 'commit' && fails('commit')) throw fault!.error;
+    return exec.call(this, sql);
+  });
+  syncBuiltinESMExports();
+  const sqlite = (errcode: number, message: string) => Object.assign(new Error(message), { code: 'ERR_SQLITE_ERROR', errcode });
+  const NO_ROOM = /isn't enough free space/;
+  const work = () => readdirSync(join(config.dataDir, 'restore'));
+  const during = async (f: NonNullable<typeof fault>, run: () => unknown, says: RegExp, why: string) => {
+    [fault, hit] = [f, 0];
+    await assert.rejects(async () => run(), (e: Error) => says.test(e.message), why);
+    assert.ok(hit > (f.skip ?? 0), `${why}: it was reached`);
+    fault = null;
+    unchanged(why);
+    assert.deepEqual(work().filter((n) => n.startsWith('plan.json') || n.startsWith('open-')), [], `${why}: nothing half written`);
+  };
+  const receive = () => receiveBackup(Readable.from([good.subarray(0, 900), good.subarray(900)]), good.length);
+
+  // Receiving.
+  await during({ on: 'statfsSync', error: FULL }, receive, NO_ROOM, 'no room for the upload');
+  await during({ on: 'stream', error: FULL }, receive, NO_ROOM, 'the disk fills during the upload');
+  await during({ on: 'stream', error: BROKEN }, receive, /input output error/, 'the disk fails during the upload');
+  assert.deepEqual(work(), [], 'and no part of it stays');
+
+  // Unpacking, rebuilding, and fitting it to this server. The upload stays, so each can be tried again.
+  const up = await receive();
+  const open = () => openBackup(up.id, PASS);
+  for (const [f, says, why] of [
+    [{ on: 'statfsSync', error: FULL }, NO_ROOM, 'no room to unpack'],
+    [{ on: 'stream', error: FULL }, NO_ROOM, 'the disk fills while the database is unpacked'],
+    [{ on: 'stream', error: BROKEN, skip: 1 }, /input output error/, 'the disk fails while the key is unpacked'],
+    [{ on: 'commit', error: sqlite(13, 'database or disk is full') }, NO_ROOM, 'the disk fills while the database is rebuilt'],
+    [{ on: 'commit', error: sqlite(1546, 'disk I/O error') }, /disk I\/O error/, 'the disk fails while the database is rebuilt'],
+    [{ on: 'commit', error: sqlite(13, 'database or disk is full'), skip: 1 }, NO_ROOM, 'the disk fills while it is fitted to this server'],
+    [{ on: 'writeFileSync', error: FULL, path: /secret\.key$/ }, NO_ROOM, 'the disk fills on the key'],
+  ] as const) {
+    await during(f, open, says, why);
+    assert.deepEqual(work(), ['upload'], why);
+    assert.throws(() => commitRestore(up.id, 'admin'), /no longer here/, `${why}: and it can't be restored`);
+  }
+
+  // Committing: every byte synced, then the plan written, synced and renamed.
+  await open();
+  const commit = () => commitRestore(up.id, 'admin');
+  await during({ on: 'fsyncSync', error: BROKEN }, commit, /input output error/, 'the unpacked files never reach the disk');
+  await during({ on: 'writeSync', error: FULL }, commit, NO_ROOM, 'the disk fills on the plan');
+  await during({ on: 'fsyncSync', error: BROKEN, path: /./, skip: 2 }, commit, /input output error/, 'the plan never reaches the disk');
+  await during({ on: 'renameSync', error: BROKEN, path: /plan\.json$/ }, commit, /input output error/, "the plan can't be put in place");
+
+  // Once the plan is there it is a restore, whatever happens to the upload or the note about it.
+  const app = new Hono();
+  let restarts = 0;
+  registerBackup(app, { restart: () => void restarts++ } as unknown as RouteDeps);
+  const { run } = StatementSync.prototype;
+  const notes = mock.method(StatementSync.prototype, 'run', function (this: StatementSync, ...a: Parameters<typeof run>) {
+    if (/insert into audit/.test(this.sourceSQL)) throw sqlite(13, 'database or disk is full');
+    return run.apply(this, a);
+  });
+  [fault, hit] = [{ on: 'rmSync', error: BROKEN, path: /upload$/ }, 0];
+  const r = await app.request('/api/backup/restore', { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: up.id }) });
+  assert.deepEqual([r.status, await r.json(), restarts], [200, { ok: true }, 1]);
+  assert.ok(hit > 0, 'the upload could not be removed');
+  assert.ok(notes.mock.callCount() > 0, 'and it could not be noted');
+  notes.mock.restore();
+  fault = null;
+  const plan = readPlan()!;
+  assert.deepEqual([plan.step, plan.kind, plan.from], ['ready', 'backup', `restore/staged-${up.id}`]);
+  assert.deepEqual(here(), before, 'and nothing live moves before the next start');
+  real.rmSync(join(config.dataDir, 'restore', 'plan.json'));
+  dropUpload();
+  assert.deepEqual(work(), []);
+
+  // Going back to what was there before writes a plan too.
+  await during({ on: 'writeSync', error: FULL }, () => commitPrevious('old', 'admin'), NO_ROOM, 'the disk fills on the plan to go back');
+});
+
+test("making a backup says what went wrong, and a folder that can't be removed stops nothing", async (t) => {
+  const { rmSync: remove } = fs;
+  t.after(() => (mock.restoreAll(), syncBuiltinESMExports()));
+  const logged = mock.method(console, 'error', () => {});
+  mock.method(fs, 'rmSync', () => {
+    throw Object.assign(new Error('Directory not empty: a path'), { code: 'ENOTEMPTY' });
+  });
+  const { exec } = DatabaseSync.prototype;
+  const broken = mock.method(DatabaseSync.prototype, 'exec', function (this: DatabaseSync, sql: string) {
+    if (/secure_delete/.test(sql)) throw new Error('the real reason');
+    return exec.call(this, sql);
+  });
+  syncBuiltinESMExports();
+  await assert.rejects(makeBackup(PASS), /the real reason/);
+  broken.mock.restore();
+  // Its end comes in an event, where an error would stop the server.
+  const parts: Buffer[] = [];
+  for await (const p of await makeBackup(PASS)) parts.push(p as Buffer);
+  await new Promise((r) => setImmediate(r));
+  assert.ok(logged.mock.callCount() >= 2);
+  assert.doesNotMatch(JSON.stringify(logged.mock.calls.map((c) => c.arguments)), /a path/);
+  mock.restoreAll();
+  syncBuiltinESMExports();
+  // And the next one can begin: it wasn't left waiting for the last.
+  (await makeBackup(PASS)).destroy();
+  await new Promise((r) => setTimeout(r, 50));
+  for (const f of readdirSync(join(config.dataDir, 'restore'))) remove(join(config.dataDir, 'restore', f), { recursive: true, force: true });
+  const opened = await restore(Buffer.concat(parts));
+  assert.equal(opened.name, 'This server');
+  dropUpload();
+  unchanged('making one');
+});
+
+test('a kept copy that was only partly deleted is never gone back to', (t) => {
+  const { rmSync: remove } = fs;
+  t.after(() => {
+    mock.restoreAll();
+    syncBuiltinESMExports();
+    writeFileSync(join(config.dataDir, 'before-restore-old', 'patchboard.db'), 'live before-restore-old/patchboard.db');
+  });
+  mock.method(fs, 'rmSync', (...a: Parameters<typeof remove>) => {
+    if (String(a[0]).endsWith('before-restore-old')) throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    remove(...a);
+  });
+  syncBuiltinESMExports();
+  assert.throws(() => dropPrevious('old'), /busy/);
+  assert.throws(() => commitPrevious('old', 'admin'), /isn't kept anymore/);
+  assert.equal(readPlan(), null);
+});
+
 test('a database that does anything, or is not one, never becomes the live one', async () => {
   const hostile: ((db: DatabaseSync) => void)[] = [
     (db) => db.exec("create trigger t after insert on kv begin delete from kv; end"),
@@ -251,17 +448,10 @@ test('every table comes back from a backup, with all of its columns', () => {
   // other that server/db.ts gains has to be copied in server/backup.ts.
   const LEFT_BEHIND: Record<string, string> = {};
   const [from, to] = [join(folder, 'tables-from.db'), join(folder, 'tables-to.db')];
-  const tables = (db: DatabaseSync) => db.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'").all().map((r) => String(r.name));
   const source = new DatabaseSync(from);
   source.exec(SCHEMA);
-  const wrote: Record<string, unknown[]> = {};
-  for (const t of tables(source)) {
-    const columns = source.prepare(`select name, type from pragma_table_info('${t}')`).all();
-    // Words that are also JSON, for the columns that hold some.
-    const value = (type: unknown) => (/int/i.test(String(type)) ? 7 : /real/i.test(String(type)) ? 1.5 : '{}');
-    source.prepare(`insert into ${t} (${columns.map((c) => c.name).join(', ')}) values (${columns.map(() => '?').join(', ')})`).run(...columns.map((c) => value(c.type)));
-    wrote[t] = source.prepare(`select * from ${t}`).all();
-  }
+  fill(source);
+  const wrote = Object.fromEntries(tablesOf(source).map((t) => [t, source.prepare(`select * from ${t}`).all()]));
   source.close();
   rebuildDatabase(from, to);
   const made = new DatabaseSync(to, { readOnly: true });
