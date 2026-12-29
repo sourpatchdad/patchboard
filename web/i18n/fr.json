@@ -3257,7 +3257,6 @@
  "Restart {name}": "Redémarrer {name}",
  "Restart {name} failed": "Échec du redémarrage de {name}",
  "Right arrow for {pages}": "Flèche droite pour {pages}",
- "Run {command} where Patchboard's compose file lives.": "Lancez {command} là où se trouve le fichier Compose de Patchboard.",
  "Search the web for \"{words}\"": "Rechercher « {words} » sur le web",
  "Settings: {part}": "Réglages : {part}",
  "Sites that aren't apps on this server: your router, a status page, the bank. They show under Links on Apps.": "Des sites qui ne sont pas des apps de ce serveur : votre routeur, une page d'état, la banque. Ils apparaissent sous Liens dans Apps.",
@@ -3292,8 +3291,6 @@
  "What's new in v{version}": "Nouveautés de v{version}",
  "You're on v{version}, from the {tag} tag.": "Vous utilisez la v{version}, de l'étiquette {tag}.",
  "You're on v{version}.": "Vous utilisez la v{version}.",
- "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {latest} ou {one}, puis lancez {command}.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {next}, puis lancez {command}.",
  "{n} stopped on purpose|one": "{n} arrêté volontairement",
  "Finished|container": "Terminé",
  "{from} to {to}": "{from} à {to}",
@@ -3302,5 +3299,8 @@
  "today, {time}": "aujourd'hui, {time}",
  "yesterday, {time}": "hier, {time}",
  "No hosts yet.": "Pas encore d'hôtes.",
- "No miners yet.": "Pas encore de mineurs."
+ "No miners yet.": "Pas encore de mineurs.",
+ "Run this where Patchboard's compose file lives.": "Lancez ceci là où se trouve le fichier Compose de Patchboard.",
+ "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run this.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {latest} ou {one}, puis lancez ceci.",
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run this.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {next}, puis lancez ceci."
 }

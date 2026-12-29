@@ -2,23 +2,29 @@
 // can update itself, the button that does it. Loaded only when opened, so
 // the Markdown renderer stays out of the first page load.
 
+import { memo } from 'react';
 import { baseVersion, isPrerelease, isVersionTag, showVersion } from '../../shared/version.ts';
-import { marked } from 'marked';
 import type { SelfRelease } from '../../shared/types.ts';
 import { Sheet } from './Sheet.tsx';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { SelfUpdate } from './Updater.tsx';
 import { t, tx } from '../lib/i18n.ts';
-import { purify } from '../lib/purify.ts';
+import { addCopyButtons } from '../lib/copy-buttons.ts';
+import { ownNotes } from '../lib/release-notes.ts';
 import { locale } from '../lib/region.ts';
+import { CodeBlock } from './CodeBlock.tsx';
 import { Mark } from './Mark.tsx';
 
 const RELEASES = 'https://github.com/sourpatchdad/patchboard/releases';
-const PULL = <code>docker compose pull &amp;&amp; docker compose up -d</code>;
+const PULL = 'docker compose pull && docker compose up -d';
 
-// A release's own title is the h3, so its groups (### New, ### Fixed) sit a level under it.
-const html = (md: string) => purify.sanitize(marked.parse(md.replace(/^(#{1,5}) /gm, '#$1 '), { async: false, gfm: true }) as string);
+/** A version or an image tag in a sentence: read, not typed. */
+const asText = (tag: string) => <code className="as-text">{tag}</code>;
+
+const Notes = memo(function Notes({ md }: { md: string }) {
+  return <div className="prose notes" ref={addCopyButtons} dangerouslySetInnerHTML={{ __html: ownNotes(md) }} />;
+});
 const day = (at: number) =>
   at
     ? new Date(at).toLocaleDateString(locale(), {
@@ -62,10 +68,11 @@ export default function WhatsNew({
       <div className="whats-new-body">
         {shown.map((r) => (
           <section key={r.version} className="whats-new-release">
+            {/* On its own, the title above already says which version it is. */}
             <h3>
-              v{r.version} <span className="whats-new-date">{day(r.at)}</span>
+              <span className={shown.length === 1 ? 'sr-only' : undefined}>v{r.version}</span> <span className="whats-new-date">{day(r.at)}</span>
             </h3>
-            <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.notes) }} />
+            <Notes md={r.notes} />
           </section>
         ))}
         {earlier.length > 0 && (
@@ -76,7 +83,7 @@ export default function WhatsNew({
                 <summary>
                   v{r.version} <span className="whats-new-date">{day(r.at)}</span>
                 </summary>
-                <div className="prose" dangerouslySetInnerHTML={{ __html: html(r.notes) }} />
+                <Notes md={r.notes} />
               </details>
             ))}
           </section>
@@ -91,18 +98,19 @@ export default function WhatsNew({
       </div>
       <footer className="whats-new-foot">
         {(newer.length > 0 || newImage) &&
-          (pinned ? (
-            <p className="settings-note">
-              {next
-                ? tx('Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.', { tag: <code>{tag}</code>, next: <code>{next}</code>, command: PULL })
-                : tx('Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.', { tag: <code>{tag}</code>, latest: <code>latest</code>, one: <code>1</code>, command: PULL })}
-            </p>
-          ) : canUpdate ? (
+          (canUpdate && !pinned ? (
             <SelfUpdate name={me.container!} waiting={newImage} />
           ) : (
-            <p className="settings-note">
-              {tx("Run {command} where Patchboard's compose file lives.", { command: PULL })}
-            </p>
+            <div className="whats-new-how">
+              <p className="settings-note">
+                {!pinned
+                  ? t("Run this where Patchboard's compose file lives.")
+                  : next
+                    ? tx('Your compose file pins {tag}, which never moves. Change it to {next}, then run this.', { tag: asText(tag), next: asText(next) })
+                    : tx('Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run this.', { tag: asText(tag), latest: asText('latest'), one: asText('1') })}
+              </p>
+              <CodeBlock text={PULL} />
+            </div>
           ))}
         <a className="text-button" href={RELEASES} target="_blank" rel="noreferrer">
           {t('All releases on GitHub')}

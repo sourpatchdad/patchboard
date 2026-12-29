@@ -3257,7 +3257,6 @@
  "Restart {name}": "{name} herstarten",
  "Restart {name} failed": "{name} herstarten mislukt",
  "Right arrow for {pages}": "Pijl naar rechts voor {pages}",
- "Run {command} where Patchboard's compose file lives.": "Voer {command} uit waar het Compose-bestand van Patchboard staat.",
  "Search the web for \"{words}\"": "Zoeken op het web naar \"{words}\"",
  "Settings: {part}": "Instellingen: {part}",
  "Sites that aren't apps on this server: your router, a status page, the bank. They show under Links on Apps.": "Sites die geen apps op deze server zijn: je router, een statuspagina, de bank. Ze staan onder Links bij Apps.",
@@ -3292,8 +3291,6 @@
  "What's new in v{version}": "Nieuw in v{version}",
  "You're on v{version}, from the {tag} tag.": "Je gebruikt v{version}, van de tag {tag}.",
  "You're on v{version}.": "Je gebruikt v{version}.",
- "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Je Compose-bestand zet {tag} vast, en die verandert nooit. Wijzig die in {latest} of {one} en voer dan {command} uit.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Je Compose-bestand zet {tag} vast, en die verandert nooit. Wijzig die in {next} en voer dan {command} uit.",
  "{n} stopped on purpose|one": "{n} bewust gestopt",
  "Finished|container": "Klaar",
  "{from} to {to}": "{from} tot {to}",
@@ -3302,5 +3299,8 @@
  "today, {time}": "vandaag, {time}",
  "yesterday, {time}": "gisteren, {time}",
  "No hosts yet.": "Nog geen hosts.",
- "No miners yet.": "Nog geen miners."
+ "No miners yet.": "Nog geen miners.",
+ "Run this where Patchboard's compose file lives.": "Voer dit uit waar het Compose-bestand van Patchboard staat.",
+ "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run this.": "Je Compose-bestand zet {tag} vast, en die verandert nooit. Wijzig die in {latest} of {one} en voer dan dit uit.",
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run this.": "Je Compose-bestand zet {tag} vast, en die verandert nooit. Wijzig die in {next} en voer dan dit uit."
 }

@@ -342,6 +342,25 @@ time,
   font-variant-numeric: tabular-nums;
 }
 
+/* Code in a sentence matches the words around it: same color and weight, and a
+   touch smaller, since these letters are wider. A version or an image tag is
+   read, not typed, so it's in the text face. */
+:where(code, pre, samp) {
+  font-family: var(--f-mono);
+}
+
+:where(code, samp):where(:not(.ident, .ep, .mono, .as-text, pre code)) {
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.as-text {
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 small {
   font-size: max(11px, 0.83em);
 }
@@ -2096,17 +2115,49 @@ input[type='checkbox'] {
 }
 
 .prose pre,
-.prose code {
-  font-family: var(--f-mono);
-  font-size: 0.86em;
+.code-block pre {
+  margin: 0;
+  padding: var(--s12) 14px;
+  background: var(--term-bg);
+  border-radius: var(--radius);
+  font: 400 var(--t-small)/1.6 var(--f-mono);
+  overflow-x: auto;
 }
 
-.prose pre {
-  background: var(--raised);
-  border: 1px solid var(--line);
-  padding: 14px var(--s16);
-  border-radius: var(--radius);
-  overflow-x: auto;
+.prose > pre {
+  margin: 0 0 1.15em;
+}
+
+/* Commands and settings to paste, with Copy beside them. One line wraps; a file keeps its lines and scrolls. */
+.code-block {
+  position: relative;
+  margin: var(--s8) 0 var(--s12);
+}
+
+.code-block pre {
+  padding-right: 76px;
+}
+
+.code-block.is-line pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code-block .copy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 500 var(--t-small)/1.4 var(--f-body);
+  cursor: pointer;
+}
+
+.code-block .copy:hover {
+  color: var(--head);
 }
 
 .reader-empty {
@@ -3275,42 +3326,6 @@ details[open] > summary::before,
 .rb-body {
   padding: 0 0 var(--s16);
   font-size: var(--t-field);
-}
-
-.rb-body pre {
-  position: relative;
-  margin: var(--s12) 0;
-  padding: 14px var(--s16);
-  padding-right: 76px;
-  background: var(--term-bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow-x: auto;
-  font: 400 var(--t-small)/1.6 var(--f-mono);
-}
-
-.rb-body pre code {
-  font: inherit;
-  background: none;
-  padding: 0;
-}
-
-.rb-body .copy {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 3px var(--s8);
-  border-radius: 4px;
-  border: 1px solid var(--line);
-  background: var(--raised);
-  color: var(--ink-3);
-  font: 500 var(--t-small)/1.4 var(--f-body);
-  cursor: pointer;
-}
-
-.rb-body .copy:hover {
-  color: var(--head);
-  border-color: var(--ink-3);
 }
 
 /* When something is wrong, the runbook leads, framed in the trouble color. */
@@ -13921,9 +13936,8 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
   border-top: 1px solid var(--line-soft);
 }
 
-.whats-new-earlier .prose {
+.whats-new-earlier .notes {
   padding: 0 0 14px 18px;
-  font-size: var(--t-field);
 }
 
 .whats-new-body {
@@ -13939,10 +13953,14 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
   border-top: 1px solid var(--line-soft);
 }
 
-.whats-new-release h3 {
-  margin: var(--s12) 0 var(--s6);
-  font: 600 var(--t-field)/1.3 var(--f-body);
+.whats-new-release > h3 {
+  margin: var(--s12) 0 var(--s8);
+  font: 600 var(--t-head)/1.3 var(--f-body);
   color: var(--head);
+}
+
+.whats-new-release > h3 .sr-only + .whats-new-date {
+  margin-left: 0;
 }
 
 .whats-new-date {
@@ -13952,19 +13970,38 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
   font-variant-numeric: tabular-nums;
 }
 
-.whats-new-release .prose {
+/* Release notes: full-strength text, a line apart, with each heading nearer to
+   what it heads than to what came before. */
+.notes {
+  font-size: var(--t-field);
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.notes :is(p, ul, ol) {
+  margin-bottom: 0.8em;
+}
+
+.notes li + li {
+  margin-top: 0.6em;
+}
+
+.notes strong {
+  font-weight: 600;
+  color: var(--head);
+}
+
+.notes :is(h3, h4) {
+  margin: 1.6em 0 0.4em;
+  font: 600 var(--t-head)/1.3 var(--f-body);
+}
+
+.notes h4 {
   font-size: var(--t-field);
 }
 
-/* New, Better, Fixed: a quiet label over each group, not a second title. */
-.whats-new-release .prose h4 {
-  margin: 14px 0 var(--s4);
-  font: 600 var(--t-small)/1.3 var(--f-body);
-  color: var(--ink-2);
-}
-
-.whats-new-release .prose h4:first-child {
-  margin-top: var(--s4);
+.notes > :first-child {
+  margin-top: 0;
 }
 
 .whats-new-foot {
@@ -13980,7 +14017,15 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
 
 .whats-new-foot .settings-note {
   margin: 0;
-  flex: 1 1 280px;
+}
+
+.whats-new-how {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.whats-new-how .code-block {
+  margin-bottom: 0;
 }
 
 /* Arrange the same visible board: controls float without changing card geometry. */

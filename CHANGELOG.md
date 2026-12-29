@@ -24,6 +24,7 @@
 
 ### Better
 
+- **Release notes are easier to read.** Text is full strength with more room around it. Versions and image tags read like the words around them, and a command to run has its own line with Copy.
 - **All of a Markets widget's coins arrive in one request.** CoinGecko limits how
   often a home may ask, so a list of coins could run into it. A coin it
   doesn't know still says so on its own line.
@@ -165,6 +166,7 @@
 
 ### Fixed
 
+- **Code looks the same everywhere.** Commands and settings named in a sentence used the browser's own font in Settings and a few other places. They now use Patchboard's, at the size of the words beside them.
 - **Links in release notes and runbooks open in a new tab.** Following one
   used to leave Patchboard. Now it stays open where you were.
 - **Stacks and Jump to show whole words on a phone.** Sort choices, the reason a

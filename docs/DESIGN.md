@@ -143,7 +143,8 @@ one click.
 - **One typeface.** Monospace is only for what gets copied or typed
   exactly: a log line, code, an image or a path, an address or key in a
   field, a key to press. Names (a container, a stack, a disk, a host) and
-  everything else a person reads (times, counts, labels, episodes, figures)
+  everything else a person reads (times, counts, labels, episodes, figures,
+  versions, image tags)
   are in the text face, with tabular figures so columns of numbers still
   line up. Figures are medium weight; their units are smaller and
   quieter. The wall Monitor page is the one exception: a terminal on

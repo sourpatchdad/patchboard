@@ -3257,7 +3257,6 @@
  "Restart {name}": "Reiniciar {name}",
  "Restart {name} failed": "No se pudo reiniciar {name}",
  "Right arrow for {pages}": "Flecha derecha para {pages}",
- "Run {command} where Patchboard's compose file lives.": "Ejecuta {command} donde está el archivo Compose de Patchboard.",
  "Search the web for \"{words}\"": "Buscar «{words}» en la web",
  "Settings: {part}": "Ajustes: {part}",
  "Sites that aren't apps on this server: your router, a status page, the bank. They show under Links on Apps.": "Sitios que no son apps de este servidor: tu router, una página de estado, el banco. Aparecen en Enlaces, dentro de Apps.",
@@ -3292,8 +3291,6 @@
  "What's new in v{version}": "Novedades de v{version}",
  "You're on v{version}, from the {tag} tag.": "Usas la v{version}, de la etiqueta {tag}.",
  "You're on v{version}.": "Usas la v{version}.",
- "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {latest} o {one} y ejecuta {command}.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {next} y ejecuta {command}.",
  "{n} stopped on purpose|one": "{n} detenido a propósito",
  "Finished|container": "Terminado",
  "{from} to {to}": "{from} a {to}",
@@ -3302,5 +3299,8 @@
  "today, {time}": "hoy, {time}",
  "yesterday, {time}": "ayer, {time}",
  "No hosts yet.": "Aún no hay hosts.",
- "No miners yet.": "Aún no hay mineros."
+ "No miners yet.": "Aún no hay mineros.",
+ "Run this where Patchboard's compose file lives.": "Ejecuta esto donde está el archivo Compose de Patchboard.",
+ "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run this.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {latest} o {one} y ejecuta esto.",
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run this.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {next} y ejecuta esto."
 }

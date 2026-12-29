@@ -3257,7 +3257,6 @@
  "Restart {name}": "{name} neu starten",
  "Restart {name} failed": "Neustart von {name} fehlgeschlagen",
  "Right arrow for {pages}": "Pfeil nach rechts für {pages}",
- "Run {command} where Patchboard's compose file lives.": "Führe {command} dort aus, wo die Compose-Datei von Patchboard liegt.",
  "Search the web for \"{words}\"": "Im Web nach „{words}“ suchen",
  "Settings: {part}": "Einstellungen: {part}",
  "Sites that aren't apps on this server: your router, a status page, the bank. They show under Links on Apps.": "Websites, die keine Apps auf diesem Server sind: dein Router, eine Statusseite, die Bank. Sie stehen unter Apps bei den Links.",
@@ -3292,8 +3291,6 @@
  "What's new in v{version}": "Neu in v{version}",
  "You're on v{version}, from the {tag} tag.": "Du nutzt v{version}, vom Tag {tag}.",
  "You're on v{version}.": "Du nutzt v{version}.",
- "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {latest} oder {one} und führe dann {command} aus.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {next} und führe dann {command} aus.",
  "{n} stopped on purpose|one": "{n} absichtlich gestoppt",
  "Finished|container": "Fertig",
  "{from} to {to}": "{from} bis {to}",
@@ -3302,5 +3299,8 @@
  "today, {time}": "heute, {time}",
  "yesterday, {time}": "gestern, {time}",
  "No hosts yet.": "Noch keine Hosts.",
- "No miners yet.": "Noch keine Miner."
+ "No miners yet.": "Noch keine Miner.",
+ "Run this where Patchboard's compose file lives.": "Führe das dort aus, wo die Compose-Datei von Patchboard liegt.",
+ "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run this.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {latest} oder {one} und führe dann das hier aus.",
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run this.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {next} und führe dann das hier aus."
 }

@@ -40,7 +40,7 @@ import type {
 import { type Container as DockerContainer, daysUntil } from '../../shared/types.ts';
 import { codeIn, Days30, troubleIn, WhatHappened } from '../components/Story.tsx';
 import { msg, t, tn } from '../lib/i18n.ts';
-import { copyText } from '../lib/copy.ts';
+import { addCopyButtons } from '../lib/copy-buttons.ts';
 import { type Action, ContainerActions, IgnoreAlert, IgnoreButtons, VERB } from '../components/Actions.tsx';
 import { active, UpdateButton, UpdateNotice, UpdatePanel, UpdateUndo, useUpdateJob } from '../components/Updater.tsx';
 import { Spark } from '../components/Spark.tsx';
@@ -512,24 +512,7 @@ function RunbookBlock({ section, open }: { section: RunbookSection; open: boolea
     return purify.sanitize(raw);
   }, [section.markdown]);
 
-  // A copy button on every code block: these are commands meant to be pasted.
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    for (const pre of root.querySelectorAll('pre')) {
-      if (pre.querySelector('.copy')) continue;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'copy';
-      btn.textContent = t('Copy');
-      btn.addEventListener('click', async () => {
-        const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
-        btn.textContent = (await copyText(code.replace(/\n$/, ''))) ? t('Copied') : t('Select and copy');
-        setTimeout(() => (btn.textContent = t('Copy')), 1600);
-      });
-      pre.appendChild(btn);
-    }
-  }, [html]);
+  useEffect(() => addCopyButtons(ref.current), [html]);
 
   return (
     <details className="rb" open={open}>

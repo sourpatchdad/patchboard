@@ -3257,7 +3257,6 @@
  "Restart {name}": "Riavvia {name}",
  "Restart {name} failed": "Riavvio di {name} non riuscito",
  "Right arrow for {pages}": "Freccia destra per {pages}",
- "Run {command} where Patchboard's compose file lives.": "Esegui {command} dove si trova il file Compose di Patchboard.",
  "Search the web for \"{words}\"": "Cerca \"{words}\" nel web",
  "Settings: {part}": "Impostazioni: {part}",
  "Sites that aren't apps on this server: your router, a status page, the bank. They show under Links on Apps.": "Siti che non sono app di questo server: il router, una pagina di stato, la banca. Compaiono sotto Link in App.",
@@ -3292,8 +3291,6 @@
  "What's new in v{version}": "Novità della v{version}",
  "You're on v{version}, from the {tag} tag.": "Usi la v{version}, dal tag {tag}.",
  "You're on v{version}.": "Usi la v{version}.",
- "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Il tuo file Compose fissa {tag}, che non cambia mai. Sostituiscilo con {latest} o {one}, poi esegui {command}.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Il tuo file Compose fissa {tag}, che non cambia mai. Sostituiscilo con {next}, poi esegui {command}.",
  "{n} stopped on purpose|one": "{n} fermato di proposito",
  "Finished|container": "Completato",
  "{from} to {to}": "dalle {from} alle {to}",
@@ -3302,5 +3299,8 @@
  "today, {time}": "oggi, {time}",
  "yesterday, {time}": "ieri, {time}",
  "No hosts yet.": "Ancora nessun host.",
- "No miners yet.": "Ancora nessun miner."
+ "No miners yet.": "Ancora nessun miner.",
+ "Run this where Patchboard's compose file lives.": "Esegui questo dove si trova il file Compose di Patchboard.",
+ "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run this.": "Il tuo file Compose fissa {tag}, che non cambia mai. Sostituiscilo con {latest} o {one}, poi esegui questo.",
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run this.": "Il tuo file Compose fissa {tag}, che non cambia mai. Sostituiscilo con {next}, poi esegui questo."
 }
