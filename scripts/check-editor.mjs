@@ -175,7 +175,7 @@ const PARTS = {
     is('and inside the window', e.x >= 0 && e.right <= 1440 && e.bottom <= 900, JSON.stringify(e));
     const rows = () => page.locator('#w-upcoming .cell-body li').count();
     const long = await rows();
-    await editor(page).locator('.stepper input').fill('2');
+    await editor(page).locator('.stepper input').fill('3');
     await quiet(page);
     is('the card follows', (await rows()) < long, `${long} | ${await rows()}`);
     is('nothing is saved yet', JSON.stringify((await get()).board) === was);
