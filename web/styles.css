@@ -12885,6 +12885,9 @@ html[data-eink] .route-error-text {
 
 /* Rolling numbers: each digit a reel, like an odometer. */
 .roll {
+  /* The words for a screen reader stay beside the number. In a page set in columns, Safari puts
+     them where the columns would end if they were one, and the page scrolls down to them. */
+  position: relative;
   display: inline-flex;
   /* A reel's baseline is its first row's, where the visible digit sits, so a
      smaller unit lands on the figure's baseline, as a phone's own health and
