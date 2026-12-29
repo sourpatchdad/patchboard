@@ -57,6 +57,7 @@ import { HA_WIDGETS } from '../../shared/ha.ts';
 import { headlineUps, upsLabel, upsLevel } from '../../shared/ups.ts';
 import { AppTiles } from '../components/AppTiles.tsx';
 import { PatchRow } from '../components/PatchRow.tsx';
+import { Unread } from '../components/Rows.tsx';
 import { Spark, Split } from '../components/Spark.tsx';
 import { HealthStrip } from '../components/Squares.tsx';
 import { Arrow, Empty, Grip, Icon, Meter, Section } from '../components/ui.tsx';
@@ -2771,7 +2772,8 @@ function WeatherWidget() {
   const { temp: unit, clock24 } = useAppearance();
   // Set only by Fit, on a board too tall for its screen: the days give way, last first.
   const { limit } = useWidget();
-  if (!state || !w) return null;
+  if (!state) return null;
+  if (!w) return <Unread title="Weather" source={state} className="weather-widget" />;
   const hours = (w.hours ?? []).slice(0, 12);
   // Rain bars only when some hour has a chance worth drawing; a dry day is a row of temperatures.
   const wet = hours.some((h) => h.precipPct >= 10);

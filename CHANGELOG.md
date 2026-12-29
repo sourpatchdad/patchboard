@@ -248,6 +248,11 @@
 - **A widget row says everything it has.** A long value no longer squeezes the
   name, and words that don't fit go on a line of their own instead of ending
   in dots. Trouble on an app tile does the same.
+- **Long names stay whole in more widgets.** Markets, This week and long widget
+  titles take another line on a phone, and Inbox puts a subject under its
+  sender. Weather says when it is waiting or can't be reached.
+- **An app in trouble shows its whole name on a phone.** Names stand under their
+  row of icons, so two in trouble side by side no longer cut each other short.
 
 ### Behind the scenes
 
