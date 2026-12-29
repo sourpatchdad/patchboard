@@ -32,7 +32,7 @@ import type {
 } from '../../shared/types.ts';
 import { Board, cachedWidgetTypes, type OpenBoard, Vitals } from '../board/Board.tsx';
 import { getShown, useShown } from '../lib/appearance.ts';
-import { Ago, Empty, Episode, Ident, Led, Meter, Poster, Section, WithSubject } from '../components/ui.tsx';
+import { Ago, Empty, Episode, episodeText, Ident, Led, Meter, Poster, Section, WithSubject } from '../components/ui.tsx';
 import {
   count,
   agoLong,
@@ -46,7 +46,7 @@ import {
   speed,
   weatherText,
 } from '../lib/format.ts';
-import { containerMap, ctrState, isExternal } from '../lib/services.ts';
+import { containerDid, containerMap, ctrState, isExternal } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
@@ -180,11 +180,22 @@ function FirstRunSheet() {
 function BoardTabs({ open }: { open: OpenBoard | null }) {
   const { snap } = useStore();
   const boards = (snap?.boards ?? []).filter((b) => !b.wall);
+  const row = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  // More tabs than a phone holds: the open board's own comes into view.
+  useEffect(() => {
+    const nav = row.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (!nav || !tab) return;
+    const by = tab.getBoundingClientRect();
+    const room = nav.getBoundingClientRect();
+    if (by.left < room.left || by.right > room.right) nav.scrollLeft += by.left - room.left - (room.width - by.width) / 2;
+  }, [pathname, boards.length]);
   if (boards.length < 2 && snap?.readOnly) return null;
   return (
     <div className="board-tabs-row">
       {boards.length > 1 && (
-        <nav className="board-tabs" aria-label={t('Boards')}>
+        <nav className="board-tabs" ref={row} aria-label={t('Boards')}>
           {boards.map((b) => (
             <NavLink key={b.id} to={b.id === HOME_ID ? '/' : `/b/${b.id}`} end className="board-tab">
               {b.name}
@@ -1030,7 +1041,7 @@ export function ReleaseRow({ it, art = false }: { it: ReleaseItem; art?: boolean
   return (
     <li className={`rel ${it.hasFile ? 'has-file' : ''} ${art ? 'with-art' : ''} ${missing ? 'is-missing' : ''}`}>
       {it.url && it.url !== '#' ? (
-        <a href={it.url} target="_blank" rel="noreferrer" aria-label={[it.title, it.subtitle, time, it.hasFile ? t('Downloaded') : '', t('Open in {name}', { name: sourceName[it.source] })].filter(Boolean).join(', ')}>
+        <a href={it.url} target="_blank" rel="noreferrer" aria-label={[it.title, episodeText(it.subtitle), time, it.hasFile ? t('Downloaded') : '', t('Open in {name}', { name: sourceName[it.source] })].filter(Boolean).join(', ')}>
           {content}
         </a>
       ) : (
@@ -1048,7 +1059,7 @@ export function ReleaseRow({ it, art = false }: { it: ReleaseItem; art?: boolean
           className="text-button rel-search"
           disabled={search === 'busy'}
           title={t('Ask {name} to search for it now', { name: sourceName[it.source] })}
-          aria-label={t('Search for {title}', { title: [it.title, it.subtitle].filter(Boolean).join(' ') })}
+          aria-label={t('Search for {title}', { title: [it.title, episodeText(it.subtitle)].filter(Boolean).join(' ') })}
           onClick={async () => {
             setSearch('busy');
             setSearch((await sendOr(`/api/arr/${it.source}/search/${it.searchId}`, { act: true, ms: 30_000 })) ? 'failed' : 'sent');
@@ -1137,7 +1148,7 @@ export function Changes({ changes, now }: { changes: ChangeEvent[]; now: number 
             <li key={r.x.c.id} className={`change change-${r.x.c.kind.split('.')[1]} ${r.x.c.kind === 'container.stopped' && over(r.x.c.subject) ? 'is-over' : ''}`}>
               <Link to={`/c/${r.x.c.subject}`}>
                 <span className="change-text">
-                  <Ident>{r.x.c.subject}</Ident> {t(r.x.text)}
+                  <Ident>{r.x.c.subject}</Ident> {containerDid(r.x.text)}
                   {r.x.times > 1 && <span className="change-times"> {tn(r.x.times, '{n} time', '{n} times')}</span>}
                 </span>
                 <Ago at={r.x.c.at} now={now} />

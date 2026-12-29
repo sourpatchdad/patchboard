@@ -87,7 +87,7 @@ export function isDateOnly(t: string): boolean {
 
 // One formatter per region and number of decimals: "38.0" here, "38,0" in France.
 const decs = new Map<string, Intl.NumberFormat>();
-function dec(v: number, digits: number): string {
+export function dec(v: number, digits: number): string {
   const key = `${locale()}|${digits}`;
   let f = decs.get(key);
   if (!f) decs.set(key, (f = new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })));

@@ -6,7 +6,7 @@
 
 import { useStaleText } from '../components/Stale.tsx';
 import { isMeant } from '../../shared/stopped.ts';
-import { fleet, fleetText, standingOf, statusLine } from '../lib/services.ts';
+import { containerDid, fleet, fleetText, standingOf, statusLine } from '../lib/services.ts';
 import { readingTime, useChartTip } from '../components/ChartTip.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
@@ -91,7 +91,7 @@ export function Monitor() {
         level: c.kind === 'container.stopped' || c.kind === 'container.unhealthy' ? 'warn' : 'event',
         who: c.subject,
         text: c.detail ? `${EVENT_WORDS[c.kind]}: ${c.detail}` : EVENT_WORDS[c.kind],
-        said: c.detail ? `${tr(EVENT_WORDS[c.kind])}: ${c.detail}` : tr(EVENT_WORDS[c.kind]),
+        said: c.detail ? `${containerDid(EVENT_WORDS[c.kind])}: ${c.detail}` : containerDid(EVENT_WORDS[c.kind]),
       })),
     [snap?.changes],
   );

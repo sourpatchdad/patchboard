@@ -81,6 +81,14 @@ export const standingOf = (c: Pick<Container, 'name' | 'state'>): Standing => st
 /** Crashing again and again, whatever it is doing this second. */
 export const keepsRestarting = (c: Pick<Container, 'name' | 'state'>): boolean => standingOf(c) === 'down' && (c.state === 'restarting' || c.state === 'running' || meant.looping.has(c.name));
 export const fleet = (list: Container[]) => tally(list, meant);
+/** What a container did by itself, after its name. The plain words are about a person: "Sam stopped sonarr". */
+export function containerDid(text: string): string {
+  if (text === 'stopped') return tc('stopped', 'container');
+  if (text === 'started') return tc('started', 'container');
+  if (text === 'restarted') return tc('restarted', 'container');
+  return text === 'updated' ? tc('updated', 'container') : t(text);
+}
+
 /** "2 stopped on purpose": its own words for one, which most languages change with the count. */
 export const stoppedText = (n: number): string => (n === 1 ? tc('{n} stopped on purpose', 'one').replace('{n}', '1') : t('{n} stopped on purpose', { n }));
 /** "12 of 13 running, 2 stopped on purpose". Those stopped on purpose aren't missing from the 13. */

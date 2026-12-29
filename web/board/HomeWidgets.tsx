@@ -19,7 +19,7 @@ import { Empty, Section } from '../components/ui.tsx';
 import { ConnectOne } from '../components/ConnectOne.tsx';
 import { msg, t as tr, tc, tn } from '../lib/i18n.ts';
 import { useAppearance } from '../lib/appearance.ts';
-import { ago, agoLong, dayLabel, deg, pct, size, uptime } from '../lib/format.ts';
+import { ago, agoLong, dayLabel, dec, deg, pct, size, speed, uptime } from '../lib/format.ts';
 import { storageLevel, useLimits, useSource, useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
@@ -322,7 +322,7 @@ export function UptimeWidget({ now }: { now: number }) {
   const restDown = rest.filter((m) => m.status !== 'up').length;
   const restSaid = restDown ? tr('{n} more, {down} not up', { n: rest.length, down: restDown }) : tr('{n} more, all up', { n: rest.length });
   const word = (m: KumaMonitor) =>
-    m.status === 'up' ? (m.uptime24 != null ? `${m.uptime24 % 1 ? m.uptime24.toFixed(1) : m.uptime24}%` : m.ping != null ? `${m.ping} ms` : tr('Up')) : String(m.id).startsWith('hc-') && m.status === 'pending' ? tr('Late') : tr(KUMA_WORDS[m.status]);
+    m.status === 'up' ? (m.uptime24 != null ? `${m.uptime24 % 1 ? dec(m.uptime24, 1) : m.uptime24}%` : m.ping != null ? `${m.ping} ms` : tr('Up')) : String(m.id).startsWith('hc-') && m.status === 'pending' ? tr('Late') : tr(KUMA_WORDS[m.status]);
   return (
     <Section title="Uptime" count={down ? tr('{n} down', { n: down }) : sorted.length ? tr('{n} of {total} up', { n: up, total: sorted.length }) : undefined} source={state} action={data.link ? { label: 'Open', href: data.link } : undefined}>
       {sorted.length === 0 ? (
@@ -400,7 +400,7 @@ function Blocker({ id, label, showName, now }: { id: 'pihole' | 'adguard'; label
     <>
       {showName && <RowsHead>{label}</RowsHead>}
       <Figures>
-        <Figure lead value={`${data.pct}%`} unit={tr('blocked')} />
+        <Figure lead value={`${dec(data.pct, data.pct % 1 ? 1 : 0)}%`} unit={tr('blocked')} />
         <Figure value={data.blocked.toLocaleString(locale())} unit={tr('of {n} queries today', { n: num(data.queries) })} />
       </Figures>
       {data.protecting ? (
@@ -770,7 +770,7 @@ function UnifiHealthRows({ h, now }: { h: NonNullable<UnifiData['health']>; now:
   const mbps = (bytesPerSec?: number) => {
     if (bytesPerSec == null) return '?';
     const m = (bytesPerSec * 8) / 1e6;
-    return m >= 10 ? String(Math.round(m)) : m.toFixed(1);
+    return m >= 10 ? String(Math.round(m)) : dec(m, 1);
   };
   const PARTS: Record<string, string> = { www: tr('Internet'), wan: 'WAN', wlan: 'Wi-Fi', lan: 'LAN', vpn: 'VPN' };
   const www = h.status.find((s) => s.part === 'www')?.status;
@@ -938,7 +938,6 @@ export function HostsWidget() {
   const level = (p: number) => (p >= 90 ? 'crit' : p >= 75 ? 'warn' : 'ok');
   const worst = (h: GlancesData['hosts'][number]) => (h.ok ? Math.max(h.cpuPct, h.memPct, h.disks[0]?.pct ?? 0) : 999);
   const list = [...hosts].sort((a, b) => worst(b) - worst(a));
-  const rate = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB/s` : `${Math.round(b / 1e3)} KB/s`);
   const down = hosts.filter((h) => !h.ok).length;
   return (
     <Section title="Hosts" source={state} count={down ? tr('{n} not answering', { n: down }) : tn(hosts.length, '{n} host', '{n} hosts')}>
@@ -950,7 +949,7 @@ export function HostsWidget() {
             name={h.name}
             href={h.url}
             title={[h.os, h.uptime ? tr('up {time}', { time: h.uptime }) : ''].filter(Boolean).join(', ')}
-            value={h.ok ? [`↓ ${rate(h.rx)}`, h.tempC != null ? `${deg(h.tempC, unit)}°` : ''].filter(Boolean).join('  ') : tr('Not answering')}
+            value={h.ok ? [`↓ ${speed(h.rx)}`, h.tempC != null ? `${deg(h.tempC, unit)}°` : ''].filter(Boolean).join('  ') : tr('Not answering')}
             tone={h.ok ? undefined : 'crit'}
           >
             {h.ok && (

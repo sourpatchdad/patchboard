@@ -3299,5 +3299,13 @@
  "{n} stopped on purpose|one": "{n} arrêté volontairement",
  "Finished|container": "Terminé",
  "No hosts yet.": "Pas encore d'hôtes.",
- "No miners yet.": "Pas encore de mineurs."
+ "No miners yet.": "Pas encore de mineurs.",
+ "Digital release": "Sortie numérique",
+ "Physical release": "Sortie en disque",
+ "In cinemas": "Au cinéma",
+ "{from} to {to}": "{from} à {to}",
+ "updated|container": "mis à jour",
+ "stopped|container": "s’est arrêté",
+ "started|container": "a démarré",
+ "restarted|container": "a redémarré"
 }

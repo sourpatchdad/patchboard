@@ -73,7 +73,8 @@ export function markLang(): void {
 /** The words in this device's language, with {name} filled in from `vars`. */
 export function t(english: string, vars?: Record<string, string | number>): string {
   const said = words()[english] ?? english;
-  return vars ? said.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : said;
+  // German and French write a space before the percent sign; it never breaks across lines.
+  return vars ? said.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)).replace(/(\d) %/g, '$1\u00a0%') : said;
 }
 
 /**

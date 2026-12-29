@@ -17133,6 +17133,24 @@ html.wall-swipe body {
   height: 56px;
 }
 
+/* A narrow card: the day's times keep their line, and the moon goes under them when both don't fit. */
+@container (max-width: 380px) {
+  .cell:not([data-filled]) .sky-body {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .cell:not([data-filled]) .sky-sun {
+    grid-template-columns: max-content max-content;
+  }
+
+  .cell:not([data-filled]) .sky-change {
+    width: 0;
+    min-width: 100%;
+  }
+}
+
 .moon-dark {
   fill: var(--line);
 }
@@ -18279,6 +18297,7 @@ html.wall-swipe .widget-page {
 
 .people-list li {
   display: grid;
+  align-content: start;
   justify-items: center;
   gap: var(--s4);
   text-align: center;

@@ -8,7 +8,7 @@ import { Unread } from '../components/Rows.tsx';
 import { Empty, Meter, Section } from '../components/ui.tsx';
 import { useAppearance } from '../lib/appearance.ts';
 import { useHistory } from '../lib/api.ts';
-import { agoLong, deg } from '../lib/format.ts';
+import { agoLong, dec, deg } from '../lib/format.ts';
 import { locale } from '../lib/region.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { type CarData, carKey, TIRES, type TirePos } from '../../shared/types.ts';
@@ -70,7 +70,7 @@ export function CarWidget() {
   if (!state) return null;
   if (!data) return <Unread title="Car" source={state} className="car" />;
   const metric = unit === 'c';
-  const tire = (bar: number) => (metric ? bar.toFixed(1) : String(Math.round(bar * PSI)));
+  const tire = (bar: number) => (metric ? dec(bar, 1) : String(Math.round(bar * PSI)));
   return (
     <Section title="Car" source={state} className="car">
       {cars.length === 0 && <Empty>{tr('Tessie returned no cars for this token.')}</Empty>}
@@ -121,7 +121,7 @@ export function CarWidget() {
             kw: c.chargeKw ? `${c.chargeKw} kW` : undefined,
             volts: c.volts,
             amps: c.amps,
-            added: c.addedKwh ? `${c.addedKwh.toFixed(1)} kWh` : undefined,
+            added: c.addedKwh ? `${dec(c.addedKwh, 1)} kWh` : undefined,
             toFull: c.charging === 'Charging' && c.minutesToFull ? minutes(c.minutesToFull * 60_000) : undefined,
             inside: c.insideC != null ? `${deg(c.insideC, unit)}°` : undefined,
             outside: c.outsideC != null ? `${deg(c.outsideC, unit)}°` : undefined,

@@ -2585,7 +2585,7 @@
  "{n} stacks": "{n} Stacks",
  "{n} stopped": "{n} angehalten",
  "{n} stuck": "{n} hängen fest",
- "{n} syncing": "{n} synchronisieren",
+ "{n} syncing": "{n} in Synchronisierung",
  "{n} to go": "noch {n}",
  "{n} today": "{n} heute",
  "{n} unhealthy": "{n} mit Problemen",
@@ -3299,5 +3299,13 @@
  "{n} stopped on purpose|one": "{n} absichtlich gestoppt",
  "Finished|container": "Fertig",
  "No hosts yet.": "Noch keine Hosts.",
- "No miners yet.": "Noch keine Miner."
+ "No miners yet.": "Noch keine Miner.",
+ "Digital release": "Digital",
+ "Physical release": "Auf Disc",
+ "In cinemas": "Im Kino",
+ "{from} to {to}": "{from} bis {to}",
+ "updated|container": "wurde aktualisiert",
+ "stopped|container": "wurde angehalten",
+ "started|container": "ist gestartet",
+ "restarted|container": "ist neu gestartet"
 }

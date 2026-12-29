@@ -3299,5 +3299,13 @@
  "{n} stopped on purpose|one": "{n} bewust gestopt",
  "Finished|container": "Klaar",
  "No hosts yet.": "Nog geen hosts.",
- "No miners yet.": "Nog geen miners."
+ "No miners yet.": "Nog geen miners.",
+ "Digital release": "Digitale release",
+ "Physical release": "Release op schijf",
+ "In cinemas": "In de bioscoop",
+ "{from} to {to}": "{from} tot {to}",
+ "updated|container": "is bijgewerkt",
+ "stopped|container": "is gestopt",
+ "started|container": "is gestart",
+ "restarted|container": "is herstart"
 }

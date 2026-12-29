@@ -3299,5 +3299,13 @@
  "{n} stopped on purpose|one": "{n} fermato di proposito",
  "Finished|container": "Completato",
  "No hosts yet.": "Ancora nessun host.",
- "No miners yet.": "Ancora nessun miner."
+ "No miners yet.": "Ancora nessun miner.",
+ "Digital release": "Uscita digitale",
+ "Physical release": "Uscita su disco",
+ "In cinemas": "Al cinema",
+ "{from} to {to}": "da {from} a {to}",
+ "updated|container": "aggiornato",
+ "stopped|container": "si è arrestato",
+ "started|container": "si è avviato",
+ "restarted|container": "si è riavviato"
 }

@@ -162,6 +162,11 @@
 
 ### Fixed
 
+- **The open board's tab is in view on a phone.** With several boards it could
+  sit past the edge of the row.
+- **Widgets read right in other languages.** Decimals follow your region, movie
+  releases and episode runs are translated, and Changes no longer says a
+  container stopped someone. Sun and moon fits a phone in Portuguese.
 - **Long names stay whole in more widgets.** Markets, This week and long widget
   titles take another line on a phone, and Inbox puts a subject under its
   sender. Weather says when it is waiting or can't be reached.
