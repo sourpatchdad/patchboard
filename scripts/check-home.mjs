@@ -353,6 +353,20 @@ try {
   await page.waitForFunction(() => document.activeElement?.id === 'main-content', null, { timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(() => document.activeElement?.id || document.activeElement?.outerHTML.slice(0, 160)), 'main-content', 'Skip to content moves focus to main');
+  // Pressed as Arrange closes, with the step that puts focus back on Arrange held up: the key wins.
+  {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await p.addInitScript(() => { const later = window.setTimeout; window.setTimeout = (f, ms, ...rest) => later(f, ms === 50 ? 500 : ms, ...rest); });
+    for (const key of [true, false]) {
+      await p.goto(base + '/');
+      await p.getByRole('button', { name: /^Arrange board/ }).click();
+      await p.getByRole('button', { name: 'Cancel', exact: true }).click();
+      if (key) { await p.locator('.skip-link').focus(); await p.keyboard.press('Enter'); }
+      await p.waitForTimeout(700);
+      assert.equal(await p.evaluate(() => document.activeElement?.id || document.activeElement?.getAttribute('aria-label')), key ? 'main-content' : 'Arrange board', key ? 'Skip to content is kept after Arrange closes' : 'focus is back on Arrange');
+    }
+    await p.close();
+  }
   // The remaining editors use the same blocking-dialog contract.
   const setupState = async () => {
     const { exportedAt, ...state } = await (await page.request.get(base + '/api/setup')).json();
