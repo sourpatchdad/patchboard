@@ -198,16 +198,19 @@ export function kvSet(key: string, value: unknown): void {
 
 /**
  * Run `fn` as one write: every change it makes lands together, or, when it
- * throws, none of them does. Not nested: `fn` doesn't call this again.
+ * throws, none of them does. Inside another one it is a part of it: the
+ * outer one decides whether anything lands, and a part that throws takes back
+ * only its own changes.
  */
 export function transaction<T>(fn: () => T): T {
-  db.exec('begin immediate');
+  const inside = db.isTransaction;
+  db.exec(inside ? 'savepoint part' : 'begin immediate');
   try {
     const out = fn();
-    db.exec('commit');
+    db.exec(inside ? 'release part' : 'commit');
     return out;
   } catch (err) {
-    db.exec('rollback');
+    db.exec(inside ? 'rollback to part; release part' : 'rollback');
     throw err;
   }
 }

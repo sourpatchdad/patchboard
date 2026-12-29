@@ -21,7 +21,7 @@ import type { BackupInfo, BackupPreview, BackupUpload } from '../shared/backup.t
 import { INTEGRATIONS } from '../shared/integrations.ts';
 import { compareVersions } from '../shared/version.ts';
 import { pngSize } from './appicon.ts';
-import { BACKUP_MAX, BackupError, type BackupHeader, type BackupSource, DAMAGED, KINDS, newer, readBackup, readHeader, writeBackup } from './backup-file.ts';
+import { BACKUP_MAX, BackupError, type BackupHeader, type BackupSource, DAMAGED, KINDS, newer, readBackup, readHeader, UNPACKED_MAX, writeBackup } from './backup-file.ts';
 import { authLocked, config, envHas } from './config.ts';
 import { copyDatabase, kvGet, SCHEMA } from './db.ts';
 import { APP_VERSION } from './hub.ts';
@@ -143,8 +143,11 @@ async function make(passphrase: string, ended: () => void): Promise<Readable> {
     } finally {
       db.close();
     }
+    const files: BackupSource[] = [{ name: 'patchboard.db', size: statSync(path).size, path }, { name: 'secret.key', size: text.length, data: Buffer.from(text) }, ...icons];
+    // One that couldn't be restored is worse than none.
+    if (files.reduce((n, f) => n + f.size, 0) > UNPACKED_MAX) throw new BackupError(`This server holds more than the ${UNPACKED_MAX / 1024 / MB} GB a backup can. Copy the data folder instead, with Patchboard stopped.`, 413);
     const out = await writeBackup(
-      [{ name: 'patchboard.db', size: statSync(path).size, path }, { name: 'secret.key', size: text.length, data: Buffer.from(text) }, ...icons],
+      files,
       passphrase,
       APP_VERSION,
       { outside: fromEnvironment() },
