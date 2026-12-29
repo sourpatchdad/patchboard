@@ -419,6 +419,43 @@ const PARTS = {
     is('the top edge scrolls back up', (await y()) === 0, await y());
     await page.keyboard.press('Escape');
     await page.mouse.up();
+    // On a phone, the last card to the top in one hold: past each card once, never back and forth.
+    await put(first);
+    const phone = await open(402, 874, true);
+    const was = await order(phone);
+    const last = await phone.evaluate(() => {
+      const c = [...document.querySelectorAll('.board > .cell')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).at(-1);
+      scrollBy({ top: c.getBoundingClientRect().top - 400, behavior: 'instant' });
+      return c.dataset.lift;
+    });
+    await quiet(phone);
+    const c = await box(phone, `#w-${last} .cell-inner`);
+    await finger(phone, 'pointerdown', 150, c.y + 30);
+    await phone.waitForTimeout(1000);
+    await phone.evaluate((id) => {
+      window.places = [];
+      const see = () => {
+        const cells = [...document.querySelectorAll('.board > .cell')];
+        const at = cells.map((e) => [e.dataset.lift, e.getBoundingClientRect().top]).sort((a, b) => a[1] - b[1]).findIndex((e) => e[0] === id);
+        if (window.places.at(-1) !== at) window.places.push(at);
+        if (document.body.classList.contains('is-lifting') || window.places.length < 2) requestAnimationFrame(see);
+      };
+      see();
+    }, last);
+    for (let i = 1; i <= 20; i++) {
+      await finger(phone, 'pointermove', 150, c.y + 30 + ((78 - c.y - 30) * i) / 20);
+      await phone.waitForTimeout(25);
+    }
+    await phone.waitForFunction(() => scrollY === 0, undefined, { timeout: 12_000 }).catch(() => {});
+    await phone.waitForTimeout(300);
+    await finger(phone, 'pointerup', 150, 78);
+    await quiet(phone);
+    const places = await phone.evaluate(() => window.places);
+    is('phone: a card held at the top edge gets to the top', places.at(-1) === 0, `${places} scrolled to ${await phone.evaluate(() => scrollY)}`);
+    is('phone: past each card once', places.every((n, i) => !i || n < places[i - 1]), places.join());
+    await phone.locator('.board-turn button').first().tap();
+    await quiet(phone);
+    is('phone: and one undo puts it back', (await order(phone)) === was);
   },
 
   // Real touches, so the browser's own scrolling takes part.

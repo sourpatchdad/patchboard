@@ -6534,6 +6534,8 @@ body.is-sorting * {
 /* A card in hand on a board. One clear sheet over the page carries the cursor and takes the
    pointer: set on every element instead, picking a card up styled the whole page again. */
 body.is-lifting {
+  /* Cards change places as the page scrolls under the held one: the browser holding one still would scroll it back. */
+  overflow-anchor: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
