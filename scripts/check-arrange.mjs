@@ -137,6 +137,49 @@ const PARTS = {
     is('nothing of the arranging is saved with it', !('sides' in board));
   },
 
+  // Set down, a card makes the others move once, and the board is fitted to the window again. Also after the
+  // strip over the board has gone, which starts Fit over while two lists are lined up with each other.
+  async settle(open) {
+    const page = await open(1440, 1000);
+    const end = () => page.evaluate(() => Math.round(document.querySelector('.board').getBoundingClientRect().bottom + scrollY - innerHeight));
+    for (const at of ['a drop', 'a drop after unsaved changes were offered']) {
+      await page.getByRole('button', { name: 'Arrange board' }).click();
+      await page.waitForTimeout(800);
+      const [f, t] = [await box(page, '#w-feeds .cell-body'), await box(page, '#w-now .cell-body')];
+      await page.mouse.move(f.x + 60, f.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(f.x + 80, f.y + 20, { steps: 3 });
+      await page.mouse.move(t.x + 60, t.y + 20, { steps: 12 });
+      await quiet(page);
+      const held = await end();
+      await page.evaluate(() => {
+        const places = () => [...document.querySelectorAll('.board > .cell')].map((c) => `${c.dataset.lift} ${c.offsetLeft} ${c.offsetTop}`).sort().join();
+        window.__moves = 0;
+        addEventListener('pointerup', () => {
+          let was = places();
+          const look = () => {
+            const now = places();
+            if (now !== was) window.__moves++;
+            was = now;
+            requestAnimationFrame(look);
+          };
+          look();
+        }, { once: true, capture: true });
+      });
+      await page.mouse.up();
+      await page.waitForTimeout(1200);
+      const [after, moves] = [await end(), await page.evaluate(() => window.__moves)];
+      is(`${at}: the board is fitted again`, held > 150 && after < held - 100, `${held} past the window, then ${after}`);
+      // Two frames in a row is one glide to the eye.
+      is(`${at}: the others move once`, moves <= 2, `${moves} moves`);
+      await page.keyboard.press('Escape');
+      await page.reload();
+      await page.locator('.board > .cell').first().waitFor();
+      await page.waitForTimeout(1200);
+      await page.evaluate(() => localStorage.clear());
+    }
+  },
+
   async resize(open) {
     const page = await open(1440, 900);
     await page.getByRole('button', { name: 'Arrange board' }).click();
@@ -820,7 +863,7 @@ try {
       await page.locator('.board > .cell').first().waitFor();
       await page.waitForTimeout(900);
       // Fit takes a step at a time: a card pressed before it is done can move from under the pointer.
-      await page.locator('.board[data-settled]').waitFor({ timeout: 5_000 }).catch(() => {});
+      await page.locator('.board[data-settled], .board:not([data-fit])').first().waitFor({ timeout: 5_000 }).catch(() => {});
       return page;
     };
     let late;
