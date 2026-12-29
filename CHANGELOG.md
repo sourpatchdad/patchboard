@@ -11,7 +11,7 @@
   board. Before anything is saved, a report names what comes over, what stays
   behind and why. Nothing you have is replaced.
 - **Put the menu in your order, and hide pages.** In Settings, Look. It changes
-  on every device; a phone keeps its own tabs. Jump to and links still open a
+  on every device; a phone keeps its own order of tabs. Jump to and links still open a
   hidden page.
 - **A Pictures widget shows your photos.** Yours or Immich's: favorites, an
   album, or this day in other years. Patchboard makes yours smaller and leaves
