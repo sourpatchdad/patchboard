@@ -41,6 +41,11 @@ export function forLong(ms: number): string {
   return new Intl.NumberFormat(locale(), { style: 'unit', unit: unit as string, unitDisplay: 'long' }).format(Math.max(1, Math.floor(n as number)));
 }
 
+/** "6 days", for a number and a unit as Docker gives them. */
+export const spanLong = (n: number, unit: string): string => new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'long' }).format(n);
+/** "2 hours ago", the same way. */
+export const whenLong = (n: number, unit: string): string => new Intl.RelativeTimeFormat(lang(), { numeric: 'always' }).format(-n, unit as 'hour');
+
 /** Group counts using the reader's locale, without abbreviating them. */
 export function count(n: number): string {
   return n.toLocaleString(locale());

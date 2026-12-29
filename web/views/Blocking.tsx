@@ -309,8 +309,10 @@ function Lists({ lists, loadErr, ro, put, said }: { lists: DnsLists | null; load
           </Button>
         </form>
       )}
-      {section(tr('Allowed'), lists.allow)}
-      {section(tr('Blocked'), lists.deny)}
+      <div className="blk-lists">
+        {section(tr('Allowed'), lists.allow)}
+        {section(tr('Blocked'), lists.deny)}
+      </div>
       {!!lists.other && <p className="lib-total">{tr('{n} other rules in AdGuard stay as they are.', { n: lists.other })}</p>}
     </>
   );

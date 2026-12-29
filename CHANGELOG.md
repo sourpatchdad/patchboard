@@ -105,8 +105,6 @@
   slow connection they said so for a moment, with everything connected.
 - **Release notes no longer push a container's page down.** Their line is there from
   the start, and says so when an image has none.
-- **Monitor's feed speaks your language.** What a container did shows in it, and what
-  you muted stays muted.
 - **A container you update stays in the list of updates.** Its row says Updated where
   the button was. It used to vanish the moment it finished.
 - **The rest of the widgets follow the same pattern.** Downloads, requests,
@@ -147,6 +145,11 @@
 - **Markets knows the top 100 coins by ticker.** Type `HYPE` or `SHIB`. When
   a stock or fund has the same ticker, that still shows the stock: `CAKE` is
   Cheesecake Factory, and `CAKE-COIN` is the coin.
+- **Containers say how they are in your language.** "Up 6 days" was always
+  English, and so were most of a container's page and the Monitor's feed. What you
+  muted there stays muted.
+- **Library, Requests and Media use a wide screen.** Titles stand two abreast, so there
+  is half the scrolling. Ad blocking has a line for each query, in columns.
 
 ### Fixed
 
