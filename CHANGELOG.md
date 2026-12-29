@@ -162,8 +162,8 @@
 
 ### Fixed
 
-- **Widgets speak your language all the way through.** Their options, counts,
-  states, buttons and empty lists stayed in English whatever language you picked.
+- **Widgets speak your language all the way through.** What each one shows,
+  its options, counts, states, buttons and a tile's live number stayed in English whatever language you picked.
 - **A shopping list says when something wasn't added.** The reason vanished as the list loaded again, and what you typed went with it. Both stay now.
 - **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
 - **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.
@@ -231,6 +231,9 @@
 - **Markets prices XNO as the Nano coin.** `XNO` used to fall through to a
   stock lookup, which has no such ticker, so the line never showed a price.
   Thanks to dhyabi2 (#48).
+- **A widget row says everything it has.** A long value no longer squeezes the
+  name, and words that don't fit go on a line of their own instead of ending
+  in dots. Trouble on an app tile does the same.
 
 ### Behind the scenes
 

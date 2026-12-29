@@ -120,7 +120,7 @@ export function JsonWidgetView({ board, id, json, saved }: { board: string; id: 
 const EMPTY_FIELD: JsonField = { label: '', path: '', format: 'number' };
 
 const NEW: JsonWidgetConfig = { title: '', url: '', headers: {}, interval: 60, fields: [EMPTY_FIELD] };
-const WAYS: Record<FieldFormat, string> = { number: msg('Number'), percent: msg('Percent'), bytes: msg('File size'), duration: msg('Length of time'), relative: msg('Time ago'), text: msg('Text') };
+export const WAYS: Record<FieldFormat, string> = { number: msg('Number'), percent: msg('Percent'), bytes: msg('File size'), duration: msg('Length of time'), relative: msg('Time ago'), text: msg('Text') };
 const linesOf = (headers?: Record<string, string>) => Object.entries(headers ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n');
 const headersIn = (text: string) =>
   Object.fromEntries(

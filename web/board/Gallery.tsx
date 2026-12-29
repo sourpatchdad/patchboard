@@ -272,7 +272,7 @@ function Sizes({ type, make, columns, colWidth, onScreen, samples, render, onAdd
   useLongPress(el, '.size-card', take, !!onCarry && !carrying);
   return (
     <Sheet title={t(info.name)} name={t('Add {name}', { name: t(info.name) })} close={t('Cancel')} action={<Button kind="word" onClick={onBack}>{t('All widgets')}</Button>} onClose={onClose} className="gallery sizes">
-      <p className="settings-note">{info.about}</p>
+      <p className="settings-note">{t(info.about)}</p>
       {waiting && (
         <p className="ws-needs">
           {providersFor(widgetReads(type), snap).list.length > 3 ? t('Connect an app and this shows your own.') : t('Needs {name}. Connect it and this shows your own.', { name: appsFor(widgetReads(type), snap) })} <ConnectOne sources={widgetReads(type)} label={t('Connect')} />
@@ -316,11 +316,11 @@ function Card({ type, columns, colWidth, onScreen, samples, render, taken, onOpe
   const ready = widgetReady(snap)[type] !== false;
   const w: Widget = { id: 'gallery', type, size: info.size };
   const tag = taken ? t('On this board') : waitsForApp(type, snap) ? t('Not connected') : '';
-  const sub = info.about;
+  const sub = t(info.about);
   const drag = useDragOut(w, taken || !ready ? undefined : onCarry);
   return (
     <li ref={ref} className={`gallery-card ${ready ? '' : 'is-waiting'}`}>
-      <button type="button" disabled={taken} onClick={onOpen} {...drag} aria-label={[info.name, tag, sub].filter(Boolean).join('. ')}>
+      <button type="button" disabled={taken} onClick={onOpen} {...drag} aria-label={[t(info.name), tag, sub].filter(Boolean).join('. ')}>
         <span className="gallery-thumb" aria-hidden>
           {seen && <Preview w={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} thumb />}
         </span>
@@ -350,7 +350,7 @@ export function WidgetGallery({ board, columns, colWidth, onScreen, initialFind 
   const taken = (w: WidgetType) => !WIDGET_INFO[w].multiple && present.has(w);
   const matches = (w: WidgetType) => {
     const f = find.trim().toLowerCase();
-    return !f || `${t(WIDGET_INFO[w].name)} ${WIDGET_INFO[w].name} ${WIDGET_INFO[w].about} ${needsTerms(w)} ${ALSO[w] ?? ''}`.toLowerCase().includes(f);
+    return !f || `${t(WIDGET_INFO[w].name)} ${WIDGET_INFO[w].name} ${t(WIDGET_INFO[w].about)} ${WIDGET_INFO[w].about} ${needsTerms(w)} ${ALSO[w] ?? ''}`.toLowerCase().includes(f);
   };
   // Showing this server's own data first, then the ones waiting on an app; what's already on the board last.
   const rank = (w: WidgetType) => (taken(w) ? 3 : ready[w] === false ? 2 : waitsForApp(w, snap) ? 1 : 0);

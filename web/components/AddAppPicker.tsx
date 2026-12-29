@@ -57,7 +57,7 @@ export function AddAppPicker({ listed, running, onPick, onOpen, onClose }: { lis
   const widgets = q
     ? (Object.keys(WIDGET_INFO) as WidgetType[])
         .map((w) => ({ w, feeds: INTEGRATIONS.filter((i) => appLike(i) && (WIDGET_SOURCES[w] ?? []).includes(sourceOf(i.id))) }))
-        .filter(({ w, feeds }) => feeds.length > 0 && match(WIDGET_INFO[w].name, WIDGET_INFO[w].about))
+        .filter(({ w, feeds }) => feeds.length > 0 && match(t(WIDGET_INFO[w].name), WIDGET_INFO[w].name, t(WIDGET_INFO[w].about), WIDGET_INFO[w].about))
     : [];
   const listedFor = (i: Integration) => listed.find((s) => { const x = integrationOf(s); return !!x && sourceOf(x.id) === sourceOf(i.id); });
   const nothing = !here.length && !kinds.length && !widgets.length;

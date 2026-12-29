@@ -161,7 +161,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       }
       for (const w of Object.keys(WIDGET_INFO) as WidgetType[]) {
         if (w === 'attention') continue;
-        out.push({ id: `w-${w}`, label: `Add widget: ${WIDGET_INFO[w].name}`, hint: 'Widget', terms: `${WIDGET_INFO[w].about} ${needsTerms(w)}`, run: go(`/?arrange=1&add=${w}`) });
+        out.push({ id: `w-${w}`, label: t('Add widget: {name}', { name: t(WIDGET_INFO[w].name) }), hint: t('Widget'), terms: `${WIDGET_INFO[w].name} ${t(WIDGET_INFO[w].about)} ${WIDGET_INFO[w].about} ${needsTerms(w)}`, run: go(`/?arrange=1&add=${w}`) });
       }
     }
     const ctrs = containerMap(snap);
