@@ -581,7 +581,7 @@ export function seedDemoHistory(): void {
   recordEvent('container.started', 'nextcloud', 'Up', t - 12 * D + 2 * H);
   recordEvent('container.unhealthy', 'frigate', 'Up (unhealthy)', t - 6 * D);
   recordEvent('container.recovered', 'frigate', undefined, t - 6 * D + 20 * 60_000);
-  // An hour of crashing, two days switched off, so one whole day is, whatever the hour, and a night Patchboard itself was off.
+  // An hour of crashing, a night Patchboard itself was off, and two days switched off: one whole day of it at any hour.
   recordEvent('container.stopped', 'frigate', LOOP_DETAIL, t - 13 * D);
   recordEvent('container.started', 'frigate', 'Up', t - 13 * D + H);
   recordEvent('container.action', 'tautulli', 'stop', t - 8 * D - 5000);
