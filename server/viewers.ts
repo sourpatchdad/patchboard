@@ -4,12 +4,19 @@
 // those are for whoever runs it. The snapshot and the
 // event stream both pass through here, so neither can say more than the other.
 
-import type { Alert, ServerEvent, Snapshot, SourceState, TracearrData } from '../shared/types.ts';
+import type { Alert, Container, ServerEvent, Snapshot, SourceState, TracearrData } from '../shared/types.ts';
 
 const HIDDEN_SOURCES = new Set<string>(['fastmail']);
 
 /** The alerts anyone looking may see. */
 export const openAlerts = (alerts: Alert[]): Alert[] => alerts.filter((a) => !a.admin);
+
+/**
+ * Is this container Patchboard, this one or another? By its own name, and by
+ * its image for when it can't tell which container it is. One that is gone is
+ * taken for Patchboard: nothing says it isn't.
+ */
+export const isPatchboard = (c: Pick<Container, 'name' | 'image'> | undefined, self?: string | null): boolean => !c || c.name === self || /(?:^|\/)patchboard(?:[:@]|$)/.test(c.image);
 
 /** One source's state, or null for one a household device never gets. */
 function openSource(s: SourceState): SourceState | null {

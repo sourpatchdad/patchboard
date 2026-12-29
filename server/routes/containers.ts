@@ -12,7 +12,9 @@ import { config } from '../config.ts';
 import { demoLogs, demoNotes, demoInspect, demoContainerAction } from '../demo.ts';
 import { followLogs, inspectContainer, containerAction, type ContainerAction } from '../adapters/docker.ts';
 import { redact } from '../redact.ts';
-import { ProblemFeed } from '../problems.ts';
+import { ProblemFeed, type ProblemLine } from '../problems.ts';
+import { householdOf } from '../household.ts';
+import { isPatchboard } from '../viewers.ts';
 import { updateHistory } from '../update-history.ts';
 import type { ContainerDetail, FeedMute } from '../../shared/types.ts';
 import { eligibility } from '../updater.ts';
@@ -65,11 +67,16 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
       // Listening for the end first: a screen that leaves while the backlog
       // goes out still lets its followers go.
       const closed = untilClosed(stream, line.signal);
-      const { backlog, unsubscribe } = problems.subscribe((l) => void stream.writeSSE({ data: JSON.stringify(l) }));
+      const device = !!householdOf(c);
+      // Patchboard's own log is for whoever runs it, like the alerts marked admin.
+      const open = (l: ProblemLine) => !device || !isPatchboard(hub.containers().find((x) => x.name === l.container), hub.snapshot().self?.container);
+      const { backlog, unsubscribe } = problems.subscribe((l) => {
+        if (open(l)) void stream.writeSSE({ data: JSON.stringify(l) });
+      });
       try {
         for (const l of backlog) {
           if (stream.aborted || line.signal.aborted) break;
-          await stream.writeSSE({ data: JSON.stringify(l) });
+          if (open(l)) await stream.writeSSE({ data: JSON.stringify(l) });
         }
         await closed;
       } finally {

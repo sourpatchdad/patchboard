@@ -77,6 +77,8 @@
 - **A day Patchboard was off no longer counts as a healthy one.** The health squares
   leave it empty, or half full when only part of it was watched. A day an app was
   stopped on purpose looks different too.
+- **Household devices see other apps' problems, not Patchboard's own log.** The
+  Monitor's feed there leaves out the lines Patchboard itself writes.
 - **Needs attention names two more setup problems.** A proxy Patchboard doesn't
   know, and a PATCHBOARD_SECRET_KEY it can't use. Notes about the server's setup,
   and Tracearr's about people, stay off household devices.

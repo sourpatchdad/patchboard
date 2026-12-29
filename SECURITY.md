@@ -120,7 +120,7 @@ board, set a pinned thermostat, move pinned shades, keep a pinned to-do list
 and mark chores done. Locks, garage doors and alarms stay read-only to it,
 as to everyone. From the logs it gets only the Monitor feed: warning and
 error lines, masked like every log line, at most twelve a minute from each
-container. The server refuses every other change from it, and refuses the
+container, and none that Patchboard itself wrote. The server refuses every other change from it, and refuses the
 reads meant for you: logs, container pages, settings, keys, the activity
 log and the full list of Home Assistant entities. A route added later stays closed to it until it's allowed
 by name.
