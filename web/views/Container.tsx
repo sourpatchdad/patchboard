@@ -562,9 +562,9 @@ function Wiring({ d }: { d: ContainerDetail }) {
             <ul className="plain mounts">
               {d.mounts.map((m) => (
                 <li key={m.target}>
-                  <span className="mono">{m.target}</span>
+                  <span className="mono">{breakable(m.target)}</span>
                   {!m.rw && <span className="tag">{t('read-only')}</span>}
-                  <span className="mono mount-src">{m.source}</span>
+                  <span className="mono mount-src">{breakable(m.source)}</span>
                 </li>
               ))}
             </ul>

@@ -15,8 +15,11 @@ export function BoardMenu({ actions, hint, off }: { actions: BoardAction[]; /** 
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
+    // Under a tall header on a phone its end can fall below the screen.
+    list.current?.scrollIntoView({ block: 'nearest' });
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
@@ -43,7 +46,7 @@ export function BoardMenu({ actions, hint, off }: { actions: BoardAction[]; /** 
         </svg>
       </Button>
       {open && (
-        <span className="board-menu-list" id="board-menu-list">
+        <span className="board-menu-list" id="board-menu-list" ref={list}>
           {actions.map((a) => (
             <Button
               kind="word"

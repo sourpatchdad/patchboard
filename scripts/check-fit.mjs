@@ -334,7 +334,11 @@ try {
         await settle(900);
         note(where, await check({ scope: null, touch: isTouch }));
         measured++;
-        if (isTouch && !live && path === '/c/sonarr') note(where, await page.evaluate(noticeSweep));
+        if (isTouch && !live && path === '/c/sonarr') {
+          // The notes come after the notice.
+          await page.waitForSelector('.update-notes summary', { timeout: 10_000 }).catch(() => {});
+          note(where, await page.evaluate(noticeSweep));
+        }
 
         // Everything a button opens, one at a time, then closed again.
         const openers = await page.evaluate((skip) => {
