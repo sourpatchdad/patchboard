@@ -2242,5 +2242,6 @@
  "Up, {n} streams": "Activo, {n} transmisiones",
  "Users": "Usuarios",
  "Version": "Versión",
- "Working on": "Trabajando en"
+ "Working on": "Trabajando en",
+ "{from} to {to}": "{from} a {to}"
 }

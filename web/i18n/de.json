@@ -2242,5 +2242,6 @@
  "Up, {n} streams": "Erreichbar, {n} Streams",
  "Users": "Benutzer",
  "Version": "Version",
- "Working on": "Arbeitet an"
+ "Working on": "Arbeitet an",
+ "{from} to {to}": "{from} bis {to}"
 }

@@ -16,8 +16,8 @@ import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import type { DownloadClientId, DownloadEntry, DownloadList, DownloadState, EntryAction, FilePriority, TorrentDetail } from '../../shared/types.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter } from '../components/ui.tsx';
-import { PageSkeleton } from '../components/PageSkeleton.tsx';
-import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
+import { PageSkeleton, Unanswered } from '../components/PageSkeleton.tsx';
+import { answered, Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 import { Result, SaidHere, withGone, type Said } from '../components/Result.tsx';
 import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/downloads.tsx';
@@ -162,6 +162,8 @@ export function Downloads() {
       </NotSetUp>
     );
 
+  if (!answered(snap, PAGE_SOURCES['/downloads'])) return <Unanswered className="downloads-page" title={tr('Downloads')} sources={PAGE_SOURCES['/downloads']} about />;
+
   const down = clients.reduce((n, c) => n + c.data.down, 0);
   const up = clients.reduce((n, c) => n + c.data.up, 0);
   return (
@@ -175,7 +177,7 @@ export function Downloads() {
           </>
         }
       />
-      <Behind sources={['qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']} />
+      <Behind sources={PAGE_SOURCES['/downloads']} />
 
       <ul className="dlp-clients" aria-label={tr('Download clients')}>
         {clients.map((c) => (
