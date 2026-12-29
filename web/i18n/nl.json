@@ -1889,6 +1889,7 @@
  "The backup's own password": "Het wachtwoord uit de back-up",
  "The link held a sign-in name or password, which stayed behind: {names}": "In de link stond een gebruikersnaam of wachtwoord, dat achterblijft: {names}",
  "The restore on {when} couldn't move its files into place, so everything is as it was before.": "Het terugzetten op {when} kon de bestanden niet op hun plek zetten, dus alles is zoals het was.",
+ "The restore on {when} found its files damaged on the disk, so nothing was changed. Restore the backup again.": "De herstelbewerking van {when} vond haar bestanden beschadigd op de schijf, dus er is niets gewijzigd. Zet de back-up opnieuw terug.",
  "The two passphrases don't match.": "De twee wachtwoordzinnen komen niet overeen.",
  "These API keys work again: {names}": "Deze API-sleutels werken weer: {names}",
  "These boards use one number of apps in a row for every group: {names}": "Deze borden hebben één aantal apps per rij voor elke groep: {names}",

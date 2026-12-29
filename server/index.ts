@@ -239,7 +239,11 @@ const httpServer = serve({ fetch: app.fetch, port: config.port, ...(config.liste
   console.log(`patchboard: listening on :${info.port}`);
   // Up on the restored data, so it stays.
   const restored = confirmRestore();
-  if (restored) recordAudit(restored.who, restored.kind === 'backup' ? 'backup.restored' : 'backup.put-back', 'patchboard', restored.made);
+  try {
+    if (restored) recordAudit(restored.who, restored.kind === 'backup' ? 'backup.restored' : 'backup.put-back', 'patchboard', restored.made);
+  } catch (e) {
+    console.error("restore: it's done, but couldn't be noted in Activity:", (e as Error).name);
+  }
   if (!config.demo) tidyWork();
 });
 

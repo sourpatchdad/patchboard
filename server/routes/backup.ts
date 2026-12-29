@@ -126,6 +126,15 @@ function fullBackup(app: Hono, restart: () => void): void {
     }
   };
 
+  /** The plan is on disk and the next start follows it: a note that can't be written doesn't make it a failure. */
+  const note = (c: Context, action: string, detail?: string) => {
+    try {
+      recordAudit(who(c), action, 'patchboard', detail);
+    } catch (e) {
+      console.error(`patchboard: ${action} couldn't be noted in Activity:`, (e as NodeJS.ErrnoException).code ?? (e as Error).name);
+    }
+  };
+
   app.get('/api/backup', (c) => c.json(backupInfo()));
 
   app.post(
@@ -176,7 +185,7 @@ function fullBackup(app: Hono, restart: () => void): void {
       const refused = await passwordRefused(c, body.current);
       if (refused) return refused;
       const plan = await alone(() => commitRestore(text(body.id, 60), who(c)));
-      recordAudit(who(c), 'backup.restoring', 'patchboard', plan.made);
+      note(c, 'backup.restoring', plan.made);
       restart();
       return c.json({ ok: true });
     }),
@@ -190,7 +199,7 @@ function fullBackup(app: Hono, restart: () => void): void {
       const refused = await passwordRefused(c, body.current);
       if (refused) return refused;
       await alone(() => commitPrevious(text(body.id, 60), who(c)));
-      recordAudit(who(c), 'backup.putting-back', 'patchboard');
+      note(c, 'backup.putting-back');
       restart();
       return c.json({ ok: true });
     }),

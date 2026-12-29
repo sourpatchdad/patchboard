@@ -49,9 +49,10 @@ first sheet takes the file too.
    yourself and the restore finishes then.
 
 A file that is damaged, cut short, from a newer Patchboard or not a backup is
-refused, and nothing changes. If Patchboard doesn't start on what was
-restored, the next start puts back everything that was there, and the page
-says so.
+refused, and nothing changes. Patchboard checks the files again as it
+restarts, before it moves any. If they were damaged in between, it leaves
+everything as it is. If it doesn't start on what was restored, the next start
+puts back everything that was there. The page says so each time.
 
 What was there before stays in the data folder, as `before-restore-` and a
 code. The Backup page can go back to it or delete it. If sign-in was off

@@ -1889,6 +1889,7 @@
  "The backup's own password": "La contraseña de la copia",
  "The link held a sign-in name or password, which stayed behind: {names}": "El enlace llevaba un usuario o una contraseña, que se quedan fuera: {names}",
  "The restore on {when} couldn't move its files into place, so everything is as it was before.": "La restauración del {when} no pudo colocar sus archivos, así que todo está como antes.",
+ "The restore on {when} found its files damaged on the disk, so nothing was changed. Restore the backup again.": "La restauración del {when} encontró sus archivos dañados en el disco, así que no se cambió nada. Restaura la copia otra vez.",
  "The two passphrases don't match.": "Las dos frases de contraseña no coinciden.",
  "These API keys work again: {names}": "Estas claves de API vuelven a funcionar: {names}",
  "These boards use one number of apps in a row for every group: {names}": "Estos tableros usan un mismo número de apps por fila para todos los grupos: {names}",
