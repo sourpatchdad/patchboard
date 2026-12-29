@@ -803,6 +803,13 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
 /** The height of a card's "Show n more", which stands under its list and outside it. */
 const moreHeight = (body: HTMLElement) => body.querySelector<HTMLElement>(':scope > .cell-more')?.offsetHeight ?? 0;
 
+/** The controls over a card on a touch screen, which take room of their own. With a mouse they float. */
+const barHeight = (inner: Element | null) => {
+  const bar = inner?.querySelector<HTMLElement>(':scope > .cell-tools');
+  const css = bar && getComputedStyle(bar);
+  return css && css.position !== 'absolute' ? bar.offsetHeight + parseFloat(css.marginBottom) : 0;
+};
+
 type Seat = { c: number; r: number };
 
 /** Where every card sits, in the board's own columns and rows. */
@@ -864,7 +871,8 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string, paused
         const content = body.firstElementChild;
         const style = getComputedStyle(body);
         const height = (content?.getBoundingClientRect().height ?? 0) / zoom + moreHeight(body) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + rowGap(el);
-        return { id: cell.id.slice(2), rect, top: rect.top, height, extra: Math.max(0, rect.height / zoom - height) };
+        const bar = barHeight(cell.querySelector(':scope > .cell-inner'));
+        return { id: cell.id.slice(2), rect, top: rect.top, height, bar, extra: Math.max(0, rect.height / zoom - height - bar) };
       });
       const room = freeRoom + Math.max(0, ...cards.map((card) => card.extra));
       const next: Record<string, number> = {};
@@ -873,7 +881,7 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string, paused
         const boundary = Math.min(el.getBoundingClientRect().bottom, ...following.map(({ rect }) => rect.top));
         // Use already-empty space below a shorter card before spending any
         // page height. A full-width row below both cards should never move.
-        const clearance = Math.max(0, (boundary - card.top) / zoom - card.height);
+        const clearance = Math.max(0, (boundary - card.top) / zoom - card.height - card.bar);
         const capacity = Math.min(48, clearance + Math.max(0, room));
         const peer = cards.find((other) => other.id !== card.id && Math.abs(other.top - card.top) < 4 && Math.max(0, other.height - card.height) <= capacity && Math.abs(other.height - card.height) <= 48);
         if (peer) next[card.id] = Math.max(card.height, peer.height);
@@ -2131,7 +2139,8 @@ function Cell(props: {
       const natural = alignable && content && style
         ? content.getBoundingClientRect().height / zoom + moreHeight(body) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + rowGap(el)
         : el.getBoundingClientRect().height / zoom;
-      setRows(Math.max(1, Math.ceil(Math.max(natural, props.alignedHeight ?? 0) / 4)));
+      const bar = alignable ? barHeight(el) : 0;
+      setRows(Math.max(1, Math.ceil((Math.max(natural, props.alignedHeight ?? 0) + bar) / 4)));
     };
     measure();
     // Committed before the frame paints: a card that just grew would otherwise

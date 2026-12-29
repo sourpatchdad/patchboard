@@ -6226,13 +6226,13 @@ button:has(> .arrow:only-child) {
 .board-wrap.is-setting:has(> .editor:is(.is-foot, .is-sheet)) { padding-bottom: calc(60vh / var(--zoom)); }
 
 /* A board's look: short groups side by side over the arrange bar, low enough to judge the board above them. */
-.editor.look-tray { max-height: calc(min(300px, 46vh) / var(--zoom)); }
+.editor.look-tray { max-height: calc(min(380px, 46vh) / var(--zoom)); }
 .editor.look-tray.is-foot { left: var(--s32); right: var(--s32); width: auto; translate: none; }
 .editor.look-tray.is-sheet { max-height: calc(50dvh / var(--zoom)); }
 .look-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s16) var(--s32); }
 .look-grid > .ws-row > select.field { width: auto; }
 .is-sheet .look-grid > *, .is-sheet .look-grid .board-colors > .field { flex: 1 1 100%; width: 100%; }
-.look-grid .header-switches, .look-grid .header-options-details { margin-top: var(--s8); }
+.look-grid :is(.header-switches, .settings-note, .header-options-details) { margin-block: var(--s8) 0; }
 
 /* The card being set. */
 .cell.is-set > .cell-inner > .cell-body { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-lg); }
@@ -14165,6 +14165,7 @@ html[data-eink] .cell.is-dragging .cell-body { box-shadow: 0 0 0 2px var(--ink);
 .is-editing .board-bar.board-viewing { flex-flow: row wrap; align-items: center; gap: var(--s8) var(--s20); padding: var(--s12) var(--s16); }
 .board-viewing p { flex: 1 1 320px; margin: 0; color: var(--ink-2); font-size: var(--t-body); }
 .board-viewing strong { color: var(--head); }
+.home:has(.board-viewing) .board-acts { visibility: hidden; }
 @media (max-width: 760px) {
   .is-editing .board-bar.board-viewing { flex-direction: row; justify-content: space-between; padding: var(--s12) var(--s16) calc(var(--s12) + env(safe-area-inset-bottom)); }
 }
