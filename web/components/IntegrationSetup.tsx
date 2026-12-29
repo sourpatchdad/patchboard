@@ -51,6 +51,7 @@ export function IntegrationForm({
   readOnly,
   onSaved,
   onClose,
+  onTyped,
   result,
   setResult,
 }: {
@@ -61,6 +62,8 @@ export function IntegrationForm({
   onSaved: (all: SetupIntegration[]) => void;
   /** focus: false when you were busy elsewhere as it folded, so focus stays where you are. */
   onClose: (opts?: { focus: boolean }) => void;
+  /** Whether anything typed here isn't saved. */
+  onTyped?: (typed: boolean) => void;
   /** Kept by the list, so the message survives the row moving when it turns on. */
   result: SetupResult | null;
   setResult: (r: SetupResult | null) => void;
@@ -80,6 +83,14 @@ export function IntegrationForm({
       return next;
     });
   }, [setup]);
+  const typed = setup.fields.some((f) => {
+    const now = values[f.name] ?? '';
+    return !f.locked && now !== (f.kind === 'secret' ? '' : (f.value ?? '')) && !(f.name === urlField && now === found?.url);
+  });
+  useEffect(() => {
+    onTyped?.(typed);
+    return () => onTyped?.(false);
+  }, [typed]);
   const [busy, setBusy] = useState<'test' | 'save' | 'remove' | 'find' | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   // Saved and connected: leave the check up for a beat, then fold the form
@@ -158,7 +169,9 @@ export function IntegrationForm({
     try {
       const r = await call(`/api/setup/integrations/${integration.id}`, 'PUT', { values: payload() });
       onSaved(r.integrations as SetupIntegration[]);
-      setValues((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => setup.fields.find((f) => f.name === k)?.kind !== 'secret')));
+      // As the server keeps it: an address loses its last slash, and a secret never comes back.
+      const now = (r.integrations as SetupIntegration[]).find((x) => x.id === integration.id)?.fields ?? setup.fields;
+      setValues(Object.fromEntries(now.filter((f) => !f.locked && f.kind !== 'secret').map((f) => [f.name, f.value ?? ''])));
       const check = r.check as { ok: boolean; text: string } | undefined;
       setResult(
         !check

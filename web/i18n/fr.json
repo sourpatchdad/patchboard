@@ -3316,5 +3316,6 @@
  "Violet": "Violet",
  "None (white)": "Aucun (blanc)",
  "no data": "aucune donnée",
- "{n} is the most here. Take out {entries}, or others.": "{n} au maximum ici. Retirez {entries}, ou d'autres."
+ "{n} is the most here. Take out {entries}, or others.": "{n} au maximum ici. Retirez {entries}, ou d'autres.",
+ "What you typed for this connection isn't saved.": "Ce que vous avez saisi pour cette connexion n'est pas enregistré."
 }

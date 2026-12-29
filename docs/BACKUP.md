@@ -393,6 +393,7 @@ versions ignore. Deleting a board deletes its saves. Before it changes a board
 for the first time, it also copies your boards, apps, pages, notes and
 thresholds to `boards-before-2.0.json` in the data folder. That is a setup
 file: any version can restore it in Settings, Connections, Backup.
+[UPGRADING.md](UPGRADING.md) has the way to 2.0 and back.
 
 ### Going back a version
 

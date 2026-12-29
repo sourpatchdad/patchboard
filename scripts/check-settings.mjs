@@ -97,6 +97,39 @@ try {
     await context.close();
   }
 
+  // ---- A key typed for a connection is never dropped without a question
+  {
+    const { context, page, errors } = await fresh();
+    // The demo locks its forms; nothing typed here is ever sent.
+    await page.route('**/api/setup/integrations', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...(await a.json()), demo: false } }); });
+    await page.goto(`${base}/settings?tab=connections&setup=sonarr`);
+    const key = page.locator('#int-sonarr .setup-form input[type=password]').first();
+    const asks = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    await key.waitFor();
+    if (await key.isEnabled()) {
+      await key.fill('made-up-key');
+      for (const [how, press] of [
+        ['another section', () => page.locator('.settings-list').getByRole('link', { name: 'Look', exact: true }).click()],
+        ['another connection', () => page.locator('#int-radarr .integration-end .text-button').click()],
+        ['Escape', () => key.press('Escape')],
+      ]) {
+        await press();
+        check(`a typed key: ${how} asks first`, await asks.waitFor({ timeout: 4000 }).then(() => true, () => false));
+        await asks.getByRole('button', { name: 'Keep editing' }).click();
+        check(`and Keep editing keeps it (${how})`, (await key.inputValue()) === 'made-up-key');
+      }
+      await page.locator('.settings-list').getByRole('link', { name: 'Look', exact: true }).click();
+      await asks.getByRole('button', { name: 'Leave without saving' }).click();
+      check('leaving goes where it was going', await settles(page, (u) => (u.searchParams.get('tab') ?? 'look') === 'look'), page.url());
+      await page.goto(`${base}/settings?tab=connections&setup=sonarr`);
+      await key.waitFor();
+      await page.locator('.settings-list').getByRole('link', { name: 'Look', exact: true }).click();
+      check('an untouched form asks nothing', await settles(page, (u) => (u.searchParams.get('tab') ?? 'look') === 'look'), page.url());
+    } else check('the form can be typed in here', false);
+    check('no page errors in the form', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+
   // ---- The list: beside the section on a wide screen, a page of its own on a phone
   {
     const { context, page, errors } = await fresh();

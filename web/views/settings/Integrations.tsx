@@ -8,6 +8,8 @@ import type { RegistryCheckSummary } from '../../../shared/types.ts';
 import { type SetupIntegration } from '../../../shared/setup.ts';
 import { usePhone } from '../../lib/phone.ts';
 import { land } from '../../lib/landing.ts';
+import { ask } from '../../lib/ask.ts';
+import { useLeaveGuard } from '../../lib/leave.ts';
 import { useStore } from '../../lib/store.tsx';
 import { agoLong } from '../../lib/format.ts';
 import { useJson } from '../../lib/api.ts';
@@ -115,6 +117,15 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
   const wanted = new URLSearchParams(search).get('setup');
   const [open, setOpen] = useState<string | null>(wanted);
   const [results, setResults] = useState<Record<string, SetupResult | null>>({});
+  /** Typed into the open form and not saved. Asked about before anything takes it away. */
+  const [typed, setTyped] = useState(false);
+  const lost = tr("What you typed for this connection isn't saved.");
+  useLeaveGuard(typed, lost, false, true);
+  const openRow = async (id: string | null) => {
+    if (typed && !(await ask({ title: tr('Leave without saving?'), about: lost, no: tr('Keep editing'), yes: tr('Leave without saving') }))) return false;
+    setOpen(id);
+    return true;
+  };
   // Saved this visit: its row stays in view while its first reading comes in,
   // instead of folding back into "more to add" as the form closes.
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
@@ -172,9 +183,11 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
           // Escape closes an open setup panel, as it closes every other panel.
           if (e.key === 'Escape' && open === i.id) {
             e.stopPropagation();
-            setOpen(null);
-            setResults((prev) => ({ ...prev, [i.id]: null }));
-            document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus();
+            void openRow(null).then((gone) => {
+              if (!gone) return;
+              setResults((prev) => ({ ...prev, [i.id]: null }));
+              document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus();
+            });
           }
         }}
       >
@@ -193,7 +206,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
             {locked && st.on && <small>{' '}{tr('From the environment')}</small>}
           </span>
           {su ? (
-            <button type="button" className={`text-button${st.on ? ' is-quiet' : ''}`} aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => setOpen(open === i.id ? null : i.id)}>
+            <button type="button" className={`text-button${st.on ? ' is-quiet' : ''}`} aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => void openRow(open === i.id ? null : i.id)}>
               {/* The form below has Cancel; this stays its name and only shows it's open. */}
               {st.on ? <span className="integration-word">{tr('Edit')}</span> : tr('Set up')}
               <svg className="integration-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
@@ -226,6 +239,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
                 setResults((prev) => ({ ...prev, [i.id]: null }));
                 if (focus) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus());
               }}
+              onTyped={setTyped}
               result={results[i.id] ?? null}
               setResult={(r) => {
                 setResults((prev) => ({ ...prev, [i.id]: r }));

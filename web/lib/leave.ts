@@ -37,10 +37,11 @@ export function whenSaved(f: () => void): () => void {
   return () => void waiting.delete(f);
 }
 
-/** `about` says what would be lost. `kept`: it is all there again after a reload, so closing the tab needs no question. */
-export function useLeaveGuard(dirty: boolean, about: string, kept = false): void {
+/** `about` says what would be lost. `kept`: it is all there again after a reload, so closing the tab needs no question.
+ *  `parts`: another part of the same page takes it away too. */
+export function useLeaveGuard(dirty: boolean, about: string, kept = false, parts = false): void {
   useUnsaved(dirty);
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && (currentLocation.pathname !== nextLocation.pathname || (parts && currentLocation.search !== nextLocation.search)));
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
     // A save finished meanwhile: nothing to lose, so they go where they were going.

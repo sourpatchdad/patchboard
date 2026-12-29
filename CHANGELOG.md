@@ -282,6 +282,8 @@
   switch could go back while the server had kept the change.
 - **Signing out clears more of this browser.** What you last opened from Jump to
   and the angle of each car stayed behind.
+- **Leaving a connection's form asks before it drops what you typed.** Another section,
+  another connection or Escape used to take a typed key away without a word.
 - **A UPS says 2 hours, not 1 h 60 m.** Minutes that rounded up to 60 didn't
   become an hour. The CPU map's words now follow your language too.
 

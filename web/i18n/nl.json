@@ -3316,5 +3316,6 @@
  "Violet": "Violet",
  "None (white)": "Geen (wit)",
  "no data": "geen gegevens",
- "{n} is the most here. Take out {entries}, or others.": "Meer dan {n} kan hier niet. Haal {entries} weg, of andere."
+ "{n} is the most here. Take out {entries}, or others.": "Meer dan {n} kan hier niet. Haal {entries} weg, of andere.",
+ "What you typed for this connection isn't saved.": "Wat je voor deze verbinding hebt ingevuld, is niet opgeslagen."
 }
