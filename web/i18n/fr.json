@@ -2020,7 +2020,7 @@
  "All feeds": "Tous les flux",
  "Any time": "N'importe quand",
  "Back to the edition": "Retour à l'édition",
- "Busiest CPU": "Plus de processeur",
+ "Busiest CPU": "CPU",
  "Categories": "Catégories",
  "Clear filters": "Effacer les filtres",
  "Couldn't load the articles: {error}": "Impossible de charger les articles : {error}",
@@ -2046,7 +2046,7 @@
  "Mark all read": "Tout marquer comme lu",
  "moderate": "modéré",
  "More articles": "Autres articles",
- "Most memory": "Plus de mémoire",
+ "Most memory": "Mémoire",
  "Newest": "Plus récents",
  "Next": "Suivant",
  "No apps match “{text}”.": "Aucune application ne correspond à « {text} ».",
@@ -3295,5 +3295,7 @@
  "You're on v{version}, from the {tag} tag.": "Vous utilisez la v{version}, de l'étiquette {tag}.",
  "You're on v{version}.": "Vous utilisez la v{version}.",
  "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {latest} ou {one}, puis lancez {command}.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {next}, puis lancez {command}."
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {next}, puis lancez {command}.",
+ "{n} stopped on purpose|one": "{n} arrêté volontairement",
+ "Finished|container": "Terminé"
 }

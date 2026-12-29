@@ -162,6 +162,9 @@
 
 ### Fixed
 
+- **Stacks' sort choices show whole on a phone.** On a narrow one they cut
+  their last letters. Editing an app shows the whole icon name, and Edit apps
+  the whole name of each link.
 - **Search stays on a phone while Patchboard reconnects.** The word
   Reconnecting pushed it off the screen on a household device. Choices in
   Settings, Devices aren't cut on a computer either.

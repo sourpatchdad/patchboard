@@ -6659,6 +6659,13 @@ body.is-lifting::after {
 
 /* ---------- Editing apps ---------- */
 
+/* Cards with a worded button need room for the name beside it. */
+@media (min-width: 761px) {
+  .edit-section .tile-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
 .tiles-arranging .tile-arrange {
   display: flex;
   align-items: center;
@@ -6720,6 +6727,17 @@ body.is-lifting::after {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
+}
+
+/* On a phone the name gets the row, and the button goes under it. */
+@media (max-width: 760px) {
+  .icon-pick {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .icon-pick > .icon-preview {
+    grid-row: span 2;
+  }
 }
 
 .icon-preview {
@@ -21254,19 +21272,25 @@ html[data-eink] .home-header .today {
     }
   }
 
-  /* Sort choices share one row, each as wide as its word needs. */
+  /* Sort choices share one row, each as wide as its word needs, and take a
+     second row before one is cut. */
   .sort-seg,
   .sort-seg:has(> :nth-child(3):last-child) {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .sort-seg button,
   .page-toolbar > .sort-seg > button {
     flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+
+  /* Four don't fit the narrowest phones: two rows of two. */
+  @media (max-width: 380px) {
+    .sort-seg:has(> :nth-child(4)) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   /* A page's views fill the row while they fit, and slide once they don't. */

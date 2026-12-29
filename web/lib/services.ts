@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { isMeant, loopingIn, type Purposes, purposes, type Standing, standing, tally, type Why } from '../../shared/stopped.ts';
 import type { ChecksData, Container, Service, ServiceCheck, Snapshot } from '../../shared/types.ts';
-import { lang, msg, t } from './i18n.ts';
+import { lang, msg, t, tc } from './i18n.ts';
 import { locale } from './region.ts';
 
 export type JackState = 'up' | 'warn' | 'down' | 'idle' | 'none';
@@ -81,14 +81,18 @@ export const standingOf = (c: Pick<Container, 'name' | 'state'>): Standing => st
 /** Crashing again and again, whatever it is doing this second. */
 export const keepsRestarting = (c: Pick<Container, 'name' | 'state'>): boolean => standingOf(c) === 'down' && (c.state === 'restarting' || c.state === 'running' || meant.looping.has(c.name));
 export const fleet = (list: Container[]) => tally(list, meant);
+/** "2 stopped on purpose": its own words for one, which most languages change with the count. */
+export const stoppedText = (n: number): string => (n === 1 ? tc('{n} stopped on purpose', 'one').replace('{n}', '1') : t('{n} stopped on purpose', { n }));
 /** "12 of 13 running, 2 stopped on purpose". Those stopped on purpose aren't missing from the 13. */
 export function fleetText(list: Container[]): string {
   const { running, of, meant: off } = fleet(list);
-  return [running === of ? t('{n} running', { n: running }) : t('{n} of {total} running', { n: running, total: of }), off ? t('{n} stopped on purpose', { n: off }) : ''].filter(Boolean).join(', ');
+  return [running === of ? t('{n} running', { n: running }) : t('{n} of {total} running', { n: running, total: of }), off ? stoppedText(off) : ''].filter(Boolean).join(', ');
 }
 
 /** One word for each kind of stop that was meant, in English: t() where it shows. */
 export const MEANT_TEXT: Record<Why, string> = { ignored: msg('Ignored'), parked: msg('Stopped by you'), scheduled: msg('Finished') };
+/** That word where it shows. One container is finished in the singular; Downloads' list of them has the plural. */
+export const meantText = (why: Why): string => (why === 'scheduled' ? tc('Finished', 'container') : t(MEANT_TEXT[why]));
 
 export function jackState(s: Service, containers: Map<string, Container>, ck?: ServiceCheck): JackState {
   const failing = !!ck && !ck.ok && ck.fails >= 2;
@@ -111,13 +115,13 @@ export const jackStateText: Record<JackState, string> = {
 /** Docker's word for its state, or why it was stopped. */
 export function stateWord(c: Container): string {
   const how = standingOf(c);
-  return isMeant(how) ? t(MEANT_TEXT[how]).toLowerCase() : c.state;
+  return isMeant(how) ? meantText(how).toLowerCase() : c.state;
 }
 
 /** Why a light is gray. */
 export function idleText(c: Container): string {
   const how = standingOf(c);
-  return how === 'scheduled' ? t(jackStateText.idle) : isMeant(how) ? t(MEANT_TEXT[how]).toLowerCase() : t('not started yet');
+  return how === 'scheduled' ? t(jackStateText.idle) : isMeant(how) ? meantText(how).toLowerCase() : t('not started yet');
 }
 
 /** What fits on a jack's tape: an explicit label, else the name if short, else its first word. */
@@ -186,7 +190,7 @@ export function shortStatus(c: Container): string {
 /** One wording for a container's state in every list: Stacks, Logs, a board card. */
 export function statusLine(c: Container): string {
   const how = standingOf(c);
-  if (isMeant(how)) return t(MEANT_TEXT[how]);
+  if (isMeant(how)) return meantText(how);
   if (keepsRestarting(c)) return t('Keeps restarting');
   return c.state === 'running' && c.health !== 'unhealthy' ? t('Up {time}', { time: shortStatus(c) }) : shortStatus(c);
 }

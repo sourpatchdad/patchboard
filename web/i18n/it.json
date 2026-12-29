@@ -2015,7 +2015,7 @@
  "14 days": "14 giorni",
  "A newer copy is downloaded; Update switches to it": "Una copia più recente è scaricata; Aggiorna passa a quella",
  "A newer image is out": "È uscita un'immagine più recente",
- "A to Z": "Dalla A alla Z",
+ "A to Z": "Da A a Z",
  "All {n} in {name}": "Tutti i {n} in {name}",
  "All feeds": "Tutti i feed",
  "Any time": "Qualsiasi data",
@@ -3295,5 +3295,7 @@
  "You're on v{version}, from the {tag} tag.": "Usi la v{version}, dal tag {tag}.",
  "You're on v{version}.": "Usi la v{version}.",
  "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Il tuo file Compose fissa {tag}, che non cambia mai. Sostituiscilo con {latest} o {one}, poi esegui {command}.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Il tuo file Compose fissa {tag}, che non cambia mai. Sostituiscilo con {next}, poi esegui {command}."
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Il tuo file Compose fissa {tag}, che non cambia mai. Sostituiscilo con {next}, poi esegui {command}.",
+ "{n} stopped on purpose|one": "{n} fermato di proposito",
+ "Finished|container": "Completato"
 }
