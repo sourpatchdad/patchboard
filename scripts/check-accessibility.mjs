@@ -60,7 +60,10 @@ try {
     // The card's own bars; the plain ones a phone draws are hidden at this width.
     await page.locator('.header-board-vitals .vw > .meter').first().waitFor();
     // An app in trouble keeps its light: a border, since a background goes.
-    const lights = await page.locator('.jack:is([data-state="down"], [data-state="warn"]) .jack-led').evaluateAll((l) => l.map((e) => parseFloat(getComputedStyle(e).borderTopWidth)));
+    // The apps are drawn a moment after the header.
+    const led = page.locator('.jack:is([data-state="down"], [data-state="warn"]) .jack-led');
+    await led.first().waitFor();
+    const lights = await led.evaluateAll((l) => l.map((e) => parseFloat(getComputedStyle(e).borderTopWidth)));
     assert(lights.length > 0 && lights.every((w) => w >= 2), `${colorScheme}: an app in trouble keeps its light`);
     // Playback bars arrive with the first live snapshot, after the header.
     await page.locator('.playback .meter > span').first().waitFor();
