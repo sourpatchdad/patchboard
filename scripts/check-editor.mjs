@@ -1,0 +1,478 @@
+// Changing a board without moving its cards: unsaved changes that survive a
+// reload, saved versions to look at and go back to, a widget's settings beside
+// its card, Clocks by city, a board's own look, and widgets dragged out of Add
+// widget. Counts what the everyday change takes. On the demo.
+//
+//   npm run build && node scripts/check-editor.mjs
+//   --only=draft,clocks        some of the parts
+//   --engine=webkit            Safari's engine instead of Chrome
+
+import { chromium, webkit } from 'playwright-core';
+import { knownFlags, pick } from './pick.ts';
+import { startServer } from './start-server.ts';
+
+const args = process.argv.slice(2);
+knownFlags(args, [], ['--only', '--engine']);
+const engine = pick(args, '--engine', ['chrome', 'webkit'], 'engine').length === 2 ? 'chrome' : pick(args, '--engine', ['chrome', 'webkit'], 'engine')[0];
+const ONE_MS = engine === 'webkit' ? 120_000 : 60_000;
+
+const bad = [];
+let passed = 0;
+let part = '';
+const is = (what, ok, was = '') => (ok ? passed++ : bad.push(`${part}: ${what}${was === '' ? '' : `: ${was}`}`));
+
+const server = await startServer({ vars: { DEMO: '1' } });
+const send = { 'content-type': 'application/json', 'x-patchboard': 'action' };
+const api = `${server.base}/api/boards/home`;
+const get = async () => (await fetch(api)).json();
+const first = (await get()).board;
+const put = async (board) => {
+  const r = await fetch(api, { method: 'PUT', headers: send, body: JSON.stringify(board) });
+  if (!r.ok) throw new Error(`The board didn't save: ${r.status} ${(await r.text()).slice(0, 120)}`);
+};
+
+const ids = (page) => page.evaluate(() => [...document.querySelectorAll('.board > .cell')].map((c) => c.dataset.lift).join());
+const box = (page, at) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; }, at);
+/** Glides and settling take 240 ms. */
+const quiet = (page) => page.waitForTimeout(450);
+const focused = (page) => page.evaluate(() => { const e = document.activeElement; return `${e.tagName} ${e.getAttribute('aria-label') ?? e.textContent.slice(0, 40)}`; });
+const arrange = async (page, tap = false) => {
+  const b = page.getByRole('button', { name: 'Arrange board' });
+  await (tap ? b.tap() : b.click());
+  await quiet(page);
+};
+const more = (page) => page.locator('.board-tools-toggle').click();
+const undo = (page) => page.locator('.board-turn button').first();
+const editor = (page) => page.locator('.editor');
+const saved = async (id) => (await get()).board.widgets.find((w) => w.id === id);
+const atRest = (page) => page.locator('.is-arranging').waitFor({ state: 'detached' });
+/** Opens a card's settings from the board at rest. */
+const quick = async (page, id) => {
+  await page.locator(`#w-${id}`).scrollIntoViewIfNeeded();
+  await page.hover(`#w-${id} .cell-body`, { position: { x: 30, y: 30 } });
+  await page.locator(`#w-${id} .cell-edit`).click();
+  await editor(page).waitFor();
+  await quiet(page);
+};
+
+const PARTS = {
+  // Arranged, reloaded, gone on with: nothing lost, and one undo step at a time still.
+  async draft(open) {
+    const page = await open(1440, 900);
+    const was = await ids(page);
+    await arrange(page);
+    for (const id of ['upcoming', 'feeds']) {
+      await page.locator(`#w-${id} .cell-remove`).focus();
+      await page.keyboard.press('Enter');
+      await quiet(page);
+    }
+    const mine = await ids(page);
+    await page.reload();
+    const waiting = page.locator('.board-waiting');
+    await waiting.waitFor();
+    await quiet(page);
+    is('the board comes back as it was saved', (await ids(page)) === was);
+    is('and says what is waiting', /Removed/.test(await waiting.textContent()), await waiting.textContent());
+    await waiting.getByRole('button', { name: 'Go on with them' }).click();
+    await quiet(page);
+    is('going on brings the changes back', (await ids(page)) === mine);
+    await undo(page).click();
+    await quiet(page);
+    is('with their undo steps', (await ids(page)).split(',').length === was.split(',').length - 1);
+    await page.locator('.board-bar .board-save').click();
+    await atRest(page);
+    is('saved', !(await get()).board.widgets.some((w) => w.id === 'upcoming'));
+    await page.reload();
+    await page.locator('.board > .cell').first().waitFor();
+    await page.waitForTimeout(700);
+    is('once saved, nothing is offered', !(await waiting.count()));
+  },
+
+  // Someone else saved meanwhile: it says so, asks at Save, and both can be kept.
+  async clash(open) {
+    const page = await open(1440, 900);
+    await arrange(page);
+    await page.locator('#w-upcoming .cell-remove').focus();
+    await page.keyboard.press('Enter');
+    await quiet(page);
+    await page.goto('about:blank');
+    const now = (await get()).board;
+    await put({ ...now, widgets: now.widgets.filter((w) => w.id !== 'feeds') });
+    await page.goto(server.base);
+    const waiting = page.locator('.board-waiting');
+    await waiting.waitFor();
+    is('it says the board was saved since', /saved again since/.test(await waiting.textContent()));
+    await waiting.getByRole('button', { name: 'Go on with them' }).click();
+    await quiet(page);
+    await page.locator('.board-bar .board-save').click();
+    const asks = page.getByRole('alertdialog', { name: /also changed on another device/ });
+    await asks.waitFor();
+    is('Save asks', await asks.count());
+    is('and has overwritten nothing', !(await get()).board.widgets.some((w) => w.id === 'feeds'));
+    await asks.getByRole('button', { name: /new board/i }).click();
+    await page.waitForURL(/\/b\//);
+    await quiet(page);
+    const home = (await get()).board.widgets.map((w) => w.id);
+    const both = await ids(page);
+    is('both are kept', home.includes('upcoming') && !home.includes('feeds') && both.includes('feeds') && !both.includes('upcoming'), `${home} | ${both}`);
+    await fetch(`${server.base}/api/boards/${page.url().split('/b/')[1]}`, { method: 'DELETE', headers: send });
+  },
+
+  async versions(open) {
+    const page = await open(1440, 900);
+    const was = await ids(page);
+    await arrange(page);
+    await page.locator('#w-upcoming .cell-remove').focus();
+    await page.keyboard.press('Enter');
+    await page.locator('.board-bar .board-save').click();
+    await atRest(page);
+    await quiet(page);
+    const now = await ids(page);
+    await arrange(page);
+    await more(page);
+    await page.getByRole('button', { name: 'Saved versions' }).click();
+    const list = page.locator('.version-list li');
+    await list.first().waitFor();
+    is('the newest says what changed', /Removed/.test(await list.first().textContent()), await list.first().textContent());
+    is('and is on the board now', await list.first().locator('button').isDisabled());
+    await list.nth(1).locator('button').click();
+    await page.locator('.board-viewing').waitFor();
+    await quiet(page);
+    is('picking one shows it on the board', (await ids(page)) === was, `${await ids(page)} | ${was}`);
+    is('and saves nothing', !(await get()).board.widgets.some((w) => w.id === 'upcoming'));
+    await page.locator('.board-viewing').getByRole('button', { name: 'Cancel' }).click();
+    await quiet(page);
+    is('Cancel goes back to the board', (await ids(page)) === now);
+    await more(page).catch(() => {});
+    if (!(await page.getByRole('button', { name: 'Saved versions' }).isVisible())) await more(page);
+    await page.getByRole('button', { name: 'Saved versions' }).click();
+    await list.nth(1).locator('button').click();
+    await page.getByRole('button', { name: 'Use this version' }).click();
+    await quiet(page);
+    is('using it puts it on the board', (await ids(page)) === was);
+    is('and still saves nothing', !(await get()).board.widgets.some((w) => w.id === 'upcoming'));
+    await undo(page).click();
+    await quiet(page);
+    is('which one undo takes back', (await ids(page)) === now);
+    await page.locator('.board-turn button').nth(1).click();
+    await quiet(page);
+    await page.locator('.board-bar .board-save').click();
+    await atRest(page);
+    is('Save keeps it', (await get()).board.widgets.some((w) => w.id === 'upcoming'));
+  },
+
+  // From the board at rest, in three actions: Edit, the change, Save.
+  async beside(open) {
+    const page = await open(1440, 900);
+    const was = JSON.stringify((await get()).board);
+    await quick(page, 'upcoming');
+    is('the board stays at rest', !(await page.locator('.is-arranging').count()));
+    is('the settings have focus', await editor(page).evaluate((e) => e === document.activeElement), await focused(page));
+    is('and a name', (await editor(page).getAttribute('aria-label'))?.startsWith('Edit '));
+    const [e, c] = [await box(page, '.editor'), await box(page, '#w-upcoming .cell-inner')];
+    is('they lie clear of the card', e.x >= c.right - 1 || e.right <= c.x + 1 || e.y >= c.bottom - 1, JSON.stringify([e, c]));
+    is('and inside the window', e.x >= 0 && e.right <= 1440 && e.bottom <= 900, JSON.stringify(e));
+    const rows = () => page.locator('#w-upcoming .cell-body li').count();
+    const long = await rows();
+    await editor(page).locator('.stepper button').first().click();
+    await quiet(page);
+    is('the card follows', (await rows()) < long, `${long} | ${await rows()}`);
+    is('nothing is saved yet', JSON.stringify((await get()).board) === was);
+    await editor(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await editor(page).waitFor({ state: 'detached' });
+    is('three actions change it and save it', !!(await saved('upcoming')).config?.limit, JSON.stringify(await saved('upcoming')));
+    await page.waitForTimeout(120);
+    is('focus goes back to what opened it', /^BUTTON Edit /.test(await focused(page)), await focused(page));
+
+    // Canceled: as it was.
+    const before = JSON.stringify((await get()).board);
+    await quick(page, 'now');
+    await editor(page).getByLabel('Name', { exact: true }).fill('Elsewhere');
+    is('the name shows on the card', /Elsewhere/.test(await page.locator('#w-now .section-head').first().textContent()));
+    await editor(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await quiet(page);
+    is('Cancel drops it', !/Elsewhere/.test(await page.locator('#w-now').textContent()) && JSON.stringify((await get()).board) === before);
+  },
+
+  async keys(open) {
+    const page = await open(1440, 900);
+    await page.locator('#w-now .cell-edit').focus();
+    is('Edit shows when the keyboard reaches it', await page.locator('#w-now .cell-edit').evaluate((b) => +getComputedStyle(b).opacity > 0.9));
+    await page.keyboard.press('Enter');
+    await editor(page).waitFor();
+    await quiet(page);
+    await page.keyboard.press('Tab');
+    is('Tab goes into the settings', await editor(page).evaluate((e) => e.contains(document.activeElement)));
+    is('the page behind is not cut off', !(await page.locator('main [inert], main[inert]').filter({ has: page.locator('.board') }).count()));
+    await page.keyboard.press('Escape');
+    await editor(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(120);
+    is('Escape closes them, back on Edit', /^BUTTON Edit /.test(await focused(page)), await focused(page));
+    await page.keyboard.press('Enter');
+    await editor(page).waitFor();
+    await editor(page).getByLabel('Name', { exact: true }).fill('Typed');
+    await page.keyboard.press('Escape');
+    const asks = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    await asks.waitFor();
+    is('Escape over a change asks first', await asks.isVisible());
+    await asks.getByRole('button', { name: 'Keep editing' }).click();
+    is('and what was typed is there', (await editor(page).getByLabel('Name', { exact: true }).inputValue()) === 'Typed');
+    // While arranging: Done, and one undo for the whole name.
+    await page.reload();
+    await page.locator('.board > .cell').first().waitFor();
+    await page.waitForTimeout(700);
+    const drop = page.locator('.board-waiting');
+    is('a change opened from rest is offered back too', await drop.count());
+    await drop.getByRole('button', { name: 'Go on with them' }).click();
+    await quiet(page);
+    await page.locator('#w-now .cell-settings').focus();
+    await page.keyboard.press('Enter');
+    await editor(page).waitFor();
+    const name = editor(page).getByLabel('Name', { exact: true });
+    const old = await name.inputValue();
+    await name.press('End');
+    await page.keyboard.type(' twice', { delay: 20 });
+    await editor(page).getByRole('button', { name: 'Done' }).click();
+    await page.waitForTimeout(120);
+    is('Done goes back to the card', /^BUTTON Edit /.test(await focused(page)), await focused(page));
+    await undo(page).click();
+    await quiet(page);
+    await page.locator('#w-now .cell-settings').click();
+    is('a name typed is one undo', (await editor(page).getByLabel('Name', { exact: true }).inputValue()) === old);
+  },
+
+  // On a phone: Arrange, the card, the change, Save.
+  async phone(open) {
+    const page = await open(402, 874, true);
+    await arrange(page, true);
+    await page.locator('#w-upcoming').scrollIntoViewIfNeeded();
+    await page.locator('#w-upcoming .cell-settings').tap();
+    await editor(page).waitFor();
+    await page.waitForTimeout(700);
+    const e = await box(page, '.editor');
+    is('a sheet across the bottom', e.x <= 0.5 && e.w >= 401 && Math.abs(e.bottom - 874) < 1.5, JSON.stringify(e));
+    const c = await box(page, '#w-upcoming .cell-body');
+    is('the card stays in sight above it', c.y < e.y - 80 && c.bottom > 60, JSON.stringify([c, e]));
+    is('no keyboard opens by itself', !(await page.evaluate(() => /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))));
+    is('every control is a fingertip', await editor(page).evaluate((el) => [...el.querySelectorAll('button, select, input:not([type=checkbox]), summary')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43).map((b) => b.outerHTML.slice(0, 80)).join() || true) === true, await editor(page).evaluate((el) => [...el.querySelectorAll('button, select, input:not([type=checkbox]), summary')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43).map((b) => `${b.getBoundingClientRect().height} ${b.outerHTML.slice(0, 80)}`).join()));
+    await editor(page).locator('.stepper button').first().tap();
+    await editor(page).getByRole('button', { name: 'Save', exact: true }).tap();
+    await atRest(page);
+    is('four actions change it and save it', !!(await saved('upcoming')).config?.limit);
+    is('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  },
+
+  async gallery(open) {
+    const page = await open(1440, 900);
+    const was = (await ids(page)).split(',');
+    await page.locator('.board-foot').getByRole('button', { name: 'Add widget' }).click();
+    const card = (name) => page.locator('.gallery-card button').filter({ has: page.locator('strong', { hasText: new RegExp(`^\\s*${name}\\s*$`) }) }).first();
+    await page.getByLabel('Search widgets').fill('notes');
+    await quiet(page);
+    await card('Notes').click();
+    const sizes = page.locator('.size-card');
+    await sizes.first().waitFor();
+    await quiet(page);
+    is('each size has a picture', (await sizes.count()) > 1 && (await sizes.locator('.section, .cell-body, [class*=preview]').count()) >= (await sizes.count()), await sizes.count());
+    is('and its own button', (await sizes.locator('button.size-add').count()) === (await sizes.count()));
+    // By its button: onto the board, with its settings beside it, unsaved.
+    await sizes.first().locator('button.size-add').click();
+    await editor(page).waitFor();
+    await quiet(page);
+    const added = (await ids(page)).split(',').filter((x) => !was.includes(x));
+    is('the button puts it on the board', added.length === 1, added.join());
+    is('nothing is saved until Save', !(await saved(added[0])));
+    await page.keyboard.press('Escape');
+    if (await page.getByRole('button', { name: 'Leave without saving' }).count()) await page.getByRole('button', { name: 'Leave without saving' }).click();
+    await quiet(page);
+    is('Escape takes it back', (await ids(page)) === was.join(), await ids(page));
+
+    // By hand.
+    await page.evaluate(() => scrollTo(0, 0));
+    await arrange(page);
+    await page.locator('.board-add').click();
+    await page.getByLabel('Search widgets').fill('notes');
+    await quiet(page);
+    await card('Notes').click();
+    await sizes.first().waitFor();
+    await quiet(page);
+    const s = await box(page, '.size-card');
+    await page.mouse.move(s.x + 60, s.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(s.x + 80, s.y + 50, { steps: 3 });
+    await page.waitForTimeout(150);
+    is('the gallery makes way', !(await page.locator('.gallery').first().isVisible()));
+    is('and a card is in hand', (await page.locator('.is-dragging').count()) === 1);
+    const target = await box(page, '#w-now');
+    await page.mouse.move(target.x + 120, target.y + 60, { steps: 10 });
+    await quiet(page);
+    const slot = await box(page, '.is-dragging');
+    const hand = await box(page, '.is-dragging > .cell-inner');
+    is('a space opens near the pointer', Math.abs(slot.x - target.x) < 40 && slot.y < target.bottom, JSON.stringify([slot, target]));
+    is('the card is under the pointer', hand.x < target.x + 121 && hand.right > target.x + 119, JSON.stringify(hand));
+    await page.mouse.up();
+    await quiet(page);
+    is('it lands on the board', (await ids(page)).split(',').length === was.length + 1);
+    is('with the gallery gone', !(await page.locator('.gallery').count()));
+    await undo(page).click();
+    await quiet(page);
+    is('one undo takes it back', (await ids(page)) === was.join(), await ids(page));
+
+    // Given up halfway: the gallery is where it was.
+    await page.locator('.board-add').click();
+    await page.getByLabel('Search widgets').fill('notes');
+    await quiet(page);
+    const g = await box(page, '.gallery-card button');
+    await page.mouse.move(g.x + 60, g.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(g.x + 90, g.y + 60, { steps: 4 });
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await quiet(page);
+    is('Escape leaves the board alone', (await ids(page)) === was.join());
+    is('and brings the gallery back', await page.locator('.gallery').first().isVisible());
+  },
+
+  async clocks(open) {
+    await put({ ...first, widgets: [{ id: 'clocks-1', type: 'clocks', size: 'm', config: { zones: 'Home=America/Chicago' } }, ...first.widgets] });
+    const page = await open(1440, 900);
+    const out = [];
+    page.on('request', (r) => new URL(r.url()).origin !== new URL(server.base).origin && /^http/.test(r.url()) && out.push(r.url()));
+    await quick(page, 'clocks-1');
+    const find = editor(page).getByRole('combobox');
+    const places = () => page.locator('#w-clocks-1 .clock-place').allInnerTexts();
+    await find.fill('dallas');
+    is('a city is found by name', /Dallas/.test(await page.getByRole('option').first().textContent()));
+    await page.keyboard.press('Enter');
+    await quiet(page);
+    is('Enter adds it, and the card has it', (await places()).join() === 'Home,Dallas', (await places()).join());
+    is('ready for the next', await find.evaluate((e) => e === document.activeElement && e.value === ''));
+    await find.fill('japan');
+    await page.getByRole('option').first().click();
+    await find.fill('zzzz');
+    is('nothing found says so', await editor(page).getByText('No city by that name.').count());
+    await page.keyboard.press('Escape');
+    is('Escape clears the search, not the settings', (await find.inputValue()) === '' && (await editor(page).count()) === 1);
+    await quiet(page);
+    is('a country finds its city', (await places()).join() === 'Home,Dallas,Tokyo', (await places()).join());
+    // Named, moved by hand and by key, removed.
+    const row = (i) => editor(page).locator('.clock-rows > li').nth(i);
+    await row(1).getByRole('button', { name: /^Edit/ }).click();
+    await row(1).getByLabel('Name').fill('Mom');
+    await quiet(page);
+    is('a name shows on the card', (await places()).join() === 'Home,Mom,Tokyo', (await places()).join());
+    await row(1).getByRole('button', { name: /^Edit/ }).click();
+    const g = await row(2).locator('.clock-grip').boundingBox();
+    const top = await row(0).boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(g.x + g.width / 2, g.y - 10, { steps: 4 });
+    await page.mouse.move(g.x + g.width / 2, top.y + 4, { steps: 8 });
+    await page.waitForTimeout(100);
+    await page.mouse.up();
+    await quiet(page);
+    is('dragging changes the order', (await places()).join() === 'Tokyo,Home,Mom', (await places()).join());
+    await row(0).locator('.clock-grip').focus();
+    await page.keyboard.press('ArrowDown');
+    await quiet(page);
+    is('so does an arrow key', (await places()).join() === 'Home,Tokyo,Mom', (await places()).join());
+    is('and focus stays on the grip', /Move Tokyo/.test(await focused(page)), await focused(page));
+    await row(0).getByRole('button', { name: /^Edit/ }).click();
+    await row(0).getByRole('button', { name: 'Remove Home' }).click();
+    await quiet(page);
+    is('Remove takes one out', (await places()).join() === 'Tokyo,Mom');
+    is('focus goes to the search', await find.evaluate((e) => e === document.activeElement), await focused(page));
+    await editor(page).getByText('Edit as text').click();
+    is('the lines are what they always were', (await editor(page).locator('textarea').inputValue()) === 'Asia/Tokyo\nMom=America/Chicago', await editor(page).locator('textarea').inputValue());
+    await editor(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await editor(page).waitFor({ state: 'detached' });
+    is('saved as lines', (await saved('clocks-1')).config.zones === 'Asia/Tokyo\nMom=America/Chicago', JSON.stringify(await saved('clocks-1')));
+    is('and nobody else was asked', !out.length, out.join());
+  },
+
+  // A board's own look, live, undone in one step, and over this browser's own only there.
+  async look(open) {
+    const page = await open(1440, 900);
+    const html = () => page.evaluate(() => { const h = document.documentElement; const s = getComputedStyle(h); return { theme: h.dataset.theme, density: h.dataset.density, play: h.dataset.play, face: s.getPropertyValue('--f-display'), first: document.querySelector('.home-header')?.firstElementChild?.className ?? '' }; });
+    const was = await html();
+    await arrange(page);
+    await more(page);
+    await page.locator('#board-tools').getByRole('button', { name: 'Look', exact: true }).click();
+    const tray = page.getByRole('dialog', { name: "This board's look" });
+    await tray.waitFor();
+    await quiet(page);
+    const t = await box(page, '.look-tray');
+    is('a low tray over the bar', t.h <= 304 && t.bottom <= (await box(page, '.board-bar')).y + 2, JSON.stringify(t));
+    await tray.getByLabel('Theme').selectOption({ index: 3 });
+    await tray.getByLabel('Headings').selectOption('system');
+    await tray.getByRole('group', { name: 'Density' }).getByRole('button', { name: 'Compact' }).click();
+    await tray.getByRole('group', { name: 'Playback bars' }).getByRole('button', { name: was.play === 'gray' ? 'Muted color' : 'Grayscale' }).click();
+    await tray.getByRole('group', { name: 'The header starts with' }).getByRole('button', { name: 'The day' }).click();
+    await quiet(page);
+    const now = await html();
+    is('each shows at once', now.theme !== was.theme && now.density === 'compact' && now.play !== was.play && now.face !== was.face && /today/.test(now.first), JSON.stringify([was, now]));
+    await tray.getByRole('button', { name: 'Done' }).click();
+    await undo(page).click();
+    await quiet(page);
+    is('one undo, one choice', !/today/.test((await html()).first) && (await html()).density === 'compact');
+    await page.locator('.board-turn button').nth(1).click();
+    await page.locator('.board-bar .board-save').click();
+    await atRest(page);
+    const kept = (await get()).board.look;
+    is('it is saved with the board', kept.density === 'compact' && kept.lead === 'day' && kept.heading === 'system', JSON.stringify(kept));
+    await page.reload();
+    await page.locator('.board > .cell').first().waitFor();
+    is('and there at the next visit', (await html()).density === 'compact' && /today/.test((await html()).first));
+    is("this browser's own is untouched", await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('pb-appearance') ?? localStorage.getItem('patchboard.appearance') ?? '{}'); return !a.density || a.density === 'comfortable'; }));
+    await page.goto(`${server.base}/server`);
+    await page.waitForTimeout(600);
+    const off = await html();
+    is('other pages keep their own', off.theme === was.theme && off.density === was.density && off.face === was.face, JSON.stringify(off));
+    const phone = await open(402, 874, true);
+    is('a phone keeps its density', (await phone.evaluate(() => document.documentElement.dataset.density)) !== 'compact');
+  },
+};
+
+let browser;
+try {
+  const ways = engine === 'webkit' ? [[webkit, {}]] : [[chromium, { channel: 'chrome' }], [chromium, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }], [chromium, {}]];
+  for (const [kind, options] of ways) {
+    try { browser = await kind.launch({ timeout: 30_000, ...options }); break; } catch {}
+  }
+  if (!browser) throw new Error('Install Chrome/Chromium or set CHROMIUM_PATH');
+  for (const name of pick(args, '--only', Object.keys(PARTS), 'part')) {
+    part = name;
+    await put(first);
+    const contexts = [];
+    const open = async (width, height, touch = false) => {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
+      contexts.push(context);
+      const page = await context.newPage();
+      page.setDefaultTimeout(8_000);
+      page.on('pageerror', (e) => /ResizeObserver loop/.test(e.message) || bad.push(`${name}: ${e.message}`));
+      page.on('dialog', (d) => d.accept().catch(() => {}));
+      await page.goto(server.base);
+      await page.locator('.board > .cell').first().waitFor();
+      await page.waitForTimeout(900);
+      return page;
+    };
+    let late;
+    const [ok, wrong] = [passed, bad.length];
+    try {
+      await Promise.race([PARTS[name](open), new Promise((_, no) => (late = setTimeout(() => no(new Error(`took more than ${ONE_MS / 1000} seconds`)), ONE_MS)))]);
+    } catch (e) {
+      bad.push(`${name}: ${e.message.split('\n').slice(0, 3).join(' ')} ${/check-editor\.mjs:\d+/.exec(e.stack ?? '')?.[0] ?? ''}`);
+    } finally {
+      clearTimeout(late);
+      await Promise.race([Promise.all(contexts.map((c) => c.close().catch(() => {}))), new Promise((r) => setTimeout(r, 5_000).unref())]);
+    }
+    console.log(`  ${name}: ${passed - ok} passed${bad.length > wrong ? `, ${bad.length - wrong} failed` : ''}`);
+  }
+} finally {
+  await Promise.race([browser?.close().catch(() => {}), new Promise((r) => setTimeout(r, 5_000).unref())]);
+  await server.stop();
+}
+for (const b of bad) console.log(`FAIL ${b}`);
+console.log(bad.length ? `${bad.length} failed, ${passed} passed` : `Changing a board holds: ${passed} checks.`);
+process.exitCode = bad.length ? 1 : 0;

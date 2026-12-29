@@ -60,6 +60,7 @@ jobs:
       - run: node scripts/check-touch.mjs
       - run: node scripts/check-lists.mjs
       - run: node scripts/check-arrange.mjs
+      - run: node scripts/check-editor.mjs
       - run: node scripts/check-contrast.mjs
       - run: node scripts/check-zoom.mjs
       - run: node scripts/check-text-zoom.mjs

@@ -277,6 +277,7 @@ New words a person reads go through `t()` and into all six catalogs in
 | Home, keyboard and layout in a browser | `npm run test:ui` | Chrome or Chromium |
 | Settings, links into it and failed loads | `npm run test:settings` | Chrome or Chromium |
 | Arranging by hand: drag, resize, undo, hold, names | `node scripts/check-arrange.mjs` | a build and a browser |
+| Changing a board: drafts, saved versions, a widget's settings, Clocks, a board's look, Add widget | `node scripts/check-editor.mjs` | a build and a browser |
 | Shortened lists, and Fit settling | `node scripts/check-lists.mjs` | a build and a browser |
 | Accessibility, touch, contrast, zoom | `node scripts/check-accessibility.mjs`, `check-touch.mjs`, `check-contrast.mjs`, `check-zoom.mjs`, `check-text-zoom.mjs` | a build and a browser |
 | Fit on every page and screen size | `node scripts/check-fit.mjs --full` | about 35 minutes; CI splits it |
