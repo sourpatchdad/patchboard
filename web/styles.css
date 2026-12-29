@@ -12896,9 +12896,11 @@ html[data-eink] .route-error-text {
   white-space: nowrap;
 }
 
+/* Whole pixels, so every digit stops on the same line as the one beside it. */
 .roll-digit {
   display: inline-block;
   height: 1.15em;
+  height: round(1.15em, 1px);
   line-height: 1.15;
   overflow: hidden;
 }
@@ -12911,6 +12913,7 @@ html[data-eink] .route-error-text {
 
 .roll-reel > span {
   height: 1.15em;
+  height: round(1.15em, 1px);
 }
 
 .roll-ch {
