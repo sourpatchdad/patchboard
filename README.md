@@ -13,6 +13,13 @@ runs at [demo.patchboard.run](https://demo.patchboard.run).
 
 ![Patchboard's Home on one 1920 by 1080 screen: what needs you, the server, a rack of apps, Right now, the week's releases, reading and what changed](docs/screenshots/home.webp)
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/walkthrough/preview-still.webp">
+  <img src="docs/walkthrough/preview.webp" alt="Immich has stopped. Its page shows exit code 1 and the last log line, and Start brings it back. Then a card is moved on a board and the other makes room.">
+</picture>
+
+The whole walkthrough is on [patchboard.run](https://patchboard.run/#new). It takes under a minute.
+
 ## What it does
 
 - **Problems first.** Home opens on what needs you: a crashed container, a
