@@ -123,6 +123,9 @@ in What's new and on the GitHub Release too.
 - **A bug report or an idea is thanked in the line about the change**, with
   links to the person and the issue.
 
+The README's Contributors section is made from these sections by `npm run docs`:
+each person once, in alphabetical order, without automated accounts.
+
 To list who has commits in a release, and see whether someone was here before
 it:
 

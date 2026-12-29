@@ -218,6 +218,16 @@ Wikimedia Commons under the licenses credited in `server/demo.ts`.
  </picture>
 </a>
 
+## Contributors
+
+Thank you to everyone who has contributed to Patchboard.
+
+<!-- generated:contributors -->
+[@dhyabi2](https://github.com/dhyabi2)
+<!-- /generated -->
+
+[View all contributors →](https://github.com/sourpatchdad/patchboard/graphs/contributors)
+
 ## License
 
 AGPL-3.0, copyright 2026 Nathan Nicholas. You may run, change and share it.
