@@ -368,6 +368,9 @@ function useWallFill(on: boolean, el: HTMLDivElement | null) {
   }, [on, el]);
 }
 
+/** Each card's own measuring, and the board's lining up of two lists, for Fit when it doesn't wait for the browser to draw. */
+const measures = new WeakMap<Element, () => void>();
+
 /** How far past the screen, as a share of it, a fitted board may run and still keep its lists short. */
 const NEARLY = 0.25;
 
@@ -388,8 +391,10 @@ const NEARLY = 0.25;
  * time, and trimmed again after each (TIGHT). The text stays the size the
  * device asked for, and every control and count stays; the room around them
  * gives way instead.
+ *
+ * `inHand`: a card is being dragged or resized. Nothing is measured until it is set down.
  */
-function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false, one = false, paused = false, onRoom?: () => void, hold = false, data?: unknown): { trim: Record<string, number>; left: Record<string, number>; posters: Record<string, number>; bare: Record<string, true>; tight: number; over: number } {
+function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arranging = false, wall = false, one = false, paused = false, onRoom?: () => void, hold = false, data?: unknown, inHand = false): { trim: Record<string, number>; left: Record<string, number>; posters: Record<string, number>; bare: Record<string, true>; tight: number; over: number } {
   /** How many rows each list had before Fit's first cut. */
   const full = useRef<Record<string, number>>({});
   /** Once nothing more can go: how far down the page the board reaches. Rows may come back above it, never past it. */
@@ -430,6 +435,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
   const upright = !wall && window.innerHeight > window.innerWidth;
   /** The last cut, to check it bought room: the widget, its count before, its height before. */
   const lastCut = useRef<{ id: string; before?: number; height: number; expect: number } | null>(null);
+  /** The look at the board as it was last drawn. */
+  const checkNow = useRef(() => {});
   /** Widgets whose cuts bought nothing (a poster row, a list already shorter than its count). */
   const noGain = useRef(new Set<string>());
   /** When Fit last changed the board (a step, smaller posters): it looks again soon for a while after. */
@@ -516,7 +523,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
   }, [on, el]);
   useEffect(() => {
     // A list is open past its cut: the board scrolls, and nothing else on it moves.
-    if (!on || !el || gaveUp || paused || kept) return;
+    if (!on || !el || gaveUp || paused || kept || inHand) return;
     let timer = 0;
     const check = () => {
       // Mid-drag or mid-resize the layout is in flux: wait for the drop.
@@ -747,9 +754,26 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       recount.current();
     };
     let frame = 0;
+    checkNow.current = check;
+    /**
+     * While arranging, every step in one frame: a card set down makes the others move once, not
+     * again and again under the hand. A slow computer takes what is left in the next frame.
+     */
+    const atOnce = () => {
+      const until = performance.now() + 40;
+      for (let last; last !== checkNow.current && performance.now() < until; ) {
+        last = checkNow.current;
+        // Two lists lined up keep each other's height: a cut in one buys nothing until they are lined up again.
+        flushSync(() => measures.get(el)?.());
+        flushSync(() => el.querySelectorAll(':scope > .cell').forEach((c) => measures.get(c)?.()));
+        // A step changes the board, and with it what the next one looks at.
+        flushSync(() => checkNow.current());
+      }
+    };
     const queue = () => {
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
+      if (arranging && !wall) return void (frame = requestAnimationFrame(atOnce));
       // Mid-sequence (a cut or a step just made), measure again sooner so Fit settles fast.
       timer = window.setTimeout(() => {
         // Then wait for a frame to be drawn. Each card's place on the grid follows its
@@ -772,7 +796,7 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
     };
-  }, [on, el, widgets, trim, posters, bare, tight, gaveUp, arranging, wall, upright, one, paused]);
+  }, [on, el, widgets, trim, posters, bare, tight, gaveUp, arranging, wall, upright, one, paused, inHand]);
   const recount = useRef(() => {});
   recount.current = () => {
     const ids = wall || arranging || paused || !on || gaveUp || !el ? [] : widgets.filter((w) => w.type !== 'now' && w.type !== 'weather' && trim[w.id] !== undefined).map((w) => w.id);
@@ -894,8 +918,9 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string, paused
     observer.observe(el);
     for (const section of el.querySelectorAll('.feeds-brief, .upcoming-brief')) observer.observe(section);
     window.addEventListener('resize', queue);
+    measures.set(el, measure);
     queue();
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('resize', queue); };
+    return () => { measures.delete(el); observer.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('resize', queue); };
   }, [el, widgets, paused]);
   return aligned;
 }
@@ -1342,11 +1367,13 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const colWidth = boardW ? (boardW - GAP_PX * (cols - 1)) / cols : 380;
   /** Lists Fit shortened that someone opened. New room closes them, since the board is fitted afresh. */
   const [opened, setOpened] = useState<string[]>([]);
+  /** A drag or a resize in hand: everything until it ends is one step to undo. */
+  const [holding, setHolding] = useState(false);
   // The same list from one draw to the next while nothing in it changed: Fit starts over on a new one.
   const fitted = shown ? (narrow ? shown.widgets.map((w) => ({ ...w, span: spanHere(w) })) : shown.widgets) : NONE;
   const fittingKey = narrow ? JSON.stringify(fitted) : '';
   const fitting = useMemo(() => fitted, [narrow ? fittingKey : shown?.widgets]);
-  const { trim, left, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, fitting, arranging, !!shown?.wall, cols === 1, opened.length > 0, () => setOpened((o) => (o.length ? [] : o)), arranging && matchMedia('(hover: none)').matches && draft!.fit === board?.fit && draft!.wall === board?.wall && draft!.columns === board?.columns, snap);
+  const { trim, left, posters, bare, tight, over } = useFit(!!shown?.fit && (cols > 1 || !!shown?.wall), boardEl, fitting, arranging, !!shown?.wall, cols === 1, opened.length > 0, () => setOpened((o) => (o.length ? [] : o)), arranging && matchMedia('(hover: none)').matches && draft!.fit === board?.fit && draft!.wall === board?.wall && draft!.columns === board?.columns, snap, holding);
   useEffect(() => setOpened([]), [id, arranging]);
   /** Where the cards sat when the first list was opened. */
   const [sat, setSat] = useState<Record<string, Seat> | null>(null);
@@ -1356,8 +1383,6 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   useWallFill(!!shown?.wall && !!shown?.fit && !arranging, boardEl);
   const alignedHeights = useListCardAlignment(boardEl, shown ? shown.widgets.map((w) => `${w.id}:${w.column ?? ''}:${w.span ?? ''}`).join(',') + JSON.stringify(narrow ? shown.narrow?.[cols] ?? '' : '') : '', opened.length > 0);
   const short = over;
-  /** A drag or a resize in hand: everything until it ends is one step to undo. */
-  const [holding, setHolding] = useState(false);
   const hist = useTurns<Draft>(quickAdd ? null : draft, setDraft, holding || saving, sameField, steps);
   const keep = useRef<(open: boolean) => void>(() => {});
   keep.current = (open) => {
@@ -2225,6 +2250,7 @@ function Cell(props: {
       setRows(Math.max(1, Math.ceil((Math.max(natural, props.alignedHeight ?? 0) + bar) / 4)));
     };
     measure();
+    measures.set(el.parentElement!, measure);
     // Committed before the frame paints: a card that just grew would otherwise
     // lie over the one below it for a frame, until its new span arrived.
     const ro = new ResizeObserver(() => flushSync(measure));
