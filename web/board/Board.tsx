@@ -2286,7 +2286,7 @@ function Cell(props: {
           )}
         </Still>
         <div className="cell-body" inert={editing || undefined} style={{ minHeight: props.alignedHeight ? `${props.alignedHeight - 24}px` : undefined, '--fit-poster-height': props.posterHeight ? `${props.posterHeight}px` : undefined } as CSSProperties}>
-          <CellContent {...props.body} w={w} editing={editing} ctx={{ ...settingsOf(w, props.limit, phone && !editing), editing, configure: props.onQuick }} />
+          <CellContent {...props.body} w={w} editing={editing} ctx={{ ...settingsOf(w, props.limit, phone && !editing), editing, setting: props.set, configure: props.onQuick }} />
           {!!props.left && (
             <Button kind="word" className="cell-more" aria-expanded={props.open} aria-label={`${widgetTitle(w) || t(info.name)}: ${props.open ? t('Show less') : t('Show {n} more', { n: props.left })}`} onClick={props.onMore}>
               {props.open ? t('Show less') : t('Show {n} more', { n: props.left })}
