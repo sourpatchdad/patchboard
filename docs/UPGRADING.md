@@ -28,6 +28,9 @@ With an exact version in the Compose file, change it to `2.0.0` first. The tag
 
 On TrueNAS and Unraid, update from the app's own page.
 
+To wait, set the tag to `1`. The last 1.x release gets security fixes, and
+fixes for anything that loses data, for six months after 2.0.0.
+
 ## What you will notice
 
 - **Boards keep their layout.** Cards stay in their columns, and phones keep
