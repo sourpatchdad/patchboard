@@ -4,7 +4,7 @@
 
 import type { ListeningData } from '../../shared/types.ts';
 import { Row, Rows, RowsHead, Silent } from '../components/Rows.tsx';
-import { Ago, Empty, Section } from '../components/ui.tsx';
+import { Ago, Empty, episodeText, Section } from '../components/ui.tsx';
 import { agoLong } from '../lib/format.ts';
 import { itemHref, useMediaServers } from '../lib/media.ts';
 import { useSource, useStore } from '../lib/store.tsx';
@@ -34,7 +34,7 @@ export function WatchedWidget({ now }: { now: number }) {
           <Row
             key={`${p.server.id}:${p.itemId ?? p.title}:${p.at}`}
             name={p.title}
-            sub={[p.subtitle, p.episodes ? tn(p.episodes, '{n} episode', '{n} episodes') : '', p.user, servers.length > 1 ? p.server.label : ''].filter(Boolean).join(', ')}
+            sub={[episodeText(p.subtitle), p.episodes ? tn(p.episodes, '{n} episode', '{n} episodes') : '', p.user, servers.length > 1 ? p.server.label : ''].filter(Boolean).join(', ')}
             stacked
             href={p.itemId ? itemHref(p.server, p.itemId) : p.server.href}
             value={<Ago at={p.at} now={now} />}

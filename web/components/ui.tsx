@@ -93,9 +93,19 @@ export function Ident({ children }: { children: ReactNode }) {
 }
 
 /** "S02E06 Dead Reckoning": the episode code in mono, the title in the body face. */
+const RELEASES = new Set([msg('Digital release'), msg('Physical release'), msg('In cinemas')]);
+
+/** The line under a title in the reader's language: a movie's kind of release, or a run of episodes. */
+export function episodeText(text?: string): string | undefined {
+  if (text && RELEASES.has(text)) return t(text);
+  const run = /^(S\d+E\d+) to (S\d+E\d+)$/.exec(text ?? '');
+  return run ? t('{from} to {to}', { from: run[1], to: run[2] }) : text;
+}
+
 export function Episode({ text }: { text?: string }) {
-  const m = /^(S\d+E\d+)\s*(.*)$/.exec(text ?? '');
-  if (!m) return <>{text}</>;
+  const said = episodeText(text);
+  const m = /^(S\d+E\d+)\s*(.*)$/.exec(said ?? '');
+  if (!m) return <>{said}</>;
   return (
     <>
       <code className="ep">{m[1]}</code>

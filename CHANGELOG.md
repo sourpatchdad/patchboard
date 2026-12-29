@@ -254,6 +254,11 @@
   sender. Weather says when it is waiting or can't be reached.
 - **An app in trouble shows its whole name on a phone.** Names stand under their
   row of icons, so two in trouble side by side no longer cut each other short.
+- **The open board's tab is in view on a phone.** With several boards it could
+  sit past the edge of the row.
+- **Widgets read right in other languages.** Decimals follow your region, movie
+  releases and episode runs are translated, and Changes no longer says a
+  container stopped someone. Sun and moon fits a phone in Portuguese.
 
 ### Behind the scenes
 

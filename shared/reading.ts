@@ -79,7 +79,7 @@ export interface ReadingContext {
 }
 
 /** Gigahashes as people say them: 1.21 TH/s, 980 GH/s. */
-export const hashrate = (gh: number): string => (gh >= 1000 ? `${(gh / 1000).toFixed(gh >= 10_000 ? 1 : 2)} TH/s` : `${Math.round(gh)} GH/s`);
+export const hashrate = (gh: number, dec = (v: number, digits: number) => v.toFixed(digits)): string => (gh >= 1000 ? `${dec(gh / 1000, gh >= 10_000 ? 1 : 2)} TH/s` : `${Math.round(gh)} GH/s`);
 
 /** Which number this widget shows: its own choice, or the first it offers. */
 export const numberOf = (w: Widget): string | undefined => w.config?.number ?? NUMBERS[w.type]?.[0][0];

@@ -5,7 +5,7 @@
 import { send } from '../lib/send.ts';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FORMATS, type FieldFormat, type JsonField, type JsonWidgetConfig, toneFor } from '../../shared/jsonwidget.ts';
-import { ago, agoLong, duration, size } from '../lib/format.ts';
+import { ago, agoLong, dec, duration, size } from '../lib/format.ts';
 import { Note } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
 import { locale } from '../lib/region.ts';
@@ -27,7 +27,7 @@ export function formatValue(v: unknown, f: JsonField): string {
   const n = v * (f.scale ?? 1);
   switch (f.format) {
     case 'percent':
-      return `${n < 10 ? n.toFixed(1) : Math.round(n)}%`;
+      return `${n < 10 ? dec(n, 1) : Math.round(n)}%`;
     case 'bytes':
       return size(n);
     case 'duration':
@@ -35,7 +35,7 @@ export function formatValue(v: unknown, f: JsonField): string {
     case 'relative':
       return ago(n < 1e12 ? n * 1000 : n);
     default:
-      return `${Math.abs(n) >= 1000 ? Math.round(n).toLocaleString(locale()) : Number.isInteger(n) ? n : n.toFixed(2)}${f.suffix ?? ''}`;
+      return `${Math.abs(n) >= 1000 ? Math.round(n).toLocaleString(locale()) : Number.isInteger(n) ? n : dec(n, 2)}${f.suffix ?? ''}`;
   }
 }
 

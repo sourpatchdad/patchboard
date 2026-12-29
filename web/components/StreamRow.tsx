@@ -6,7 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Stream } from '../../shared/types.ts';
 import type { MediaService } from '../lib/themes.ts';
-import { Episode, Meter, Poster } from './ui.tsx';
+import { Episode, episodeText, Meter, Poster } from './ui.tsx';
 import { HoldButton } from './Hold.tsx';
 import { useStore } from '../lib/store.tsx';
 import { t as tr } from '../lib/i18n.ts';
@@ -264,7 +264,7 @@ export function StreamRow({ stream: reported, service, label, href, stop, appHre
             <Poster title={s.title} thumb={s.thumb} small />
             <div className="playback-preview-copy">
               <strong>{s.title}</strong>
-              {s.subtitle && <span>{s.subtitle}</span>}
+              {s.subtitle && <span>{episodeText(s.subtitle)}</span>}
               {s.user && <span>{s.user}</span>}
               <span className={s.state === 'playing' ? undefined : 'warn-text'}>{state} · {s.transcode ? tr('Transcoding') : tr('Direct playback')}</span>
             </div>

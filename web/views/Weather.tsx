@@ -44,7 +44,7 @@ export function Weather() {
   const hi = Math.max(...w.days.map((d) => d.high));
   const pos = (c: number) => ((c - lo) / Math.max(1, hi - lo)) * 100;
   const hours = w.hours ?? [];
-  const sun = today?.sunrise && today?.sunset ? t('{from} to {to}', { from: clockOf(today.sunrise, clock24), to: clockOf(today.sunset, clock24) }) : '';
+  const sun = today?.sunrise && today?.sunset ? tc('{from} to {to}', 'sunrise and sunset', { from: clockOf(today.sunrise, clock24), to: clockOf(today.sunset, clock24) }) : '';
 
   return (
     <div className="page weather-page">

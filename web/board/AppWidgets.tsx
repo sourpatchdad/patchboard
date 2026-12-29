@@ -11,7 +11,7 @@ import { useAppearance } from '../lib/appearance.ts';
 import { useHistory } from '../lib/api.ts';
 import { Figure, Figures, More, Note, Row, Rows, Unread } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
-import { agoLong, deg, size, uptime } from '../lib/format.ts';
+import { agoLong, dec, deg, size, uptime } from '../lib/format.ts';
 import { msg, t, tn } from '../lib/i18n.ts';
 import { locale } from '../lib/region.ts';
 import { useSource, useStore } from '../lib/store.tsx';
@@ -171,13 +171,13 @@ export function MinersWidget() {
   const total = miners.reduce((n, m) => n + (m.ok ? m.hashGh : 0), 0);
   const watts = miners.reduce((n, m) => n + (m.ok ? (m.powerW ?? 0) : 0), 0);
   return (
-    <Section title="Miners" source={state} count={miners.length > 1 ? `${hashrate(total)}, ${Math.round(watts)} W` : undefined}>
+    <Section title="Miners" source={state} count={miners.length > 1 ? `${hashrate(total, dec)}, ${Math.round(watts)} W` : undefined}>
       {!miners.length && <Empty>{t('No miners yet.')}</Empty>}
       <Rows>
         {miners.map((m) => {
           const tone = m.tempC != null && m.tempC >= MINER_HOT_C ? 'crit' : m.tempC != null && m.tempC >= MINER_WARM_C ? 'warn' : undefined;
           // Joules per terahash: power over hashrate, the number miners compare.
-          const jth = m.ok && m.powerW && m.hashGh ? (m.powerW / (m.hashGh / 1000)).toFixed(1) : null;
+          const jth = m.ok && m.powerW && m.hashGh ? dec(m.powerW / (m.hashGh / 1000), 1) : null;
           const line = day[minerKey(m.name)];
           return (
             <Row
@@ -192,7 +192,7 @@ export function MinersWidget() {
               {m.ok && (
                 <>
                   <Figures>
-                    <Figure lead value={hashrate(m.hashGh)} />
+                    <Figure lead value={hashrate(m.hashGh, dec)} />
                     {m.tempC != null && <Figure value={`${deg(m.tempC, unit)}°`} unit="ASIC" tone={tone} />}
                     {m.powerW != null && <Figure value={`${Math.round(m.powerW)} W`} unit={jth ? `${jth} J/TH` : undefined} />}
                   </Figures>

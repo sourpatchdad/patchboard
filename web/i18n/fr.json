@@ -3303,5 +3303,13 @@
  "Run this where Patchboard's compose file lives.": "Lancez ceci là où se trouve le fichier Compose de Patchboard.",
  "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run this.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {latest} ou {one}, puis lancez ceci.",
  "Your compose file pins {tag}, which never moves. Change it to {next}, then run this.": "Votre fichier Compose fixe {tag}, qui ne bouge jamais. Remplacez-le par {next}, puis lancez ceci.",
- "The restore on {when} found its files damaged on the disk, so nothing was changed. Restore the backup again.": "La restauration du {when} a trouvé ses fichiers endommagés sur le disque, donc rien n'a été modifié. Restaurez à nouveau la sauvegarde."
+ "The restore on {when} found its files damaged on the disk, so nothing was changed. Restore the backup again.": "La restauration du {when} a trouvé ses fichiers endommagés sur le disque, donc rien n'a été modifié. Restaurez à nouveau la sauvegarde.",
+ "Digital release": "Sortie numérique",
+ "Physical release": "Sortie en disque",
+ "In cinemas": "Au cinéma",
+ "updated|container": "mis à jour",
+ "stopped|container": "s’est arrêté",
+ "started|container": "a démarré",
+ "restarted|container": "a redémarré",
+ "{from} to {to}|sunrise and sunset": "{from} à {to}"
 }
