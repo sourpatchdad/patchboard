@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A card held at the bottom no longer scrolls the page away.** The page
+  stops where the board ends. Before, it kept going until the board was out
+  of sight, with the mouse wheel too.
+
 ## 2.0.0-rc.1 (2026-12-29)
 
 A pre-release of 2.0.0, for testing. Most installs should stay on 1.35.0. To

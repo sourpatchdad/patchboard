@@ -419,6 +419,26 @@ const PARTS = {
     is('the top edge scrolls back up', (await y()) === 0, await y());
     await page.keyboard.press('Escape');
     await page.mouse.up();
+    // Held at the bottom until there is nothing more to scroll, the page ends where the board does.
+    await put(first);
+    const low = await open(1600, 900);
+    await low.getByRole('button', { name: 'Arrange board' }).click();
+    await quiet(low);
+    const card = await box(low, '#w-changes .cell-body');
+    const foot = await low.evaluate(() => document.querySelector('.board-bar').getBoundingClientRect().top);
+    const there = () => low.evaluate(() => ({ y: scrollY, end: document.querySelector('.board').getBoundingClientRect().bottom }));
+    await low.mouse.move(card.x + 40, card.y + 20);
+    await low.mouse.down();
+    await low.mouse.move(card.x - 200, foot - 4, { steps: 8 });
+    await low.waitForTimeout(1500);
+    const [h1, h2] = [await there(), (await low.waitForTimeout(500), await there())];
+    is('at the end of the board the page stops', h1.y === h2.y && h2.end > 450, JSON.stringify([h1, h2]));
+    await low.mouse.wheel(0, 3000);
+    await low.waitForTimeout(400);
+    const h3 = await there();
+    is('and the wheel goes no further', Math.abs(h3.y - h2.y) < 2, JSON.stringify([h2, h3]));
+    await low.keyboard.press('Escape');
+    await low.mouse.up();
     // On a phone, the last card to the top in one hold: past each card once, never back and forth.
     await put(first);
     const phone = await open(402, 874, true);

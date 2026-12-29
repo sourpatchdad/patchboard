@@ -127,13 +127,24 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
     /** What is left of a pixel: a slow scroll on a fast screen moves less than one a frame. */
     let rest = 0;
     const point = (h: Held) => cb.current.onPoint(h.id, { left: h.x - h.dx, top: h.y - h.dy });
+    /** How far down the page goes by itself. The card in hand is drawn past its end, which makes the page longer. */
+    const lowest = () => {
+      const body = held.current && bodyOf(held.current.id);
+      if (!body) return Infinity;
+      const was = body.style.transform;
+      body.style.transform = 'none';
+      const end = document.documentElement.scrollHeight - innerHeight;
+      body.style.transform = was;
+      return Math.max(0, end);
+    };
     const scroll = (now: number) => {
       raf = 0;
       if (!speed || !held.current?.started) return;
       const far = (speed * Math.min(50, now - last)) / 1000 + rest;
       last = now;
       rest = far % 1;
-      window.scrollBy({ top: Math.trunc(far), behavior: 'instant' });
+      const down = Math.trunc(far);
+      window.scrollBy({ top: down > 0 ? Math.max(0, Math.min(down, Math.floor(lowest() - scrollY))) : down, behavior: 'instant' });
       draw();
       point(held.current);
       raf = requestAnimationFrame(scroll);
@@ -236,6 +247,8 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
     // The wheel turned with a card in hand: the page goes by under it, and it stays with the pointer.
     const scrolled = () => {
       if (raf || !held.current?.started) return;
+      const end = lowest();
+      if (scrollY > end + 1) window.scrollTo({ top: end, behavior: 'instant' });
       draw();
       point(held.current);
     };
