@@ -2137,7 +2137,7 @@ function Cell(props: {
       const alignable = w.type === 'feeds' || w.type === 'upcoming';
       const style = body && getComputedStyle(body);
       const natural = alignable && content && style
-        ? content.getBoundingClientRect().height / zoom + moreHeight(body) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + rowGap(el)
+        ? content.getBoundingClientRect().height / zoom + moreHeight(body) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(getComputedStyle(el).paddingBottom)
         : el.getBoundingClientRect().height / zoom;
       const bar = alignable ? barHeight(el) : 0;
       setRows(Math.max(1, Math.ceil((Math.max(natural, props.alignedHeight ?? 0) + bar) / 4)));
