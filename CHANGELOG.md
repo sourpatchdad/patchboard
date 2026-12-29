@@ -165,6 +165,9 @@
 - **An app that never answered no longer reads as "nothing".** Media, Upcoming,
   Downloads and Weather say which app can't be reached, in place of "Nobody is
   watching", "Nothing scheduled" or a page that kept loading.
+- **Names and states are no longer cut on Apps, Logs and Stacks.** A long one takes a
+  second line. On a phone, app tiles line up with the page and the buttons in
+  Requests and Library stand beside the poster.
 
 ### Behind the scenes
 

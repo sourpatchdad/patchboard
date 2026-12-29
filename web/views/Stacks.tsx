@@ -133,7 +133,7 @@ export function Stacks() {
   };
 
   return (
-    <div className="page stacks">
+    <div className={`page stacks${onlyUpdates && canUpdate ? ' has-acts' : ''}`}>
       <PageHead
         title={t('Stacks')}
         about={
