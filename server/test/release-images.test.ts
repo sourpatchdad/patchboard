@@ -147,7 +147,7 @@ test('the release workflow builds, checks and names in that order', () => {
   interface Job { needs?: string | string[]; if?: string; permissions?: Record<string, string>; steps?: { run?: string; uses?: string; with?: Record<string, string> }[]; strategy?: { matrix: Record<string, string[]> }; secrets?: unknown }
   const { jobs, permissions } = parse(readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8')) as { jobs: Record<string, Job>; permissions: Record<string, string> };
   const before = (id: string): string[] => [jobs[id].needs ?? []].flat().flatMap((n) => [n, ...before(n)]);
-  for (const [id, wants] of [['build', ['preflight']], ['check', ['preflight', 'build']], ['publish', ['preflight', 'build', 'check']], ['dockerhub', ['publish', 'check']], ['notes', ['publish', 'check']]] as const) {
+  for (const [id, wants] of [['build', ['preflight']], ['check', ['preflight', 'build']], ['publish', ['preflight', 'build', 'check']], ['dockerhub', ['publish', 'check']], ['notes', ['publish', 'check']], ['site', ['notes', 'publish', 'check']]] as const) {
     for (const w of wants) assert.ok(before(id).includes(w), `${id} after ${w}`);
     assert.ok(!/always|failure|cancelled/.test(jobs[id].if ?? ''), id);
   }
@@ -159,6 +159,9 @@ test('the release workflow builds, checks and names in that order', () => {
   assert.deepEqual(permissions, { contents: 'read' });
   assert.deepEqual(Object.entries(jobs).filter(([, j]) => j.permissions?.packages === 'write').map(([id]) => id), ['build', 'publish']);
   assert.notEqual(jobs.dockerhub.secrets, 'inherit', 'it gets the Docker Hub secrets and no others');
+  assert.deepEqual(Object.entries(jobs).filter(([, j]) => JSON.stringify(j).includes('SITE_DEPLOY_HOOK')).map(([id]) => id), ['site']);
+  assert.equal(jobs.site.if, "needs.publish.outputs.latest == 'true'", 'only the release people get by default');
+  assert.deepEqual(jobs.site.permissions, {});
 });
 
 test('a release comes from main, or as a fix from its own release branch', { skip: process.platform === 'win32' && 'the step is bash, as on the runner' }, () => {

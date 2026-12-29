@@ -4,7 +4,8 @@ name: Site rebuild
 # release, which site/build.mjs reads from GitHub at build time, stay
 # current between pushes. Cloudflare does the build; this only asks for one
 # through a Workers Builds deploy hook for the main branch, kept in the
-# SITE_DEPLOY_HOOK secret. Without the secret it does nothing.
+# SITE_DEPLOY_HOOK secret. Without the secret it does nothing. While main is
+# ahead of the latest release, that build stops and the site stays as it is.
 
 on:
   schedule:

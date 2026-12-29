@@ -18,3 +18,26 @@ export function newestReleases(list: unknown): Released {
 }
 
 export const releasePage = (version: string): string => `https://github.com/sourpatchdad/patchboard/releases/tag/v${version}`;
+
+/**
+ * Whether this checkout may become patchboard.run, and why. The site shows the
+ * latest stable release, so main may not publish while it is ahead of it.
+ */
+export function mayPublish({ version, changelog, releases }: { version: string; changelog: string; releases: unknown }): { yes: boolean; why: string } {
+  const { stable } = newestReleases(releases);
+  if (!stable) return { yes: false, why: "GitHub didn't say which release is the latest." };
+  if (version !== stable) return { yes: false, why: `This is ${version}, and the latest stable release is ${stable}.` };
+  // Everything between the Unreleased heading and the next version's.
+  const unreleased = changelog.replace(/\r\n/g, '\n').split(/^## /m).find((s) => /^Unreleased\b/.test(s))?.replace(/^.*\n?/, '') ?? '';
+  if (unreleased.trim()) return { yes: false, why: `CHANGELOG.md has changes under Unreleased, which ${stable} doesn't have.` };
+  return { yes: true, why: `This is ${stable}, the latest stable release.` };
+}
+
+/**
+ * Which build this is. Workers Builds sets WORKERS_CI and the branch. One that
+ * doesn't name its branch is held to production's rule, never waved through.
+ */
+export function cloudflareBuild(vars: Record<string, string | undefined>): 'production' | 'preview' | 'local' {
+  if (vars.WORKERS_CI !== '1') return 'local';
+  return (vars.WORKERS_CI_BRANCH || 'main') === 'main' ? 'production' : 'preview';
+}

@@ -3,7 +3,8 @@ name: Demo
 # The hosted demo at demo.patchboard.run is pulled by hand after a release.
 # Once a day this asks it which version it runs and fails if that is behind
 # the latest release a day after the release went out, so a missed pull
-# shows up here and not to a visitor.
+# shows up here and not to a visitor. It fails at once when the demo runs a
+# pre-release or a dev or edge build: it shows the latest stable release only.
 
 on:
   schedule:
@@ -26,6 +27,12 @@ jobs:
           published=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .published_at)
           running=$(curl -fsS --max-time 20 https://demo.patchboard.run/api/self/releases | jq -r .version)
           echo "Latest release ${latest}, published ${published}. The demo runs ${running}."
+          case "${running}" in
+            '' | *[!0-9.]*)
+              echo "::error::The demo runs ${running:-nothing it names}, which is not a stable release. Put it back on latest-slim."
+              exit 1
+              ;;
+          esac
           if [ "v${running}" = "${latest}" ]; then
             echo "The demo is current."
             exit 0

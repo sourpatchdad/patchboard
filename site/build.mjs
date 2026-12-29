@@ -18,8 +18,25 @@ import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { INTEGRATIONS, CATEGORIES } from '../shared/integrations.ts';
 import { checkBuild, pagesIn, ORIGIN } from './check.mjs';
-import { newestReleases, releasePage } from './releases.ts';
+import { cloudflareBuild, mayPublish, newestReleases, releasePage } from './releases.ts';
 const CHECK = process.argv.includes('--check');
+// What GitHub says is released. The site names these and not the version this
+// branch is on, and leaves them out when GitHub can't be read.
+let answer = null;
+if (!CHECK) try {
+  answer = await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard/releases?per_page=100', { signal: AbortSignal.timeout(8000) })).json();
+} catch {}
+const { stable: VERSION, candidate: CANDIDATE } = newestReleases(answer);
+// On Cloudflare, main is patchboard.run and builds only while it is the latest
+// stable release. A failed build deploys nothing, so the live site stays as it
+// was. Any other branch is a preview, and says so on every page.
+const BUILD = CHECK ? 'local' : cloudflareBuild(process.env);
+if (BUILD === 'production') {
+  const { yes, why } = mayPublish({ version: JSON.parse(readFileSync('package.json', 'utf8')).version, changelog: readFileSync('CHANGELOG.md', 'utf8'), releases: answer });
+  console.log(why);
+  if (!yes) { console.error('Nothing was built. patchboard.run stays as it is.'); process.exit(1); }
+}
+const PREVIEW = BUILD === 'preview' ? '<p class="preview">This is a preview of the site, not a release. <a href="https://patchboard.run/">patchboard.run</a> shows the latest stable release.</p>' : '';
 const OUT = CHECK ? mkdtempSync(join(tmpdir(), 'pb-site-')).replace(/\\/g, '/') : (process.argv[2] ?? 'site/dist');
 for (const d of ['', '/img', '/icons', '/fonts']) mkdirSync(OUT + d, { recursive: true });
 for (const s of ['home', 'theme-graphite-light', 'container', 'stacks-updates', 'stacks-running', 'needs-you', 'server', 'upcoming', 'downloads', 'phone-home', 'phone-server', 'phone-container', 'phone-stacks', 'phone-stacks-running', 'phone-upcoming', 'phone-weather', 'wall-clock', 'wall-house', 'wall-cameras', 'wall-monitor', 'wall-media', 'wall-car', 'wall-markets', 'wall-portrait', 'wall-night', 'wall-settings']) copyFileSync(`docs/screenshots/${s}.webp`, `${OUT}/img/${s}.webp`);
@@ -93,15 +110,6 @@ const starChip = stars ? `<span class="chip">\u2605 ${stars}</span>` : '';
 // Sources flowing into the mark: one line per category, drawn once.
 const flow = (() => { const names = CATEGORIES.map(([n]) => n), H = 34, h = names.length * H; return `<svg class="flow" viewBox="0 0 420 ${h}" role="group" aria-label="Seven kinds of source feed one page">${names.map((n, i) => { const y = i * H + H / 2; return `<a href="#${catId(n)}"><text x="0" y="${y + 4}">${n}</text></a><path d="M168 ${y}C260 ${y} 250 ${h / 2} 340 ${h / 2}"/>`; }).join('')}<g transform="translate(352 ${h / 2 - 29}) scale(0.175)"><path fill="#3b82f6" d="M0 190.11l76.044 33.413l0 66.539c0 2.688-1.191 4.655-3.572 5.899l-64.983 33.966c-3.629 1.901-7.489 0.231-7.489-4.436l0-135.382Z"/><path class="bowl" d="M12.962 0l171.963 0c63.128 0 115.075 51.946 115.075 115.075c0 63.128-51.946 115.075-115.075 115.075l-108.882 0l-76.044-40.038l0-27.94l184.926 0c25.836 0 47.096-21.26 47.096-47.096c0-25.836-21.26-47.096-47.096-47.096l-171.963 0c-9.678 0-12.962-3.284-12.962-12.962l0-42.055c0-9.678 3.284-12.962 12.962-12.962Z"/></g></svg>`; })();
 const N = INTEGRATIONS.length;
-// The site names the newest published release, not the version this branch is
-// on, which can be ahead of what anyone can install. A release candidate is
-// named only once it is published. Without GitHub's answer the site leaves
-// both out.
-let published = newestReleases(null);
-if (!CHECK) try {
-  published = newestReleases(await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard/releases?per_page=100', { signal: AbortSignal.timeout(8000) })).json());
-} catch {}
-const { stable: VERSION, candidate: CANDIDATE } = published;
 // What is out, as the install section and llms.txt say it: name is a version with its release page.
 const outNow = (name) => (VERSION ? `The latest stable release is ${name(VERSION)}.${CANDIDATE ? ` ${name(CANDIDATE)} is a release candidate for testing.` : ''}` : '');
 const heads = [...readFileSync('CHANGELOG.md', 'utf8').matchAll(/^## (\d+\.\d+\.\d+)/gm)].map((m) => m[1]);
@@ -137,16 +145,16 @@ try {
 } catch {}
 // A plain-text summary for assistants that read llms.txt.
 writeFileSync(`${OUT}/llms.txt`, `# Patchboard\n\n> ${DESC}\n\nLicense AGPL-3.0. No account, no telemetry, no paid version.\n\n## Install\n\n    mkdir patchboard && cd patchboard\n    curl -fsSL https://raw.githubusercontent.com/sourpatchdad/patchboard/main/examples/docker-compose.yml -o docker-compose.yml\n    docker compose up -d\n\n${VERSION ? `${outNow((v) => `[${v}](${releasePage(v)})`)}\n\n` : ''}Then open http://your-server:3200. A demo with sample data runs at https://demo.patchboard.run.\n\n## Questions\n\n${FAQ.map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}\n\n## Integrations (${N})\n\n${CATEGORIES.map(([name, ids]) => `- ${name}: ${ids.map((id) => by.get(id)?.name).filter(Boolean).join(', ')}`).join('\n')}\n\n## Links\n\n- [Source](https://github.com/sourpatchdad/patchboard)\n- [Tour](https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md)\n- [Integrations and how to connect each](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md)\n- [Configuration](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md)\n- [Security](https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md)\n- [Changelog](https://github.com/sourpatchdad/patchboard/blob/main/CHANGELOG.md)\n`);
-writeFileSync(`${OUT}/404.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found: Patchboard</title><link rel="icon" href="/favicon.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0c0b;color:#e8e7e4;font:17px/1.55 system-ui,sans-serif;text-align:center}h1{font-size:28px;margin:0 0 8px;color:#f8f7f5}a{color:#6ea8fe}</style></head><body><main><h1>This page does not exist.</h1><p><a href="/">Go to patchboard.run</a></p></main></body></html>`);
+writeFileSync(`${OUT}/404.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found: Patchboard</title><link rel="icon" href="/favicon.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0c0b;color:#e8e7e4;font:17px/1.55 system-ui,sans-serif;text-align:center}h1{font-size:28px;margin:0 0 8px;color:#f8f7f5}a{color:#6ea8fe}</style></head><body><main>${PREVIEW}<h1>This page does not exist.</h1><p><a href="/">Go to patchboard.run</a></p></main></body></html>`);
 // The parts every page shares. Assets sit beside each page, so the paths stay relative.
 // Pages live at more than one depth (/integrations/truenas), so every asset is
 // addressed from the root.
 const rooted = (page) => page.replace(/((?:src|srcset|href)=")(?=(?:img|icons|fonts|favicon|icon-512)[/.-])/g, '$1/').replace(/url\(fonts\//g, 'url(/fonts/');
 const headOf = ({ path, title, desc, social, ld }) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="${desc}"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="theme-color" content="#0d0c0b"><meta name="author" content="Patchboard">
+<meta name="description" content="${desc}"><meta name="robots" content="${PREVIEW ? 'noindex' : 'index,follow,max-image-preview:large'}"><meta name="theme-color" content="#0d0c0b"><meta name="author" content="Patchboard">
 <link rel="canonical" href="https://patchboard.run${path}"><meta property="og:type" content="website"><meta property="og:site_name" content="Patchboard"><meta property="og:title" content="${social.title}"><meta property="og:description" content="${social.desc}"><meta property="og:image" content="https://patchboard.run/${social.image}"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta property="og:image:alt" content="${social.alt}"><meta property="og:url" content="https://patchboard.run${path}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${social.title}"><meta name="twitter:description" content="${social.desc}"><meta name="twitter:image" content="https://patchboard.run/${social.image}"><script type="application/ld+json">${ld}</script><link rel="icon" href="favicon.png" media="(prefers-color-scheme: dark)"><link rel="icon" href="favicon-light.png" media="(prefers-color-scheme: light)"><link rel="apple-touch-icon" href="icon-512.png"><link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin><style>${readFileSync('site/site.css', 'utf8')}</style><script>document.documentElement.className='js'</script></head><body>
-<a class="skip" href="#main">Skip to the page</a><header class="top"><a class="brand" href="/">${MARK}<span>Patchboard</span></a><nav><a href="${path === '/' ? '' : '/'}#integrations">Integrations</a><a href="https://github.com/sourpatchdad/patchboard#docs">Docs</a><a class="ghlink" href="https://github.com/sourpatchdad/patchboard">${GH}GitHub${starChip}</a><a class="navbtn" href="#install">Install</a></nav></header>
+<a class="skip" href="#main">Skip to the page</a>${PREVIEW}<header class="top"><a class="brand" href="/">${MARK}<span>Patchboard</span></a><nav><a href="${path === '/' ? '' : '/'}#integrations">Integrations</a><a href="https://github.com/sourpatchdad/patchboard#docs">Docs</a><a class="ghlink" href="https://github.com/sourpatchdad/patchboard">${GH}GitHub${starChip}</a><a class="navbtn" href="#install">Install</a></nav></header>
 `;
 // A hero headline that breaks only between its phrases on a phone. fit is the
 // longest phrase's width in ems, so the font shrinks until that phrase fits.
