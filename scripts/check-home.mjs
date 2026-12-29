@@ -385,10 +385,11 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 800));
     await route.continue();
   });
-  for (const tab of ['look', 'home', 'connections']) {
+  // On a phone each part is a page of its own, headed by its name.
+  for (const [tab, name] of [['look', 'Look'], ['home', 'Home'], ['connections', 'All connections']]) {
     await cold.goto(`${base}/settings?tab=${tab}`);
     await cold.waitForTimeout(2500);
-    assert.equal(await cold.locator('h1').textContent(), 'Settings', `Settings, ${tab}, opens cold`);
+    assert.equal(await cold.locator('h1').textContent(), name, `Settings, ${tab}, opens cold`);
   }
   await cold.close();
   // Clocks, typed with real key presses: the card redraws after each one,
