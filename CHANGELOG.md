@@ -159,6 +159,9 @@
   muted there stays muted.
 - **Library, Requests and Media use a wide screen.** Titles stand two abreast, so there
   is half the scrolling. Ad blocking has a line for each query, in columns.
+- **An app that never answered no longer reads as "nothing".** Media, Upcoming,
+  Downloads and Weather say which app can't be reached, in place of "Nobody is
+  watching", "Nothing scheduled" or a page that kept loading.
 
 ### Fixed
 

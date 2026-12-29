@@ -3297,5 +3297,6 @@
  "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {latest} o {one} y ejecuta {command}.",
  "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {next} y ejecuta {command}.",
  "{n} stopped on purpose|one": "{n} detenido a propósito",
- "Finished|container": "Terminado"
+ "Finished|container": "Terminado",
+ "{from} to {to}": "{from} a {to}"
 }
