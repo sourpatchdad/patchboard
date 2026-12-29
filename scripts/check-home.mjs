@@ -125,7 +125,7 @@ try {
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: /^Arrange board/ }).click();
   await page.locator('#w-feeds').hover();
-  const grip = await page.locator('#w-feeds [data-grip="cell"]').boundingBox();
+  const grip = await page.locator('#w-feeds .cell-handle').boundingBox();
   const grid = await page.locator('.board').boundingBox();
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
@@ -140,7 +140,7 @@ try {
   await page.waitForTimeout(250);
   const afterSave = await positions();
   for (const id of Object.keys(arranged)) for (const axis of ['x', 'y', 'width', 'height']) {
-    assert(Math.abs(arranged[id][axis] - afterSave[id][axis]) < 4, `${id} matches its arranged preview after Save: ${axis}`);
+    assert(Math.abs(arranged[id][axis] - afterSave[id][axis]) < 4, `${id} matches its arranged preview after Save: ${axis} ${arranged[id][axis]} vs ${afterSave[id][axis]}`);
   }
   if (original.custom) await action('/api/boards/home', original.board);
   else await page.request.delete(base + '/api/boards/home', { headers: { 'X-Patchboard': 'action' } });
