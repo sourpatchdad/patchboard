@@ -2293,11 +2293,9 @@
  "Your Patchboard password": "Dein Patchboard-Passwort",
  "{n} more change": "{n} weitere Änderung",
  "{n} more changes": "{n} weitere Änderungen",
- "{when} is on the board. Save to keep it.": "{when} ist auf dem Board. Speichere, um es zu behalten.",
  "Added {names}": "{names} hinzugefügt",
  "All versions": "Alle Versionen",
  "Arranged it on a smaller screen": "Auf einem kleineren Bildschirm angeordnet",
- "Before {when}": "Vor {when}",
  "Before saved versions began": "Bevor es gespeicherte Versionen gab",
  "Changed Fit the window": "„An das Fenster anpassen“ geändert",
  "Changed For a wall screen": "„Für einen Wandbildschirm“ geändert",
@@ -3298,5 +3296,9 @@
  "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {next} und führe dann {command} aus.",
  "{n} stopped on purpose|one": "{n} absichtlich gestoppt",
  "Finished|container": "Fertig",
- "{from} to {to}": "{from} bis {to}"
+ "{from} to {to}": "{from} bis {to}",
+ "That version is on the board. Save to keep it.": "Diese Version ist auf dem Board. Speichere, um sie zu behalten.",
+ "Until {when}": "Bis {when}",
+ "today, {time}": "heute, {time}",
+ "yesterday, {time}": "gestern, {time}"
 }

@@ -34,7 +34,7 @@ export function LookPanel({ look, wall, onChange, onClose }: { look: BoardLook |
     homeWeather: l.header?.weather ?? mine.homeWeather,
   };
   return (
-    <Panel title={t('Look')} name={t("This board's look")} close={t('Done')} onClose={onClose} className="look-tray">
+    <Panel title={t('Look')} name={t("This board's look")} close={t('Done')} onClose={onClose} back={[() => document.querySelector('.board-tools-toggle')]} className="look-tray">
       <div className="look-grid">
         <div className="ws-row">
           <span>{t('Colors')}</span>

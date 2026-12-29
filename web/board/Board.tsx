@@ -1597,7 +1597,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
       {viewing && (
         <div className="board-bar board-viewing" role="group" aria-label={t('Saved version')}>
           <p>
-            <strong>{dayAndTime(viewing.at)}</strong> {t('Your board as it was. Nothing changes until you save.')}
+            <strong>{viewing.first ? t('Before saved versions began') : dayAndTime(viewing.at)}</strong> {t('Your board as it was. Nothing changes until you save.')}
           </p>
           <Button kind="word" onClick={() => (setViewing(null), setVersions(true))}>{t('All versions')}</Button>
           <Button kind="word" onClick={() => setViewing(null)}>{t('Cancel')}</Button>
@@ -1606,12 +1606,17 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             setViewing(null);
             // Its name goes with it. The draft keeps its undo steps, so this is one of them.
             setDraft(structuredClone(old));
-            setSaid(t('{when} is on the board. Save to keep it.', { when: dayAndTime(viewing.at) }));
-            setGone(t('{when} is on the board. Save to keep it.', { when: dayAndTime(viewing.at) }));
+            setSaid(t('That version is on the board. Save to keep it.'));
+            setGone(t('That version is on the board. Save to keep it.'));
           }}>{t('Use this version')}</Button>
         </div>
       )}
-      {versions && <Versions board={id} onClose={() => setVersions(false)} onPick={(v) => (setVersions(false), setViewing(v))} />}
+      {versions && <Versions board={id} onClose={() => setVersions(false)} onPick={(v) => {
+        setVersions(false);
+        setViewing(v);
+        // On a phone the board starts under the header: bring it up to be looked at.
+        if (footPhone) requestAnimationFrame(() => boardEl?.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      }} />}
       {arranging && (
         <div className="board-bar">
           {/* Too tall stays in sight. It's the bar's top line: the bar grows
@@ -1718,7 +1723,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             </label>
             </div>
             <div className="board-tools-group" role="group" aria-label={t('Look')}>
-              <Button onClick={() => (setSetting(null), setLooking(true))}>{t('Look')}</Button>
+              <Button onClick={() => (setSetting(null), setTools(false), setLooking(true))}>{t('Look')}</Button>
             </div>
             <div className="board-tools-group" role="group" aria-label={t('Start over')}>
             {board && <Button kind="word" onClick={() => setVersions(true)}>{t('Saved versions')}</Button>}
