@@ -3297,5 +3297,7 @@
  "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {latest} oder {one} und führe dann {command} aus.",
  "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Deine Compose-Datei legt {tag} fest, und dieser Tag ändert sich nie. Ändere ihn zu {next} und führe dann {command} aus.",
  "{n} stopped on purpose|one": "{n} absichtlich gestoppt",
- "Finished|container": "Fertig"
+ "Finished|container": "Fertig",
+ "No hosts yet.": "Noch keine Hosts.",
+ "No miners yet.": "Noch keine Miner."
 }

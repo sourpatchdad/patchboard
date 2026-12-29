@@ -1539,6 +1539,7 @@ a.jack:focus-visible {
 
 .changes time {
   color: var(--ink-3);
+  font-size: var(--t-small);
   flex-shrink: 0;
 }
 
@@ -5604,18 +5605,10 @@ button:has(> .arrow:only-child) {
   margin-top: var(--s4);
 }
 
-/* Container widget */
+/* Container widget: the board's card is its card. */
 .cw {
   display: grid;
   gap: 10px;
-  padding: 14px;
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-  box-shadow: var(--card-edge);
-}
-
-.cw.is-down {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 55%, var(--line-soft));
 }
 
 .cw-head {
@@ -5640,7 +5633,7 @@ button:has(> .arrow:only-child) {
 }
 
 .cw-state {
-  font: 400 var(--t-meta)/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -5788,13 +5781,6 @@ button:has(> .arrow:only-child) {
 }
 
 /* ---------- API numbers widget ---------- */
-
-.jw {
-  padding: 14px var(--s16);
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-  box-shadow: var(--card-edge);
-}
 
 .jw-values {
   display: grid;
@@ -7360,14 +7346,14 @@ html[data-eink] .tab-row {
   margin-bottom: auto;
 }
 
-.cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+.cell:not([data-type='apps']) .cell-body {
   padding: var(--s16) var(--s20) 18px;
   border-radius: var(--radius-md);
   background: var(--cell-bg);
 }
 
 /* Read from across a room, a card keeps its edge. */
-html[data-wall] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+html[data-wall] .cell:not([data-type='apps']) .cell-body {
   box-shadow: var(--card-edge);
 }
 
@@ -7643,6 +7629,23 @@ button.row-in {
 .row-value.warn-text,
 .row-value.crit-text {
   font-weight: 500;
+}
+
+.row-value.warn-text {
+  color: var(--warn);
+}
+
+.row-value.crit-text {
+  color: var(--crit);
+}
+
+.row-value time {
+  font-size: inherit;
+}
+
+/* A row with a line of its own words under it keeps them off the next one. */
+.row:not(:last-child):has(> .note) {
+  padding-bottom: var(--s8);
 }
 
 .row-in > .meter,
@@ -14276,6 +14279,13 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   min-width: 0;
 }
 
+@media (max-width: 760px) {
+  .bm,
+  .cw-head {
+    min-height: var(--tap);
+  }
+}
+
 .bm span {
   overflow-wrap: anywhere;
 }
@@ -17249,7 +17259,7 @@ html.wall-swipe body {
   --row-gap: 12px;
 }
 
-.board[data-tight] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+.board[data-tight] .cell:not([data-type='apps']) .cell-body {
   padding: 10px 14px var(--s12);
 }
 
@@ -17281,7 +17291,7 @@ html.wall-swipe body {
   --row-gap: 14px;
 }
 
-.board[data-snug] .cell:not([data-type='apps']):not([data-type='json']) .cell-body {
+.board[data-snug] .cell:not([data-type='apps']) .cell-body {
   padding-block: var(--s12) var(--s8);
 }
 
@@ -17645,7 +17655,7 @@ html[data-eink] .font-tile[aria-pressed='true'] {
 
 /* Cards are paper on paper here, so their inset would only push content off
    the page's edge: widgets line up with every other page instead. */
-html[data-eink] :is(.cell:not([data-type='apps']):not([data-type='json']) .cell-body, .home-header > .masthead-status, .header-board-vitals > .section, .cal-day, .agenda-day, .patchrow) {
+html[data-eink] :is(.cell:not([data-type='apps']) .cell-body, .home-header > .masthead-status, .header-board-vitals > .section, .cal-day, .agenda-day, .patchrow) {
   padding-inline: 0;
 }
 

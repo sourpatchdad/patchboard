@@ -3297,5 +3297,7 @@
  "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Je Compose-bestand zet {tag} vast, en die verandert nooit. Wijzig die in {latest} of {one} en voer dan {command} uit.",
  "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Je Compose-bestand zet {tag} vast, en die verandert nooit. Wijzig die in {next} en voer dan {command} uit.",
  "{n} stopped on purpose|one": "{n} bewust gestopt",
- "Finished|container": "Klaar"
+ "Finished|container": "Klaar",
+ "No hosts yet.": "Nog geen hosts.",
+ "No miners yet.": "Nog geen miners."
 }
