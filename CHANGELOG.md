@@ -181,8 +181,8 @@
 
 ### Fixed
 
-- **Home no longer redraws all the time on a phone.** A hidden ring in the Start button
-  kept turning while a problem was on screen, and used battery.
+- **Home no longer redraws all the time while something plays.** Playback bars laid the
+  page out 60 times a second. They move once a second now, which saves a phone's battery.
 - **A container's page opens when Patchboard can't read its last update.** One failed
   request used to replace the page, with its log and its Start and Stop buttons.
 - **A log that couldn't be read says so.** Logs and a container's page said it had

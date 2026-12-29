@@ -140,8 +140,8 @@ one click.
   is a tinted outline plus its colored status line, never a side bar.
 - **Motion.** Hover and press take 120ms, things that appear 200ms, sheets
   280ms, all easing out. Buttons, tiles and app icons give
-  a little when pressed. A playing bar glides between its once-a-second
-  updates. Reduced motion turns all of it off.
+  a little when pressed. A playing bar moves once a second
+  and doesn't glide, which kept a phone busy. Reduced motion turns all of it off.
 - **Two control sizes.** Buttons and Settings choices are 36 pixels tall;
   sort and filter rows inside a list are 30. Every text action (Details,
   Pause, Search, Arrange board) is 14px. A link inside a sentence is

@@ -1389,8 +1389,7 @@ a.jack:focus-visible {
   height: 100%;
   border-radius: var(--radius-mark);
   background: var(--accent);
-  /* Playing time updates once a second; a linear second between values keeps the bar gliding. */
-  transition: width 1s linear;
+  transition: width var(--dur-3) var(--ease-out);
 }
 
 .meter-warn > span {
@@ -15793,12 +15792,11 @@ html[data-eink] .check-draw path {
   }
 }
 
-/* Playback bars glide between the per-second steps instead of ticking. */
-@media (prefers-reduced-motion: no-preference) {
-  .stream .meter > span,
-  .playback .meter > span {
-    transition: width 1s linear;
-  }
+/* A playback bar moves a fraction of a pixel each second. Gliding there laid the whole
+   page out for every frame, for as long as anything played. */
+.stream .meter > span,
+.playback .meter > span {
+  transition: none;
 }
 
 /* Touch: small links and controls under 44 pixels get

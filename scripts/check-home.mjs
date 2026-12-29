@@ -507,6 +507,22 @@ try {
     }
     await context.close();
   }
+  // Home left alone, with streams playing: counted by the browser, whatever the cause. It was 60 a second.
+  await Promise.all([[402, 874], [1920, 1080]].map(async ([width, height]) => {
+    const context = await browser.newContext({ viewport: { width, height }, ...(width < 500 ? { isMobile: true, hasTouch: true } : {}) });
+    const p = await context.newPage();
+    const cdp = await context.newCDPSession(p);
+    await cdp.send('Performance.enable');
+    await p.goto(base + '/');
+    await p.locator('.stream .meter').first().waitFor();
+    await p.waitForTimeout(3000);
+    const layouts = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'LayoutCount').value;
+    const before = await layouts();
+    await p.waitForTimeout(10_000);
+    const rate = ((await layouts()) - before) / 10;
+    assert(rate < 12, `Home at ${width} lays itself out ${rate} times a second while nobody touches it`);
+    await context.close();
+  }));
   // The toolbar on a phone: a whole fingertip each, on screen, in every language.
   for (const [width, language] of [[402, 'en'], [360, 'en'], [360, 'de'], [360, 'fr'], [360, 'es'], [360, 'it'], [360, 'nl'], [360, 'pt']]) {
     const context = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
