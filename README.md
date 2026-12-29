@@ -30,10 +30,16 @@ runs at [demo.patchboard.run](https://demo.patchboard.run).
   reach your phone through ntfy, Gotify, Pushover, Discord, email or a
   webhook, and again when they clear. A weekly summary says what updated,
   what broke and came back, and where storage is heading.
+- **You arrange it by hand.** Take a card and put it where you want it.
+  The others make room, and Undo takes back each step. A widget's settings
+  open beside its card, and each board keeps its last 20 saves. A phone
+  works the same way and keeps its own order.
 - **You set it up in the app.** There is no YAML to write, and a
   live gallery shows every widget at the size it will be. `services.yaml`,
   Docker labels and environment variables keep working, and Homepage's
   config imports in one step.
+- **One file backs up everything.** Boards, apps, keys, icons and history,
+  locked with a passphrase. Restore it in Settings, here or on a new server.
 - **Careful with the Docker socket.** Keys are encrypted at
   rest, every change is in an audit log, there's a read-only mode and a
   socket-proxy profile, and [SECURITY.md](SECURITY.md) lists what it
@@ -112,6 +118,8 @@ connect with one press, most others with one pasted key.
   curl -fsSL https://raw.githubusercontent.com/sourpatchdad/patchboard/main/examples/unraid/patchboard.xml \
     -o /boot/config/plugins/dockerMan/templates-user/my-Patchboard.xml
   ```
+- **Coming from Patchboard 1.x:** [UPGRADING.md](docs/UPGRADING.md) has the
+  steps, what looks different, and the way back.
 - **Coming from Homepage:** Settings imports its files: apps, links, and a
   board for each tab. It says what came and what didn't before it saves.
 - **Backups:** Settings makes one file of everything, keys included, locked with
@@ -125,8 +133,8 @@ Good to know:
   [Before anyone else can reach it](docs/INSTALL.md#sign-in-before-anyone-else-can-reach-it)
 - **No config files needed.** Environment variables and `services.yaml`
   still work if you keep config in git. [CONFIGURATION.md](docs/CONFIGURATION.md)
-- **Tags:** `latest` for releases (about weekly), `1.35.0` to stay on one
-  release, `1` to stay on 1.x, `edge`
+- **Tags:** `latest` for releases (about weekly), `2.0.0` to stay on one
+  release, `2` to stay on 2.x, `1` to stay on 1.x, `edge`
   for the beta, `dev` for work in progress. `latest-slim` is about 90 MB
   smaller and can't update containers. Either idles at about 50 MB of
   memory. Releases are on Docker Hub too, as `sourpatchdad/patchboard`;
@@ -138,12 +146,14 @@ Good to know:
 
 | | |
 |---|---|
-| ![A container page: the alert, the runbook section with the fix, logs, update and start buttons](docs/screenshots/container.webp) | ![Add widget: every widget as a live preview](docs/screenshots/widget-gallery.webp) |
+| ![A stopped container's page: what happened with its last log lines, Start, its last 30 days, and the runbook section with the fix](docs/screenshots/container.webp) | ![Add widget: every widget as a live preview](docs/screenshots/widget-gallery.webp) |
 | **Every container, one click from the fix:** logs, your runbook, restart, and updates that show release notes and roll back on their own. | **Add widget shows the widget:** every one live, at the size it will be, with sample data until its app is connected. |
 | ![A clock and weather wall board on a household tablet](docs/screenshots/wall-clock.webp) | ![Shopping list, thermostat, shades, people and chores on one board](docs/screenshots/family.webp) |
 | **Wall tablets and e-ink:** set up from your desk; the device follows in a second and dims at night. | **The house:** Home Assistant lists, thermostat, shades, who's home, chores and the car. |
 | ![Edit apps: drag between groups, rename them, hide or edit any app](docs/screenshots/edit-apps.webp) | ![Hosts, storage, power, drives, Proxmox, Docker hosts and the network](docs/screenshots/machines.webp) |
 | **Apps without config files:** drag, rename, hide; a tile can show a live number. | **Your machines:** hosts, pools, drives, UPS, Proxmox and the network. |
+| ![Arranging Home: the Reading card is picked and its settings are open beside the board](docs/screenshots/widget-settings.webp) | ![Update all part way: the second of four containers is updating](docs/screenshots/stacks-running.webp) |
+| **Arrange a board:** a widget's settings open beside its card, and the card changes as you do. | **Update all:** one container after another, with a way back for any that comes back unhealthy. |
 
 - **Alerts that reach you:** ntfy, Gotify, Pushover, Discord, email or a
   webhook when a problem lasts two minutes, again when it clears, when an

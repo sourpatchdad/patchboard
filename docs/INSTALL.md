@@ -122,9 +122,9 @@ docker exec patchboard node -e "console.log(new Date().toString())"
 pin a version instead:
 
 ```yaml
-image: ghcr.io/sourpatchdad/patchboard:1.35.0       # exactly this release
-image: ghcr.io/sourpatchdad/patchboard:1.35         # fixes to 1.35 only
-image: ghcr.io/sourpatchdad/patchboard:1.35.0-slim  # the same, without updates from the UI
+image: ghcr.io/sourpatchdad/patchboard:2.0.0       # exactly this release
+image: ghcr.io/sourpatchdad/patchboard:2.0         # fixes to 2.0 only
+image: ghcr.io/sourpatchdad/patchboard:2.0.0-slim  # the same, without updates from the UI
 ```
 
 Every release is listed on the
