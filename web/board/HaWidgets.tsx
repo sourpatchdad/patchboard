@@ -44,6 +44,8 @@ export function ListWidget({ entities }: { entities?: string }) {
   const id = ids[0];
   const [items, setItems] = useState<TodoItem[] | null>(null);
   const [error, setError] = useState('');
+  /** A change that wasn't made. It stays until the next one: the list loading again doesn't answer it. */
+  const [failed, setFailed] = useState('');
   const [text, setText] = useState('');
   const load = useCallback(async () => {
     if (!id) return;
@@ -64,8 +66,10 @@ export function ListWidget({ entities }: { entities?: string }) {
     setItems((l) => l && (body.add ? [{ uid: `new-${Date.now()}`, summary: body.add, done: false }, ...l] : l.map((i) => (i.uid === body.done ? { ...i, done: true } : i.uid === body.undo ? { ...i, done: false } : i))));
     try {
       await send(`/api/ha/todo/${encodeURIComponent(id!)}`, body);
+      setFailed('');
     } catch (err) {
-      setError((err as Error).message);
+      setFailed((err as Error).message);
+      if (body.add) setText((now) => now || body.add!);
     }
     void load();
   };
@@ -126,7 +130,7 @@ export function ListWidget({ entities }: { entities?: string }) {
           )}
         </>
       )}
-      <Result failed={error} />
+      <Result failed={failed || error} />
     </Section>
   );
 }

@@ -202,7 +202,7 @@ export function JsonOptions({ json, onChange }: { json?: string; onChange: (json
       <details className="ws-more">
         <summary>{t('Link and refresh')}</summary>
         <Field label={t('Its name opens')}>{(input) => <input {...input} className="field mono" inputMode="url" value={cfg.href ?? ''} placeholder="http://192.168.1.10/admin" onChange={(e) => put({ ...cfg, href: e.target.value || undefined })} />}</Field>
-        <Stepper label={t('Seconds between refreshes')} value={String(cfg.interval)} usual={60} min={15} max={86_400} onChange={(v) => put({ ...cfg, interval: Number(v) || 60 })} />
+        <Stepper label={t('Seconds between refreshes')} value={String(cfg.interval)} usual={60} min={15} max={86_400} onChange={(v) => put({ ...cfg, interval: Number.isInteger(Number(v)) && Number(v) >= 15 && Number(v) <= 86_400 ? Number(v) : 60 })} />
       </details>
     </>
   );
