@@ -1017,9 +1017,11 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!board || params.get('arrange') !== '1') return;
-    if (!snap?.readOnly) setDraft(begin(board));
+    // Being arranged already, or a card's settings are open: what was changed stays.
+    const had = draftRef.current;
+    if (!snap?.readOnly) (setViewing(null), setLooking(false), openRef.current('arrange'));
     const back = params.get('back') ?? '';
-    setBackTo(back.startsWith('/settings?') ? back : '');
+    if (!had) setBackTo(back.startsWith('/settings?') ? back : '');
     // From Jump to: "Add widget: 3D printer" opens the drawer at that widget.
     const add = params.get('add');
     if (add && !snap?.readOnly) {
@@ -1030,7 +1032,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     params.delete('back');
     params.delete('add');
     setParams(params, { replace: true });
-  }, [!!board]);
+  }, [!!board, params.get('arrange'), params.get('add')]);
   /** Arranging is over: back to the device it started from, or focus back where it started. */
   const doneArranging = () => {
     setDraft(null);
@@ -1966,6 +1968,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
             columns={chosen}
             colWidth={colWidth}
             onScreen={cols}
+            key={addFind}
             initialFind={addFind}
             render={renderWidget}
             carrying={!!carrying}

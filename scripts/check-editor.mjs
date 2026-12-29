@@ -440,6 +440,32 @@ const PARTS = {
     is('so does an address that can’t be used', (await page.locator('.is-arranging').count()) && (await editor(page).locator('[aria-invalid]').count()));
   },
 
+  // From Jump to, with that board already open.
+  async jump(open) {
+    const page = await open(1440, 900);
+    const was = await ids(page);
+    const jump = async (words) => {
+      await page.keyboard.press('Control+k');
+      await page.locator('.palette input, [role=combobox]').first().waitFor();
+      await page.keyboard.type(words);
+      await page.waitForTimeout(300);
+      await page.keyboard.press('Enter');
+      await quiet(page);
+    };
+    await jump('add widget: notes');
+    is('Add widget opens on that widget', (await page.locator('.gallery').count()) && (await page.getByLabel('Search widgets').inputValue().catch(() => '')) === 'Notes');
+    is('and the address is clean', !/arrange|add=/.test(page.url()), page.url());
+    if (await page.locator('.gallery').count()) await page.keyboard.press('Escape');
+    await quiet(page);
+    // Again while arranging: what was changed stays.
+    if (!(await page.locator('.is-arranging').count())) await arrange(page);
+    await key(page, '#w-upcoming .cell-remove');
+    await quiet(page);
+    await jump('add widget: clocks');
+    is('it works twice, over changes', (await page.getByLabel('Search widgets').inputValue().catch(() => '')) === 'Clocks' && !(await ids(page)).includes('upcoming') && was.includes('upcoming'));
+    is('and leaves no address behind', !/arrange|add=/.test(page.url()), page.url());
+  },
+
   async clocks(open) {
     await put({ ...first, widgets: [{ id: 'clocks-1', type: 'clocks', size: 'm', config: { zones: 'Home=America/Chicago' } }, ...first.widgets] });
     const page = await open(1440, 900);
