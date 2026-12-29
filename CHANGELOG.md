@@ -15,6 +15,9 @@
 
 ### Better
 
+- **All of a Markets widget's coins arrive in one request.** CoinGecko limits how
+  often a home may ask, so a list of coins could run into it. A coin it
+  doesn't know still says so on its own line.
 - **Settings is one list.** It stays beside the page on a wide screen, and on a
   phone each row opens its own page. Sign out is at the end of it. Every old
   link still opens the right section.
