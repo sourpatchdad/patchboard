@@ -5621,9 +5621,7 @@ button:has(> .arrow:only-child) {
 .cw-name {
   font-weight: 600;
   color: var(--head);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .cw-state {
