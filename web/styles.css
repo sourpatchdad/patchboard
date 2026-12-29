@@ -2813,6 +2813,15 @@ ul.plain {
   font-size: 13.5px;
 }
 
+/* Under what a backup holds: what comes back with it. */
+.ledger + .setup-preview-after {
+  margin-top: var(--s12);
+}
+
+.backup-file + .ledger {
+  margin-top: var(--s8);
+}
+
 /* A trusted certificate that changed: what happened, and the one way past it. */
 .cert-changed {
   flex-basis: 100%;
