@@ -387,18 +387,18 @@ try {
     assert.equal(await cold.locator('h1').textContent(), 'Settings', `Settings, ${tab}, opens cold`);
   }
   await cold.close();
-  // Clocks, typed with real key presses: the preview redraws after each one,
+  // Clocks, typed with real key presses: the card redraws after each one,
   // and a time zone that isn't finished yet must never reach the clock.
   const keys = await browser.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const typist = await keys.newPage();
   typist.on('pageerror', (err) => errors.push(err.message));
-  const sheet = typist.locator('.widget-sheet');
+  const sheet = typist.locator('.editor');
   const places = sheet.locator('textarea');
-  const shown = () => sheet.locator('.ws-stage .clock-place').allInnerTexts();
+  const shown = () => typist.locator('.cell.is-set .clock-place').allInnerTexts();
   const problem = sheet.locator('.ws-form [role="alert"]');
   const alive = async (at) => {
     assert.deepEqual(errors, [], `Clocks, after ${at}`);
-    assert.equal(await sheet.count(), 1, `the Clocks sheet is still open after ${at}`);
+    assert.equal(await sheet.count(), 1, `the Clocks settings are still open after ${at}`);
   };
   const type = async (text) => {
     for (const ch of text) {
@@ -414,7 +414,9 @@ try {
   for (const look of ['List', 'Big clock']) {
     await typist.getByRole('button', { name: 'Add widget' }).first().click();
     await typist.locator('.gallery-card button').filter({ has: typist.locator('strong', { hasText: /^\s*Clocks/ }) }).first().click();
+    await typist.locator('.size-add').first().click();
     await sheet.getByRole('button', { name: look, exact: true }).click();
+    await sheet.getByText('Edit as text').click();
     await places.click();
     await type('Uncle=Europe/London');
     assert.deepEqual(await shown(), ['Uncle'], `${look}: the finished place shows`);
@@ -427,9 +429,10 @@ try {
     await typist.keyboard.press('ArrowUp');
     await problem.waitFor();
     assert.match(await problem.innerText(), /^Can't use "Aunt May=Mars\/Base"\./, 'the wrong entry is named once its line is left');
-    await sheet.locator('.ws-foot .board-save').click();
-    await alive('Add with a wrong entry');
-    assert.equal(await problem.count(), 1, 'a wrong entry keeps the sheet open and says why');
+    await sheet.locator('.editor-foot').getByRole('button', { name: 'Save', exact: true }).click();
+    await alive('Save with a wrong entry');
+    await typist.waitForTimeout(150);
+    assert.equal(await problem.count(), 1, 'a wrong entry keeps the settings open and says why');
     assert(await places.evaluate((el) => el === document.activeElement && el.getAttribute('aria-invalid') === 'true'), 'and goes back to the field');
     assert.equal(await places.inputValue(), 'Uncle=Europe/London\nAunt May=Mars/Base', 'with everything typed still there');
     await clear();
@@ -444,7 +447,7 @@ try {
     await typist.keyboard.press('Tab');
     assert.equal(await problem.count(), 0, 'valid entries have no error once the field is left');
     assert.deepEqual(await shown(), ['Home', 'New York', 'Aunt May']);
-    await sheet.locator('.ws-foot .board-save').click();
+    await sheet.locator('.editor-foot').getByRole('button', { name: 'Save', exact: true }).click();
     await sheet.waitFor({ state: 'detached' });
     const saved = async () => (await (await typist.request.get(`${base}/api/boards/home`)).json()).board.widgets.filter((w) => w.type === 'clocks').at(-1);
     for (let i = 0; i < 40 && (await saved())?.config?.style !== (look === 'List' ? undefined : 'big'); i++) await typist.waitForTimeout(100);

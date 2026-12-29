@@ -465,11 +465,10 @@ try {
   await page.evaluate(() => scrollTo(0, 0));
   await settle(page, 600);
   await shoot(page, 'customize');
-  await page.getByRole('button', { name: 'Edit Reading' }).focus();
   await page.getByRole('button', { name: 'Edit Reading' }).click();
-  await settle(page, 400);
+  await settle(page, 600);
   await shoot(page, 'widget-settings');
-  await page.getByRole('dialog', { name: 'Edit Reading' }).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Edit Reading' }).getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Add widget', exact: true }).first().click();
   await page.getByRole('dialog', { name: 'Add widget' }).waitFor();
   await settle(page, 1500);

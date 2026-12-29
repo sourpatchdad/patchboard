@@ -1,10 +1,14 @@
 // The sheets the picture and touch checks open.
 
-/** A sheet over a page: where it is, and what to press, in turn. */
+/** A sheet over a page: where it is, and what to press, in turn. With a ? in front, only if it's there. */
 export const SHEETS = {
   gallery: ['/', '.board-foot button:text-is("Add widget")'],
-  widget: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:not(:disabled)'],
-  numbers: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:has(strong:text("API numbers"))'],
+  widget: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:has(strong:text("Notes"))'],
+  // A screen of one column has one size, so there the card goes straight onto the board.
+  numbers: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:has(strong:text("API numbers"))', '?.size-add'],
+  editor: ['/', 'button[aria-label="Arrange board"]', '#w-upcoming .cell-settings'],
+  look: ['/', 'button[aria-label="Arrange board"]', '.board-tools-toggle', '#board-tools button:text-is("Look")'],
+  versions: ['/', 'button[aria-label="Arrange board"]', '.board-tools-toggle', 'button:text-is("Saved versions")'],
   'new-board': ['/', 'button:text-is("New board")'],
   header: ['/', '.board-header-settings'],
   help: ['/', '.topbar-help'],
@@ -22,6 +26,10 @@ export const HERE = { help: ['desktop'], more: ['phone'] };
 
 /** From the page a sheet belongs to. */
 export async function openSheet(page, name) {
-  for (const press of SHEETS[name].slice(1)) await page.locator(press).locator('visible=true').first().click({ timeout: 10_000 });
+  for (const press of SHEETS[name].slice(1)) {
+    const at = page.locator(press.replace(/^\?/, '')).locator('visible=true').first();
+    if (press.startsWith('?') && !(await at.waitFor({ timeout: 1_500 }).then(() => true, () => false))) continue;
+    await at.click({ timeout: 10_000 });
+  }
   await page.locator('[role="dialog"]').first().waitFor({ timeout: 10_000 });
 }

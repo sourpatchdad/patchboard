@@ -71,7 +71,8 @@ export async function reachCases(browser, base) {
       const add = page.locator('.board-foot').getByRole('button', { name: 'Add widget' });
       await add.click();
       await dialog(page, say, 'the gallery');
-      const card = page.locator('.gallery-grid button:not(:disabled)').first();
+      // One that comes in more than one size, so it opens on its own page.
+      const card = page.locator('.gallery-card button').filter({ has: page.locator('strong', { hasText: /^\s*Notes/ }) }).first();
       await card.click();
       await page.getByRole('button', { name: 'All widgets' }).waitFor();
       await dialog(page, say, 'a widget');
@@ -84,7 +85,7 @@ export async function reachCases(browser, base) {
       await kept(page, say, 'closing the gallery');
       say(!(await locked(page)), 'the page stays out of reach after the gallery');
       await page.locator('.board-foot, .board-bar').getByRole('button', { name: 'Add widget' }).first().click();
-      await page.locator('.gallery-grid button:not(:disabled)').first().click();
+      await card.click();
       await page.getByRole('button', { name: 'All widgets' }).waitFor();
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => !document.querySelector('[role=dialog]'));
