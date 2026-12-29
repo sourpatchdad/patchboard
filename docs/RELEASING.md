@@ -89,15 +89,22 @@ Release images are the plain version.
 
 - **patchboard.run shows the latest stable release.** Cloudflare builds it from
   `main`, and only while the version in `package.json` is the latest stable
-  release on GitHub and nothing is under `## Unreleased`. Otherwise, and when
-  GitHub can't be read, the build fails with the reason and the live site stays
-  as it was. Once `main` is ahead, a correction to the site waits for the
+  release on GitHub and nothing is under `## Unreleased`. Otherwise the
+  build says why, deploys nothing and passes, and the live site stays as it
+  was. It fails only when GitHub can't be read. Once `main` is ahead, a correction to the site waits for the
   release too.
 - **`dev` never publishes to it.** Where Cloudflare builds another branch, that
   is a preview: every page says so at the top and asks search engines not to
   list it.
 - **A release candidate gets one line** under Install, with a link to its
   release page. Its pictures and features wait for the release.
+- **No release waits for the site.** A release asks for CI's `checks` job on its
+  commit and nothing else. The Site workflow skips its checks while `main` is
+  ahead, and runs them after the release.
+- **The question is asked twice**, by `npm run site` and by Cloudflare's deploy
+  command, `npm run site:deploy`. A checkout without that script can't deploy.
+  When a branch that is older than this rule is merged, keep both, and
+  `server/test/site-publish.test.ts` with them.
 - **A release that becomes `latest` builds the site again** once its GitHub
   Release is up. A candidate shows at the next daily build, or when you run
   Site rebuild by hand.

@@ -18,23 +18,20 @@ import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { INTEGRATIONS, CATEGORIES } from '../shared/integrations.ts';
 import { checkBuild, pagesIn, ORIGIN } from './check.mjs';
-import { cloudflareBuild, mayPublish, newestReleases, releasePage } from './releases.ts';
+import { askToPublish, cloudflareBuild, newestReleases, releasePage } from './releases.ts';
 const CHECK = process.argv.includes('--check');
 // What GitHub says is released. The site names these and not the version this
 // branch is on, and leaves them out when GitHub can't be read.
-let answer = null;
-if (!CHECK) try {
-  answer = await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard/releases?per_page=100', { signal: AbortSignal.timeout(8000) })).json();
-} catch {}
-const { stable: VERSION, candidate: CANDIDATE } = newestReleases(answer);
-// On Cloudflare, main is patchboard.run and builds only while it is the latest
-// stable release. A failed build deploys nothing, so the live site stays as it
-// was. Any other branch is a preview, and says so on every page.
+const asked = CHECK ? { releases: null } : await askToPublish();
+const { stable: VERSION, candidate: CANDIDATE } = newestReleases(asked.releases);
+// On Cloudflare, main is patchboard.run and is built only while it is the
+// latest stable release. Held builds nothing and is no failure, and
+// site/deploy.mjs asks again before it deploys. Any other branch is a preview,
+// and says so on every page.
 const BUILD = CHECK ? 'local' : cloudflareBuild(process.env);
 if (BUILD === 'production') {
-  const { yes, why } = mayPublish({ version: JSON.parse(readFileSync('package.json', 'utf8')).version, changelog: readFileSync('CHANGELOG.md', 'utf8'), releases: answer });
-  console.log(why);
-  if (!yes) { console.error('Nothing was built. patchboard.run stays as it is.'); process.exit(1); }
+  console.log(asked.why);
+  if (asked.state !== 'publish') { console.log('Nothing was built. patchboard.run stays as it is.'); process.exit(asked.state === 'held' ? 0 : 1); }
 }
 const PREVIEW = BUILD === 'preview' ? '<p class="preview">This is a preview of the site, not a release. <a href="https://patchboard.run/">patchboard.run</a> shows the latest stable release.</p>' : '';
 const OUT = CHECK ? mkdtempSync(join(tmpdir(), 'pb-site-')).replace(/\\/g, '/') : (process.argv[2] ?? 'site/dist');

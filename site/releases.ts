@@ -1,4 +1,5 @@
 // Which versions patchboard.run names, chosen from GitHub's list of releases.
+import { readFileSync } from 'node:fs';
 import { compareVersions } from '../shared/version.ts';
 
 export interface Released { stable: string | null; candidate: string | null }
@@ -40,4 +41,23 @@ export function mayPublish({ version, changelog, releases }: { version: string; 
 export function cloudflareBuild(vars: Record<string, string | undefined>): 'production' | 'preview' | 'local' {
   if (vars.WORKERS_CI !== '1') return 'local';
   return (vars.WORKERS_CI_BRANCH || 'main') === 'main' ? 'production' : 'preview';
+}
+
+export interface Answer { state: 'publish' | 'held' | 'unknown'; why: string; releases: unknown }
+
+/**
+ * Asks GitHub what is released, and says whether this checkout may be the
+ * site. Held is an answer: main is ahead and waits for its release. Unknown,
+ * after three tries, is a fault. Both leave the live site as it is.
+ */
+export async function askToPublish(): Promise<Answer> {
+  let releases: unknown = null;
+  for (let tries = 0; tries < 3 && !newestReleases(releases).stable; tries++) {
+    if (tries) await new Promise((r) => setTimeout(r, 5000));
+    try {
+      releases = await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard/releases?per_page=100', { signal: AbortSignal.timeout(8000) })).json();
+    } catch {}
+  }
+  const { yes, why } = mayPublish({ version: JSON.parse(readFileSync('package.json', 'utf8')).version, changelog: readFileSync('CHANGELOG.md', 'utf8'), releases });
+  return { state: yes ? 'publish' : newestReleases(releases).stable ? 'held' : 'unknown', why, releases };
 }

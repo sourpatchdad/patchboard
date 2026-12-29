@@ -22,6 +22,7 @@
     "build": "vite build",
     "start": "node --disable-warning=ExperimentalWarning server/start.ts",
     "site": "node --disable-warning=ExperimentalWarning site/build.mjs",
+    "site:deploy": "node --disable-warning=ExperimentalWarning site/deploy.mjs",
     "site:lighthouse": "node site/lighthouse.mjs",
     "site:check": "node --disable-warning=ExperimentalWarning site/build.mjs --check",
     "site:live": "node --disable-warning=ExperimentalWarning site/build.mjs && node site/check.mjs https://patchboard.run site/dist",
