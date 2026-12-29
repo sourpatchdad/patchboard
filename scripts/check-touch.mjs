@@ -35,6 +35,8 @@ function short([least, sheet]) {
   const out = [];
   for (const e of root.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=slider]')) {
     if (e.disabled || e.closest('[inert], [aria-hidden=true]')) continue;
+    // Inside a closed <details>: it has a size, and nobody sees it.
+    if (!e.checkVisibility()) continue;
     // Names under a heading on a wide screen stand two to a finger's height.
     if (innerWidth > 760 && e.closest('.now-block, .stream')) continue;
     // A box takes its label's room.
