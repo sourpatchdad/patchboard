@@ -197,21 +197,43 @@ const thin = (points: number[], keep = 48) => {
   return Array.from({ length: keep }, (_, i) => clean[Math.floor(i * step)]).concat(clean[clean.length - 1]);
 };
 
-function coin(id: string, currency: string) {
-  return cached(`coin:${id}:${currency}`, COIN_MS, async () => {
-    const vs = currency.toLowerCase();
-    const d = (await getJson(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=${encodeURIComponent(vs)}&ids=${encodeURIComponent(id)}&sparkline=true&price_change_percentage=24h`)) as {
-      name: string;
-      current_price: number;
-      price_change_percentage_24h: number | null;
-      sparkline_in_7d?: { price: number[] };
-    }[];
-    const c = d[0];
-    if (!c) throw new Error('no such coin');
-    // The last day of the week's line, hourly.
-    const week = c.sparkline_in_7d?.price ?? [];
-    return { name: c.name, price: c.current_price, change: c.price_change_percentage_24h ?? undefined, currency: currency.toUpperCase(), line: thin(week.slice(-25)), span: '24h' as const };
-  });
+interface CoinRow {
+  id: string;
+  name: string;
+  current_price: number;
+  price_change_percentage_24h: number | null;
+  sparkline_in_7d?: { price: number[] };
+}
+
+/**
+ * Prices for several coins in one request: CoinGecko counts requests by
+ * address, and takes a list. Each coin keeps its own place in the cache, so
+ * only those not asked in the last two minutes go in the list, and a coin
+ * CoinGecko doesn't know fails alone.
+ */
+function coins(ids: string[], currency: string) {
+  const ask: string[] = [];
+  let answer: Promise<Map<string, CoinRow>> | undefined;
+  // Sent once every coin below has had its turn to join the list.
+  const send = async () => {
+    await null;
+    const list = ask.map(encodeURIComponent).join(',');
+    const rows = (await getJson(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=${encodeURIComponent(currency.toLowerCase())}&ids=${list}&sparkline=true&price_change_percentage=24h`)) as CoinRow[];
+    return new Map(rows.map((c) => [c.id, c]));
+  };
+  return new Map(
+    [...new Set(ids)].map((id) => [
+      id,
+      cached(`coin:${id}:${currency}`, COIN_MS, async () => {
+        ask.push(id);
+        const c = (await (answer ??= send())).get(id);
+        if (!c) throw new Error('no such coin');
+        // The last day of the week's line, hourly.
+        const week = c.sparkline_in_7d?.price ?? [];
+        return { name: c.name, price: c.current_price, change: c.price_change_percentage_24h ?? undefined, currency: currency.toUpperCase(), line: thin(week.slice(-25)), span: '24h' as const };
+      }),
+    ]),
+  );
 }
 
 function stock(symbol: string) {
@@ -249,11 +271,14 @@ function fx(from: string, to: string) {
 
 /** Quotes for a widget's lines, in order. `currency` prices the coins. */
 export async function quotes(lines: string[], currency: string): Promise<MarketQuote[]> {
+  const asked = lines.map((line) => {
+    const { label, symbol } = parseLine(line);
+    return { label, symbol, src: sourceOf(symbol) };
+  });
+  const prices = coins(asked.flatMap(({ src }) => (src.kind === 'coin' ? [src.id] : [])), currency);
   return Promise.all(
-    lines.map(async (line) => {
-      const { label, symbol } = parseLine(line);
-      const src = sourceOf(symbol);
-      const q = src.kind === 'coin' ? await coin(src.id, currency) : src.kind === 'fx' ? await fx(src.from, src.to) : await stock(src.symbol);
+    asked.map(async ({ label, symbol, src }) => {
+      const q = src.kind === 'coin' ? await prices.get(src.id)! : src.kind === 'fx' ? await fx(src.from, src.to) : await stock(src.symbol);
       return { label: label || undefined, symbol, ...q };
     }),
   );

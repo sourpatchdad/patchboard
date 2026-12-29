@@ -15,6 +15,9 @@
 
 ### Better
 
+- **All of a Markets widget's coins arrive in one request.** CoinGecko limits how
+  often a home may ask, so a list of coins could run into it. A coin it
+  doesn't know still says so on its own line.
 - **Settings is one list.** It stays beside the page on a wide screen, and on a
   phone each row opens its own page. Sign out is at the end of it. Every old
   link still opens the right section.
@@ -147,6 +150,8 @@
 
 ### Fixed
 
+- **A widget's options are in your language.** Their looks, labels, hints and
+  choices stayed in English whatever language you picked.
 - **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
 - **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.
 - **A list of updates no longer breaks when a waiting one starts.** The page showed an error instead of the update's progress. The update itself went on.

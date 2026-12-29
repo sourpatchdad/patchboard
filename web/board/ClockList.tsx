@@ -12,7 +12,7 @@ import { t } from '../lib/i18n.ts';
 import { placeOf, useLift } from '../lib/lift.ts';
 import { locale } from '../lib/region.ts';
 import { useNow } from '../lib/store.tsx';
-import { EntriesField } from './WidgetOptions.tsx';
+import { EntriesField, inWords } from './WidgetOptions.tsx';
 
 const MOST = 8;
 const linesOf = (value: string) => value.split(/[\n,]+/).map((l) => l.trim()).filter(Boolean);
@@ -190,7 +190,7 @@ export function ClockList({ value, onChange }: { value: string; onChange: (v: st
       )}
       <details className="ws-more">
         <summary>{t('Edit as text')}</summary>
-        <EntriesField field={zonesField} value={value} onChange={onChange} />
+        <EntriesField field={inWords(zonesField)} value={value} onChange={onChange} />
       </details>
       <span className="sr-only" role="status">{said}</span>
     </div>
