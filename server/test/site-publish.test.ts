@@ -82,7 +82,7 @@ test('the Site workflow skips a site that is held, and fails when it cannot tell
 
 test('no release waits for the site, and the site waits for the release', () => {
   assert.match(scripts['site:deploy'], /site\/deploy\.mjs$/, "Cloudflare's deploy command");
-  const file = (name: string) => parse(readFileSync(join(root, '.github/workflows', name), 'utf8')) as { on: Record<string, { branches?: string[]; workflows?: string[] }>; jobs: Record<string, { needs?: string | string[]; 'continue-on-error'?: boolean; steps?: { run?: string }[] }> };
+  const file = (name: string) => parse(readFileSync(join(root, '.github/workflows', name), 'utf8')) as { on: Record<string, { branches?: string[] }>; jobs: Record<string, { needs?: string | string[]; 'continue-on-error'?: boolean; steps?: { run?: string }[] }> };
   const { jobs } = file('release.yml');
   assert.deepEqual(jobs.site.needs, ['publish', 'notes']);
   assert.equal(jobs.site['continue-on-error'], true);
@@ -92,5 +92,5 @@ test('no release waits for the site, and the site waits for the release', () => 
   assert.match(readFileSync(join(root, 'scripts/ci-passed.ts'), 'utf8'), /CHECKS = 'checks'/);
   const { on } = file('site.yml');
   assert.deepEqual(on.push.branches, ['main']);
-  assert.deepEqual(on.workflow_run.workflows, ['Release']);
+  assert.deepEqual(Object.keys(on), ['push', 'schedule', 'workflow_dispatch'], 'run by hand after a release');
 });

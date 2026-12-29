@@ -1,18 +1,15 @@
 name: Site
 
-# Lighthouse against patchboard.run: after a change to the site, after a
-# release and once a week. Cloudflare builds and deploys the site from main by
-# itself; this only checks what it serves. While main is ahead of the latest
-# stable release the site is an older one, so there is nothing to compare and
-# the checks are skipped. No release waits for this workflow.
+# Lighthouse against patchboard.run: after a change to the site and once a
+# week. Run it by hand after a release. Cloudflare builds and deploys the site
+# from main by itself; this only checks what it serves. While main is ahead of
+# the latest stable release the site is an older one, so there is nothing to
+# compare and the checks are skipped. No release waits for this workflow.
 
 on:
   push:
     branches: [main]
     paths: ['site/**', 'wrangler.jsonc', 'shared/integrations.ts', 'docs/screenshots/**', 'docs/brand/**']
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
   schedule:
     - cron: '0 14 * * 1'
   workflow_dispatch:
@@ -22,7 +19,6 @@ permissions:
 
 jobs:
   shown:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -46,7 +42,7 @@ jobs:
         with:
           node-version: 26
       - name: Wait for Cloudflare to deploy it
-        if: github.event_name == 'push' || github.event_name == 'workflow_run'
+        if: github.event_name == 'push'
         run: sleep 300
       # Each page in the live sitemap, so a new page is checked without being listed here.
       - name: Lighthouse on every page in the sitemap
@@ -71,6 +67,6 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
       - name: Wait for Cloudflare to deploy it
-        if: github.event_name == 'push' || github.event_name == 'workflow_run'
+        if: github.event_name == 'push'
         run: sleep 300
       - run: npm run site:live

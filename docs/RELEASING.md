@@ -100,7 +100,7 @@ Release images are the plain version.
   release page. Its pictures and features wait for the release.
 - **No release waits for the site.** A release asks for CI's `checks` job on its
   commit and nothing else. The Site workflow skips its checks while `main` is
-  ahead, and runs them after the release.
+  ahead. Run it by hand once the release's site is live.
 - **The question is asked twice**, by `npm run site` and by Cloudflare's deploy
   command, `npm run site:deploy`. A checkout without that script can't deploy.
   When a branch that is older than this rule is merged, keep both, and
