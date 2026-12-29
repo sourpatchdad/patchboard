@@ -1,11 +1,12 @@
 import './isolate.ts';
 import { strict as assert } from 'node:assert';
 import { createCipheriv, createHash, createHmac, scryptSync } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { BackupError, type BackupSource, readHeader, writeBackup } from '../backup-file.ts';
@@ -169,6 +170,47 @@ test('a list that names another place, repeats a name or lies about a size write
   await refused(byHand(good, Buffer.concat([body, Buffer.alloc(80 * 1024 * 1024)])), DAMAGED);
   // Its lines in the clear say this version, and the sealed ones a newer one.
   await refused(byHand(good, body, '9.0.0'), /newer Patchboard/);
+});
+
+test('a refused backup says why, and leaves nothing open or behind', async (t) => {
+  const db = database();
+  const cut = byHand([{ name: 'patchboard.db', size: db.length }, { name: 'secret.key', size: KEY.length }], Buffer.concat([db, Buffer.from(KEY)]).subarray(0, -3));
+  // Windows can't remove a folder while a file in it is open. Here no system can, so this doesn't take luck.
+  const { createWriteStream, rmSync: removeNow } = fs;
+  const { rm } = fs.promises;
+  const files: fs.WriteStream[] = [];
+  let stuck = false;
+  const held = () => {
+    if (stuck || files.some((f) => !f.closed)) throw Object.assign(new Error('Directory not empty: a path'), { code: 'ENOTEMPTY' });
+  };
+  t.after(() => (mock.restoreAll(), syncBuiltinESMExports()));
+  mock.method(fs, 'createWriteStream', (...a: Parameters<typeof createWriteStream>) => (files.push(createWriteStream(...a)), files.at(-1)!));
+  mock.method(fs, 'rmSync', (...a: Parameters<typeof removeNow>) => (held(), removeNow(...a)));
+  mock.method(fs.promises, 'rm', async (...a: Parameters<typeof rm>) => (held(), rm(...a)));
+  const said = mock.method(console, 'error', () => {});
+  syncBuiltinESMExports();
+  const folders = () => readdirSync(join(config.dataDir, 'restore')).filter((f) => f !== 'upload');
+
+  const up = await receiveBackup(Readable.from([cut]), cut.length);
+  await assert.rejects(openBackup(up.id, PASS), DAMAGED);
+  assert.ok(files.length > 1, 'its files were being written');
+  assert.deepEqual(folders(), []);
+  assert.equal(said.mock.callCount(), 0);
+
+  // An upload that breaks off.
+  await assert.rejects(receiveBackup(Readable.from((async function* () { yield cut.subarray(0, 10); throw new Error('hung up'); })()), undefined), /hung up/);
+  assert.equal(existsSync(join(config.dataDir, 'restore', 'upload')), false);
+
+  // Even when the folder can't be removed, that isn't what the person is told. The next one removes it.
+  const again = await receiveBackup(Readable.from([cut]), cut.length);
+  stuck = true;
+  const open = openBackup(again.id, PASS);
+  await assert.rejects(open, DAMAGED);
+  assert.ok(said.mock.callCount() > 0);
+  assert.doesNotMatch(JSON.stringify(said.mock.calls.map((c) => c.arguments)), /a path/);
+  stuck = false;
+  dropUpload();
+  assert.deepEqual(folders(), []);
 });
 
 test('a database that does anything, or is not one, never becomes the live one', async () => {
