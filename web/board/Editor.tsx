@@ -14,7 +14,7 @@ import { useStore } from '../lib/store.tsx';
 import { appsFor, waitsForApp, widgetReads } from './Gallery.tsx';
 import { type SizeHere, WidgetOptions } from './WidgetOptions.tsx';
 
-export function Editor({ w, alone, fresh, phone, columns, size, fitShows, changed, error, busy, onWidget, onClose, onSave }: {
+export function Editor({ w, alone, fresh, phone, columns, size, fitShows, changed, error, note, busy, onWidget, onClose, onSave }: {
   w: Widget;
   /** Opened from the board at rest: Save keeps this change and Cancel drops it. */
   alone: boolean;
@@ -27,6 +27,8 @@ export function Editor({ w, alone, fresh, phone, columns, size, fitShows, change
   /** Something here isn't saved. */
   changed: boolean;
   error: string;
+  /** Something to know about the last save. */
+  note?: string;
   busy: boolean;
   onWidget: (w: Widget) => void;
   onClose: () => void;
@@ -56,6 +58,7 @@ export function Editor({ w, alone, fresh, phone, columns, size, fitShows, change
       foot={onSave && (
         <>
           {error && <p className="crit-text" role="alert">{error}</p>}
+          {note && !error && <p className="settings-note" role="status">{note}</p>}
           <Button kind="solid" busy={busy} working={busy ? t('Saving...') : undefined} onClick={onSave}>{t('Save')}</Button>
         </>
       )}

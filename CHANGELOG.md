@@ -174,6 +174,8 @@
 
 ### Fixed
 
+- **What you change while a board is saving is kept.** On a slow line, anything
+  changed after Save was gone when the save ended. Now the board stays open with it.
 - **Save names an entry it can't use.** A countdown, feed, project, ticker or web
   address typed wrong used to vanish when the board was saved. Now Save waits
   while its field says which one and why.

@@ -3317,5 +3317,6 @@
  "None (white)": "Aucun (blanc)",
  "no data": "aucune donnée",
  "{n} is the most here. Take out {entries}, or others.": "{n} au maximum ici. Retirez {entries}, ou d'autres.",
- "What you typed for this connection isn't saved.": "Ce que vous avez saisi pour cette connexion n'est pas enregistré."
+ "What you typed for this connection isn't saved.": "Ce que vous avez saisi pour cette connexion n'est pas enregistré.",
+ "Saved, without what you changed since. Save again to keep that too.": "Enregistré, sans ce que vous avez modifié depuis. Enregistrez encore pour le garder aussi."
 }

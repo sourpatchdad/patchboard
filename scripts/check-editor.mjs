@@ -440,6 +440,45 @@ const PARTS = {
     await answers(page, 'finger', was);
   },
 
+  // Changed while the save was on its way: the save counts, and so does the change.
+  async slow(open) {
+    const page = await open(1440, 900);
+    let hold = 1_500;
+    await page.route(/\/api\/boards\/home(\?|$)/, async (r) => {
+      if (r.request().method() === 'PUT') await new Promise((ok) => setTimeout(ok, hold));
+      await r.continue().catch(() => {});
+    });
+    await arrange(page);
+    await key(page, '#w-upcoming .cell-remove');
+    await key(page, '#w-now .cell-settings');
+    await editor(page).waitFor();
+    await page.locator('.board-bar .board-save').click();
+    await page.waitForTimeout(200);
+    await editor(page).getByLabel('Name', { exact: true }).fill('Late');
+    await page.waitForTimeout(2_000);
+    const now = (await get()).board.widgets;
+    is('what was sent is saved', !now.some((w) => w.id === 'upcoming') && !now.some((w) => w.config?.title === 'Late'));
+    is('Arrange stays open', await page.locator('.is-arranging').count());
+    is('with the later change on the card', /Late/.test(await page.locator('#w-now .section-head').first().textContent()));
+    is('and says so', await page.getByText('Saved, without what you changed since.').count());
+    hold = 0;
+    await page.locator('.board-bar .board-save').click();
+    await atRest(page).catch(() => {});
+    is('Save again keeps it, and asks nothing', (await saved('now')).config?.title === 'Late' && !(await page.getByRole('alertdialog').count()), JSON.stringify(await saved('now')));
+    // The same from a card's own settings, with the board at rest.
+    await quiet(page);
+    hold = 1_500;
+    await quick(page, 'feeds');
+    const name = editor(page).getByLabel('Name', { exact: true });
+    await name.fill('One');
+    await editor(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await page.waitForTimeout(200);
+    await name.fill('Two');
+    await page.waitForTimeout(2_000);
+    is('from a card at rest: the first is saved', (await saved('feeds')).config?.title === 'One', JSON.stringify(await saved('feeds')));
+    is('and the second still there to save', (await editor(page).count()) === 1 && (await name.inputValue()) === 'Two');
+  },
+
   // An entry that would be dropped stops Save, and says which it is.
   async entries(open) {
     await put({ ...first, widgets: [{ id: 'countdown-1', type: 'countdown', size: 's', config: { events: 'Vacation=2027-03-14' } }, { id: 'frame-1', type: 'frame', size: 's' }, ...first.widgets] });
