@@ -15,7 +15,7 @@ runs at [demo.patchboard.run](https://demo.patchboard.run).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/walkthrough/preview-still.webp">
-  <img src="docs/walkthrough/preview.webp" alt="Immich has stopped. Its page shows exit code 1 and the last log line, and Start brings it back. Then a card is moved on a board and the other makes room.">
+  <img src="docs/walkthrough/preview.webp" alt="Immich has stopped. Its page shows exit code 1 and the last log line, and Start brings it back. Back on Home, it is off the list of things that need you.">
 </picture>
 
 The whole walkthrough is on [patchboard.run](https://patchboard.run/#new). It takes under a minute.
