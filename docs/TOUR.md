@@ -5,8 +5,9 @@ they match the current code.
 
 ## Home
 
-Status beside full server graphs, then the time and date over the weather
-in a centered card. Desktop status fits one line.
+What needs you, then the server, then the time beside the weather, on one
+line across the top. Only trouble gets a box. Server and the weather open
+their pages.
 
 - **Edit header**, at Home's foot, opens below the header so changes show
   live: four checkboxes, plus Sizes and forecast details. Per device.
@@ -638,8 +639,9 @@ Homepage takes `services.yaml`, and `bookmarks.yaml`, `settings.yaml` and
 
 ### Server details in the header
 
-On by default: CPU history, memory, storage, uptime and Details. With NUT,
-the UPS joins: its charge, and "On battery, 23 min left" in an outage. Edit
+On by default: CPU with its recent line, memory, storage and uptime. Press
+Server for its page. With NUT, the UPS joins: its charge, and "On battery,
+23 min left" in an outage. Edit
 header turns parts off per device. If a saved board still has a Server
 card, Arrange board can remove it.
 

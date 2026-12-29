@@ -81,6 +81,8 @@
 - **The top bar says when the connection is lost, on every screen.** Live is how it
   should be, so that word is gone. Phones and tablets, which never showed it,
   now say Reconnecting or Offline.
+- **Rows, cards and buttons keep the same distances everywhere.** Spaces, corners
+  and short motions now come from one small scale, so pages line up with each other.
 - **A phone on its side shows the board.** The header there keeps what needs you and the
   temperature, and the rest steps aside. Turn the phone upright and it is all back.
 - **Every control takes a whole fingertip on a touch screen.** Small words, dots
