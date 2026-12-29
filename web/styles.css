@@ -25,6 +25,8 @@
   --t-field: 15px;
   --t-head: 18px;
   --t-section: 22px;
+  --t-page: 28px;
+  --t-figure: 40px;
 
   /* Space inside and between things. */
   --s2: 2px;
@@ -160,7 +162,7 @@ body {
   text-size-adjust: 100%;
   background: var(--bg);
   color: var(--ink);
-  font: 400 15.5px/1.5 var(--f-body);
+  font: 400 var(--t-field)/1.5 var(--f-body);
   /* Every figure the same width, so a number that changes never nudges its neighbors. */
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -303,7 +305,7 @@ ol {
 }
 
 kbd {
-  font: 400 11.5px/1.5 var(--f-mono);
+  font: 400 var(--t-small)/1.5 var(--f-mono);
   padding: 0 var(--s6);
   border: 1px solid var(--line);
   border-bottom-width: 2px;
@@ -386,7 +388,7 @@ a.ident:hover {
   display: flex;
   align-items: center;
   gap: 9px;
-  font: var(--display-weight) 21px/1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1 var(--f-display);
   color: var(--head);
   text-decoration: none;
   /* A name of your own stays on one line; pages that don't fit go under More. */
@@ -526,7 +528,7 @@ a.ident:hover {
   border: 1px solid var(--line);
   background: var(--raised);
   color: var(--ink-3);
-  font-size: 14.5px;
+  font-size: var(--t-field);
   cursor: pointer;
 }
 
@@ -546,7 +548,7 @@ a.ident:hover {
 }
 
 .fatal h1 {
-  font: var(--display-weight) 32px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-page)/1.1 var(--f-display);
   color: var(--head);
   margin-bottom: 10px;
 }
@@ -574,7 +576,7 @@ a.ident:hover {
 }
 
 .page-title {
-  font: var(--display-weight) var(--t-page, 28px)/1.15 var(--f-display);
+  font: var(--display-weight) var(--t-page)/1.15 var(--f-display);
   color: var(--head);
 }
 
@@ -759,7 +761,7 @@ a.ident:hover {
 }
 
 .date {
-  font-size: 16px;
+  font-size: var(--t-field);
   color: var(--ink-2);
 }
 
@@ -786,7 +788,7 @@ a.ident:hover {
   grid-column: 1 / -1;
   display: flex;
   gap: 22px;
-  font-size: 13.5px;
+  font-size: var(--t-body);
   color: var(--ink-3);
 }
 
@@ -797,7 +799,7 @@ a.ident:hover {
 }
 
 .forecast strong {
-  font: 400 12.5px var(--f-body);
+  font: 400 var(--t-small) var(--f-body);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -813,7 +815,7 @@ a.ident:hover {
   display: flex;
   align-items: center;
   gap: var(--s12);
-  font: var(--display-weight) 26px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-page)/1.1 var(--f-display);
   color: var(--head);
 }
 
@@ -890,7 +892,7 @@ a.ident:hover {
 .head-alert-since {
   flex: none;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 .head-alert-more .text-button {
@@ -1037,7 +1039,7 @@ h2.status-line {
 .jack-label {
   height: 20px;
   padding: 0 var(--s4);
-  font: 400 var(--t-meta)/20px var(--f-body);
+  font: 400 var(--t-meta)/var(--t-section) var(--f-body);
   letter-spacing: -0.02em;
   color: var(--ink-3);
   white-space: nowrap;
@@ -1596,7 +1598,7 @@ a.jack:focus-visible {
 }
 
 .poster-type span {
-  font: var(--display-weight) 19px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-head)/1.1 var(--f-display);
 }
 
 .poster-type + .poster-title {
@@ -1726,7 +1728,7 @@ a.jack:focus-visible {
 }
 
 .ask h2 {
-  font-size: 17px;
+  font-size: var(--t-head);
   overflow-wrap: anywhere;
 }
 
@@ -1761,7 +1763,7 @@ a.jack:focus-visible {
   border-bottom: 1px solid var(--line);
   background: transparent;
   color: var(--head);
-  font: 400 19px/1.3 var(--f-body);
+  font: 400 var(--t-head)/1.3 var(--f-body);
   outline: none;
 }
 
@@ -1996,13 +1998,13 @@ input[type='checkbox'] {
 
 .reader-feed {
   margin: 0 0 14px;
-  font: 400 12.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 .reader-head h1 {
-  font: var(--display-weight) var(--t-figure, 40px)/1.08 var(--f-display);
+  font: var(--display-weight) var(--t-figure)/1.08 var(--f-display);
   color: var(--head);
   margin-bottom: 18px;
   text-wrap: balance;
@@ -2010,7 +2012,7 @@ input[type='checkbox'] {
 
 .prose {
   max-width: 66ch;
-  font-size: 17.5px;
+  font-size: var(--t-head);
   line-height: 1.7;
 }
 
@@ -2055,11 +2057,11 @@ input[type='checkbox'] {
 }
 
 .prose h2 {
-  font-size: 28px;
+  font-size: var(--t-page);
 }
 
 .prose h3 {
-  font-size: 23px;
+  font-size: var(--t-section);
 }
 
 .prose img,
@@ -2185,7 +2187,7 @@ input[type='checkbox'] {
 }
 
 .ctr-name {
-  font: 500 14.5px/1.5 var(--f-body);
+  font: 500 var(--t-field)/1.5 var(--f-body);
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2193,7 +2195,7 @@ input[type='checkbox'] {
 }
 
 .ctr-status {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
   white-space: nowrap;
   overflow: hidden;
@@ -2255,7 +2257,7 @@ input[type='checkbox'] {
   overflow: auto;
   padding: 14px var(--s24) var(--s24);
   background: var(--term-bg);
-  font: 400 12.5px/1.65 var(--f-mono);
+  font: 400 var(--t-small)/1.65 var(--f-mono);
   color: var(--ink-2);
 }
 
@@ -2347,7 +2349,7 @@ input[type='checkbox'] {
 
   .nav-link {
     justify-content: center;
-    font-size: 13.5px;
+    font-size: var(--t-body);
   }
 
   .nav-link::after {
@@ -2367,7 +2369,7 @@ input[type='checkbox'] {
     min-width: 16px;
     height: 16px;
     padding: 0 4.5px;
-    font-size: 10.5px;
+    font-size: var(--t-micro);
     background: color-mix(in oklab, var(--ink) 16%, var(--raised));
     box-shadow: 0 0 0 2px var(--raised);
   }
@@ -2476,7 +2478,7 @@ input[type='checkbox'] {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font: 600 17px/var(--topbar-h) var(--f-display);
+    font: 600 var(--t-head)/var(--topbar-h) var(--f-display);
     letter-spacing: -0.01em;
     color: var(--head);
     opacity: 0;
@@ -2542,15 +2544,15 @@ input[type='checkbox'] {
   }
 
   .clock {
-    font-size: 44px;
+    font-size: var(--t-figure);
   }
 
   .date {
-    font-size: 14.5px;
+    font-size: var(--t-field);
   }
 
   .temp {
-    font-size: 30px;
+    font-size: var(--t-page);
   }
 
   .forecast {
@@ -2563,7 +2565,7 @@ input[type='checkbox'] {
   }
 
   .status-line {
-    font-size: 20px;
+    font-size: var(--t-section);
   }
 
   .masthead > * {
@@ -2704,11 +2706,11 @@ input[type='checkbox'] {
   }
 
   .reader-head h1 {
-    font-size: var(--t-page, 28px);
+    font-size: var(--t-page);
   }
 
   .prose {
-    font-size: 17px;
+    font-size: var(--t-head);
   }
 
   .logs-head {
@@ -2890,7 +2892,7 @@ ul.plain {
   padding-left: 18px;
   list-style: disc;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--t-body);
 }
 
 /* A trusted certificate that changed: what happened, and the one way past it. */
@@ -2901,7 +2903,7 @@ ul.plain {
   gap: var(--s6);
   margin-top: var(--s6);
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--t-body);
 }
 
 .cert-changed p {
@@ -3016,7 +3018,7 @@ ul.plain {
 }
 
 .metric-num {
-  font: 500 26px/1 var(--f-body);
+  font: 500 var(--t-page)/1 var(--f-body);
   letter-spacing: -0.03em;
   color: var(--head);
   font-variant-numeric: tabular-nums;
@@ -3131,7 +3133,7 @@ a.vitals {
 .mount-src {
   grid-column: 1 / -1;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   overflow-wrap: anywhere;
   margin-bottom: var(--s4);
 }
@@ -3280,7 +3282,7 @@ details[open] > summary::before,
   border: 1px solid var(--line);
   background: var(--raised);
   color: var(--ink-3);
-  font: 500 11.5px/1.4 var(--f-body);
+  font: 500 var(--t-small)/1.4 var(--f-body);
   cursor: pointer;
 }
 
@@ -3312,7 +3314,7 @@ details[open] > summary::before,
 
 .stack-cols {
   padding: 0 var(--s12) var(--s6);
-  font: 400 11.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -3335,7 +3337,7 @@ details[open] > summary::before,
 }
 
 .stack-head h2 {
-  font: var(--display-weight) 21px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.1 var(--f-display);
   color: var(--head);
 }
 
@@ -3345,7 +3347,7 @@ details[open] > summary::before,
   grid-template-columns: 72px 88px;
   column-gap: var(--s16);
   text-align: right;
-  font: 400 12.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -3377,7 +3379,7 @@ details[open] > summary::before,
 }
 
 .srow-name {
-  font: 500 14.5px/1.4 var(--f-body);
+  font: 500 var(--t-field)/1.4 var(--f-body);
   color: var(--head);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3444,7 +3446,7 @@ details[open] > summary::before,
 .forecast-line {
   margin: 14px 0 10px;
   color: var(--ink-2);
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .server .section > .ledger {
@@ -3541,7 +3543,7 @@ details[open] > summary::before,
 }
 
 .nas-level {
-  font-size: 11.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -3668,7 +3670,7 @@ details[open] > summary::before,
   }
 
   .big-num {
-    font-size: 44px;
+    font-size: var(--t-figure);
   }
 
   .disks li {
@@ -4020,7 +4022,7 @@ details[open] > summary::before,
 
 .settings-note {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
   margin-top: 10px;
   /* About 75 characters a line: a note wider than that is hard to track back from. */
   max-width: 58ch;
@@ -4067,7 +4069,7 @@ details[open] > summary::before,
 /* ---------- Checks, backups, overnight ---------- */
 
 .overnight {
-  font-size: 13.5px;
+  font-size: var(--t-body);
   color: var(--ink-3);
   text-decoration: none;
   margin-top: -8px;
@@ -4093,7 +4095,7 @@ details[open] > summary::before,
 .backup-summary {
   margin: 0 0 var(--s8);
   color: var(--ink-2);
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .backup-summary strong {
@@ -4237,7 +4239,7 @@ details[open] > summary::before,
 }
 
 .shortcuts h2 {
-  font: var(--display-weight) 20px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.1 var(--f-display);
   color: var(--head);
   margin-bottom: var(--s12);
 }
@@ -4307,7 +4309,7 @@ details[open] > summary::before,
   align-items: baseline;
   gap: 10px;
   color: var(--ink-3);
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .update-steps li[data-status='running'],
@@ -4350,7 +4352,7 @@ details[open] > summary::before,
 }
 
 .update-note-text {
-  font: 400 12.5px/1.4 var(--f-body);
+  font: 400 var(--t-small)/1.4 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -4358,7 +4360,7 @@ details[open] > summary::before,
 .update-log summary {
   cursor: pointer;
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
   padding: var(--s6) 0;
 }
 
@@ -4508,7 +4510,7 @@ details[open] > summary::before,
 
   .nav-link {
     padding: 0 var(--s6);
-    font-size: 13.5px;
+    font-size: var(--t-body);
   }
 
   .topbar-label {
@@ -4574,7 +4576,7 @@ details[open] > summary::before,
 }
 
 .tile-group-trouble {
-  font: 400 11.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--warn);
   font-variant-numeric: tabular-nums;
 }
@@ -4660,7 +4662,7 @@ details[open] > summary::before,
 }
 
 .tile-name {
-  font-size: 14.5px;
+  font-size: var(--t-field);
   font-weight: 500;
   color: var(--head);
   overflow: hidden;
@@ -5202,7 +5204,7 @@ details[open] > summary::before,
   gap: var(--s6) 22px;
   margin: var(--s4) 0 0;
   padding-left: calc(11rem + 24px);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -5213,7 +5215,7 @@ details[open] > summary::before,
 }
 
 .tile-legend code {
-  font: 400 11.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
@@ -5513,7 +5515,7 @@ button:has(> .arrow:only-child) {
 }
 
 .drawer-head h2 {
-  font: var(--display-weight) 20px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.1 var(--f-display);
   color: var(--head);
 }
 
@@ -5549,7 +5551,7 @@ button:has(> .arrow:only-child) {
 
 .drawer-list span {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
 }
 
 /* Server widget */
@@ -5734,7 +5736,7 @@ button:has(> .arrow:only-child) {
 
 .audit time {
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 /* A phone leads with what happened and ends the line with when. Who did it
@@ -5759,7 +5761,7 @@ button:has(> .arrow:only-child) {
   .audit-who {
     grid-row: 2;
     grid-column: 1 / -1;
-    font-size: 12.5px;
+    font-size: var(--t-small);
     color: var(--ink-3);
   }
 
@@ -6229,7 +6231,7 @@ button:has(> .arrow:only-child) {
 }
 
 .board-start h2 {
-  font: var(--display-weight) 20px/1.2 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.2 var(--f-display);
   color: var(--head);
 }
 
@@ -6346,7 +6348,7 @@ button:has(> .arrow:only-child) {
   padding: 1px var(--s6);
   border-radius: var(--radius-sm);
   box-shadow: inset 0 0 0 1px var(--line);
-  font: 500 12.5px/1.4 var(--f-body);
+  font: 500 var(--t-small)/1.4 var(--f-body);
   color: var(--ink-3);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -6406,7 +6408,7 @@ button:has(> .arrow:only-child) {
   border-radius: var(--radius-sm);
   background: var(--raised);
   box-shadow: inset 0 0 0 1px var(--line);
-  font: 500 12.5px/1.4 var(--f-mono);
+  font: 500 var(--t-small)/1.4 var(--f-mono);
   color: var(--ink-2);
 }
 
@@ -6466,7 +6468,7 @@ button:has(> .arrow:only-child) {
   min-width: 0;
   margin: 0;
   padding: var(--s4) var(--s8);
-  font: 400 12.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6484,7 +6486,7 @@ button:has(> .arrow:only-child) {
   border: 1px dashed var(--line);
   border-radius: var(--radius);
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
 }
 
 /* A native select laid over the dots: the phone's own picker opens. */
@@ -6647,7 +6649,7 @@ body.is-lifting::after {
 
 .cell-settings {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 /* ---------- Editing apps ---------- */
@@ -6685,7 +6687,7 @@ body.is-lifting::after {
 
 .tile-add {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   padding: 5px 10px;
 }
 
@@ -7768,7 +7770,7 @@ button.row-in {
 }
 
 .figure.is-lead .figure-value {
-  font-size: 40px;
+  font-size: var(--t-figure);
   letter-spacing: -0.03em;
 }
 
@@ -7960,7 +7962,7 @@ button.row-in {
 .weather-cond {
   display: grid;
   gap: var(--s4);
-  font-size: 20px;
+  font-size: var(--t-section);
   color: var(--head);
 }
 
@@ -7978,7 +7980,7 @@ button.row-in {
 }
 
 .weather-facts dt {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -7990,7 +7992,7 @@ button.row-in {
 }
 
 .weather-facts small {
-  font: 400 12.5px var(--f-body);
+  font: 400 var(--t-small) var(--f-body);
   color: var(--ink-3);
 }
 
@@ -8029,7 +8031,7 @@ button.row-in {
   display: none;
   width: 0;
   height: 0;
-  font: 500 12.5px/1 var(--f-body);
+  font: 500 var(--t-small)/1 var(--f-body);
   color: var(--head);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -8083,7 +8085,7 @@ button.row-in {
   position: absolute;
   display: none;
   transform: translateX(-50%);
-  font: 400 11.5px/1 var(--f-body);
+  font: 400 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -8128,7 +8130,7 @@ button.row-in {
 }
 
 .week-rain {
-  font: 400 12.5px var(--f-body);
+  font: 400 var(--t-small) var(--f-body);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -8175,7 +8177,7 @@ button.row-in {
 }
 
 .week-extra {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -8233,7 +8235,7 @@ button.row-in {
   }
 
   .weather-facts dd {
-    font-size: 16px;
+    font-size: var(--t-field);
   }
 
   .weather-facts .fact-sun {
@@ -8588,7 +8590,7 @@ html[data-eink] .settings-list a[aria-current] {
 }
 
 .nas-vol-pct {
-  font: var(--display-weight) 26px/1 var(--f-display);
+  font: var(--display-weight) var(--t-page)/1 var(--f-display);
   color: var(--head);
 }
 
@@ -8743,7 +8745,7 @@ html[data-eink] .settings-list a[aria-current] {
 }
 
 .ww-temp {
-  font: var(--display-weight) 44px/0.9 var(--f-display);
+  font: var(--display-weight) var(--t-figure)/0.9 var(--f-display);
   color: var(--head);
 }
 
@@ -8966,7 +8968,7 @@ a.date:hover {
 }
 
 .integration-adds small {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -8976,7 +8978,7 @@ a.date:hover {
   justify-self: start;
   margin: 0;
   text-align: left;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -9004,7 +9006,7 @@ a.date:hover {
 }
 
 .int-feeds-more {
-  font: 500 12.5px/1.4 var(--f-body);
+  font: 500 var(--t-small)/1.4 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -9018,7 +9020,7 @@ a.date:hover {
 }
 
 .integration-status {
-  font: 400 12.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   text-align: right;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -9037,7 +9039,7 @@ a.date:hover {
 }
 
 .integration-env code {
-  font-size: 11.5px;
+  font-size: var(--t-small);
   white-space: nowrap;
 }
 
@@ -9111,7 +9113,7 @@ a.date:hover {
   display: flex;
   justify-content: space-between;
   margin: 0 0 var(--s4);
-  font: 400 12.5px/1.2 var(--f-body);
+  font: 400 var(--t-small)/1.2 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -9457,11 +9459,11 @@ a.date:hover {
   }
 
   .server .pool-figure .big-num {
-    font-size: var(--t-page, 28px);
+    font-size: var(--t-page);
   }
 
   .server :is(.pool-words, .forecast-line, .detail-note) {
-    font-size: 11.5px;
+    font-size: var(--t-small);
     margin-block: 3px;
   }
 
@@ -9771,7 +9773,7 @@ a.date:hover {
   border-radius: var(--radius-lg);
   background: var(--raised);
   color: var(--ink-2);
-  font: 400 11.5px/1.2 var(--f-body);
+  font: 400 var(--t-small)/1.2 var(--f-body);
   text-align: center;
   cursor: pointer;
 }
@@ -9804,7 +9806,7 @@ a.date:hover {
 /* The narrowest phones: a long word in a name still fits its tile. */
 @media (max-width: 380px) {
   .font-tile {
-    font-size: 10.5px;
+    font-size: var(--t-micro);
     letter-spacing: -0.02em;
   }
 }
@@ -10076,7 +10078,7 @@ button.ha-act:hover {
 }
 
 .car-pct {
-  font: 400 40px/1 var(--f-body);
+  font: 400 var(--t-figure)/1 var(--f-body);
   letter-spacing: -0.03em;
   color: var(--head);
   font-variant-numeric: tabular-nums;
@@ -10267,14 +10269,14 @@ button.ha-act:hover {
 }
 
 .car-num {
-  font: 400 17px var(--f-body);
+  font: 400 var(--t-head) var(--f-body);
   fill: var(--head);
   font-variant-numeric: tabular-nums;
 }
 
 /* The side view is wide and drawn small: its numbers are set larger to match. */
 .car-side .car-num {
-  font-size: 24px;
+  font-size: var(--t-section);
 }
 
 .car-side .car-pos {
@@ -10282,7 +10284,7 @@ button.ha-act:hover {
 }
 
 .car-pos {
-  font: 400 10px var(--f-body);
+  font: 400 var(--t-micro) var(--f-body);
   fill: var(--ink-3);
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
@@ -11632,7 +11634,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 
   .edition-lead-title {
-    font: 600 17px/1.26 var(--f-display);
+    font: 600 var(--t-head)/1.26 var(--f-display);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -11786,7 +11788,7 @@ html[data-eink] .car-callout.is-soft .car-num {
 
   .tile-shelf .tile-name,
   .discovered .tile-name {
-    font-size: 13.5px;
+    font-size: var(--t-body);
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -11891,7 +11893,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   .integration-adds {
     grid-column: 1 / -1;
     grid-row: 2;
-    font-size: 13.5px;
+    font-size: var(--t-body);
     color: var(--ink-3);
   }
 
@@ -11940,12 +11942,12 @@ html[data-eink] .car-callout.is-soft .car-num {
 .setup-field em {
   font-style: normal;
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 .setup-name {
   grid-column: 2;
-  font-size: 11.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
   background: none;
   padding: 0;
@@ -12047,7 +12049,7 @@ p.update-notes {
 }
 
 .update-note-day {
-  font: 400 12.5px/1.4 var(--f-body);
+  font: 400 var(--t-small)/1.4 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -12073,13 +12075,13 @@ p.update-notes {
 
 .uh-when,
 .uh-took {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
 .uh-images {
   margin-left: var(--s8);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 
@@ -12096,7 +12098,7 @@ p.update-notes {
 /* How long a finished update step took. */
 .update-took {
   margin-left: var(--s8);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -12121,14 +12123,14 @@ p.update-notes {
 }
 
 .setup-auto small {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
 /* The address filled in from the app running here. */
 .setup-found {
   grid-column: 2;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -12156,7 +12158,7 @@ p.update-notes {
 
 .setup-remove {
   margin-left: auto;
-  font-size: 13.5px;
+  font-size: var(--t-body);
   color: var(--ink-2);
 }
 
@@ -12188,7 +12190,7 @@ p.update-notes {
     justify-content: center;
     gap: 3px;
     padding: 0;
-    font-size: 11.5px;
+    font-size: var(--t-small);
     font-weight: 500;
     letter-spacing: 0.01em;
   }
@@ -12235,7 +12237,7 @@ p.update-notes {
   .integration-adds {
     grid-column: 1;
     grid-row: 2;
-    font-size: 13.5px;
+    font-size: var(--t-body);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -12386,7 +12388,7 @@ p.update-notes {
 
   .sort-seg button {
     padding: var(--s6) var(--s6);
-    font-size: 12.5px;
+    font-size: var(--t-small);
     line-height: 1.15;
     white-space: nowrap;
   }
@@ -13146,7 +13148,7 @@ html[data-eink] .route-error-text {
 .hp-import textarea {
   /* YAML is all indentation: keep it monospaced. */
   font-family: var(--f-mono);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   line-height: 1.5;
   resize: vertical;
 }
@@ -13218,7 +13220,7 @@ html[data-eink] .route-error-text {
 
 .threshold-label {
   color: var(--head);
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .threshold-input {
@@ -13241,13 +13243,13 @@ html[data-eink] .route-error-text {
 
 .threshold-unit {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-body);
   white-space: nowrap;
 }
 
 .threshold-hint {
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   line-height: 1.45;
 }
 
@@ -13532,7 +13534,7 @@ html[data-eink] .route-error-text {
   margin-top: 0;
   /* Under the title, past the light. */
   padding-left: 18px;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   font-weight: 400;
   line-height: 1.35;
   color: var(--ink-3);
@@ -13595,9 +13597,9 @@ html[data-eink] .route-error-text {
   max-width: 520px;
 }
 .home-header .status-copy { display: grid; gap: var(--s4); min-width: 0; }
-.home-header .status-line { font-size: 24px; line-height: 1.25; }
-.home-header.status-small .status-line { font-size: 19px; }
-.home-header.status-large .status-line { font-size: 28px; }
+.home-header .status-line { font-size: var(--t-section); line-height: 1.25; }
+.home-header.status-small .status-line { font-size: var(--t-head); }
+.home-header.status-large .status-line { font-size: var(--t-page); }
 .home-header .head-alerts { display: flex; flex-wrap: wrap; align-items: baseline; max-width: none; margin: 0; gap: 5px var(--s12); font-size: var(--t-small); line-height: 1.35; }
 .home-header .head-alert > a,
 .home-header .head-alert > :is(span, button) {
@@ -13607,7 +13609,7 @@ html[data-eink] .route-error-text {
 .home-header .overnight { text-align: left; line-height: 1.4; margin-top: 0; }
 .home-header .masthead-time { align-items: flex-end; gap: var(--s6); padding-left: var(--s20); border-left: 1px solid var(--line-soft); }
 .home-header .clock { font-size: 48px; line-height: 1; white-space: nowrap; }
-.home-header.clock-small .clock { font-size: 32px; }
+.home-header.clock-small .clock { font-size: var(--t-page); }
 .home-header.clock-large .clock { font-size: 68px; }
 .home-header .clock small { font-size: var(--t-micro); margin-left: var(--s6); }
 .home-header .date { font-size: var(--t-small); white-space: nowrap; }
@@ -13630,7 +13632,7 @@ html[data-eink] .route-error-text {
 }
 .home-header .header-weather:hover { background: var(--surface); }
 .header-weather-now { display: flex; align-items: center; gap: var(--s12); min-width: 0; }
-.home-header .temp { font-size: 38px; line-height: 1; white-space: nowrap; }
+.home-header .temp { font-size: var(--t-figure); line-height: 1; white-space: nowrap; }
 .home-header .weather-text { display: grid; gap: var(--s2); min-width: 0; font-size: var(--t-meta); white-space: normal; overflow-wrap: anywhere; }
 .header-weather .weather-text strong { color: var(--head); font-size: var(--t-small); font-weight: 500; }
 .header-weather .weather-text small { color: var(--ink-3); font-size: var(--t-micro); }
@@ -13654,15 +13656,15 @@ html[data-eink] .route-error-text {
   .masthead.home-header { gap: 28px; padding: 0 0 var(--s6); }
   .home-header .masthead-status { flex-basis: 100%; align-items: flex-start; gap: var(--s12); }
   .home-header .status-line { font-size: var(--t-section); }
-  .home-header.status-large .status-line { font-size: 26px; }
+  .home-header.status-large .status-line { font-size: var(--t-page); }
   .home-header .head-alerts { display: grid; gap: 10px; font-size: var(--t-small); }
   .home-header .masthead-time { flex-direction: row; align-items: baseline; gap: var(--s12); flex-wrap: wrap; padding-left: 0; border-left: 0; }
-  .home-header .clock { font-size: 36px; }
+  .home-header .clock { font-size: var(--t-figure); }
   .home-header.clock-large .clock { font-size: 48px; }
   .home-header .date { white-space: normal; }
   .home-header.clock-small .masthead-time { flex-direction: column; align-items: flex-start; gap: var(--s4); }
   .home-header .header-weather { flex-basis: 100%; grid-template-columns: minmax(0, 1fr) minmax(120px, 1fr); gap: var(--s8) var(--s12); }
-  .home-header .temp { font-size: 32px; }
+  .home-header .temp { font-size: var(--t-page); }
   .header-weather-now { gap: var(--s8); }
 }
 
@@ -13674,7 +13676,7 @@ html[data-eink] .route-error-text {
 .header-server { display: flex; flex-wrap: wrap; gap: var(--s16); padding-left: var(--s20); border-left: 1px solid var(--line-soft); }
 .header-server-metric { display: grid; gap: 5px; color: inherit; text-decoration: none; }
 .header-server-metric:hover .header-server-value { text-decoration: underline; text-underline-offset: 4px; }
-.header-server-value { font: 400 24px/1.1 var(--f-body); color: var(--head); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.header-server-value { font: 400 var(--t-section)/1.1 var(--f-body); color: var(--head); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .header-server-label { color: var(--ink-3); font-size: var(--t-micro); }
 @media (max-width: 760px) { .header-server { padding-left: 0; border-left: 0; } }
 
@@ -13723,7 +13725,7 @@ html[data-eink] .route-error-text {
 .playback-preview-body { display: flex; align-items: start; gap: 14px; margin-bottom: 14px; }
 .playback-preview .poster { flex: none; width: 68px; height: 102px; border-radius: var(--radius); object-fit: cover; }
 .playback-preview-copy { display: grid; gap: var(--s6); min-width: 0; font-size: var(--t-small); line-height: 1.4; color: var(--ink-2); overflow-wrap: anywhere; }
-.playback-preview-copy strong { color: var(--head); font-size: 16px; line-height: 1.25; }
+.playback-preview-copy strong { color: var(--head); font-size: var(--t-field); line-height: 1.25; }
 .playback-timing { display: flex; justify-content: space-between; gap: var(--s12); margin-top: var(--s8); color: var(--ink-2); font: 400 var(--t-meta)/1.4 var(--f-body); font-variant-numeric: tabular-nums; }
 .playback-timing strong { font-weight: 500; color: var(--head); }
 .playback-remaining { margin: var(--s6) 0 0; font-size: var(--t-meta); color: var(--ink-3); }
@@ -13753,7 +13755,7 @@ html[data-eink] .route-error-text {
 .header-board-vitals { flex: 1 1 480px; min-width: min(100%, 480px); }
 .header-board-vitals .section { margin-bottom: 0; }
 html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; border-bottom: 0; }
-.header-board-vitals .section-head h2 { font-size: 16px; }
+.header-board-vitals .section-head h2 { font-size: var(--t-field); }
 
 /* Four numbers, or five with a UPS: one row of equal columns. */
 .header-board-vitals .vw-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-top: var(--s6); gap: var(--s24); }
@@ -13875,7 +13877,7 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
 
 .whats-new-earlier .prose {
   padding: 0 0 14px 18px;
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 .whats-new-body {
@@ -13893,7 +13895,7 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
 
 .whats-new-release h3 {
   margin: var(--s12) 0 var(--s6);
-  font: 600 16px/1.3 var(--f-body);
+  font: 600 var(--t-field)/1.3 var(--f-body);
   color: var(--head);
 }
 
@@ -13905,13 +13907,13 @@ html:not([data-eink]) .header-board-vitals .section-head { padding-bottom: 0; bo
 }
 
 .whats-new-release .prose {
-  font-size: 14.5px;
+  font-size: var(--t-field);
 }
 
 /* New, Better, Fixed: a quiet label over each group, not a second title. */
 .whats-new-release .prose h4 {
   margin: 14px 0 var(--s4);
-  font: 600 12.5px/1.3 var(--f-body);
+  font: 600 var(--t-small)/1.3 var(--f-body);
   color: var(--ink-2);
 }
 
@@ -14490,7 +14492,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
     width: auto;
     padding: 0 10px;
     font-weight: 500;
-    font-size: 14.5px;
+    font-size: var(--t-field);
     text-decoration: none;
   }
 
@@ -14538,7 +14540,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
     border-bottom: 1px solid var(--line-soft);
     background: none;
     color: var(--head);
-    font: 500 17px/1.2 var(--f-body);
+    font: 500 var(--t-head)/1.2 var(--f-body);
     text-align: left;
     text-decoration: none;
     cursor: pointer;
@@ -14904,7 +14906,7 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   }
 
   .header-board-vitals .vw-num {
-    font-size: 19px;
+    font-size: var(--t-head);
   }
 
   .header-board-vitals .vw-label {
@@ -15180,7 +15182,7 @@ html[data-eink] .check-draw path {
 
   .header-board-vitals .vw-grid .vw-num,
   .header-board-vitals .vw-grid:has(> .vw:nth-child(5)) .vw-num {
-    font-size: 17px;
+    font-size: var(--t-head);
   }
 
   .header-board-vitals .vw-label {
@@ -15459,7 +15461,7 @@ html[data-eink] .check-draw path {
    Details and Logs at the end of its row. */
 .palette-group {
   padding: var(--s12) var(--s12) var(--s4);
-  font: 500 11.5px/1 var(--f-body);
+  font: 500 var(--t-small)/1 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -15481,7 +15483,7 @@ html[data-eink] .check-draw path {
   padding: 3px var(--s8);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-2);
   cursor: pointer;
 }
@@ -15579,7 +15581,7 @@ html[data-eink] .check-draw path {
     .patchrow.icons-only:has(> .bay ~ .bay) .bay-name {
       padding-left: 0;
       line-height: var(--tap);
-      font-size: 12.5px;
+      font-size: var(--t-small);
       color: var(--ink-2);
     }
   }
@@ -15866,7 +15868,7 @@ button.cam {
 .cam-live .cam-step {
   min-width: var(--tap);
   min-height: var(--tap);
-  font-size: 28px;
+  font-size: var(--t-page);
   line-height: 1;
 }
 
@@ -16484,7 +16486,7 @@ a.jack .jack-socket {
 }
 
 .monitor :is(.heat-hours span, .heat-day) {
-  font-size: 10px;
+  font-size: var(--t-micro);
 }
 
 .monitor .heat .hq {
@@ -16709,7 +16711,7 @@ a.jack .jack-socket {
   }
 
   .mon-big {
-    font-size: 40px;
+    font-size: var(--t-figure);
   }
 
   .mon-charts {
@@ -17126,7 +17128,7 @@ html.wall-swipe body {
 }
 
 .count-days {
-  font: 600 26px/1 var(--f-body);
+  font: 600 var(--t-page)/1 var(--f-body);
   font-variant-numeric: tabular-nums;
   color: var(--head);
   text-align: right;
@@ -17883,7 +17885,7 @@ html.wall-swipe .widget-page {
 
 .device-part h3 {
   margin-bottom: 10px;
-  font: var(--display-weight) 17px/1.2 var(--f-display);
+  font: var(--display-weight) var(--t-head)/1.2 var(--f-display);
   color: var(--head);
 }
 
@@ -19582,7 +19584,7 @@ a.lib-title:hover {
   border: 1px solid var(--line);
   border-radius: 6px;
   box-shadow: var(--float-shadow);
-  font: 500 11.5px/1.2 var(--f-body);
+  font: 500 var(--t-small)/1.2 var(--f-body);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
@@ -19639,7 +19641,7 @@ a.lib-title:hover {
    Scan waits quietly at its end. */
 .media-server-name {
   margin: 14px 0 var(--s6);
-  font: 400 12.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--ink-3);
 }
 
@@ -20551,14 +20553,14 @@ a.today:hover .weather-text { color: var(--head); }
 
 .home-header .today .clock,
 .home-header .today .temp {
-  font: var(--clock-weight) 34px/1 var(--f-display);
+  font: var(--clock-weight) var(--t-figure)/1 var(--f-display);
   letter-spacing: -0.02em;
   color: var(--head);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .home-header .today .clock { grid-area: clock; }
-.home-header.clock-medium .today .clock { font-size: 42px; }
+.home-header.clock-medium .today .clock { font-size: var(--t-figure); }
 .home-header.clock-large .today .clock { font-size: 54px; }
 .home-header .today .clock small { margin-left: var(--s4); font: 500 var(--t-meta)/1 var(--f-body); letter-spacing: 0; color: var(--ink-3); vertical-align: baseline; }
 .home-header .today .temp { grid-area: temp; justify-self: end; }
@@ -20619,7 +20621,7 @@ a.today:hover .weather-text { color: var(--head); }
 @media (max-width: 760px) {
   .home-header .today { flex-basis: 100%; }
   .home-header .today .clock,
-  .home-header .today .temp { font-size: 40px; }
+  .home-header .today .temp { font-size: var(--t-figure); }
   .home-header.clock-large .today .clock { font-size: 52px; }
   .home-header .today .date,
   .home-header .today .weather-text { font-size: var(--t-body); }
@@ -20661,13 +20663,13 @@ a.today:hover .weather-text { color: var(--head); }
     display: grid;
     justify-items: center;
     gap: var(--s2);
-    font: 400 11.5px/1.3 var(--f-body);
+    font: 400 var(--t-small)/1.3 var(--f-body);
     color: var(--ink-3);
     white-space: nowrap;
   }
 
   .today-hours b {
-    font-size: 13.5px;
+    font-size: var(--t-body);
     font-weight: 600;
     color: var(--head);
   }
@@ -20683,7 +20685,7 @@ a.today:hover .weather-text { color: var(--head); }
   }
 
   .home-header .today:not(.no-clock, .no-weather) .date {
-    font-size: 12.5px;
+    font-size: var(--t-small);
     color: var(--ink-3);
   }
 
@@ -20710,7 +20712,7 @@ a.today:hover .weather-text { color: var(--head); }
 
   .home-header .today:not(.no-clock, .no-weather) .temp {
     justify-self: start;
-    font-size: 24px;
+    font-size: var(--t-section);
     line-height: 1;
   }
 
@@ -21079,7 +21081,7 @@ html[data-eink] .home-header .today {
     border: 0;
     border-radius: var(--radius-md, 10px);
     background: var(--surface);
-    font-size: 16px;
+    font-size: var(--t-field);
   }
 
   .more-sheet nav > .more-link.active {
@@ -21102,7 +21104,7 @@ html[data-eink] .home-header .today {
     padding: 0 14px;
     border: 0;
     color: var(--ink-2);
-    font: 400 14.5px/1.2 var(--f-body);
+    font: 400 var(--t-field)/1.2 var(--f-body);
   }
 
   .more-close {
@@ -21349,7 +21351,7 @@ html[data-name='off'] .topbar .wordmark {
     max-width: none;
     min-width: 0;
     transform: none;
-    font-size: 17px;
+    font-size: var(--t-head);
   }
 
   /* With no name to hold, the bar is as short as a phone's own: room for a
@@ -21609,7 +21611,7 @@ ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.ale
 
 .batch-title {
   margin: 0;
-  font: var(--display-weight) 20px/1.2 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.2 var(--f-display);
   letter-spacing: var(--display-tracking);
   color: var(--head);
 }
@@ -21932,7 +21934,7 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
 @media (max-width: 760px) {
   .is-editing .board-bar:has(.board-bar-tools.is-open) { max-height: 62dvh; }
 }
-.board-foot-hint { margin: var(--s2) 0 0; text-align: center; font-size: 12.5px; color: var(--ink-3); }
+.board-foot-hint { margin: var(--s2) 0 0; text-align: center; font-size: var(--t-small); color: var(--ink-3); }
 /* Arrange's More panel in three groups: layout, colors, starting over. A rule divides them. */
 .board-tools-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px var(--s16); min-width: 0; }
 .board-tools-group + .board-tools-group { padding-left: var(--s16); border-left: 1px solid var(--line); }
@@ -22155,12 +22157,12 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
   .main { padding-top: var(--s8); }
   .masthead.home-header { flex-wrap: nowrap; align-items: baseline; gap: var(--s24); padding: 0 0 var(--s2); }
   .home-header .masthead-status { flex: 1 1 auto; min-width: 0; max-width: none; }
-  .home-header .status-line { font-size: 19px; }
+  .home-header .status-line { font-size: var(--t-head); }
   .home-header :is(.overnight, .header-board-vitals),
   .header-board-vitals { display: none; }
   .home-header .today,
   .home-header .today:not(.no-clock, .no-weather) { flex: none; display: flex; align-items: baseline; gap: var(--s8); }
-  .home-header .today .temp { order: 1; font-size: 22px; }
+  .home-header .today .temp { order: 1; font-size: var(--t-section); }
   .home-header .today .weather-text { order: 2; }
   .home-header .today :is(.date, .today-range, .clock, .today-sky, .today-hours, .header-weather-chart, .header-forecast),
   .home-header .today:not(.no-clock, .no-weather) :is(.today-sky, .today-hours) { display: none; }
