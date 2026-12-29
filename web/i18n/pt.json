@@ -2564,5 +2564,6 @@
  "Up, {n} streams": "No ar, {n} transmissões",
  "Users": "Usuários",
  "Version": "Versão",
- "Working on": "Trabalhando em"
+ "Working on": "Trabalhando em",
+ "Sign-in was off then. Going back turns it off, and anyone who can reach Patchboard can open it and change it.": "Naquela época o login estava desativado. Voltar o desativa, e qualquer pessoa que acesse o Patchboard pode abri-lo e alterá-lo."
 }

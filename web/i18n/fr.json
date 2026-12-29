@@ -2564,5 +2564,6 @@
  "Up, {n} streams": "En marche, {n} lectures",
  "Users": "Utilisateurs",
  "Version": "Version",
- "Working on": "En cours"
+ "Working on": "En cours",
+ "Sign-in was off then. Going back turns it off, and anyone who can reach Patchboard can open it and change it.": "La connexion était désactivée à ce moment-là. Revenir en arrière la désactive, et toute personne qui peut atteindre Patchboard peut l'ouvrir et le modifier."
 }

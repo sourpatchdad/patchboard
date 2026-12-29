@@ -11,7 +11,7 @@
 // still trying means the last one never got that far: everything goes back
 // first, and Settings says so.
 
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from './config.ts';
 
@@ -34,6 +34,8 @@ export interface Plan {
   /** When the backup was made. */
   made?: string;
   who: string;
+  /** Nobody had to sign in to what this replaces. */
+  signInOff?: true;
 }
 
 export interface LastRestore {
@@ -104,10 +106,15 @@ export const beforeFolders = (): string[] => {
   }
 };
 
+/** In a kept folder: what it holds asked nobody to sign in. */
+const OPEN = 'sign-in-was-off';
+export const signInWasOff = (folder: string): boolean => existsSync(join(root(), folder, OPEN));
+
 /** Move the new files in. `step` runs before each rename; tests make it throw, as a power cut would. */
 export function moveIn(plan: Plan, step: (what: string) => void = () => {}): void {
   const before = join(root(), BEFORE + plan.id);
   mkdirSync(before, { recursive: true, mode: 0o700 });
+  if (plan.signInOff) writeFileSync(join(before, OPEN), '');
   for (const name of LIVE) {
     const [live, old, next] = [join(root(), name), join(before, name), join(root(), plan.from, name)];
     const brings = plan.brings.includes(name);
