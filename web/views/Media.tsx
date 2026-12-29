@@ -90,7 +90,7 @@ function Watching({ streams, many, ro, onSaid, onErr }: { streams: { s: Stream; 
   }
 
   return (
-    <ul className="lib-list">
+    <ul className="lib-list lib-two">
       {streams.map(({ s, server }) => (
         <Row
           key={`${server.id}:${s.session ?? s.user + s.title}`}

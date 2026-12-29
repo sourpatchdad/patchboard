@@ -184,7 +184,7 @@ function Waiting({ ro, onSaid, onTotal }: { ro: boolean; onSaid: (s: string) => 
       ) : data.items.length === 0 ? (
         <Empty>{tr('Nothing waiting for approval.')}</Empty>
       ) : (
-        <ul ref={list} className="lib-list">
+        <ul ref={list} className="lib-list lib-two">
           {withGone(data.items.filter((r) => r.id !== gone?.id).map((r) => (
             <Row
               key={r.id}
@@ -229,7 +229,7 @@ function Coming({ onTotal }: { onTotal: OnTotal }) {
       ) : data.items.length === 0 ? (
         <Empty>{tr('Nothing on the way.')}</Empty>
       ) : (
-        <ul className="lib-list">
+        <ul className="lib-list lib-two">
           {data.items.map((r) => (
             <Row key={r.id} art={r.art} title={r.title}>
               <Title r={r} />
@@ -305,7 +305,7 @@ function Ask({ onSaid }: { onSaid: (s: string) => void }) {
         (found.length === 0 ? (
           <Empty>{tr('Nothing by that name.')}</Empty>
         ) : (
-          <ul className="lib-list">
+          <ul className="lib-list lib-two">
             {found.map((f) => {
               const done = asked.has(id(f));
               const open = f.state === 'new' || f.state === 'partial';

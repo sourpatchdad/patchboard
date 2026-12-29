@@ -3276,10 +3276,6 @@ details[open] > summary::before,
 
 /* ---------- Stacks ---------- */
 
-.stacks .page-lede {
-  margin-bottom: var(--s20);
-}
-
 .stack-cols,
 .srow {
   display: grid;
@@ -20154,15 +20150,40 @@ html[data-eink] .dlp-loading::after {
 
 /* What's playing and what's been asked for are short rows: on a wide screen
    they keep a width where the action sits near its title, not a screen away. */
-:is(.media-page, .requests-page) .lib-list {
+:is(.media-page, .requests-page, .blocking-page) .lib-list,
+.library-page :is(.dlp-list, .lib-list:not(.lib-two)) {
   max-width: 960px;
+}
+
+/* With room for two of those widths, titles with a picture go two abreast:
+   the same distance from name to button, and half the scroll. */
+@media (min-width: 1240px) {
+  .lib-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+    max-width: none;
+  }
+
+  .lib-two > * {
+    align-content: start;
+  }
+
+  .lib-two > .lib-gone {
+    align-content: center;
+  }
 }
 
 /* Library and Downloads keep the same measure, toolbars included, so a
    row's buttons sit beside its title on a wide screen and the controls
    above the list end where the list does. */
-:is(.library-page, .downloads-page) > * {
+.downloads-page > *,
+.blocking-page > :not(.blk-lists) {
   max-width: 960px;
+}
+
+.library-page > * {
+  max-width: 1600px;
 }
 
 /* Poster, then what it is, then what you can do. */
@@ -20476,7 +20497,7 @@ a.lib-title:hover {
    Scan waits quietly at its end. */
 .media-server-name {
   margin: 14px 0 var(--s6);
-  font: 400 12.5px/1.3 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--ink-3);
 }
 
@@ -20804,6 +20825,31 @@ html[data-eink] .media-lib-row {
 
 /* Blocking a query is the blocker doing its job, so the reason is plain
    ink: a shade stronger than the row's other details, and no warning color. */
+/* One line a query on a wide screen: the domain, then who asked, when and why in columns. */
+@media (min-width: 900px) {
+  .blk-log .lib-row {
+    padding-block: var(--s6);
+  }
+
+  .blk-log .lib-body {
+    grid-template-columns: minmax(0, 1fr) 420px;
+    align-items: baseline;
+    column-gap: var(--s16);
+  }
+
+  .blk-log .dlp-meta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 76px 176px;
+  }
+
+  .blk-lists {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+    max-width: 1376px;
+  }
+}
+
 .blk-why {
   color: var(--ink);
 }

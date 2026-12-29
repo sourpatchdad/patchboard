@@ -160,6 +160,8 @@
   muted there stays muted.
 - **A container you update stays in the list of updates.** Its row says Updated where
   the button was. It used to vanish the moment it finished.
+- **Library, Requests and Media use a wide screen.** Titles stand two abreast, so there
+  is half the scrolling. Ad blocking has a line for each query, in columns.
 
 ### Behind the scenes
 

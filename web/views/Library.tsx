@@ -151,7 +151,7 @@ function Items({ app, shows, ro, act, said }: { app: ArrApp; shows: boolean; ro:
         <Empty>{needle ? tr('Nothing matches.') : shows ? tr('No shows yet.') : tr('No films yet.')}</Empty>
       ) : (
         <>
-          <ul className="lib-list lib-collection">
+          <ul className="lib-list lib-two lib-collection">
             {shown.slice(0, more).map((i) => {
               const short = i.have < i.total && i.status !== 'upcoming';
               return (
@@ -230,7 +230,7 @@ function Wanted({ app, shows, ro, act, said }: { app: ArrApp; shows: boolean; ro
       ) : data.items.length === 0 ? (
         <Empty>{shows ? tr('Every monitored episode is on disk.') : tr('Every monitored film is on disk.')}</Empty>
       ) : (
-        <ul className="lib-list">
+        <ul className="lib-list lib-two">
           {data.items.map((w) => (
             <Row
               key={w.id}
