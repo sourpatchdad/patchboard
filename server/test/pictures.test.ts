@@ -216,6 +216,8 @@ test('a server keeps, shows and deletes pictures, and hands out only what a boar
   assert.match(file.headers.get('cache-control') ?? '', /^private, max-age=86400$/);
   assert(!Buffer.from(await file.arrayBuffer()).includes('41.8781'));
   assert.equal((await get('/api/img/own/..%2Fsecret.key')).status, 404);
+  assert.equal((await get('/api/img/own/demo-1.svg')).status, 200, 'the drawn one, for the gallery of a server with none');
+  assert.equal((await get('/api/img/own/demo-0.svg')).status, 404);
 
   // Before any list: Immich isn't asked for a picture nobody was shown.
   asked.length = 0;

@@ -82,7 +82,8 @@ export function registerPictures(app: Hono, _deps: RouteDeps): void {
 
   app.get('/api/img/own/:file', (c) => {
     const file = c.req.param('file');
-    const demo = config.demo ? DEMO_PICTURES[Number(/^demo-(\d)\.svg$/.exec(file)?.[1]) - 1] : undefined;
+    // Drawn by us and shown by the gallery too, so every server has them.
+    const demo = DEMO_PICTURES[Number(/^demo-(\d)\.svg$/.exec(file)?.[1]) - 1];
     if (demo) return picture(c, demo, 'image/svg+xml');
     if (householdOf(c) && !ownOnBoard(file)) return c.body(null, 404);
     const p = readPicture(file);
