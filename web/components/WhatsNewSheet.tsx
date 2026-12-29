@@ -3,7 +3,6 @@
 // the Markdown renderer stays out of the first page load.
 
 import { baseVersion, isPrerelease, isVersionTag, showVersion } from '../../shared/version.ts';
-import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import type { SelfRelease } from '../../shared/types.ts';
 import { Sheet } from './Sheet.tsx';
@@ -11,6 +10,7 @@ import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
 import { SelfUpdate } from './Updater.tsx';
 import { t, tx } from '../lib/i18n.ts';
+import { purify } from '../lib/purify.ts';
 import { locale } from '../lib/region.ts';
 import { Mark } from './Mark.tsx';
 
@@ -18,7 +18,7 @@ const RELEASES = 'https://github.com/sourpatchdad/patchboard/releases';
 const PULL = <code>docker compose pull &amp;&amp; docker compose up -d</code>;
 
 // A release's own title is the h3, so its groups (### New, ### Fixed) sit a level under it.
-const html = (md: string) => DOMPurify.sanitize(marked.parse(md.replace(/^(#{1,5}) /gm, '#$1 '), { async: false, gfm: true }) as string);
+const html = (md: string) => purify.sanitize(marked.parse(md.replace(/^(#{1,5}) /gm, '#$1 '), { async: false, gfm: true }) as string);
 const day = (at: number) =>
   at
     ? new Date(at).toLocaleDateString(locale(), {

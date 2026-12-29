@@ -12,7 +12,6 @@ import { useAppearance } from '../lib/appearance.ts';
 import { Attention } from './Home.tsx';
 import { QUEUE_NAMES } from '../board/HomeWidgets.tsx';
 import { numberText, useAppNumbers } from '../lib/appstats.ts';
-import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { streamProps, useMediaServers } from '../lib/media.ts';
@@ -52,6 +51,7 @@ import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
 import { checkFor, containerMap, ctrState, isExternal, serviceFor, stackKey, keepsRestarting, standingOf } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
+import { purify } from '../lib/purify.ts';
 
 export function ContainerPage() {
   const { name = '' } = useParams();
@@ -509,7 +509,7 @@ function RunbookBlock({ section, open }: { section: RunbookSection; open: boolea
   const ref = useRef<HTMLDivElement>(null);
   const html = useMemo(() => {
     const raw = marked.parse(section.markdown, { async: false, gfm: true }) as string;
-    return DOMPurify.sanitize(raw);
+    return purify.sanitize(raw);
   }, [section.markdown]);
 
   // A copy button on every code block: these are commands meant to be pasted.

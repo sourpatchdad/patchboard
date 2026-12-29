@@ -165,6 +165,8 @@
 
 ### Fixed
 
+- **Links in release notes and runbooks open in a new tab.** Following one
+  used to leave Patchboard. Now it stays open where you were.
 - **Stacks and Jump to show whole words on a phone.** Sort choices, the reason a
   container stopped and long results were cut. Editing an app shows the whole
   icon name, and Edit apps the whole name of each link.

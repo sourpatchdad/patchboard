@@ -5,23 +5,16 @@
 // container has an update waiting, so the Markdown renderer stays out of the
 // first page load.
 
-import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { ReleaseNote } from '../../shared/types.ts';
 import { t as tr } from '../lib/i18n.ts';
+import { purify } from '../lib/purify.ts';
 import { locale } from '../lib/region.ts';
 
 // Text and links only: someone else writes these notes, so no pictures that
 // call home or reach into the LAN, no styling that could cover the page, no
-// forms. Links open in a new tab and send no referrer.
-const purify = DOMPurify();
-purify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A') {
-    node.setAttribute('target', '_blank');
-    node.setAttribute('rel', 'noopener noreferrer');
-  }
-});
+// forms.
 const html = (md: string) =>
   purify.sanitize(marked.parse(md, { async: false, gfm: true }) as string, {
     FORBID_TAGS: ['img', 'picture', 'source', 'video', 'audio', 'iframe', 'style', 'form', 'input', 'button', 'svg', 'math'],
