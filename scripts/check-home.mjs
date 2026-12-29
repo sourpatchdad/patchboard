@@ -741,7 +741,11 @@ try {
       const bar = () => p.evaluate(() => {
         const b = document.querySelector('.board-bar').getBoundingClientRect();
         const out = [...document.querySelectorAll('.board-bar-row > :is(button, input)')].filter((e) => e.getClientRects().length).map((e) => [e.textContent || 'the name', e.getBoundingClientRect()]);
-        return out.filter(([what, r]) => r.left < b.left || r.right > b.right || (what === 'the name' && r.width < 50) || r.top > out[0][1].bottom).map(([what, r]) => `${what} ${Math.round(r.left)} to ${Math.round(r.right)} of ${Math.round(b.right)}`);
+        // Two rows on a phone: the name and Save, then undo, More and Discard. Never a third, and nothing over anything else.
+        const mids = out.map(([, r]) => r.top + r.height / 2).sort((x, y) => x - y);
+        const rows = mids.filter((y, i) => !i || y - mids[i - 1] > 12).length;
+        const over = ([, r]) => out.some(([, o]) => o !== r && Math.min(o.right, r.right) - Math.max(o.left, r.left) > 1 && Math.min(o.bottom, r.bottom) - Math.max(o.top, r.top) > 1);
+        return out.filter(([what, r]) => rows > 2 || r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > Math.min(b.bottom, innerHeight) + 1 || (what === 'the name' && r.width < 50) || over([what, r])).map(([what, r]) => `${what} ${Math.round(r.left)} to ${Math.round(r.right)} of ${Math.round(b.right)}`);
       });
       await p.route(/\/api\/boards\/home/, (r) => (r.request().method() === 'PUT' ? r.abort() : r.continue()));
       await p.goto(base + '/?arrange=1');

@@ -14215,6 +14215,11 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   bottom: 8px;
 }
 
+@media (pointer: coarse) {
+  /* Its reach lies over the rows above and below, which would take the tap. */
+  button.rel-search { z-index: 1; }
+}
+
 /* Bookmarks: icon and name, as many to a row as fit. */
 .bm-list {
   display: grid;
