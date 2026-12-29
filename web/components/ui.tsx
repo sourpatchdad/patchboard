@@ -8,7 +8,7 @@ import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { ago, agoLong } from '../lib/format.ts';
 import { useStore } from '../lib/store.tsx';
 import { iconUrl } from '../lib/services.ts';
-import { t } from '../lib/i18n.ts';
+import { msg, t } from '../lib/i18n.ts';
 
 export function Section(props: {
   title: string;
@@ -77,14 +77,14 @@ export function Section(props: {
 
 export type LedState = 'ok' | 'warn' | 'crit' | 'idle';
 
-const LED_WORDS: Record<LedState, string> = { ok: 'live', warn: 'stale', crit: 'not reachable', idle: 'idle' };
+const LED_WORDS: Record<LedState, string> = { ok: msg('live'), warn: msg('stale'), crit: msg('not reachable'), idle: msg('idle') };
 
 /**
  * A light in a patch-panel socket: a quiet glow while live, amber when
  * stale, red when down, dark when idle. The one status mark across Patchboard.
  */
 export function Led({ state, label }: { state: LedState; label?: string }) {
-  return label ? <span className="led" data-state={state} role="img" aria-label={`${label}: ${LED_WORDS[state]}`} /> : <span className="led" data-state={state} aria-hidden />;
+  return label ? <span className="led" data-state={state} role="img" aria-label={`${label}: ${t(LED_WORDS[state])}`} /> : <span className="led" data-state={state} aria-hidden />;
 }
 
 /** Mono is the label layer: identifiers like container names get it. */
