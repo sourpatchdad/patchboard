@@ -13,13 +13,13 @@ import { demoLogs, demoNotes, demoInspect, demoContainerAction } from '../demo.t
 import { followLogs, inspectContainer, containerAction, type ContainerAction } from '../adapters/docker.ts';
 import { redact } from '../redact.ts';
 import { ProblemFeed, type ProblemLine } from '../problems.ts';
-import { householdOf } from '../household.ts';
-import { isPatchboard } from '../viewers.ts';
+import { householdNames, householdOf } from '../household.ts';
+import { isPatchboard, meetAll, nameless } from '../viewers.ts';
 import { updateHistory } from '../update-history.ts';
 import type { ContainerDetail, FeedMute } from '../../shared/types.ts';
 import { eligibility } from '../updater.ts';
 import { kvGet, kvSet, recordAudit, recordEvent } from '../db.ts';
-import { withMute } from '../../shared/feed.ts';
+import { feedMuted, withMute } from '../../shared/feed.ts';
 import { FEED_MUTES } from '../hub.ts';
 import { meantSpans } from '../meant.ts';
 import { containerHistory } from '../uptime.ts';
@@ -60,6 +60,9 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
     () => hub.containers().filter((c) => c.state === 'running').map((c) => c.name),
     config.demo ? demoLogs : followLogs,
   );
+  /** A line as a household device gets it: without names, unless it may see them. A muted one is left out here, where the whole line is known. */
+  const problemFor = (l: ProblemLine): ProblemLine | null =>
+    householdNames() ? l : feedMuted(kvGet<FeedMute[]>(FEED_MUTES) ?? undefined, l.container, l.text) ? null : { ...l, text: nameless(l.text, true) };
   app.get('/api/monitor/feed', (c) => {
     if (headOnly(c)) return c.body(null, 200);
     const line = openLine(c);
@@ -67,16 +70,20 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
       // Listening for the end first: a screen that leaves while the backlog
       // goes out still lets its followers go.
       const closed = untilClosed(stream, line.signal);
-      const device = !!householdOf(c);
+      const household = !!householdOf(c);
+      if (household) meetAll(hub.snapshot());
       // Patchboard's own log is for whoever runs it, like the alerts marked admin.
-      const open = (l: ProblemLine) => !device || !isPatchboard(hub.containers().find((x) => x.name === l.container), hub.snapshot().self?.container);
+      const openTo = (l: ProblemLine): ProblemLine | null =>
+        !household ? l : isPatchboard(hub.containers().find((x) => x.name === l.container), hub.snapshot().self?.container) ? null : problemFor(l);
       const { backlog, unsubscribe } = problems.subscribe((l) => {
-        if (open(l)) void stream.writeSSE({ data: JSON.stringify(l) });
+        const sent = openTo(l);
+        if (sent) void stream.writeSSE({ data: JSON.stringify(sent) });
       });
       try {
         for (const l of backlog) {
           if (stream.aborted || line.signal.aborted) break;
-          if (open(l)) await stream.writeSSE({ data: JSON.stringify(l) });
+          const sent = openTo(l);
+          if (sent) await stream.writeSSE({ data: JSON.stringify(sent) });
         }
         await closed;
       } finally {

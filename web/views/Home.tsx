@@ -9,7 +9,8 @@ import { AlertActions, IgnoreDevice, useStarted } from '../components/Actions.ts
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
-import type { ListeningData } from '../../shared/types.ts';
+import type { ListeningData, SourceState } from '../../shared/types.ts';
+import { Silent } from '../components/Rows.tsx';
 import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWidget } from '../board/widget-context.ts';
 import { Link, NavLink, useLocation, useParams } from 'react-router-dom';
@@ -50,7 +51,7 @@ import { containerMap, ctrState, isExternal } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
-import { alertAge, alertTitle, byUrgency, needsYou } from '../lib/attention.ts';
+import { alertAge, alertDetail, alertTitle, byUrgency, houseStatus, needsYou } from '../lib/attention.ts';
 import { Button } from '../components/Button.tsx';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { Guard } from '../components/Guard.tsx';
@@ -232,7 +233,10 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
   const blind = blindSpot(snap!);
   // Out of touch, what's on screen is how things were: "All quiet" would be a guess.
   const stale = useStaleText();
-  const status = stale
+  // A household device's own setting: what the house uses in its own words, or no problems at all.
+  const shows = snap!.household?.trouble;
+  const house = shows === 'here' ? (houseStatus(snap!) ?? { tone: 'warn', text: t("Can't tell what's working right now.") }) : null;
+  const status = house && !stale ? house : stale
     ? { tone: alerts.some((a) => a.level === 'critical') ? 'crit' : 'warn', text: stale }
     : alerts.length === 0
       ? !dockerOk
@@ -241,14 +245,19 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
           ? { tone: 'warn', text: blind }
           : { tone: 'ok', text: tn(running, 'All quiet. {n} container running.', 'All quiet. {n} containers running.') }
       : { tone: alerts.some((a) => a.level === 'critical') ? 'crit' : 'warn', text: tn(alerts.length, 'One thing needs you.', '{n} things need you.') };
+  const only = house && !stale && alerts.length === 1 ? alerts[0] : null;
+  const told = only?.told && !attentionCard && !attentionOff && <p className="status-told">{alertDetail(only)}</p>;
   // A quiet line leads to what's running, or to the connection it can't reach.
   const quietTo = !dockerOk ? '/settings?tab=connections&setup=docker' : blind ? `/settings?tab=connections${blindIds(snap!).length === 1 ? `&setup=${blindIds(snap!)[0]}` : ''}` : '/stacks';
 
   if (slim) {
+    // No problems shown: nothing here says how things stand, unless the screen itself has lost touch.
+    if (shows === 'none') return stale ? <header className="wall-status tone-warn"><span className="status-line">{stale}</span></header> : null;
     return (
       <header className={`wall-status tone-${status.tone}`}>
         <span className="status-line">{status.text}</span>
-        {!attentionCard && !attentionOff && <HeaderAlerts alerts={snap!.alerts} now={now} fewer={tight} />}
+        {told}
+        {!attentionCard && !attentionOff && <HeaderAlerts alerts={house ? rest(snap!.alerts) : snap!.alerts} now={now} fewer={tight} />}
       </header>
     );
   }
@@ -327,8 +336,8 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
   return (
     <>
     {homeStatusSize === 'hidden' && <StaleLine />}
-    <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' ? ' is-quiet' : ''}`}>
-      {homeStatusSize !== 'hidden' && <div className={`masthead-status tone-${status.tone}`}>
+    <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' && !house ? ' is-quiet' : ''}${house ? ' is-house' : ''}`}>
+      {homeStatusSize !== 'hidden' && (shows !== 'none' || stale) && <div className={`masthead-status tone-${status.tone}`}>
         <div className="status-copy">
           {!attentionCard && !alerts.length ? (
             <Link className="status-line is-quiet" to={quietTo}>{status.text}</Link>
@@ -344,7 +353,8 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
           ) : (
             <h2 className="status-line">{status.text}</h2>
           )}
-          {!attentionCard && !attentionOff && <HeaderAlerts alerts={snap!.alerts} now={now} />}
+          {!attentionCard && !attentionOff && <HeaderAlerts alerts={house ? rest(snap!.alerts) : snap!.alerts} now={now} />}
+          {told}
           {!attentionCard && !attentionOff && <IgnoredDevices />}
           <Overnight now={now} />
         </div>
@@ -402,6 +412,9 @@ function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; 
  * Needs attention in the header: compact problem links under the status line,
  * worst first, each one a link to its fix. Three show; the rest open in place.
  */
+/** One problem is the status line itself, so the list under it holds only what that line leaves out. */
+const rest = (alerts: Alert[]): Alert[] => (needsYou(alerts).length === 1 ? alerts.filter((a) => a.level === 'info') : alerts);
+
 function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fewer?: boolean }) {
   const [all, setAll] = useState(false);
   // On a phone the why stays folded, like a tooltip: tap a line without a link to read it.
@@ -493,11 +506,11 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
         </span>
         {(a.stale || a.since) && <span className={`head-alert-since ${a.stale ? 'is-stale' : ''}`}>{alertAge(a, now)}</span>}
         {/* On touch screens, where the hover title can't be read, a tap shows it. */}
-        {a.detail && told === a.id && <span className="head-alert-detail">{a.detail}</span>}
+        {alertDetail(a) && told === a.id && <span className="head-alert-detail">{alertDetail(a)}</span>}
       </>
     );
     return (
-      <li key={a.id} className={`head-alert alert-${a.level}`} title={a.detail}>
+      <li key={a.id} className={`head-alert alert-${a.level}`} title={alertDetail(a)}>
         {a.href ? (
           isExternal(a.href) ? (
             <a href={a.href} target="_blank" rel="noreferrer" aria-label={spoken(a, now)}>
@@ -508,7 +521,7 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
               {body}
             </Link>
           )
-        ) : a.detail ? (
+        ) : alertDetail(a) ? (
           <button type="button" className="head-alert-tell" aria-expanded={told === a.id} aria-label={spoken(a, now)} onClick={() => setTold(told === a.id ? null : a.id)}>
             {body}
           </button>
@@ -609,14 +622,21 @@ export function Attention({ alerts, now, ofApp }: { alerts: Alert[]; now: number
   const blind = snap ? blindSpot(snap) : null;
   const serious = needsYou(alerts).length;
   const stale = useStaleText(true);
+  const shows = snap?.household?.trouble;
+  if (shows === 'none') return <Section title="Needs attention" className="attention"><Empty>{t("Problems aren't shown here.")}</Empty></Section>;
+  const house = snap && shows === 'here' ? houseStatus(snap) : null;
   const clear = serious === 0 && !ofApp && (stale ? (
     <p className="stale-line">{stale}</p>
   ) : (
     <div className="all-clear">
       <p>
+        {shows === 'here' ? (
+          <strong>{house?.text ?? t("Can't tell what's working right now.")}</strong>
+        ) : (<>
         <strong>{blind ? t('Connection problem.') : t('Nothing needs you.')}</strong>
         <br />
         {blind ? blind : alerts.length ? tn(alerts.length, 'One note below, nothing urgent.', '{n} notes below, nothing urgent.') : t('Everything is running.')}
+        </>)}
       </p>
     </div>
   ));
@@ -633,7 +653,7 @@ export function Attention({ alerts, now, ofApp }: { alerts: Alert[]; now: number
               <span className="alert-title">
                 <WithSubject title={alertTitle(a)} subject={a.subject} />
               </span>
-              {a.detail && <span className="alert-detail">{a.detail}</span>}
+              {alertDetail(a) && <span className="alert-detail">{alertDetail(a)}</span>}
               {(a.stale || a.since) && <span className="alert-since">{alertAge(a, now)}</span>}
             </>
           );
@@ -693,7 +713,7 @@ export function Inbox({ now }: { now: number }) {
           ))}
         </ul>
       ) : (
-        <Empty>{data ? 'Nothing in the inbox.' : 'Connecting to Fastmail.'}</Empty>
+        !data && state.error ? null : <Empty>{data ? 'Nothing in the inbox.' : t('Waiting for {name}.', { name: 'Fastmail' })}</Empty>
       )}
     </Section>
   );
@@ -731,7 +751,7 @@ export function FeedsBrief({ now }: { now: number }) {
           ))}
         </ul>
       ) : (
-        <Empty>You're caught up on feeds.</Empty>
+        !data && state.error ? null : <Empty>{data ? "You're caught up on feeds." : t('Waiting for {name}.', { name: 'Miniflux' })}</Empty>
       )}
     </Section>
   );
@@ -752,7 +772,7 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
     const h = nowSnap?.catalog.groups.flatMap((g) => g.services).find((x) => x.container === id || x.name.toLowerCase() === id)?.href;
     return h && isExternal(h) ? h : undefined;
   };
-  const { servers, configured } = useMediaServers();
+  const { servers, configured, states } = useMediaServers();
   const all = useDownloadClients();
   const clients = downloads ? all.clients : [];
   const anyClient = downloads && all.configured;
@@ -914,12 +934,14 @@ export function NowPlaying({ downloads = true }: { downloads?: boolean }) {
         );
       })}
       </div>
+      {/* A server that isn't answering is said, so "nobody is watching" isn't taken for it too. */}
+      <Silent states={[...states, ...(downloads ? all.states : []), abs.state, navi.state]} />
     </Section>
   );
 }
 
 /** Merge Sonarr, Radarr and Trakt, preferring the *arr entry for duplicates. */
-export function useReleases(): { items: ReleaseItem[]; any: boolean; all: ReleaseItem[] } {
+export function useReleases(): { items: ReleaseItem[]; any: boolean; all: ReleaseItem[]; /** The apps set up, answering or not. */ states: SourceState[] } {
   const page = useStore().snap?.pages?.upcoming;
   const sonarr = useSource<ArrData>('sonarr');
   const radarr = useSource<ArrData>('radarr');
@@ -940,11 +962,12 @@ export function useReleases(): { items: ReleaseItem[]; any: boolean; all: Releas
   const hideSrc = new Set((page?.hideSources ?? []).map((x) => x.toLowerCase()));
   const hideShow = new Set(page?.hideShows ?? []);
   const shown = items.filter((it) => !hideSrc.has(it.source) && !hideShow.has(it.title));
-  return { items: shown, all: items, any: !!(sonarr.state || radarr.state || trakt.state) };
+  const states = [sonarr, radarr, trakt].flatMap((s) => (s.state ? [s.state] : []));
+  return { items: shown, all: items, any: states.length > 0, states };
 }
 
 export function UpcomingBrief({ now }: { now: number }) {
-  const { items, any } = useReleases();
+  const { items, any, states } = useReleases();
   const { limit = 9, days = 7 } = useWidget();
   if (!any) return null;
   const week = items.filter((i) => {
@@ -985,8 +1008,9 @@ export function UpcomingBrief({ now }: { now: number }) {
           ))}
         </div>
       ) : (
-        <Empty>Nothing on the calendar for the next seven days.</Empty>
+        states.some((s) => s.data) && <Empty>Nothing out in the next {days > 7 ? 'two weeks' : 'seven days'}.</Empty>
       )}
+      <Silent states={states} />
     </Section>
   );
 }
@@ -1054,7 +1078,7 @@ const sourceName = { sonarr: 'Sonarr', radarr: 'Radarr', trakt: 'Trakt' };
 
 /** An alert as one spoken sentence: its parts sit side by side on screen, so a reader needs the pauses. */
 function spoken(a: Alert, now: number): string {
-  return [alertTitle(a), alertAge(a, now), a.detail ?? ''].filter(Boolean).join('. ');
+  return [alertTitle(a), alertAge(a, now), alertDetail(a) ?? ''].filter(Boolean).join('. ');
 }
 
 /** An alert wears the status light: red down, amber trouble, a dark socket for a note. */
@@ -1187,35 +1211,47 @@ function useShelf(items: MergedItem[], limit: number) {
 
 /** Newest first, one copy of each. */
 export function RecentlyAdded({ now }: { now: number }) {
-  const { servers } = useMediaServers();
+  const { servers, configured, states } = useMediaServers();
   const { limit = 24 } = useWidget();
   const items = mergeRecent(servers);
   const { shelf, shown, fit } = useShelf(items, limit);
-  if (!items.length) return null;
+  if (!configured) return null;
   const title = servers.length === 1 ? `Recently added to ${servers[0].label}` : 'Recently added';
   return (
     <Section title={title} className="recent">
-      <div ref={shelf} className="shelf-measure">
-        <PosterShelf items={shown} now={now} showServer={servers.length > 1} fit={fit} />
-      </div>
+      {items.length > 0 ? (
+        <div ref={shelf} className="shelf-measure">
+          <PosterShelf items={shown} now={now} showServer={servers.length > 1} fit={fit} />
+        </div>
+      ) : (
+        servers.length > 0 && <Empty>{t('Nothing added lately.')}</Empty>
+      )}
+      <Silent states={states} />
     </Section>
   );
 }
 
 /** Jellyfin and Emby: the next episode of each show you're watching. */
 export function NextUp() {
-  const { servers } = useMediaServers();
+  const { servers, states } = useMediaServers();
   const { limit = 12 } = useWidget();
   const all = servers.flatMap((server) => ('nextUp' in server.data ? server.data.nextUp.map((r) => ({ ...r, server })) : []));
   // Jellyfin and Emby on one library suggest the same episode: show it once.
   const items = all.filter((r, i) => !all.slice(0, i).some((o) => sameRelease(o, r)));
   const { shelf, shown, fit } = useShelf(items, limit);
-  if (!items.length) return null;
+  // Plex keeps no such list; only Jellyfin and Emby do.
+  const kept = states.filter((s) => s.id !== 'tautulli');
+  if (!kept.length) return null;
   return (
     <Section title="Next up" className="recent">
-      <div ref={shelf} className="shelf-measure">
-        <PosterShelf items={shown} showServer={servers.length > 1} fit={fit} />
-      </div>
+      {items.length > 0 ? (
+        <div ref={shelf} className="shelf-measure">
+          <PosterShelf items={shown} showServer={servers.length > 1} fit={fit} />
+        </div>
+      ) : (
+        kept.some((s) => s.data) && <Empty>{t('No next episodes. Start a show and its next one waits here.')}</Empty>
+      )}
+      <Silent states={kept} />
     </Section>
   );
 }

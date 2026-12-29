@@ -128,7 +128,11 @@ by name.
 The link is the credential, and it signs the device in even when sign-in is
 on, so send it only to the device it's for. A browser that's signed in asks
 before it becomes a household device, so a link someone sends you can't
-switch yours. A household device never receives your inbox.
+switch yours. A household device never receives your inbox. It gets what is
+playing and what was asked for without who is watching, listening or asking,
+and how many devices Tailscale and Syncthing see without their names. The server
+leaves those out before it sends anything; Settings, Devices has a switch
+that shows them on every household device.
 
 Patchboard stores the hash of a device's link (SHA-256) and keeps the link's
 token in an HttpOnly, SameSite=Lax cookie for 400 days. Settings, Devices

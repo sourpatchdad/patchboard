@@ -6,7 +6,10 @@ import { send } from '../lib/send.ts';
 import { Sheet } from '../components/Sheet.tsx';
 import { useEffect, useState } from 'react';
 import { FORMATS, type FieldFormat, type JsonField, type JsonWidgetConfig, toneFor } from '../../shared/jsonwidget.ts';
-import { ago, duration, size } from '../lib/format.ts';
+import { ago, agoLong, duration, size } from '../lib/format.ts';
+import { t } from '../lib/i18n.ts';
+import { Note } from '../components/Rows.tsx';
+import { Empty, Section } from '../components/ui.tsx';
 import { locale } from '../lib/region.ts';
 import { Button } from '../components/Button.tsx';
 
@@ -50,47 +53,55 @@ export function JsonWidgetView({ board, id, json, saved }: { board: string; id: 
   useEffect(() => {
     if (!cfg || !saved) return;
     let gone = false;
+    // A failed read keeps the last values and their time, and says why it failed.
+    const fail = (error: string) => !gone && setR((was) => ({ values: was?.values ?? [], at: was?.at ?? 0, error }));
     const load = async () => {
       try {
         const res = await fetch(`/api/widgets/${encodeURIComponent(board)}/${encodeURIComponent(id)}`);
         const body = (await res.json()) as Result & { error?: string };
-        if (!gone) setR(res.ok ? body : { values: [], at: Date.now(), error: body.error });
+        if (!res.ok || body.error) fail(body.error ?? t('No answer'));
+        else if (!gone) setR(body);
       } catch {
-        if (!gone) setR({ values: [], at: Date.now(), error: 'Patchboard did not answer' });
+        fail(t("Can't reach Patchboard"));
       }
     };
     void load();
-    const t = setInterval(load, Math.max(15, cfg.interval) * 1000);
+    const timer = setInterval(load, Math.max(15, cfg.interval) * 1000);
     return () => {
       gone = true;
-      clearInterval(t);
+      clearInterval(timer);
     };
   }, [id, json, saved]);
   if (!cfg) return null;
 
-  const tones = cfg.fields.map((f, i) => toneFor(f, r?.values[i]?.value));
-  const worst = tones.includes('crit') ? 'crit' : tones.includes('warn') ? 'warn' : 'ok';
+  const have = !!r?.values.length;
   return (
-    <section className="section jw" data-tone={r?.error ? 'warn' : worst}>
-      <header className="jw-head">
-        {cfg.href ? (
-          <a href={cfg.href} target="_blank" rel="noreferrer" className="jw-title">
-            {cfg.title}
-          </a>
-        ) : (
-          <span className="jw-title">{cfg.title}</span>
-        )}
-        <span className="jw-at">{!saved ? 'Save the board to start' : r?.error ? r.error : r ? ago(r.at) : '...'}</span>
-      </header>
-      <div className="jw-values">
-        {cfg.fields.map((f, i) => (
-          <div className="jw-value" key={f.label + i} data-tone={tones[i]}>
-            <span className="jw-num">{r && !r.error ? formatValue(r.values[i]?.value, f) : '...'}</span>
-            <span className="jw-label">{f.label}</span>
-          </div>
-        ))}
-      </div>
-    </section>
+    <Section title={cfg.title} className="jw" action={cfg.href ? { label: 'Open', href: cfg.href } : undefined}>
+      {!saved ? (
+        <Empty>Save the board to start.</Empty>
+      ) : !r ? (
+        <Empty>{t('Loading')}</Empty>
+      ) : (
+        <>
+          {have && (
+            <div className="jw-values">
+              {cfg.fields.map((f, i) => (
+                <div className="jw-value" key={f.label + i} data-tone={toneFor(f, r.values[i]?.value)}>
+                  <span className="jw-num">{formatValue(r.values[i]?.value, f)}</span>
+                  <span className="jw-label">{f.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {r.error && (
+            <Note tone="warn">
+              {r.error.replace(/\.$/, '')}
+              {have && r.at ? `. ${t('Last answered {ago}', { ago: agoLong(r.at) })}` : ''}
+            </Note>
+          )}
+        </>
+      )}
+    </Section>
   );
 }
 

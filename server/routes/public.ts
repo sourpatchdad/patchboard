@@ -12,12 +12,13 @@ import { demoQuotes, quotes } from '../markets.ts';
 import { series } from '../db.ts';
 import { PANEL_FORMAT, png, bmp, drawNumberPanel, drawPanel } from '../panel.ts';
 import { hasSession, logout } from '../security.ts';
-import { householdSnapshot } from '../viewers.ts';
-import { isJoinToken, joinHousehold, deviceByPanelToken } from '../household.ts';
+import { householdSnapshot, type Told } from '../viewers.ts';
+import { sentIds } from '../notify.ts';
+import { householdNames, isJoinToken, joinHousehold, deviceByPanelToken } from '../household.ts';
 import { getBoard } from '../boards.ts';
 
 /** A widget's number for a panel: shared/reading.ts with English words, or the first price for Markets. */
-export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c'): Promise<Reading | null | undefined> {
+export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c', told: Told = {}): Promise<Reading | null | undefined> {
   if (w.type === 'markets') {
     const line = (w.config?.symbols ?? '').split('\n').filter(Boolean)[0];
     if (!line) return null;
@@ -27,10 +28,10 @@ export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c'): Promis
     const price = q.currency ? new Intl.NumberFormat('en-US', { style: 'currency', currency: q.currency, maximumFractionDigits: q.price >= 1000 ? 0 : 2 }).format(q.price) : String(q.price);
     return { value: price, sub: q.change === undefined ? name : `${name} ${q.change >= 0 ? '▲' : '▼'} ${q.change.toFixed(2)}%`, line: q.line && q.line.length > 1 ? { data: q.line.map((v, i) => [i, v] as [number, number]), label: name } : undefined };
   }
-  const snap = householdSnapshot(hub.snapshot());
+  const snap = householdSnapshot(hub.snapshot(), told);
   const need = historyFor(w, snap.sources);
   const history = Object.fromEntries(need.keys.map((k) => [k, series(k, need.hours * 3_600_000, 96)]));
-  return readingOf(w, { sources: snap.sources, alerts: snap.alerts, limits: snap.limits, unit, now: Date.now(), history, f: PANEL_FORMAT });
+  return readingOf(w, { sources: snap.sources, alerts: snap.alerts, limits: snap.limits, unit, now: Date.now(), history, f: PANEL_FORMAT, trouble: told.trouble });
 }
 
 export function registerPublic(app: Hono, { hub }: RouteDeps): void {
@@ -120,7 +121,8 @@ export function registerPublic(app: Hono, { hub }: RouteDeps): void {
     const pick = /^([\w-]+)\/([\w-]+)$/.exec(c.req.query('widget') ?? '');
     const widget = pick ? getBoard(pick[1])?.board.widgets.find((x) => x.id === pick[2] && (NUMBERS[x.type] || x.type === 'markets')) : undefined;
     if (pick && !widget) return c.text('No such widget with a number on that board', 404);
-    const pic = widget ? drawNumberPanel(await panelReading(hub, widget, o.f ? 'f' : 'c'), widgetTitle(widget) || widgetInfo(widget.type).name, o) : drawPanel(householdSnapshot(hub.snapshot()), o);
+    const told: Told = { names: householdNames(), trouble: device.trouble, sent: sentIds };
+    const pic = widget ? drawNumberPanel(await panelReading(hub, widget, o.f ? 'f' : 'c', told), widgetTitle(widget) || widgetInfo(widget.type).name, o) : drawPanel(householdSnapshot(hub.snapshot(), told), { ...o, trouble: device.trouble });
     const body = m[2] === 'png' ? png(pic) : bmp(pic);
     return c.body(new Uint8Array(body), 200, { 'Content-Type': m[2] === 'png' ? 'image/png' : 'image/bmp' });
   });

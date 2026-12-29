@@ -350,14 +350,12 @@ small {
 
 /* Links: inside a sentence they're underlined; a name or an action standing
    on its own isn't, and underlines on hover. */
-a.ident,
-.dl-client > a {
+a.ident {
   color: var(--head);
   text-decoration: none;
 }
 
-a.ident:hover,
-.dl-client > a:hover {
+a.ident:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: var(--ink-3);
@@ -903,6 +901,13 @@ h2.status-line {
   margin: 0;
 }
 
+/* Under a household device's one problem: whoever can fix it knows. */
+.status-told {
+  margin: var(--s4) 0 0;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+
 .status-line {
   gap: 10px;
   text-decoration: none;
@@ -1077,13 +1082,13 @@ a.jack:focus-visible {
 }
 
 .section-count {
-  font: 400 var(--t-meta)/1 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 .section-stale {
-  font: 400 var(--t-meta)/1 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--warn);
   font-variant-numeric: tabular-nums;
 }
@@ -1159,7 +1164,7 @@ a.jack:focus-visible {
 
 .alert-title {
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: var(--t-field);
   color: var(--head);
 }
 
@@ -1260,7 +1265,7 @@ a.jack:focus-visible {
 }
 
 .feed-title {
-  font-size: 15.5px;
+  font-size: var(--t-field);
   font-weight: 500;
   line-height: 1.35;
   color: var(--ink);
@@ -1271,7 +1276,7 @@ a.jack:focus-visible {
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--s4) var(--s12);
-  font-size: 13.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -1330,7 +1335,7 @@ a.jack:focus-visible {
   justify-content: space-between;
   align-items: baseline;
   gap: var(--s2) var(--s16);
-  font-size: 14.5px;
+  font-size: var(--t-body);
 }
 
 .stream-title {
@@ -1361,7 +1366,7 @@ a.jack:focus-visible {
   text-overflow: ellipsis;
   text-align: right;
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .now-head {
@@ -1385,7 +1390,7 @@ a.jack:focus-visible {
 
 .now-foot {
   margin: var(--s6) 0 0;
-  font-size: 13.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -1449,7 +1454,7 @@ a.jack:focus-visible {
 }
 
 .rel-time {
-  font: 400 12.5px/1.5 var(--f-body);
+  font: 400 var(--t-small)/1.5 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -1516,7 +1521,7 @@ a.jack:focus-visible {
   padding: var(--s8) 0;
   border-bottom: 1px solid var(--line-soft);
   text-decoration: none;
-  font-size: 14.5px;
+  font-size: var(--t-body);
   color: var(--ink-3);
 }
 
@@ -1599,7 +1604,7 @@ a.jack:focus-visible {
 }
 
 .poster-title {
-  font-size: 14.5px;
+  font-size: var(--t-body);
   font-weight: 500;
   line-height: 1.3;
   display: -webkit-box;
@@ -1631,7 +1636,7 @@ a.jack:focus-visible {
 }
 
 .poster-src {
-  font: 400 11.5px/1.5 var(--f-body);
+  font: 400 var(--t-small)/1.5 var(--f-body);
   font-variant-numeric: tabular-nums;
 }
 
@@ -5538,14 +5543,14 @@ button:has(> .arrow:only-child) {
 }
 
 .vw-num {
-  font: 500 24px/1 var(--f-body);
+  font: 500 var(--t-section)/1.1 var(--f-body);
   letter-spacing: -0.03em;
   color: var(--head);
   font-variant-numeric: tabular-nums;
 }
 
 .vw-label {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -5605,7 +5610,7 @@ button:has(> .arrow:only-child) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s4) 14px;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -5748,41 +5753,6 @@ button:has(> .arrow:only-child) {
   box-shadow: var(--card-edge);
 }
 
-.jw[data-tone='warn'] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 50%, var(--line-soft));
-}
-
-.jw[data-tone='crit'] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--crit) 55%, var(--line-soft));
-}
-
-.jw-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s12);
-  margin-bottom: var(--s12);
-}
-
-.jw-title {
-  font-weight: 600;
-  color: var(--head);
-  text-decoration: none;
-}
-
-a.jw-title:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.jw-at {
-  font: 400 11.5px/1.3 var(--f-body);
-  color: var(--ink-3);
-  text-align: right;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-}
-
 .jw-values {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
@@ -5811,7 +5781,7 @@ a.jw-title:hover {
 }
 
 .jw-label {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -6555,7 +6525,7 @@ body.is-lifting::after {
     -webkit-touch-callout: none;
   }
 
-  :is(input, textarea, [contenteditable], pre, code, .mono, .logs-out, .log-tail, .dlp-raw, .whats-new-release, .releases, .section-error, .dns-error, .printer-error) {
+  :is(input, textarea, [contenteditable], pre, code, .mono, .logs-out, .log-tail, .dlp-raw, .whats-new-release, .releases, .section-error, .printer-error) {
     -webkit-user-select: text;
     user-select: text;
   }
@@ -7350,7 +7320,7 @@ html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child
 }
 
 .cell .cell-body > .section > .section-head h2 {
-  font-size: 20px;
+  font-size: var(--t-head);
 }
 
 /* Wide widgets: lists flow into columns instead of one long stretched list. */
@@ -7360,17 +7330,7 @@ html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child
   .changes,
   .agenda-compact,
   .calw-days,
-  .cell .alerts,
-  .kuma-list,
-  .drive-list,
-  .host-list,
-  .pve-guests,
-  .ups-list,
-  .book-list,
-  .req-list,
-  .wake-list,
-  .nas-volumes,
-  .nas-disks {
+  .cell .alerts {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
     column-gap: var(--s32);
@@ -7394,10 +7354,6 @@ html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child
     grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
   }
 
-  /* A host row carries four meters: it needs a wider column to stay whole. */
-  .host-list {
-    grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
-  }
 }
 
 /* Narrow widgets: the inbox puts the subject under the sender. */
@@ -7492,6 +7448,419 @@ a.vw:hover {
 
 .board-swatches .swatch-pick {
   font-size: var(--t-field);
+}
+
+/* ---------- What widgets are made of (components/Rows.tsx) ---------- */
+
+/* A list of things: the name leads, the rest is quieter, one value at the
+   right. A hairline between rows and none around them. */
+.rows {
+  display: grid;
+}
+
+.row {
+  min-width: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s2) var(--s12);
+  padding: var(--s6) 0;
+  color: inherit;
+  font-size: var(--t-body);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+button.row-in {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row.has-lead > .row-in {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.row-lead {
+  display: grid;
+  align-self: center;
+}
+
+/* A value and something to press after it. */
+.row-in:has(> .row-value + .row-actions) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+}
+
+/* Titles from elsewhere can run on: two lines, then cut. */
+.is-clamped .row-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* The picture stands beside the meter or the reason too. */
+.row-in:has(> :is(.meter, .row-why)) > .row-lead {
+  grid-row: 1 / span 2;
+}
+
+.row-main {
+  display: flex;
+  align-items: baseline;
+  gap: 0 var(--s8);
+  min-width: 0;
+}
+
+.row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--head);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.row-aside {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.row-main.is-stacked {
+  display: grid;
+  gap: 0;
+}
+
+.is-stacked > .row-sub {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* What's left of the line is the sub's, cut at its end; under the name on a narrow card it has room to finish. */
+.row-sub {
+  flex: 1 1 0;
+  min-width: 4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.row-value {
+  justify-self: end;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.row-value.warn-text,
+.row-value.crit-text {
+  font-weight: 500;
+}
+
+.row-in > .meter,
+.row-why {
+  grid-column: 1 / -1;
+}
+
+.row.has-lead > .row-in > :is(.meter, .row-why) {
+  grid-column: 2 / -1;
+}
+
+.row-in > .meter {
+  margin: var(--s2) 0 var(--s4);
+}
+
+.row-why {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.row.is-muted .row-name {
+  color: var(--ink-3);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s16);
+}
+
+.row > .row-actions {
+  margin: 0 0 var(--s6);
+}
+
+.row.has-lead > .row-acts {
+  margin-left: calc(34px + var(--s12));
+}
+
+:is(.row, .rows-head) .row-actions .text-button {
+  color: var(--ink-2);
+}
+
+:is(.row, .rows-head) .row-actions .text-button:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+
+:is(.row, .rows-head) .row-actions .text-button.is-danger:is(:hover, :focus-visible, .is-holding) {
+  color: var(--crit);
+}
+
+@media (hover: hover) {
+  :is(a, button).row-in:hover .row-name,
+  a.row-name:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--ink-3);
+    text-underline-offset: 4px;
+  }
+}
+
+.rows-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s4) var(--s8);
+  padding-bottom: var(--s4);
+}
+
+* + .rows-head {
+  margin-top: var(--s16);
+}
+
+.section-head + .rows-head {
+  margin-top: var(--s4);
+}
+
+.rows-head h3 {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--head);
+}
+
+.rows-head a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rows-aside {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows-head > .row-actions {
+  margin-left: auto;
+}
+
+/* Readings of one thing, side by side: each a number, its name, its meter. */
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--s6) var(--s16);
+  padding-bottom: var(--s8);
+}
+
+.gauge {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.gauge-words {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge b {
+  font-weight: 500;
+  color: var(--head);
+}
+
+.gauge b.warn-text {
+  color: var(--warn);
+}
+
+.gauge b.crit-text {
+  color: var(--crit);
+}
+
+/* Numbers that are the point: one large, the others small enough to leave it so. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s4) var(--s24);
+  padding: var(--s4) 0 var(--s8);
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s6);
+  margin: 0;
+}
+
+.figure-value {
+  font: 500 var(--t-section)/1.1 var(--f-display);
+  color: var(--head);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure.is-lead .figure-value {
+  font-size: 40px;
+  letter-spacing: -0.03em;
+}
+
+.figure-value.warn-text {
+  color: var(--warn);
+}
+
+.figure-value.crit-text {
+  color: var(--crit);
+}
+
+.figure-unit {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.note {
+  margin: var(--s8) 0 0;
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.note.warn-text {
+  color: var(--warn);
+}
+
+.note.crit-text {
+  color: var(--crit);
+}
+
+.note a:not(.text-button) {
+  color: inherit;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+/* Storage: a disk is a short name and a temperature, so many fit side by side. */
+.nas-disks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--s6) var(--s20);
+  margin-top: var(--s8);
+}
+
+.nas-disks li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s8);
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.nas-disk {
+  min-width: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.dns-actions {
+  margin-top: var(--s8);
+  font-size: var(--t-small);
+}
+
+/* A narrow card: the rest goes under the name, whole. */
+@container (max-width: 360px) {
+  .row-main {
+    display: grid;
+    gap: 0;
+  }
+
+  .row-sub {
+    white-space: normal;
+  }
+}
+
+/* Room beside the row: its words to press go there, not under it. */
+@container (min-width: 460px) {
+  .row:has(> .row-acts) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--s20);
+  }
+
+  .row > .row-acts,
+  .row.has-lead > .row-acts {
+    margin: 0;
+  }
+}
+
+/* A wide one: columns, each with its rule, the first row's too. */
+@container (min-width: 760px) {
+  .rows {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    column-gap: var(--s32);
+    align-items: start;
+  }
+
+  .row:first-child {
+    border-top: 1px solid var(--line-soft);
+  }
+}
+
+@media (pointer: coarse) {
+  :is(a, button).row-in {
+    min-height: var(--tap);
+    align-content: center;
+  }
+
+  /* As tall as a finger, and no taller a row than the words need. */
+  .row-actions .text-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  .row-actions .text-button::after {
+    inset: 0 -6px;
+  }
+
+  .row > .row-actions {
+    margin: calc(var(--s6) * -1) 0 0;
+  }
+
+  a.row-name,
+  .note a,
+  .rows-head h3 a {
+    position: relative;
+  }
+
+  :is(a.row-name, .note a, .rows-head h3 a)::after {
+    content: '';
+    position: absolute;
+    inset: calc((100% - var(--tap)) / 2) -8px;
+  }
 }
 
 /* ---------- Weather page ---------- */
@@ -8186,7 +8555,7 @@ a.vw:hover {
 .ww-text {
   display: grid;
   gap: var(--s2);
-  font-size: 16px;
+  font-size: var(--t-field);
   color: var(--head);
 }
 
@@ -8256,7 +8625,7 @@ a.vw:hover {
   gap: 10px;
   padding: var(--s6) 0;
   border-top: 1px solid var(--line-soft);
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .ww-cond {
@@ -8284,7 +8653,7 @@ a.vw:hover {
   margin: var(--s12) 0 0;
   padding-top: 9px;
   border-top: 1px solid var(--line-soft);
-  font-size: 13.5px;
+  font-size: var(--t-small);
   white-space: nowrap;
 }
 
@@ -9558,12 +9927,12 @@ button.ha-act:hover {
 
 .car-facts dd {
   margin: 0;
-  font-size: 14.5px;
+  font-size: var(--t-body);
 }
 
 .car-seen {
   margin: var(--s12) 0 0;
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -10642,66 +11011,6 @@ html[data-eink] .car-callout.is-soft .car-num {
   text-decoration: underline;
 }
 
-/* ---------- Wake ---------- */
-
-.wake-list {
-  list-style: none;
-  margin: 0;
-  padding: var(--s6) 0 0;
-}
-
-.wake-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--s12);
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-/* ---------- Internet speed ---------- */
-
-.speed-nums {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s4) var(--s20);
-  margin: var(--s4) 0 var(--s12);
-}
-
-.speed-nums p {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-}
-
-.speed-big {
-  font: 500 34px/1.1 var(--f-display);
-  color: var(--head);
-  letter-spacing: -0.02em;
-}
-
-.speed-big.warn-text {
-  color: var(--warn);
-}
-
-.speed-mid {
-  font: 500 20px/1.1 var(--f-display);
-  color: var(--head);
-}
-
-.speed-unit {
-  font-size: var(--t-small);
-  color: var(--ink-3);
-}
-
-.speed-seen {
-  margin: var(--s8) 0 0;
-  font-size: var(--t-small);
-  color: var(--ink-3);
-}
-
 /* Feed, time and order: one row of equal menus under the search. */
 .feeds-selects {
   display: flex;
@@ -10719,163 +11028,14 @@ html[data-eink] .car-callout.is-soft .car-num {
   min-width: 0;
 }
 
-/* ---------- Storage (Unraid, Synology, QNAP) ---------- */
-
-.nas-system + .nas-system {
-  margin-top: var(--s16);
-  padding-top: 14px;
-  border-top: 1px solid var(--line-soft);
-}
-
-.nas-name {
-  margin: 0 0 var(--s8);
-  font-size: var(--t-body);
-  font-weight: 600;
-}
-
-.nas-name a {
-  color: var(--head);
-  text-decoration: none;
-}
-
-.nas-name span {
-  font: 400 12.5px var(--f-body);
-  color: var(--ink-3);
-}
-
-.nas-state {
-  margin: 0 0 var(--s8);
-  font-size: 13.5px;
-}
-
-.nas-volumes,
-.nas-disks {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nas-volumes {
-  display: grid;
-  gap: var(--s8);
-  margin-bottom: var(--s12);
-}
-
-.nas-volumes li {
-  display: grid;
-  grid-template-columns: minmax(60px, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s12);
-  font-size: 13.5px;
-}
-
-.nas-vol-name {
-  color: var(--head);
-}
-
-.nas-vol-num {
-  font-size: var(--t-meta);
-  color: var(--ink-3);
-}
-
-.nas-disks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--s4) var(--s16);
-}
-
-.nas-disks li {
-  display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s8);
-  font-size: 12.5px;
-  color: var(--head);
-}
-
-.nas-disk-temp {
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-
-.nas-disks .drive-warn .nas-disk-temp {
-  color: var(--warn);
-}
-
-.nas-disks .drive-failed .nas-disk-temp {
-  color: var(--crit);
-}
-
-/* Network: the gateway's line out, under the counts. */
-.net-health {
-  margin-top: var(--s8);
-}
-
-.net-block + .net-block {
-  margin-top: 14px;
-}
-
-.net-sub {
-  margin: 0 0 var(--s4);
-  font-size: var(--t-body);
-  font-weight: 600;
-  color: var(--head);
-}
-
-.net-sub span {
-  margin-left: var(--s6);
-  font: 400 var(--t-meta) var(--f-body);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.net .drive-list li {
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-}
-
-.net .drive-list li > span:nth-child(n + 4) {
-  display: none;
-}
-
-.net .drive-name {
-  font: 500 13.5px var(--f-body);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.net .drive-model {
-  text-align: right;
-}
-
-.drive-list.pt-list li {
-  grid-template-columns: 8px minmax(0, 1.1fr) minmax(0, 1fr) auto auto;
-}
-
-.pt-list .drive-name {
-  font: 600 13.5px var(--f-body);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.pt-list .drive-num {
-  white-space: nowrap;
-}
-
 /* ---------- Calendar ---------- */
 
 .calw-day + .calw-day {
   margin-top: var(--s12);
 }
 
-.calw-day h3 {
-  margin: 0 0 var(--s4);
-  font: 400 var(--t-meta) var(--f-body);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
 .calw-day ul,
-.notes-lines {
+.ticks {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -10883,44 +11043,34 @@ html[data-eink] .car-callout.is-soft .car-num {
 
 .calw-day li {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr);
   align-items: baseline;
-  gap: 10px;
+  gap: var(--s12);
   padding: var(--s4) 0;
   font-size: var(--t-body);
 }
 
 .calw-time {
-  font-size: var(--t-meta);
-  color: var(--ink-3);
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.calw-main {
+  display: grid;
+  min-width: 0;
 }
 
 .calw-title {
   color: var(--head);
-  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
-.calw-where,
-.calw-cal {
+.calw-where {
   color: var(--ink-3);
-  font-size: 12.5px;
-}
-
-/* ---------- Books ---------- */
-
-.book-list {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.book-list li {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  align-items: center;
-  gap: var(--s12);
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
 }
 
 .book-cover {
@@ -10940,71 +11090,48 @@ html[data-eink] .car-callout.is-soft .car-num {
   display: grid;
   place-items: center;
   color: var(--ink-3);
-  font-size: 17px;
+  font-size: var(--t-head);
   font-weight: 600;
   text-transform: uppercase;
 }
 
-.book-text .meter {
-  margin-top: var(--s6);
-}
+/* ---------- Notes, and lists to tick off ---------- */
 
-/* One heading per source when there is more than one: the same quiet label as Listening's. */
-.books .listen-sub {
-  margin: 18px 0 10px;
-}
-
-.books .listen-sub:first-of-type {
-  margin-top: var(--s4);
-}
-
-.listen-sub a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.listen-sub a:hover {
-  color: var(--head);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.book-text {
-  display: grid;
-  gap: var(--s2);
-  min-width: 0;
-}
-
-.book-title {
-  color: var(--head);
-  font-size: var(--t-body);
-  font-weight: 500;
-}
-
-.book-author {
-  color: var(--ink-3);
-  font-size: 12.5px;
-}
-
-/* ---------- Notes ---------- */
-
-.notes-lines li {
+.ticks li {
   padding: var(--s2) 0;
   font-size: var(--t-body);
+  line-height: 1.5;
   color: var(--head);
   overflow-wrap: anywhere;
 }
 
-.notes-check label {
+/* The whole line ticks it. The box sits on the first line of a long one. */
+.ticks label {
   display: flex;
-  align-items: baseline;
-  gap: var(--s8);
+  align-items: flex-start;
+  gap: var(--s12);
   cursor: pointer;
 }
 
-.notes-check.is-done span {
+.ticks input[type='checkbox'] {
+  flex: none;
+  margin-top: 0.2em;
+}
+
+.ticks li.is-done span {
   color: var(--ink-3);
   text-decoration: line-through;
+}
+
+@media (pointer: coarse) {
+  .ticks label {
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  .ticks input[type='checkbox'] {
+    margin-top: 0;
+  }
 }
 
 .notes-edit textarea {
@@ -11020,550 +11147,27 @@ html[data-eink] .car-callout.is-soft .car-num {
   margin-top: var(--s8);
 }
 
-/* ---------- Power (NUT) ---------- */
-
-.ups-list {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ups-list li {
-  display: grid;
-  gap: var(--s6);
-}
-
-.ups-head {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s12);
-  font-size: var(--t-body);
-}
-
-.ups-name {
-  color: var(--head);
-  font-weight: 600;
-}
-
-.ups-state {
-  color: var(--ink-3);
-}
-
-.ups-nums {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s4) 14px;
-  font-size: var(--t-meta);
-  color: var(--ink-3);
-}
-
-/* ---------- Hosts (Glances) ---------- */
-
-.host-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.host-list li {
-  display: grid;
-  grid-template-columns: minmax(70px, 1fr) repeat(3, minmax(0, 1fr)) auto;
-  align-items: center;
-  gap: var(--s12);
-  padding: var(--s8) 0;
-  border-top: 1px solid var(--line-soft);
-}
-
-.host-list li:first-child {
-  border-top: 0;
-}
-
-.host-name {
-  color: var(--head);
-  font-weight: 600;
-  font-size: var(--t-body);
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.host-stat {
-  display: grid;
-  gap: var(--s4);
-  font-size: var(--t-meta);
-  color: var(--ink-3);
-  min-width: 0;
-}
-
-.host-meta {
-  font-size: var(--t-meta);
-  color: var(--ink-3);
-  white-space: pre;
-  text-align: right;
-}
-
-.host-list .is-off .host-meta {
-  grid-column: 2 / -1;
-  text-align: left;
-}
-
-/* A narrow card: name over its numbers. */
-@container (max-width: 420px) {
-  .host-list li {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .host-name {
-    grid-column: 1;
-  }
-
-  .host-meta {
-    grid-column: 2 / 4;
-    grid-row: 1;
-  }
-}
-
-/* ---------- Sync (Syncthing): the drive list's rows, a name column that fits words ---------- */
-
-.drive-list.sync-list li {
-  grid-template-columns: 8px minmax(0, 1.3fr) minmax(0, 1fr) 7.5ch;
-}
-
-.sync-name {
-  color: var(--head);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sync-list li.is-paused .drive-dot {
-  background: var(--line);
-}
-
-/* Devices have no size, so their status takes that column too. */
-.sync-devices li > .drive-model {
-  grid-column: 3 / 5;
-}
-
-.sync-devices {
-  margin-top: 10px;
-  padding-top: var(--s4);
-  border-top: 1px solid var(--line);
-}
-
-/* ---------- Drives (Scrutiny) ---------- */
-
-.drive-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.drive-list li {
-  display: grid;
-  grid-template-columns: 8px 64px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 10px;
-  padding: var(--s6) 0;
-  border-top: 1px solid var(--line-soft);
-  font-size: 13.5px;
-}
-
-.drive-list li:first-child {
-  border-top: 0;
-}
-
-.drive-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--quiet);
-}
-
-.drive-warn .drive-dot {
-  background: var(--warn);
-}
-
-.drive-failed .drive-dot {
-  background: var(--crit);
-}
-
-.drive-name {
-  color: var(--head);
-  font-size: 12.5px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.drive-model {
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.drive-warn .drive-model {
-  color: var(--warn);
-}
-
-.drive-failed .drive-model {
-  color: var(--crit);
-}
-
-.drive-num {
-  font-size: var(--t-meta);
-  color: var(--ink-2);
-  text-align: right;
-}
-
-/* ---------- Proxmox ---------- */
-
-.pve-nodes,
-.pve-guests {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pve-nodes {
-  gap: var(--s8);
-  margin-bottom: var(--s12);
-}
-
-.pve-nodes li {
-  display: grid;
-  grid-template-columns: minmax(48px, auto) minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  font-size: 13.5px;
-}
-
-.pve-node-name {
-  font-weight: 600;
-  color: var(--head);
-}
-
-.pve-node-stat {
-  display: grid;
-  gap: var(--s4);
-  font-size: var(--t-meta);
-  color: var(--ink-3);
-}
-
-.pve-guests li {
-  border-top: 1px solid var(--line-soft);
-}
-
-/* Each guest is a button: tap to see what you can do with it. */
-.pve-row {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: var(--s12);
-  width: 100%;
-  padding: var(--s6) 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--t-body);
-  text-align: left;
-  cursor: pointer;
-}
-
-.pve-row:disabled {
-  cursor: default;
-}
-
-@media (hover: hover) {
-  .pve-row:not(:disabled):hover .pve-name {
-    color: var(--accent);
-  }
-}
-
-.pve-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s6) var(--s16);
-  padding: 0 0 10px 76px;
-  font-size: 13.5px;
-}
-
-.pve-where {
-  color: var(--ink-3);
-  font-size: 12.5px;
-}
-
-.pve-kind {
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-
-.pve-name {
-  color: var(--head);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pve-num {
-  font-size: 12.5px;
-  color: var(--ink-2);
-  text-align: right;
-}
-
-.pve-guests .is-stopped .pve-name {
-  color: var(--ink-3);
-}
-
-.pve-off {
-  grid-column: span 2;
-  justify-self: end;
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
-/* ---------- Photos (Immich) ---------- */
-
-.photo-queues {
-  display: grid;
-  gap: var(--s6);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--t-body);
-}
-
-.photo-queues li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s12);
-  color: var(--ink-2);
-}
-
-.photo-queue-n {
-  font: 400 12.5px var(--f-body);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------- Requests ---------- */
-
-.req-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.req {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s12);
-  padding: var(--s8) 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-
 .req-art {
   width: 34px;
   height: 51px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
   background: var(--surface);
-}
-
-.req-main {
-  display: grid;
-  gap: var(--s2);
-  min-width: 0;
-}
-
-.req-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--head);
-}
-
-.req-year {
-  color: var(--ink-3);
-}
-
-.req-sub {
-  font-size: var(--t-small);
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.req-actions {
-  display: flex;
-  gap: 14px;
-  white-space: nowrap;
-}
-
-.text-button.req-quiet {
-  color: var(--ink-3);
 }
 
 .text-button.req-decline {
   color: var(--crit);
 }
 
-.req-more {
-  margin: 10px 0 0;
-  font-size: var(--t-small);
-  color: var(--ink-3);
-}
-
-/* A narrow card puts the buttons under the title. */
-@container (max-width: 360px) {
-  .req {
-    grid-template-columns: 34px minmax(0, 1fr);
-    row-gap: 0;
-  }
-
-  /* The poster spans both lines, so the buttons sit right under the
-     title instead of below the poster with a gap. */
-  .req-art {
-    grid-row: span 2;
-    align-self: start;
-  }
-
-  .req-actions {
-    grid-column: 2;
-    margin-top: -4px;
-  }
-}
-
-/* An audiobook has no poster: its row is the title and the buttons. */
-.req.req-book {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-@container (max-width: 360px) {
-  .req.req-book {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .req-book .req-actions {
-    grid-column: 1;
-  }
-}
-
-/* ---------- Ad blocking ---------- */
-
-.dns-one + .dns-one {
-  margin-top: 18px;
-  padding-top: var(--s16);
-  border-top: 1px solid var(--line-soft);
-}
-
-.dns-name {
-  margin: 0 0 var(--s4);
-  font-size: var(--t-small);
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-.dns-big {
-  margin: var(--s4) 0 0;
-  color: var(--ink-2);
-}
-
-.dns-pct {
-  font: 500 34px/1.1 var(--f-display);
-  color: var(--head);
-  letter-spacing: -0.02em;
-  margin-right: var(--s4);
-}
-
-.dns-sub,
-.dns-state {
-  margin: var(--s4) 0 0;
-  font-size: 13.5px;
-  color: var(--ink-3);
-}
-
-.dns-state.warn-text {
-  color: var(--warn);
-}
-
-/* Paused: the number is stale, so the state line leads. */
-.dns-one.is-paused .dns-pct {
-  color: var(--ink-3);
-}
-
-.dns-actions {
+/* Uptime: the last checks before the word, each word's column as wide as the next. */
+.has-beats .row-value {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s4) var(--s16);
-  margin-top: var(--s12);
-}
-
-.dns-label {
-  font-size: 13.5px;
-  color: var(--ink-3);
-}
-
-.dns-error {
-  margin: var(--s8) 0 0;
-  font-size: var(--t-small);
-}
-
-/* ---------- Uptime Kuma ---------- */
-
-.kuma-list {
-  list-style: none;
-  margin: 0;
-  padding: var(--s2) 0 0;
-}
-
-.kuma {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(3.6em, auto);
   align-items: center;
-  column-gap: var(--s12);
-  padding: var(--s8) 0;
-  border-bottom: 1px solid var(--line-soft);
+  gap: var(--s12);
 }
 
-.kuma-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kuma-num {
-  font: 400 12.5px/1 var(--f-body);
-  color: var(--ink-3);
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.kuma-down .kuma-num {
-  color: var(--crit);
-}
-
-.kuma-pending .kuma-num {
-  color: var(--warn);
-}
-
-.kuma-why {
-  grid-column: 1 / -1;
-  margin-top: 3px;
-  font-size: var(--t-small);
-  color: var(--ink-3);
+.beats-word {
+  min-width: 3.6em;
 }
 
 .beats {
@@ -11591,13 +11195,6 @@ html[data-eink] .car-callout.is-soft .car-num {
 
 .beat-maintenance {
   background: var(--accent);
-}
-
-.kuma-more {
-  display: inline-block;
-  margin-top: 10px;
-  font-size: var(--t-small);
-  color: var(--ink-3);
 }
 
 /* Narrower cards keep fewer checks, so names stay whole. */
@@ -12511,19 +12108,19 @@ p.update-notes {
   /* In a row of buttons that can wrap, a text button is really 44px tall
      instead of reaching past its line, so a wrapped second line never
      covers the first. */
-  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .dns-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button,
+  :is(.dlp-actions, .lib-actions, .dlp-client-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button,
   .text-button.lib-open {
     min-height: var(--tap);
     display: inline-flex;
     align-items: center;
   }
 
-  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .dns-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button::after,
+  :is(.dlp-actions, .lib-actions, .dlp-client-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button::after,
   .text-button.lib-open::after {
     inset: 0 -6px;
   }
 
-  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .dns-actions, .lib-season-actions) {
+  :is(.dlp-actions, .lib-actions, .dlp-client-actions, .lib-season-actions) {
     column-gap: 14px;
   }
 
@@ -13093,10 +12690,8 @@ html[data-eink] .route-error-text {
   pointer-events: none;
 }
 
-/* Text buttons that remove or stop read red before you touch them. */
-.text-button.hold.is-danger:not(.req-quiet),
-.text-button.req-quiet.hold.is-danger:hover,
-.text-button.req-quiet.hold.is-danger:focus-visible {
+/* Text buttons that remove or stop read red before you touch them; in a row, only once you do. */
+.text-button.is-danger {
   color: var(--crit);
 }
 
@@ -13855,10 +13450,8 @@ html[data-eink] .route-error-text {
 .playback[data-service='audiobookshelf'] { --playback-accent: var(--media-audiobookshelf); }
 .playback[data-service='navidrome'] { --playback-accent: var(--media-navidrome); }
 .playback .meter > span { background: var(--playback-accent); }
-/* Listening's books and albums: the same service colors as Right now. */
-.play[data-service='audiobookshelf'] { --playback-accent: var(--media-audiobookshelf); }
-.play[data-service='navidrome'] { --playback-accent: var(--media-navidrome); }
-.play[data-service] .meter > span { background: var(--playback-accent); }
+/* A book in progress: Right now's color for its app. */
+.row.by-audiobookshelf .meter > span { background: var(--media-audiobookshelf); }
 .playback-trigger {
   display: grid;
   width: 100%;
@@ -14234,9 +13827,9 @@ html[data-eink] .cell.is-dragging::after { background: none; }
   break-inside: avoid;
 }
 .upcoming-brief .agenda-compact .agenda-day:first-child { padding-top: 0; border-top: 0; }
-.upcoming-brief .agenda-compact .agenda-day :is(h2, h3) { padding: var(--s8) 0 0; font: 600 12.5px/1.4 var(--f-body); color: var(--head); white-space: nowrap; }
+.upcoming-brief .agenda-compact .agenda-day :is(h2, h3) { padding: var(--s8) 0 0; font: 600 var(--t-small)/1.4 var(--f-body); color: var(--head); white-space: nowrap; }
 .upcoming-brief .agenda-compact .agenda-day:first-child :is(h2, h3) { color: var(--accent); }
-.upcoming-brief .agenda-compact .agenda-day :is(h2, h3) small { display: block; font: 400 11.5px/1.2 var(--f-body); color: var(--ink-3); }
+.upcoming-brief .agenda-compact .agenda-day :is(h2, h3) small { display: block; font: 400 var(--t-small)/1.2 var(--f-body); color: var(--ink-3); }
 .upcoming-brief .agenda-compact .rel > a,
 .upcoming-brief .agenda-compact .rel > div {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -14359,98 +13952,6 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   }
 }
 
-/* Downloads: a line per client, then one row per download. */
-.dl-client {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s4) 14px;
-  margin: 0 0 var(--s8);
-  font-size: 13.5px;
-}
-
-/* The first client's line keeps the same space under the heading's rule as any list does. */
-.section-head + .dl-group {
-  margin-top: 10px;
-}
-
-.dl-client-state {
-  color: var(--ink-3);
-  margin-right: auto;
-}
-
-.dl-client-actions {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  margin-left: auto;
-}
-
-.dl-client-actions .now-action {
-  margin-left: 0;
-}
-
-.dl-list {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dl-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: var(--s4) var(--s12);
-}
-
-.dl-row .meter,
-.dl-why {
-  grid-column: 1 / -1;
-}
-
-.dl-name {
-  min-width: 0;
-  overflow-wrap: break-word;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font: 400 var(--t-body)/1.4 var(--f-body);
-  color: var(--ink);
-}
-
-.dl-status {
-  font-size: 12.5px;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
-.dl-actions {
-  display: flex;
-  gap: var(--s16);
-}
-
-.dl-why {
-  font-size: 12.5px;
-}
-
-/* A narrow widget: the name keeps the line, the buttons go under the bar. */
-@container (max-width: 460px) {
-  .dl-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  /* Under its own bar, with more room after than before: the actions belong to this row. */
-  .dl-actions {
-    grid-row: 3;
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-    margin-bottom: 10px;
-  }
-}
-
 /* This week: Search sits where the source label is, so the row keeps its
    shared columns. The button's title names the source. */
 .rel.is-missing {
@@ -14472,76 +13973,6 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 .rel.is-missing.with-art .rel-search {
   top: auto;
   bottom: 8px;
-}
-
-/* Watched and Listening: one row per play or book, what on the left, who and when on the right. */
-.play-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.play {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--s2) var(--s12);
-  padding: var(--s8) 0;
-  border-bottom: 1px solid var(--line-soft);
-  color: inherit;
-  text-decoration: none;
-}
-
-.play.has-meter .meter {
-  grid-column: 1 / -1;
-  margin-top: var(--s4);
-}
-
-a.play:hover .play-title {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: var(--ink-3);
-}
-
-.play-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--s8);
-  min-width: 0;
-}
-
-.play-title {
-  font-weight: 500;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.play-sub {
-  font-size: 13.5px;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-
-.play-meta {
-  font-size: 12.5px;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
-.listen-sub {
-  margin: 10px 0 var(--s2);
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ink-3);
-}
-
-/* A narrow widget: who and when go under the title. */
-@container (max-width: 380px) {
-  .play {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Bookmarks: icon and name, as many to a row as fit. */
@@ -14574,145 +14005,12 @@ a.play:hover .play-title {
   text-decoration-color: var(--ink-3);
 }
 
-/* Linkding bookmarks: favicon or letter, the title in two lines at most, and its site. */
-.lk-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lk {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center;
-  gap: 0 10px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line-soft);
-  color: inherit;
-  text-decoration: none;
-}
-
-.lk-list li:last-child .lk {
-  border-bottom: 0;
-}
-
 .lk-icon {
   width: 18px;
   height: 18px;
   border-radius: 4px;
   object-fit: contain;
   font-size: var(--t-micro);
-}
-
-.lk-text {
-  display: grid;
-  min-width: 0;
-}
-
-.lk-title {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  font-weight: 500;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.lk-site {
-  overflow: hidden;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-a.lk:hover .lk-title {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: var(--ink-3);
-}
-
-/* Leaving soon: Maintainerr's next deletions. The title in two lines at most,
-   its collection under it, and the day at the right. Only the days Needs
-   attention counts as soon take full ink; nothing here takes color. */
-.lv-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lv {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 0 var(--s12);
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line-soft);
-  color: inherit;
-  text-decoration: none;
-}
-
-.lv-list li:last-child .lv {
-  border-bottom: 0;
-}
-
-.lv-text {
-  display: grid;
-  min-width: 0;
-}
-
-.lv-title {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  font-weight: 500;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.lv-year {
-  font-weight: 400;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.lv-from {
-  overflow: hidden;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lv-when {
-  font-size: var(--t-small);
-  color: var(--ink-2);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.lv-when.is-near {
-  font-weight: 500;
-  color: var(--ink);
-}
-
-a.lv:hover .lv-title,
-.lv-more:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: var(--ink-3);
-}
-
-.lv-more {
-  display: inline-block;
-  padding-top: var(--s6);
-  font-size: var(--t-small);
-  color: var(--ink-2);
-  text-decoration: none;
 }
 
 /* Search: one field, the width of its card. */
@@ -14808,9 +14106,8 @@ a.lv:hover .lv-title,
   grid-column: 2 / -1;
 }
 
-.rss-failed,
 .ws-hint {
-  font-size: 12.5px;
+  font-size: var(--t-small);
 }
 
 .ws-hint {
@@ -15071,7 +14368,7 @@ a.lv:hover .lv-title,
   right: 0;
   bottom: 0;
   padding: 18px 10px 7px;
-  font-size: 13.5px;
+  font-size: var(--t-small);
   font-weight: 500;
   color: #fff;
   background: linear-gradient(transparent, rgb(0 0 0 / 0.65));
@@ -15083,7 +14380,7 @@ a.lv:hover .lv-title,
   display: grid;
   place-items: center;
   color: var(--crit);
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .is-off .cam-name {
@@ -15091,113 +14388,11 @@ a.lv:hover .lv-title,
   background: none;
 }
 
-.cam-head {
-  margin: var(--s16) 0 var(--s4);
-  font-size: var(--t-body);
-  font-weight: 600;
-  color: var(--head);
-}
-
-.cam-quiet {
-  margin: 0;
-  color: var(--ink-3);
-}
-
-.cam-events {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cam-ev {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s12);
-  padding: var(--s6) 0;
-  border-bottom: 1px solid var(--line-soft);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.cam-ev img {
+.cam-events .row-lead img {
   width: 44px;
   height: 44px;
   border-radius: var(--radius);
   object-fit: cover;
-}
-
-.cam-ev-main {
-  display: grid;
-  min-width: 0;
-}
-
-.cam-ev-what {
-  overflow-wrap: anywhere;
-}
-
-.cam-ev-where,
-.cam-ev-when {
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
-a.cam-ev:hover .cam-ev-what {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: var(--ink-3);
-}
-
-/* Requests: approved and still coming, one quiet line each. */
-.req-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s12);
-  margin: 14px 0 var(--s2);
-  font-size: var(--t-body);
-  font-weight: 600;
-  color: var(--head);
-}
-
-/* A count on a heading reads like the section's own: quiet, not bold. */
-.req-head .req-year {
-  font-weight: 400;
-}
-
-.req-head-link {
-  /* A taller tap area than the line it sits on, without moving the line. */
-  margin: -10px 0 -10px auto;
-  padding: 10px 0;
-  font-weight: 400;
-  color: var(--ink-3);
-  text-decoration: none;
-}
-
-.req-head-link:hover,
-.req-head-link:focus-visible {
-  color: var(--accent);
-  text-decoration: underline;
-}
-
-.req-coming {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.req-come {
-  display: grid;
-  gap: 1px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line-soft);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-a.req-come:hover .req-title {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: var(--ink-3);
 }
 
 /* A widget whose integration failed says why, and links to its settings. */
@@ -15709,11 +14904,7 @@ html[data-eink] .check-draw path {
 /* Downloads: each client's items sit under its own line. */
 .dl-group + .dl-group,
 .dl-group + .dl-stuck {
-  margin-top: 14px;
-}
-
-.dl-group .dl-list {
-  margin-bottom: 0;
+  margin-top: var(--s16);
 }
 
 /* A confirmed hold drops its tooltip; a busy button has no hint to give. */
@@ -16024,17 +15215,6 @@ html[data-eink] .check-draw path {
   }
 }
 
-/* A request waiting for approval: its title opens it in Overseerr, styled like the rows that already link. */
-a.req-title {
-  text-decoration: none;
-}
-
-a.req-title:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: var(--ink-3);
-}
-
 /* Jump to: headings over what it offers before you type, and each app's
    Details and Logs at the end of its row. */
 .palette-group {
@@ -16283,8 +15463,6 @@ a.req-title:hover {
    controls in a row. */
 @media (pointer: coarse) {
   .now-block h3 a,
-  .dl-client > a,
-  a.req-title,
   .ww-alert,
   .board-tab,
   .ledger dd a,
@@ -16294,8 +15472,6 @@ a.req-title:hover {
   }
 
   .now-block h3 a::after,
-  .dl-client > a::after,
-  a.req-title::after,
   .ww-alert::after,
   .board-tab::after,
   .ledger dd a::after,
@@ -16324,7 +15500,6 @@ a.req-title:hover {
     min-height: var(--tap);
   }
 
-  .dns-actions button,
   .dns button {
     min-width: var(--tap);
     min-height: var(--tap);
@@ -17566,7 +16741,7 @@ html.wall-swipe body {
 }
 
 .market-why {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -17641,14 +16816,14 @@ html.wall-swipe body {
 
 .sky-sun dd {
   margin: 0;
-  font: 500 16px/1.3 var(--f-body);
+  font: 500 var(--t-field)/1.3 var(--f-body);
   color: var(--head);
   font-variant-numeric: tabular-nums;
 }
 
 .sky-change {
   display: block;
-  font: 12.5px/1.3 var(--f-body);
+  font: var(--t-small)/1.3 var(--f-body);
   color: var(--ink-3);
 }
 
@@ -17689,7 +16864,7 @@ html.wall-swipe body {
 }
 
 .sky-moon-sub {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -17722,7 +16897,7 @@ html.wall-swipe body {
 }
 
 .count-sub {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -18645,11 +17820,6 @@ html.wall-swipe .widget-page {
   color: var(--crit);
 }
 
-/* Compact: three items at most, and none of the small print under them. */
-.cell.is-compact :is(.play-sub, .settings-note, .ledger-aside, .ws-hint) {
-  display: none;
-}
-
 /* One widget filling the screen. The number's size follows the smaller of
    the page's width and height, so it fills a 480 by 320 Pi screen and a
    portrait tablet alike. */
@@ -18725,59 +17895,6 @@ html.wall-swipe .widget-page {
   color: var(--ink-2);
 }
 
-/* Media managers and monitoring alerts: a line per app or alert, its name,
-   what's going on, and a number or how long ago, ruled like Drives. */
-.app-rows {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.app-rows li {
-  display: grid;
-  grid-template-columns: minmax(5em, auto) minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 10px;
-  padding: var(--s6) 0;
-  border-top: 1px solid var(--line-soft);
-  font-size: 13.5px;
-}
-
-.app-rows li:first-child {
-  border-top: 0;
-}
-
-.app-row-name {
-  color: var(--head);
-  font-weight: 600;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.app-row-state {
-  min-width: 0;
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-row-num {
-  color: var(--ink-2);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.monitoring .app-rows li {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.monitoring .app-row-state {
-  grid-column: 1;
-  grid-row: 2;
-}
-
 /* List: an add box, then the open items as checkboxes, the done ones folded away. */
 .ha-list-add {
   display: grid;
@@ -18790,37 +17907,6 @@ html.wall-swipe .widget-page {
   width: auto;
   min-width: 0;
   margin: 0;
-}
-
-.ha-list-items {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ha-list-items li {
-  padding: var(--s6) 0;
-  border-top: 1px solid var(--line-soft);
-}
-
-.ha-list-items li:first-child {
-  border-top: 0;
-}
-
-.ha-list-items label {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-height: 24px;
-  font-size: var(--t-body);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.ha-list-items li.is-done span {
-  color: var(--ink-3);
-  text-decoration: line-through;
 }
 
 .ha-list-done {
@@ -18841,13 +17927,6 @@ html.wall-swipe .widget-page {
   justify-content: space-between;
   gap: var(--s12) var(--s20);
   margin: var(--s4) 0;
-}
-
-.thermo-now {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s6);
-  margin: 0;
 }
 
 .thermo-set {
@@ -18879,80 +17958,19 @@ html.wall-swipe .widget-page {
 }
 
 .thermo-btn {
-  width: 36px;
-  height: 36px;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
   border: 0;
   border-radius: 50%;
   background: var(--surface);
   color: var(--head);
-  font-size: 20px;
+  font-size: var(--t-head);
   line-height: 1;
   cursor: pointer;
 }
 
 .thermo-btn:hover {
   background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-}
-
-/* Shades: a line each, how far open as a bar, and open, stop, close. */
-.shade-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shade-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: 'name pos btns' 'bar bar btns';
-  align-items: center;
-  gap: var(--s4) 10px;
-  padding: var(--s8) 0;
-  border-top: 1px solid var(--line-soft);
-}
-
-.shade-list li:first-child {
-  border-top: 0;
-}
-
-.shade-name {
-  grid-area: name;
-  color: var(--head);
-  font-size: var(--t-body);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.shade-pos {
-  grid-area: pos;
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-
-.shade-bar {
-  grid-area: bar;
-  display: block;
-  height: 4px;
-  border-radius: var(--radius-mark);
-  background: var(--line-soft);
-  overflow: hidden;
-}
-
-.shade-bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-
-.shade-btns {
-  grid-area: btns;
-  display: flex;
-  gap: var(--s4);
-}
-
-.shade-btns.settings-note {
-  margin: 0;
 }
 
 /* People: a badge each, the name, and where they are. */
@@ -18981,11 +17999,13 @@ html.wall-swipe .widget-page {
   border: 2px solid var(--line);
   background: var(--surface);
   color: var(--ink-2);
-  font: 600 16px/1 var(--f-body);
+  font: 600 var(--t-field)/1 var(--f-body);
 }
 
+/* Home is the ordinary case: a full badge. Someone out has an empty one. */
 .people-list li.is-home .person-badge {
-  border-color: var(--ok);
+  border-color: var(--ink-3);
+  background: var(--raised);
   color: var(--head);
 }
 
@@ -18996,65 +18016,12 @@ html.wall-swipe .widget-page {
 }
 
 .person-at {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-2);
 }
 
 .person-since {
   color: var(--ink-3);
-}
-
-/* Chores: a line each, the days since it was done, and Done. */
-.chore-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.chore-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'name done' 'since done';
-  align-items: center;
-  gap: var(--s2) 10px;
-  padding: var(--s8) 0;
-  border-top: 1px solid var(--line-soft);
-}
-
-.chore-list li:first-child {
-  border-top: 0;
-}
-
-.chore-name {
-  grid-area: name;
-  color: var(--head);
-  font-size: var(--t-body);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.chore-since {
-  grid-area: since;
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-
-.chore-every {
-  color: var(--ink-3);
-}
-
-.chore-done {
-  grid-area: done;
-}
-
-.chore-list li.is-due .chore-since {
-  color: var(--warn);
-}
-
-html[data-eink] .chore-list li.is-due .chore-since {
-  color: #000;
-  font-weight: 600;
 }
 
 .spark-lines polyline {
@@ -19078,36 +18045,51 @@ html[data-eink] .spark-lines polyline.is-soft {
   color: var(--warn);
 }
 
-/* Rooms: the name and the temperature now, then the last day as a strip. */
-.room-list {
+/* One small square button in a row of them: a shade's up, stop and down. */
+.step-btn {
   display: grid;
-  gap: 10px;
-  margin: var(--s4) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.room-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--s4) 10px;
-}
-
-.room-name {
-  font: 600 var(--t-meta)/1.2 var(--f-body);
-  letter-spacing: 0.02em;
-  color: var(--head);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.room-now {
-  font-size: 12.5px;
+  place-items: center;
+  width: var(--ctl-sm-h);
+  height: var(--ctl-sm-h);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: var(--ink-2);
+  cursor: pointer;
+}
+
+.step-btn:hover:not(:disabled) {
+  color: var(--head);
+  border-color: var(--ink-3);
+}
+
+.step-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stop-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+@media (pointer: coarse) {
+  .step-btn,
+  .thermo-btn {
+    width: var(--tap);
+    height: var(--tap);
+  }
+}
+
+.row-actions:has(> .step-btn) {
+  flex-wrap: nowrap;
+  gap: var(--s4);
 }
 
 .room-strip {
-  grid-column: 1 / -1;
+  margin-bottom: var(--s8);
   display: grid;
   grid-template-columns: repeat(48, minmax(0, 1fr));
   gap: 1px;
@@ -19121,65 +18103,6 @@ html[data-eink] .spark-lines polyline.is-soft {
 
 html[data-eink] .room-strip i {
   filter: grayscale(1) contrast(1.3);
-}
-
-/* Miners: a block each, name and model, then hashrate, temperature and power, then its day. */
-.miner-list {
-  display: grid;
-  gap: 14px;
-  margin: var(--s4) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.miner-list li + li {
-  padding-top: var(--s12);
-  border-top: 1px solid var(--line-soft);
-}
-
-.miner-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s2) 10px;
-}
-
-.miner-name {
-  font: 600 14.5px/1.3 var(--f-body);
-  color: var(--head);
-}
-
-.miner-model {
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
-.miner-nums {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s4) var(--s20);
-  margin: var(--s6) 0 var(--s8);
-}
-
-.miner-nums p {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s6);
-  margin: 0;
-}
-
-.miner-down {
-  margin: var(--s6) 0 0;
-  font-size: 13.5px;
-}
-
-.miner-nums .warn-text {
-  color: var(--warn);
-}
-
-.miner-nums .crit-text {
-  color: var(--crit);
 }
 
 /* E-ink drops shadows, so a day not yet watched keeps its outline as a
@@ -21766,21 +20689,21 @@ html[data-eink] .home-header .today {
    red down the page outshouts the rows themselves. In a row they rest in
    quiet ink and take their color when pointed at, focused, open or held.
    A single action outside a list keeps its color. */
-:is(.dlp-actions, .lib-actions, .req-actions, .lib-season-actions, .media-actions) .text-button,
+:is(.dlp-actions, .lib-actions, .lib-season-actions, .media-actions) .text-button,
 .text-button.lib-open {
   color: var(--ink-2);
 }
 
-:is(.dlp-actions, .lib-actions, .req-actions, .lib-season-actions, .media-actions) .text-button:is(:hover, :focus-visible, [aria-expanded='true']),
+:is(.dlp-actions, .lib-actions, .lib-season-actions, .media-actions) .text-button:is(:hover, :focus-visible, [aria-expanded='true']),
 .text-button.lib-open:is(:hover, :focus-visible, [aria-expanded='true']) {
   color: var(--accent);
 }
 
-:is(.dlp-actions, .lib-actions, .req-actions, .lib-season-actions, .media-actions) .text-button.hold.is-danger:not(:hover, :focus-visible, .is-holding) {
+:is(.dlp-actions, .lib-actions, .lib-season-actions, .media-actions) .text-button.hold.is-danger:not(:hover, :focus-visible, .is-holding) {
   color: var(--ink-2);
 }
 
-:is(.dlp-actions, .lib-actions, .req-actions, .lib-season-actions, .media-actions) .text-button.hold.is-danger:is(:hover, :focus-visible, .is-holding) {
+:is(.dlp-actions, .lib-actions, .lib-season-actions, .media-actions) .text-button.hold.is-danger:is(:hover, :focus-visible, .is-holding) {
   color: var(--crit);
 }
 

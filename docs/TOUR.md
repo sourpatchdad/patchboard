@@ -84,6 +84,13 @@ it, or open `/monitor`.
   device that opens the Monitor. Change that, its color, night dimming
   hours, theme, density, units or language, and it follows within a
   second. A tap lifts dimming for two minutes.
+- **Problems shown,** for each device: all of them, only apps the house uses, or
+  none. For the house, "Photos aren't working" stands in for a container's
+  name, and a good day says what works now. It adds that whoever runs the server has
+  been told only once a notification went out. An app's own name in your app
+  list wins: call Immich "Family photos" and that is what it says.
+- **Names stay off:** a household device shows what is playing and asked for,
+  not by whom. A switch under the list of devices shows names on all of them.
 - **More pages:** add wall boards, Server or Weather. Swipe or use a TV
   remote's left and right; dots show your place. It can rotate every 30
   seconds to 10 minutes, pausing three minutes after a touch.

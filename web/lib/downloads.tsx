@@ -6,7 +6,7 @@ import { Button } from '../components/Button.tsx';
 import { sendOrThrow } from './send.ts';
 import { findContainer } from './services.ts';
 import { useState } from 'react';
-import type { DownloadClientId, QbitData } from '../../shared/types.ts';
+import type { DownloadClientId, QbitData, SourceState } from '../../shared/types.ts';
 import { useSource, useStore } from './store.tsx';
 
 export interface DownloadClient {
@@ -25,7 +25,7 @@ export const CLIENTS: { id: DownloadClientId; label: string; container: string }
   { id: 'nzbget', label: 'NZBGet', container: 'nzbget' },
 ];
 
-export function useDownloadClients(): { clients: DownloadClient[]; configured: boolean } {
+export function useDownloadClients(): { clients: DownloadClient[]; configured: boolean; /** The clients set up, answering or not. */ states: SourceState[] } {
   const states = [useSource<QbitData>('qbit'), useSource<QbitData>('transmission'), useSource<QbitData>('deluge'), useSource<QbitData>('sabnzbd'), useSource<QbitData>('nzbget')];
   const snap = useStore().snap ?? null;
   const clients: DownloadClient[] = [];
@@ -33,7 +33,8 @@ export function useDownloadClients(): { clients: DownloadClient[]; configured: b
     const data = states[i].data;
     if (data) clients.push({ ...c, container: findContainer(snap, c.container, c.label), data });
   });
-  return { clients, configured: states.some((s) => s.state) };
+  const set = states.flatMap((s) => (s.state ? [s.state] : []));
+  return { clients, configured: set.length > 0, states: set };
 }
 
 /** Pause or resume everything in one client. Hidden in read-only mode. */

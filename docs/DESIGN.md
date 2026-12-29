@@ -157,6 +157,13 @@ one click.
   focused, open or held, then takes its accent or its red. One action
   outside a list, and Set up on a connection that isn't, keep their color.
   Down a list, the only color at rest is trouble.
+- **A widget is rows, figures, or a shape of its own.** `components/Rows.tsx`
+  holds the parts: a row (the name, the rest of it quieter, one value or word
+  at the right, the reason under trouble), a meter, a figure, a note, and how
+  many more there are. A healthy row doesn't say it is healthy. A widget says
+  which app it waits for, which one isn't answering and how old its numbers
+  are, and keeps the last ones on screen. Posters, the weather, a thermostat
+  and people keep their own shapes, with the same words and sizes.
 - **Words:** plain, short, active. No em dashes. Name the thing.
 
 ## Architecture

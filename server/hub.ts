@@ -427,6 +427,13 @@ export class Hub {
     this.emit({ type: 'household', id, ...view });
   }
 
+  /** What household devices may be told changed: everything goes out again, and each open one gets it as it now should. */
+  resend(): void {
+    this.emit({ type: 'sources', sources: this.sources });
+    this.emit({ type: 'feedMutes', mutes: kvGet<FeedMute[]>(FEED_MUTES) ?? [] });
+    this.refreshAlerts(true);
+  }
+
   /** The Monitor feed's mutes changed: every screen leaves the same lines out. */
   emitFeedMutes(mutes: FeedMute[]): void {
     this.emit({ type: 'feedMutes', mutes });

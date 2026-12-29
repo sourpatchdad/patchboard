@@ -111,7 +111,7 @@ function Meta({ r }: { r: SeerrRequest }) {
       <span>{r.kind === 'tv' ? tr('TV show') : tr('Film')}</span>
       {r.seasons && <span>{seasons(r.seasons)}</span>}
       {r.is4k && <span>4K</span>}
-      <span>{tr('{who}, {when}', { who: r.by, when: agoLong(r.at) })}</span>
+      <span>{r.by ? tr('{who}, {when}', { who: r.by, when: agoLong(r.at) }) : agoLong(r.at)}</span>
     </div>
   );
 }

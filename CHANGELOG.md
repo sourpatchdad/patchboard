@@ -2,73 +2,6 @@
 
 ## Unreleased
 
-### Fixed
-
-- **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
-- **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.
-- **A list of updates no longer breaks when a waiting one starts.** The page showed an error instead of the update's progress. The update itself went on.
-- **A Home that didn't load no longer turns into the default.** Saving
-  the default there replaced your own. Now any board that doesn't load says
-  so and tries again, and you can't change it until it does.
-- **Edit apps no longer loses live numbers when a load fails.** Saving then
-  removed the live number from every app. Edit apps and an app's own sheet now
-  wait until your saved apps have loaded, and offer Try again.
-- **A new browser no longer replaces your saved look with the default.** It
-  did if the look hadn't loaded when you changed something there. Now that
-  change waits until the look loads, then joins it.
-- **Security fixes for the web server Patchboard is built on.** If a
-  sign-in proxy lets some paths through, check yours against the two rules
-  in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
-- **A wall board no longer ends a few pixels too tall.** Which part
-  of the layout measured first decided it. The board now tightens one more step
-  instead.
-- **One broken widget no longer takes the whole page with it.** Its card says
-  it hit an error and offers Try again. A wall screen tries again by itself
-  every minute.
-- **Two people can change one board without losing either version.** If
-  someone else saved meanwhile, Patchboard asks: save yours, use theirs, or keep
-  yours as a new board. Edit apps asks too.
-- **Pulling down no longer throws away unsaved changes.** On a phone or tablet the
-  page now stays put while you arrange a board, edit apps or write a note.
-- **A change that fails always says why.** A cut line, a proxy's error page or a
-  server that doesn't answer used to leave some buttons stuck. Now the reason
-  shows, the button works again and what you typed stays.
-- **A container you stopped on purpose is gray everywhere.** Every page says
-  ignored, stopped by you or finished. The health strip and a monitor watching
-  it stay quiet. The API adds `meant`, and `problems_only` leaves these out.
-- **Panels and the API say when Docker is out of reach.** They give the time it was
-  last seen, in place of "All quiet", and so does the weekly summary. The API's
-  status adds `blind` while that lasts.
-- **Audiobookshelf listeners show by name.** Someone on an app that Audiobookshelf
-  doesn't count as online was "Someone". This needs an admin's API key.
-- **Black and white app icons show on every theme.** One that would vanish against its
-  background is drawn in the opposite shade. Colored icons stay as they are.
-- **A signed-in browser always asks before becoming a household device.** It asks
-  wherever the household link was opened from. A new tablet still joins at once.
-- **A page that lost the server says so.** After a minute without an answer, every
-  page says it's reconnecting and what time its readings are from, in place of
-  "All quiet". Known trouble stays on screen.
-- **A crash loop is one alert that stays until it's over.** "photos keeps
-  restarting, 11 times in 5 minutes", with Stop and Logs. One message when it
-  begins, one after five minutes of running. Ignore holds through it.
-- **A container started outside Patchboard counts as running again.** After a stop
-  from Patchboard, a later crash used to stay a quiet note.
-
-- **A download's speed no longer nudges the board.** On some widths its line wrapped
-  and unwrapped as the number changed, and every card under it moved.
-- **The keyboard no longer gets lost.** After Remove, Undo, Approve, Add to Home,
-  or All widgets in Add widget, focus went to the top of the page. It now
-  goes to what comes next.
-- **High contrast shows where you are.** App icons had no focus ring, and a chosen
-  button, theme or color looked like the others.
-- **A saved board no longer asks about unsaved changes.** It did when you opened
-  Arrange from Settings, Devices and then saved or discarded, and kept you on the board.
-- **More errors are read aloud.** 23 error messages showed on screen without a word
-  to a screen reader.
-- **Arranging on a tablet leaves the wide layout alone.** A screen with room for fewer
-  columns now keeps its own order, sides and widths, and shows them exactly as you
-  saved them. Lists also keep their length while you arrange.
-
 ### Better
 
 - **A stopped container's page says what happened, on one screen.** When it stopped,
@@ -159,6 +92,90 @@
   you muted stays muted.
 - **A container you update stays in the list of updates.** Its row says Updated where
   the button was. It used to vanish the moment it finished.
+- **The rest of the widgets follow the same pattern.** Downloads, requests,
+  books, feeds, shades, chores and rooms share one row, one meter and the same
+  words for the same thing. Buttons are easier to hit on a phone.
+- **A widget with several apps says which one isn't answering.** Right now,
+  Downloads, Listening and others used to leave a silent app out, as if it had
+  nothing to show.
+- **Server and app widgets read the same way.** The name leads, one number or
+  word sits at the right, and trouble comes first with its reason under it. One
+  text size, one meter, bigger main numbers.
+- **A widget whose app is down stays on the board.** It used to vanish until
+  the app first answered. Now it says which app it waits for, or why it can't
+  reach it.
+- **A family screen says what works, in words the house uses.** "Photos aren't
+  working" instead of a container's name, and otherwise what works now. New devices start
+  this way; for others, pick Problems shown in Settings, Devices.
+- **Household devices show what's playing, not who's watching.** Tablets
+  and family phones leave out who watches, listens and asks for titles, and whose
+  phone is whose. To show them again: Settings, Devices.
+
+### Fixed
+
+- **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
+- **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.
+- **A list of updates no longer breaks when a waiting one starts.** The page showed an error instead of the update's progress. The update itself went on.
+- **A Home that didn't load no longer turns into the default.** Saving
+  the default there replaced your own. Now any board that doesn't load says
+  so and tries again, and you can't change it until it does.
+- **Edit apps no longer loses live numbers when a load fails.** Saving then
+  removed the live number from every app. Edit apps and an app's own sheet now
+  wait until your saved apps have loaded, and offer Try again.
+- **A new browser no longer replaces your saved look with the default.** It
+  did if the look hadn't loaded when you changed something there. Now that
+  change waits until the look loads, then joins it.
+- **Security fixes for the web server Patchboard is built on.** If a
+  sign-in proxy lets some paths through, check yours against the two rules
+  in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
+- **A wall board no longer ends a few pixels too tall.** Which part
+  of the layout measured first decided it. The board now tightens one more step
+  instead.
+- **One broken widget no longer takes the whole page with it.** Its card says
+  it hit an error and offers Try again. A wall screen tries again by itself
+  every minute.
+- **Two people can change one board without losing either version.** If
+  someone else saved meanwhile, Patchboard asks: save yours, use theirs, or keep
+  yours as a new board. Edit apps asks too.
+- **Pulling down no longer throws away unsaved changes.** On a phone or tablet the
+  page now stays put while you arrange a board, edit apps or write a note.
+- **A change that fails always says why.** A cut line, a proxy's error page or a
+  server that doesn't answer used to leave some buttons stuck. Now the reason
+  shows, the button works again and what you typed stays.
+- **A container you stopped on purpose is gray everywhere.** Every page says
+  ignored, stopped by you or finished. The health strip and a monitor watching
+  it stay quiet. The API adds `meant`, and `problems_only` leaves these out.
+- **Panels and the API say when Docker is out of reach.** They give the time it was
+  last seen, in place of "All quiet", and so does the weekly summary. The API's
+  status adds `blind` while that lasts.
+- **Audiobookshelf listeners show by name.** Someone on an app that Audiobookshelf
+  doesn't count as online was "Someone". This needs an admin's API key.
+- **Black and white app icons show on every theme.** One that would vanish against its
+  background is drawn in the opposite shade. Colored icons stay as they are.
+- **A signed-in browser always asks before becoming a household device.** It asks
+  wherever the household link was opened from. A new tablet still joins at once.
+- **A page that lost the server says so.** After a minute without an answer, every
+  page says it's reconnecting and what time its readings are from, in place of
+  "All quiet". Known trouble stays on screen.
+- **A crash loop is one alert that stays until it's over.** "photos keeps
+  restarting, 11 times in 5 minutes", with Stop and Logs. One message when it
+  begins, one after five minutes of running. Ignore holds through it.
+- **A container started outside Patchboard counts as running again.** After a stop
+  from Patchboard, a later crash used to stay a quiet note.
+- **A download's speed no longer nudges the board.** On some widths its line wrapped
+  and unwrapped as the number changed, and every card under it moved.
+- **The keyboard no longer gets lost.** After Remove, Undo, Approve, Add to Home,
+  or All widgets in Add widget, focus went to the top of the page. It now
+  goes to what comes next.
+- **High contrast shows where you are.** App icons had no focus ring, and a chosen
+  button, theme or color looked like the others.
+- **A saved board no longer asks about unsaved changes.** It did when you opened
+  Arrange from Settings, Devices and then saved or discarded, and kept you on the board.
+- **More errors are read aloud.** 23 error messages showed on screen without a word
+  to a screen reader.
+- **Arranging on a tablet leaves the wide layout alone.** A screen with room for fewer
+  columns now keeps its own order, sides and widths, and shows them exactly as you
+  saved them. Lists also keep their length while you arrange.
 
 ### Behind the scenes
 
