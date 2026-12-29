@@ -344,7 +344,9 @@ raising false alarms, and these notes now read in a minute.
 
 - **Syncthing devices can sync on their own schedule.** Set how many
   days each device may go quiet before it warns, in Settings, Alerts,
-  Sync. [More](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md) (#33)
+  Sync. Thanks to [@leberblock](https://github.com/leberblock) for the idea
+  ([#33](https://github.com/sourpatchdad/patchboard/issues/33)).
+  [More](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md)
 - **What's new reads in a minute.** Each release opens with a sentence,
   then short lines grouped under New, Better and Fixed.
 - **Unread counts sit in a small gray pill.** On a phone it sits beside
@@ -931,7 +933,9 @@ controls, and an e-ink look drawn for paper.
   that is down right now shows in Needs attention; one that failed earlier
   and recovered only shows a lower uptime. It needs only the page's address,
   public or private link. Tested against a SiteWatcher built from its main
-  branch and against its public demo. Thanks to NikKurkov (#24).
+  branch and against its public demo. Thanks to
+  [@NikKurkov](https://github.com/NikKurkov), who maintains SiteWatcher, for
+  asking ([#24](https://github.com/sourpatchdad/patchboard/issues/24)).
 
 ## 1.27.0 (2026-12-06)
 
@@ -941,7 +945,8 @@ controls, and an e-ink look drawn for paper.
   hard drives. TrueNAS, Unraid and Synology report which drives are SSDs;
   on QNAP, "SSD" or "NVMe" in the model name decides. A drive of unknown
   kind keeps the hard drive limits. Unraid needs API 4.8 or later to tell
-  them apart. Thanks to leberblock for the idea (#25).
+  them apart. Thanks to [@leberblock](https://github.com/leberblock) for the
+  idea ([#25](https://github.com/sourpatchdad/patchboard/issues/25)).
 
 ## 1.26.0 (2026-12-04)
 
@@ -1010,8 +1015,8 @@ controls, and an e-ink look drawn for paper.
 - **Cleanup:** removed styles for 14 class names nothing uses any more and
   four functions nothing calls. Nothing on screen changes.
 
-The first two came from [fir3drag0n's fork](https://github.com/fir3drag0n/patchboard),
-written again here.
+The first two came from [@fir3drag0n](https://github.com/fir3drag0n)'s
+[fork](https://github.com/fir3drag0n/patchboard), written again here.
 
 ## 1.22.2 (2026-12-03)
 
@@ -1045,6 +1050,8 @@ written again here.
   Paperless-ngx 3.0 retired, so the connection failed with "HTTP 406: Invalid
   version in "Accept" header". It no longer names a version, which works on
   Paperless-ngx 2 and 3 alike. Tested against 2.13, 2.20 and 3.5.
+  Thanks to [@leberblock](https://github.com/leberblock) for the
+  report ([#21](https://github.com/sourpatchdad/patchboard/issues/21)).
 - **Live checks for contributors:** `node scripts/check-live.mjs paperless`
   starts real Paperless-ngx releases in throwaway containers and runs the
   adapter against them. CONTRIBUTING.md explains how to cover another app.
@@ -1341,7 +1348,8 @@ weekly summary tells you how the server did.
   icon.
 
 Ignore, Mailcow, the Server tabs, pull to refresh and both fixes come from
-fir3drag0n's fork. Thank you.
+[@fir3drag0n](https://github.com/fir3drag0n)'s
+[fork](https://github.com/fir3drag0n/patchboard). Thank you.
 
 ## 1.17.0 (2026-11-18)
 
@@ -1546,7 +1554,8 @@ fir3drag0n's fork. Thank you.
   a board of media stats holds only media. In Arrange board, remove the card
   like any widget, or use Tools when it sits in the header. That board's
   status line still counts problems and leads to Home's list. Home always
-  keeps it. Asked for by @smoofus in #16.
+  keeps it. Asked for by [@smoofus](https://github.com/smoofus) in
+  [#16](https://github.com/sourpatchdad/patchboard/issues/16).
 - **The UPS beside the server:** with NUT connected, the Server header shows
   the UPS charge, or "On battery, 23 min left" when the power is out.
 - **Wall boards stay on the wall:** Home's tabs leave out boards set For a

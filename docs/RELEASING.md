@@ -98,21 +98,23 @@ this, and CI runs it:
   ("Syncthing devices can sync on their own schedule."), and the sentence
   says what it means for you.
 - **`### Community contributions` comes last**, when the release has work
-  from someone outside the project. See below.
+  or an idea from someone outside the project. See below.
 - **Leave the walkthrough to the docs.** Settings, variable names and edge
   cases go in docs/ or the in-app text; link there instead. Name a variable
   only when you have to set one.
 
 ### Crediting contributors
 
-Everyone whose work is in a release is named in its notes, so they are named
-in What's new and on the GitHub Release too.
+Everyone who helped with a release is named in its notes, so they are named in
+What's new and on the GitHub Release too. That covers code, docs, translations,
+an idea that led to a change, and a bug report clear enough to act on. A
+question, a thank-you or an automated account isn't a contribution.
 
 - **Their commit stays theirs.** Merge a pull request with a merge commit.
   Never copy the change into a commit of your own, squash it or rebase it.
   GitHub counts someone as a contributor from the commits on `main`.
 - **The line about their change thanks them**, with links to their GitHub
-  profile and the pull request. Write both links out in full. GitHub turns a
+  profile and then the pull request. Write both links out in full. GitHub turns a
   bare `@name` or `#48` into a link in some places, and What's new never does.
 - **Community contributions names each person once**, with the same two links
   and what they did. A first contribution says so, under a line of welcome.
@@ -120,18 +122,22 @@ in What's new and on the GitHub Release too.
   welcomed again.
 - **Credit people for their own work only.** When their change led to more
   work here, say who did which.
-- **A bug report or an idea is thanked in the line about the change**, with
-  links to the person and the issue.
+- **A bug report or an idea is thanked the same way**, with a link to the
+  issue in place of the pull request. Read the issue again first, and credit
+  what the person asked for or found. When the idea is from someone's fork, and
+  written again here, link the word fork.
 
-The README's Contributors section is made from these sections by `npm run docs`:
-each person once, in alphabetical order, without automated accounts.
+`npm run docs` makes the README's Contributors section from these links. A pull
+request puts someone under code contributions, and an issue under ideas,
+feedback and bug reports. Each person is there once, in alphabetical order.
 
-To list who has commits in a release, and see whether someone was here before
-it:
+To list who has commits in a release, see whether someone was here before it,
+and list the issues other people opened:
 
 ```sh
 git shortlog -sne v1.35.0..HEAD
 git shortlog -sne v1.35.0
+gh issue list -R sourpatchdad/patchboard --state all --search "-author:sourpatchdad"
 ```
 
 ## Cutting a release
@@ -142,8 +148,8 @@ git shortlog -sne v1.35.0
    (1.2.0), and a change that breaks a setup bumps the major.
 3. On `dev`, set `version` in `package.json` and rename `## Unreleased` in
    CHANGELOG.md to `## 1.2.0 (date)`. Update the root and package version
-   in `package-lock.json` too. Check that everyone `git shortlog` lists since
-   the last release is credited, and open each contributor link.
+   in `package-lock.json` too. Check that everyone who helped since the last
+   release is credited (above), and open each contributor link.
 4. Run `npm run typecheck`, `npm test`, `npm run docs:check`,
    `npm run build`, and `npm run screenshots` when the change shows on screen.
    Run `npm run test:ui` for Home, Fit or board keyboard changes,

@@ -220,13 +220,19 @@ Wikimedia Commons under the licenses credited in `server/demo.ts`.
 
 ## Contributors
 
-Thank you to everyone who has contributed to Patchboard.
+Thank you to everyone who helps make Patchboard better.
 
 <!-- generated:contributors -->
+**Code contributions**
+
 [@dhyabi2](https://github.com/dhyabi2)
+
+**Ideas, feedback and bug reports**
+
+[@fir3drag0n](https://github.com/fir3drag0n) · [@leberblock](https://github.com/leberblock) · [@NikKurkov](https://github.com/NikKurkov) · [@smoofus](https://github.com/smoofus)
 <!-- /generated -->
 
-[View all contributors →](https://github.com/sourpatchdad/patchboard/graphs/contributors)
+[View all code contributors →](https://github.com/sourpatchdad/patchboard/graphs/contributors)
 
 ## License
 

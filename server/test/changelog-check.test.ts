@@ -28,5 +28,11 @@ test('changelog: a contributor is named with a link to their profile and their p
   assert.match(checkChangelog(notes(`@someone made their first contribution in ${pull}.`)).join(), /needs a link/);
   assert.match(checkChangelog(notes(`${person} made their first contribution in #7.`)).join(), /needs a link/);
   assert.match(checkChangelog(notes(`[@someone](https://github.com/someone-else) sent ${pull}.`)).join(), /needs a link/);
+  assert.deepEqual(checkChangelog(notes(`${person} reported the bug in ${pull.replace('/pull/', '/issues/')}.`)), []);
+  const fixed = (line: string) => checkChangelog(`## Unreleased\n\n### Fixed\n\n- **A.** ${line}\n${tail}`);
+  assert.deepEqual(fixed(`Thanks to ${person} for the report (${pull.replace('/pull/', '/issues/')}).`), []);
+  assert.deepEqual(fixed('Set `@media` or write to someone@example.org.'), []);
+  assert.match(fixed('Thanks to @someone (#7).').join(), /needs a link/);
+  assert.match(fixed(`Thanks to ${person} for the idea.`).join(), /needs a link/);
   assert.match(checkChangelog(notes(`${person} sent ${pull}.`, '\n### Fixed\n\n- **A.** B.\n')).join(), /goes last/);
 });

@@ -89,8 +89,10 @@ const counted = /\[\d+ integrations\]\(docs\/INTEGRATIONS\.md\)/;
 if (!counted.test(readme)) throw new Error('README.md: no "[N integrations](docs/INTEGRATIONS.md)" link to keep in step');
 const people = /(<!-- generated:contributors -->)[\s\S]*?(<!-- \/generated -->)/;
 if (!people.test(readme)) throw new Error('README.md: no <!-- generated:contributors --> block');
-const named = (contributors(readFileSync('CHANGELOG.md', 'utf8')) as string[]).map((name) => `[@${name}](https://github.com/${name})`).join(' · ');
-const readmeAfter = readme.replace(counted, `[${INTEGRATIONS.length} integrations](docs/INTEGRATIONS.md)`).replace(people, `$1\n${named}\n$2`);
+const { code: coders, ideas } = contributors(readFileSync('CHANGELOG.md', 'utf8')) as { code: string[]; ideas: string[] };
+const named = [['Code contributions', coders], ['Ideas, feedback and bug reports', ideas]] as const;
+const thanks = named.flatMap(([what, names]) => (names.length ? [`**${what}**\n\n${names.map((name) => `[@${name}](https://github.com/${name})`).join(' · ')}\n`] : [])).join('\n');
+const readmeAfter = readme.replace(counted, `[${INTEGRATIONS.length} integrations](docs/INTEGRATIONS.md)`).replace(people, `$1\n${thanks}$2`);
 
 if (check) {
   if (after !== before || readmeAfter !== readme) {
