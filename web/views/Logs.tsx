@@ -5,8 +5,9 @@ import { useAppearance } from '../lib/appearance.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { StartHere, StopButton } from '../components/Actions.tsx';
-import { t } from '../lib/i18n.ts';
+import { t, tn } from '../lib/i18n.ts';
 import { Empty } from '../components/ui.tsx';
+import { Back, PageHead } from '../components/PageHead.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 import { LEVEL_ERROR, LEVEL_WARN, lineClass, logTime, useLogStream } from '../lib/logs.ts';
 import { useStore } from '../lib/store.tsx';
@@ -102,20 +103,17 @@ export function Logs() {
 
   return (
     <div className={`logs-layout ${name ? 'has-selection' : ''}`}>
-      <aside className="logs-list" aria-label="Containers">
-        <div className="reader-list-head">
-          <h1 className="page-title">Logs</h1>
-          <span className="section-count">{containers.length} containers</span>
-        </div>
+      <aside className="logs-list" aria-label={t('Containers')}>
+        <PageHead title={t('Logs')} about={snap ? tn(containers.length, '{n} container', '{n} containers') : ''} />
         <input
           className="field"
           type="search"
-          placeholder="Filter containers"
-          aria-label="Filter containers"
+          placeholder={t('Filter containers')}
+          aria-label={t('Filter containers')}
           value={listFilter}
           onChange={(e) => setListFilter(e.target.value)}
         />
-        <Segmented<ListSort> className="seg-small" label="Sort containers" options={[['problems', 'Problems first'], ['name', 'A to Z'], ['recent', 'Newest']]} value={listSort} onChange={setListSort} />
+        <Segmented<ListSort> className="seg-small" label={t('Sort containers')} options={[['problems', t('Problems first')], ['name', t('A to Z')], ['recent', t('Newest')]]} value={listSort} onChange={setListSort} />
         <ul className="ctr-list">
           {listed.map((c) => (
             <li key={c.name}>
@@ -135,16 +133,14 @@ export function Logs() {
         </ul>
       </aside>
 
-      <section className="logs-pane" aria-label={name ? `Logs for ${name}` : 'Logs'}>
+      <section className="logs-pane" aria-label={name ? t('{name} logs', { name }) : t('Logs')}>
         {name ? (
           <>
             <header className="logs-head">
-              <button type="button" className="text-button reader-back" onClick={() => navigate(`/logs${listSort === 'problems' ? '' : `?sort=${listSort}`}`)}>
-                All containers
-              </button>
+              <Back onClick={() => navigate(`/logs${listSort === 'problems' ? '' : `?sort=${listSort}`}`)}>{t('Logs')}</Back>
               <div className="logs-title">
                 <h2>
-                  <Link to={`/c/${name}`} className="logs-detail-link" title="Container details">{name}</Link>
+                  <Link to={`/c/${name}`} className="logs-detail-link" title={t('Open {name}', { name })}>{name}</Link>
                 </h2>
                 <span className="logs-sub">
                   {current ? statusLine(current) : t('Not in the container list')}
@@ -157,19 +153,19 @@ export function Logs() {
                 <span className="logs-fix"><StartHere key={current.name} solid name={current.name} up={current.state === 'running'} /></span>
               ) : null)}
               <div className="logs-tools">
-                <input className="field" type="search" placeholder="Filter lines" aria-label="Filter lines" value={filter} onChange={(e) => setFilter(e.target.value)} />
+                <input className="field" type="search" placeholder={t('Filter lines')} aria-label={t('Filter lines')} value={filter} onChange={(e) => setFilter(e.target.value)} />
                 <label className="toggle">
                   <input type="checkbox" checked={bad} onChange={(e) => setBad(e.target.checked)} /> {t('Problems only')}
                 </label>
                 <label className="toggle">
-                  <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow
+                  <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> {t('Follow')}
                 </label>
                 <label className="toggle">
-                  <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} /> Wrap
+                  <input type="checkbox" checked={wrap} onChange={(e) => setWrap(e.target.checked)} /> {t('Wrap')}
                 </label>
                 {dozzle && current && (
                   <a className="text-button" href={dozzle === '#' ? '#' : `${dozzle}/container/${current.id}`} target="_blank" rel="noreferrer">
-                    Open in Dozzle
+                    {t('Open in Dozzle')}
                   </a>
                 )}
               </div>
@@ -192,25 +188,25 @@ export function Logs() {
                   {l.text || ' '}
                 </div>
               ))}
-              {status === 'failed' && <p className="logs-note">Couldn't read logs: {failure}</p>}
+              {status === 'failed' && <p className="logs-note">{t("Couldn't read its log: {error}", { error: failure ?? '' })}</p>}
               {status === 'ended' &&
                 (name && serviceFor(snap, name)?.expectStopped ? (
-                  <p className="logs-note">{lines.length ? 'It finished here. It runs on a schedule.' : 'It has written nothing yet. It runs on a schedule.'}</p>
+                  <p className="logs-note">{lines.length ? t('It finished here.') : t('It has written nothing yet.')} {t('It runs on a schedule.')}</p>
                 ) : (
                   <p className="logs-note">{lines.length ? t('It stopped here. These are its last lines.') : t('It has written nothing yet.')}{' '}
                     {name && <Link to={`/c/${encodeURIComponent(name)}`}>{t('What happened')}</Link>}</p>
                 ))}
-              {status === 'streaming' && lines.length === 0 && <p className="logs-note">Waiting for output.</p>}
+              {status === 'streaming' && lines.length === 0 && <p className="logs-note">{t('Waiting for output.')}</p>}
             </div>
           </>
         ) : (
           <div className="reader-empty">
-            <p>Pick a container to follow its logs live.</p>
-            {dozzle && <p><a href={dozzle} target="_blank" rel="noreferrer">Open Dozzle</a> to search across everything.</p>}
+            <p>{t('Pick a container to follow its log live.')}</p>
+            {dozzle && <p><a href={dozzle} target="_blank" rel="noreferrer">{t('Search every log in Dozzle')}</a></p>}
           </div>
         )}
       </section>
-      {containers.length === 0 && !name && <Empty>No containers yet. Is the Docker socket mounted?</Empty>}
+      {containers.length === 0 && !name && <Empty>{t('No containers yet. Is the Docker socket mounted?')}</Empty>}
     </div>
   );
 }

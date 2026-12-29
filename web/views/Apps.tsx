@@ -2,7 +2,7 @@
 // the bookmarks. Edit apps changes all of it in place: order, groups, names,
 // what's hidden, icons, and apps added without touching services.yaml.
 
-import { t } from '../lib/i18n.ts';
+import { t, tx } from '../lib/i18n.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -26,6 +26,7 @@ import { useUrlChoice } from '../lib/url.ts';
 import { useLeaveGuard } from '../lib/leave.ts';
 import { breakable } from '../lib/format.ts';
 import { Button } from '../components/Button.tsx';
+import { PageHead } from '../components/PageHead.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 
@@ -197,7 +198,7 @@ export function Apps() {
     for (const k of ['arrange', 'edit', 'adopt', 'connect']) next.delete(k);
     setParams(next, { replace: true });
   }, [params, !!snap, !!audit.data]);
-  if (!snap) return <PageSkeleton className="apps-page" title="Apps" />;
+  if (!snap) return <PageSkeleton className="apps-page" title={t('Apps')} />;
 
   /**
    * The layout to save. A phone saves its order apart: the groups and apps go
@@ -242,46 +243,45 @@ export function Apps() {
 
   return (
     <div className="page apps-page" ref={setPageEl}>
-      <div className="page-head">
-        <h1 className="page-title">Apps</h1>
-        {!draft && <input className="field" type="search" placeholder="Filter apps" aria-label="Filter apps" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!matchMedia('(pointer: coarse)').matches} />}
-      </div>
+      <PageHead title={t('Apps')}>
+        {!draft && !snap.readOnly && (
+          <>
+            <Button aria-label={t('Add an app')} onClick={() => setAdding(true)}>
+              {t('Add')}
+            </Button>
+            <Button aria-label={t('Edit apps')} onClick={() => void startEditing()}>
+              {t('Edit')}
+            </Button>
+          </>
+        )}
+      </PageHead>
       {draft ? (
         <div className="arrange-bar" role="toolbar" aria-label={t('Edit apps')} tabIndex={-1}>
-          <p>Drag apps and groups to rearrange; the ⋯ menu edits, hides or moves an app.</p>
+          <p>{t('Drag apps and groups to rearrange. The ⋯ menu edits, hides or moves an app.')}</p>
           <span className="arrange-actions">
             {error && <span className="crit-text" role="alert">{error}</span>}
             {snap.catalog.ordered && (
-              <HoldButton className="text-button" danger hint="Hold to start over: order, groups, hidden apps and added apps all go" onConfirm={() => void save(true)}>
-                Start over
+              <HoldButton className="text-button" danger hint={t('Hold to start over: order, groups, hidden apps and added apps all go')} onConfirm={() => void save(true)}>
+                {t('Start over')}
               </HoldButton>
             )}
             {phone && snap.catalog.phoneOrder && (
-              <button type="button" className="text-button" disabled={saving} onClick={() => void save(false, true)}>
+              <Button kind="word" busy={saving} onClick={() => void save(false, true)}>
                 {t('Match the wide layout')}
-              </button>
+              </Button>
             )}
-            <button type="button" className="button button-quiet" onClick={() => (setDraft(null), setOpenForm(null))}>
-              Cancel
-            </button>
-            <Button kind="solid" busy={saving} working="Saving..." onClick={() => void save(false)}>
-              Save
+            <Button onClick={() => (setDraft(null), setOpenForm(null))}>
+              {t('Cancel')}
+            </Button>
+            <Button kind="solid" busy={saving} working={t('Saving...')} onClick={() => void save(false)}>
+              {t('Save')}
             </Button>
           </span>
         </div>
       ) : (
         <div className="page-toolbar">
-          <Segmented<TileSort> className="sort-seg" label="Sort apps" options={[['catalog', 'Your order'], ['status', 'Problems first'], ['name', 'A to Z']]} value={sort} onChange={setSort} />
-          {!snap.readOnly && (
-            <div className="apps-actions">
-              <button type="button" className="button button-quiet" aria-label={t('Add an app')} onClick={() => setAdding(true)}>
-                {phone ? t('Add') : t('Add an app')}
-              </button>
-              <button type="button" className="button button-quiet" aria-label={t('Edit apps')} onClick={() => void startEditing()}>
-                {phone ? t('Edit') : t('Edit apps')}
-              </button>
-            </div>
-          )}
+          <Segmented<TileSort> className="sort-seg" label={t('Sort apps')} options={[['catalog', t('Your order')], ['status', t('Problems first')], ['name', t('A to Z')]]} value={sort} onChange={setSort} />
+          <input className="field" type="search" placeholder={t('Filter apps')} aria-label={t('Filter apps')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!matchMedia('(pointer: coarse)').matches} />
         </div>
       )}
       {again && !draft && <LoadFailed text={cantLoad} retry={() => (again === 'edit' ? startEditing() : openSheet(again.app, again.group, again.isNew, again.connect))} />}
@@ -311,35 +311,9 @@ export function Apps() {
         <>
           <AppTiles filter={q} size="large" sort={sort} legend onEdit={snap.readOnly ? undefined : (s, g) => void openSheet(s, g, false)} />
           {q.trim() && !snap.catalog.groups.some((g) => g.services.some((s) => match(s.name))) && !dock.length && !extra.length && (
-            <p className="empty">No apps match “{q.trim()}”.</p>
+            <p className="empty">{t('No apps match “{text}”.', { text: q.trim() })}</p>
           )}
         </>
-      )}
-
-      {!draft && extra.length > 0 && (
-        <Section title="Running here, not listed yet" count={String(extra.length)}>
-          {!snap.readOnly && (
-            <p className="settings-note">
-              <button type="button" className="text-button" onClick={() => void startEditing()}>
-                {t('Edit apps')}
-              </button>{' '}
-              to add any of these in one click.
-            </p>
-          )}
-          <ul className="tile-grid discovered">
-            {extra.map((d) => (
-              <li className="tile" data-tone="none" key={d.container}>
-                <Link className="tile-main" to={`/c/${d.container}`}>
-                  <span className="tile-icon">
-                    <Icon name={d.name} icon={d.icon} size={24} />
-                  </span>
-                  <span className="tile-name">{d.name}</span>
-                  <span className="tile-stat mono">{d.container}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Section>
       )}
 
       {!draft && <AlsoConnected snap={snap} onOpen={(id) => setService({ id, connect: false })} />}
@@ -389,6 +363,36 @@ export function Apps() {
                   <span className="tile-name">{b.name}</span>
                   <span className="tile-stat mono">{breakable(new URL(b.href, location.href).hostname.replace(/^www\./, ''))}</span>
                 </a>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {/* Last, since it is found after the page has drawn: nothing above it moves when it arrives. */}
+      {!draft && extra.length > 0 && (
+        <Section title="Running here, not listed yet" count={String(extra.length)}>
+          {!snap.readOnly && (
+            <p className="settings-note">
+              {tx('{edit} to add any of these in one click.', {
+                edit: (
+                  <Button kind="word" onClick={() => void startEditing()}>
+                    {t('Edit apps')}
+                  </Button>
+                ),
+              })}
+            </p>
+          )}
+          <ul className="tile-grid discovered">
+            {extra.map((d) => (
+              <li className="tile" data-tone="none" key={d.container}>
+                <Link className="tile-main" to={`/c/${d.container}`}>
+                  <span className="tile-icon">
+                    <Icon name={d.name} icon={d.icon} size={24} />
+                  </span>
+                  <span className="tile-name">{d.name}</span>
+                  <span className="tile-stat mono">{d.container}</span>
+                </Link>
               </li>
             ))}
           </ul>

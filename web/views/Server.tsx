@@ -20,10 +20,11 @@ import { agoLong, duration, pct, plural, shortDate, size, speed, temp, uptime } 
 import { storageLevel, useLimits, useNow, useSource, useStore } from '../lib/store.tsx';
 import { useAppearance } from '../lib/appearance.ts';
 import { locale } from '../lib/region.ts';
-import { t } from '../lib/i18n.ts';
+import { t, tn } from '../lib/i18n.ts';
 import { tabKeys } from '../lib/tabs.ts';
 import { ONE_COLUMN, useMedia } from '../lib/phone.ts';
 import { useUrlChoice } from '../lib/url.ts';
+import { Behind, PageHead } from '../components/PageHead.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
 import { recordedPool } from '../../shared/pools.ts';
 
@@ -69,6 +70,9 @@ function useGlance(): boolean {
 /** A size as du writes it ("17G", "1.5M") in words people read: "17 GB". */
 const duSize = (s: string) => s.replace(/^([\d.]+)([KMGTP])i?B?$/i, (_, n: string, u: string) => `${n} ${u.toUpperCase()}B`);
 
+const toneOf = (level: string) => (level === 'crit' ? 'crit' : level === 'warn' ? 'warn' : undefined);
+const worstOf = (tones: (string | undefined)[]) => (tones.includes('crit') ? 'crit' : tones.includes('warn') ? 'warn' : undefined);
+
 export function Server() {
   const { snap } = useStore();
   const now = useNow(30_000);
@@ -80,6 +84,8 @@ export function Server() {
   const { hash } = useLocation();
   const [params, setParams] = useSearchParams();
   const { data: docker } = useSource<DockerData>('docker');
+  const { data: backups } = useSource<BackupsData>('backups');
+  const limits = useLimits();
   // A phone or a tablet held upright, where the two columns would stack into one.
   // A short landscape screen keeps its three columns (GLANCE): a wall tablet
   // is narrower than one column's limit, and the segments would leave it
@@ -91,7 +97,7 @@ export function Server() {
   useEffect(() => {
     if (phone && linked && linked !== seg) setSeg(linked);
   }, [phone, linked]);
-  if (!snap) return <PageSkeleton className="server" title="Server" />;
+  if (!snap) return <PageSkeleton className="server" title={t('Server')} about />;
   // Other Docker hosts (DOCKER_HOSTS) each get a view of their own: ?host=name.
   const others = (docker?.hosts ?? []).map((h) => h.name);
   const host = others.includes(params.get('host') ?? '') ? params.get('host')! : null;
@@ -114,6 +120,17 @@ export function Server() {
   // Arriving at a section you've hidden (the header's CPU graph, say): say so, instead of landing nowhere.
   const wanted = decodeURIComponent(hash.slice(1)).replace(/^storage-.*/, 'storage');
   const hiddenHere = ((phone && page.phone ? page.phone : page).hidden ?? []).includes(wanted) ? SERVER_SECTIONS.find((x) => x.id === wanted)?.label : undefined;
+
+  const wrongIn: Record<Seg, 'warn' | 'crit' | undefined> = {
+    storage: worstOf([
+      ...(nas?.pools ?? []).map((p) => (p.healthy ? toneOf(storageLevel(p.usedPct, limits)) : 'crit')),
+      ...(nas?.alerts ?? []).map((a) => LEVEL_TONE[a.level]),
+      ...((nasSource?.data as NasSystem | null)?.volumes ?? []).map((v) => (v.status === 'failed' ? 'crit' : v.status === 'warn' ? 'warn' : undefined)),
+      ...(nas?.cloudSync ?? []).map((c) => (c.enabled && (c.state === 'FAILED' || c.state === 'ERROR') ? 'crit' : undefined)),
+    ]),
+    backups: worstOf([backups?.db, backups?.files].map((runs) => (runs?.at(-1)?.items.some((i) => !i.ok) ? 'crit' : undefined))),
+    machine: worstOf((nas?.disks ?? []).map((d) => (d.tempC != null && d.tempC >= driveLimits(limits, d.solid).warnC ? 'warn' : undefined))),
+  };
 
   const part = (id: string) => {
     switch (id) {
@@ -145,32 +162,36 @@ export function Server() {
     return null;
   };
 
-  const title = nas?.hostname ?? 'Server';
   const facts = [
+    nas?.hostname,
     nas?.version && nas.version.replace(/^TrueNAS-/, 'TrueNAS '),
-    sys && `up ${uptime(sys.uptimeSec)}`,
-    sys && `${sys.cores} cores`,
-    sys?.mem && `${size(sys.mem.total)} memory`,
+    sys && t('up {time}', { time: uptime(sys.uptimeSec) }),
+    sys && tn(sys.cores, '{n} core', '{n} cores'),
+    sys?.mem && t('{size} memory', { size: size(sys.mem.total) }),
   ].filter(Boolean);
 
   return (
     <div className="page server">
-      <header className="detail-head">
-        <div className="detail-titles">
-          <h1 className="page-title">Server</h1>
-          <p className="detail-ident">{[title !== 'Server' ? title : null, ...facts].filter(Boolean).join(', ')}</p>
-        </div>
+      <PageHead title={t('Server')} about={facts.join(', ')}>
         <CustomizePage page="server" title="Server" sections={SERVER_SECTIONS} narrow={phone} />
-      </header>
+      </PageHead>
+      <Behind sources={['truenas', ...NAS_SOURCES, 'system']} />
       {!glance && picker}
 
-      {hiddenHere && <p className="update-notice">{hiddenHere} is hidden on this page. Customize shows it again.</p>}
+      {hiddenHere && <p className="update-notice">{t('{name} is hidden on this page. Customize shows it again.', { name: t(hiddenHere) })}</p>}
       {phone ? (
         <>
           <div className="seg server-segs" role="tablist" aria-label={t('Server')} onKeyDown={tabKeys}>
             {SEGS.map((s) => (
               <button key={s} type="button" role="tab" aria-controls="server-panel" aria-selected={seg === s} tabIndex={seg === s ? 0 : -1} onClick={() => setSeg(s)}>
                 {segLabel(s)}
+                {/* What is wrong in a part that isn't showing is said on its name. */}
+                {wrongIn[s] && (
+                  <>
+                    <span className="seg-mark" data-tone={wrongIn[s]} aria-hidden />
+                    <span className="sr-only">, {t('needs attention')}</span>
+                  </>
+                )}
               </button>
             ))}
           </div>
@@ -218,42 +239,42 @@ function PoolSection({ pool, tracked, snapshots, now }: { pool: Pool; tracked: b
           <span className="roll-unit">%</span>
         </span>
         <span className="pool-words">
-          {size(pool.usedBytes)} used of {size(pool.sizeBytes)}.
+          {t('{used} used of {total}.', { used: size(pool.usedBytes), total: size(pool.sizeBytes) })}
           <br />
-          {size(pool.freeBytes)} free.
+          {t('{size} free.', { size: size(pool.freeBytes) })}
         </span>
       </div>
-      <Meter label={`Storage used on ${pool.name}`} value={pool.usedPct} level={level} />
+      <Meter label={t('Storage used on {name}', { name: pool.name })} value={pool.usedPct} level={level} />
       {tracked && <p className="forecast-line">{forecast(h['pool.used'], pool, now)}</p>}
-      {tracked && <Spark data={h['pool.used']} height={40} format={size} min={Math.min(...(h['pool.used'] ?? [[0, 0]]).map((p) => p[1])) * 0.98} label="Pool used, last 90 days" />}
+      {tracked && <Spark data={h['pool.used']} height={40} format={size} min={Math.min(...(h['pool.used'] ?? [[0, 0]]).map((p) => p[1])) * 0.98} label={t('Pool used, last 90 days')} />}
       <dl className="ledger">
-        <Row k="Health">
+        <Row k={t('Health')}>
           <span className={pool.healthy ? '' : 'crit-text'}>
-            {pool.healthy ? 'Online' : pool.status.toLowerCase()}
+            {pool.healthy ? t('Online') : pool.status.toLowerCase()}
           </span>
           <span className="ledger-aside">
             {layoutText(pool)}
-            {errors ? `, ${plural(errors, 'error')}` : ', no errors'}
+            {errors ? `, ${tn(errors, '{n} error', '{n} errors')}` : `, ${t('no errors')}`}
           </span>
         </Row>
-        <Row k="Disks">
+        <Row k={t('Disks')}>
           <span className="mono">{pool.disks.map((d) => d.name).join(' ')}</span>
         </Row>
         {scan && (
-          <Row k={scan.kind === 'RESILVER' ? 'Resilver' : 'Last scrub'}>
+          <Row k={scan.kind === 'RESILVER' ? t('Resilver') : t('Last scrub')}>
             {scan.state === 'SCANNING'
-              ? 'Running now'
+              ? t('Running now')
               : scan.endedAt
                 ? `${shortDate(scan.endedAt)}, ${agoLong(scan.endedAt, now)}`
                 : scan.state.toLowerCase()}
             <span className="ledger-aside">
-              {scan.startedAt && scan.endedAt ? `took ${duration(scan.endedAt - scan.startedAt)}, ` : ''}
-              {scan.errors ? <span className="crit-text">{plural(scan.errors, 'error')}</span> : 'no errors'}
+              {scan.startedAt && scan.endedAt ? `${t('took {time}', { time: duration(scan.endedAt - scan.startedAt) })}, ` : ''}
+              {scan.errors ? <span className="crit-text">{tn(scan.errors, '{n} error', '{n} errors')}</span> : t('no errors')}
             </span>
           </Row>
         )}
         {snapshots != null && (
-          <Row k="Snapshots">
+          <Row k={t('Snapshots')}>
             <span className="num">{snapshots}</span>
           </Row>
         )}
@@ -265,10 +286,10 @@ function PoolSection({ pool, tracked, snapshots, now }: { pool: Pool; tracked: b
 function layoutText(p: Pool): string {
   const kind = p.layout.toLowerCase();
   const n = p.disks.length;
-  if (kind === 'mirror') return `mirror of ${n} disks`;
-  if (kind.startsWith('raidz')) return `${p.layout} of ${n} disks`;
-  if (kind === 'stripe' || kind === 'disk') return plural(n, 'disk');
-  return `${p.layout}, ${plural(n, 'disk')}`;
+  if (kind === 'mirror') return t('mirror of {n} disks', { n });
+  if (kind.startsWith('raidz')) return t('{layout} of {n} disks', { layout: p.layout, n });
+  if (kind === 'stripe' || kind === 'disk') return tn(n, '{n} disk', '{n} disks');
+  return `${p.layout}, ${tn(n, '{n} disk', '{n} disks')}`;
 }
 
 /**
@@ -280,7 +301,7 @@ function forecast(series: Series | undefined, pool: Pool, now: number): string {
   if (!series) return ' ';
   const recent = (series ?? []).filter(([t]) => t >= now - 30 * DAY);
   if (recent.length < 3 || recent[recent.length - 1][0] - recent[0][0] < 5 * DAY) {
-    return 'Collecting history. A growth forecast appears after a few days of samples.';
+    return t('Collecting history. A growth forecast appears after a few days of samples.');
   }
   const n = recent.length;
   const mt = recent.reduce((s, p) => s + p[0], 0) / n;
@@ -295,16 +316,16 @@ function forecast(series: Series | undefined, pool: Pool, now: number): string {
   const spanDays = Math.round((recent[n - 1][0] - recent[0][0]) / DAY);
   if (perDay < 1 * 2 ** 30) {
     return perDay < -1 * 2 ** 30
-      ? `Shrinking over the last ${spanDays} days, by about ${size(-perDay * 7)} a week.`
-      : `Holding steady: under 1 GB a day over the last ${spanDays} days.`;
+      ? t('Shrinking over the last {n} days, by about {size} a week.', { n: spanDays, size: size(-perDay * 7) })
+      : t('Holding steady: under 1 GB a day over the last {n} days.', { n: spanDays });
   }
   const target = [80, 90, 95].find((x) => x > pool.usedPct);
-  const rate = `Growing about ${size(perDay * 7)} a week.`;
-  if (!target) return `${rate} The pool is past 95%.`;
+  const rate = t('Growing about {size} a week.', { size: size(perDay * 7) });
+  if (!target) return `${rate} ${t('The pool is past 95%.')}`;
   const days = ((target / 100) * pool.sizeBytes - pool.usedBytes) / perDay;
-  if (days > 3650) return `${rate} ${target}% is over ten years away.`;
+  if (days > 3650) return `${rate} ${t('{pct}% is over ten years away.', { pct: target })}`;
   const when = new Date(now + days * DAY).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
-  return `${rate} ${target}% around ${when}.`;
+  return `${rate} ${t('{pct}% around {when}.', { pct: target, when })}`;
 }
 
 function FallbackStorage({ sys, configured, error }: { sys: SystemData | null; configured: boolean; error?: string }) {
@@ -316,14 +337,14 @@ function FallbackStorage({ sys, configured, error }: { sys: SystemData | null; c
             {Math.round(sys.pool.usedPct)}
             <span className="roll-unit">%</span>
           </span>
-          <span className="pool-words">of {sys.pool.path}, which may be one dataset rather than the whole pool.</span>
+          <span className="pool-words">{t('of {path}, which may be one dataset rather than the whole pool.', { path: sys.pool.path })}</span>
         </div>
       )}
       <p className="detail-note">
         {configured
-          ? `Can't reach TrueNAS: ${error ?? 'no answer yet'}.`
-          : 'Connect your NAS for real pool capacity, health, disks and alerts.'}{' '}
-        <Link to="/settings?tab=connections&setup=truenas">{configured ? 'Check TrueNAS' : 'Connect it'}</Link>
+          ? t("Can't reach TrueNAS: {error}.", { error: error?.replace(/\.$/, '') ?? t('no answer yet') })
+          : t('Connect your NAS for real pool capacity, health, disks and alerts.')}{' '}
+        <Link to="/settings?tab=connections&setup=truenas">{configured ? t('Check the connection') : t('Connect it')}</Link>
       </p>
     </Section>
   );
@@ -335,7 +356,7 @@ const NAS_SOURCES = ['unraid', 'synology', 'qnap'] as const;
 function NasStorage({ nas, label }: { nas: NasSystem | null; label: string }) {
   const limits = useLimits();
   const { temp: unit } = useAppearance();
-  if (!nas) return <Section title="Storage" id="storage"><Empty>Connecting to {label}.</Empty></Section>;
+  if (!nas) return <Section title="Storage" id="storage"><Empty>{t('Connecting to {name}.', { name: label })}</Empty></Section>;
   const rank = { failed: 0, warn: 1, ok: 2 } as const;
   const disks = [...nas.disks].sort((a, b) => rank[a.status] - rank[b.status]);
   return (
@@ -348,7 +369,7 @@ function NasStorage({ nas, label }: { nas: NasSystem | null; label: string }) {
             <span className="ident">{d.name}</span>
             <span className="disk-model" title={d.model}>{d.role ?? ''}</span>
             <span className={`num disk-temp ${d.status !== 'ok' ? 'crit-text' : d.tempC != null && d.tempC >= driveLimits(limits, d.solid).warnC ? 'warn-text' : ''}`}>
-              {d.status !== 'ok' ? (d.detail ?? 'trouble') : d.tempC != null ? temp(d.tempC, unit) : 'spun down'}
+              {d.status !== 'ok' ? (d.detail ?? t('trouble')) : d.tempC != null ? heat(d.tempC, d.tempC >= driveLimits(limits, d.solid).warnC, unit) : t('spun down')}
             </span>
           </li>
         ))}
@@ -370,9 +391,9 @@ function VolumeBars({ volumes }: { volumes: { name: string; used: number; total:
               <span className="nas-vol-title">{v.name}</span>
               <span className="nas-vol-pct">{Math.round(p)}%</span>
             </div>
-            <Meter label={`${v.name} storage used`} value={p} level={v.status === 'failed' ? 'crit' : v.status === 'warn' ? 'warn' : storageLevel(p, limits)} />
+            <Meter label={t('Storage used on {name}', { name: v.name })} value={p} level={v.status === 'failed' ? 'crit' : v.status === 'warn' ? 'warn' : storageLevel(p, limits)} />
             <span className="nas-vol-words">
-              {size(v.used)} used, {size(Math.max(0, v.total - v.used))} free of {size(v.total)}
+              {t('{used} used, {free} free of {total}', { used: size(v.used), free: size(Math.max(0, v.total - v.used)), total: size(v.total) })}
             </span>
           </div>
         );
@@ -395,24 +416,19 @@ function OtherServer({ host, picker, docker, now }: { host: string; picker: Reac
   const links = (snap?.catalog.groups ?? []).flatMap((g) => g.services).filter((s) => s.href && sameHost(s.name.split(' ').pop() ?? '', host));
   const pick = (runs: BackupRun[] | undefined) =>
     (runs ?? []).map((r) => ({ ...r, items: r.items.filter((i) => sameHost(i.label, host)) })).filter((r) => r.items.length);
-  const facts = [box?.os, box?.uptime && `up ${box.uptime}`, box?.cores && `${box.cores} cores`].filter(Boolean);
+  const facts = [box?.os, box?.uptime && t('up {time}', { time: box.uptime }), box?.cores && tn(box.cores, '{n} core', '{n} cores')].filter(Boolean);
   return (
     <div className="page server">
-      <header className="detail-head">
-        <div className="detail-titles">
-          <h1 className="page-title">Server</h1>
-          <p className="detail-ident">{[host, ...facts].join(', ')}</p>
-        </div>
-      </header>
+      <PageHead title={t('Server')} about={[host, ...facts].join(', ')} />
       {picker}
       <div className="detail-grid">
         <div className="detail-main">
           <HostContainers host={host} containers={containers} error={state && !state.ok ? state.error : undefined} />
           {/* Backup jobs named after this host; none, no section. */}
           {backups && (pick(backups.db).length > 0 || pick(backups.files).length > 0) && (
-            <Section title="Backups" count="nightly" className="backups-sec" id="backups">
-              <BackupSet title="Databases" runs={pick(backups.db)} now={now} />
-              <BackupSet title="Files" runs={pick(backups.files)} now={now} />
+            <Section title="Backups" count={t('nightly')} className="backups-sec" id="backups">
+              <BackupSet title={t('Databases')} runs={pick(backups.db)} now={now} />
+              <BackupSet title={t('Files')} runs={pick(backups.files)} now={now} />
             </Section>
           )}
         </div>
@@ -429,7 +445,7 @@ function OtherServer({ host, picker, docker, now }: { host: string; picker: Reac
                 ))}
                 {box && (
                   <Row k="Beszel">
-                    <a href={box.url} target="_blank" rel="noreferrer">System page</a>
+                    <a href={box.url} target="_blank" rel="noreferrer">{t('System page')}</a>
                   </Row>
                 )}
               </dl>
@@ -447,37 +463,37 @@ function HostResources({ box, configured, error }: { box: GlancesHost | undefine
   if (!box) {
     return (
       <Section title="Resources" id="resources">
-        <Empty>{!configured ? 'Connect Beszel for CPU, memory and disk of this server.' : error ? `Can't read Beszel: ${error}.` : 'Beszel has no system by this name.'}</Empty>
+        <Empty>{!configured ? t('Connect Beszel for CPU, memory and disk of this server.') : error ? t("Can't read Beszel: {error}.", { error: error.replace(/\.$/, '') }) : t('Beszel has no system by this name.')}</Empty>
       </Section>
     );
   }
   const disk = box.disks[0]?.pct;
   return (
-    <Section title="Resources" count={box.ok ? 'now' : undefined} id="resources">
+    <Section title="Resources" count={box.ok ? t('now') : undefined} id="resources">
       {!box.ok && <p className="crit-text">{box.error}.</p>}
       <div className="metric">
         <Roll className="metric-num" value={pct(box.cpuPct)} />
-        <span className="metric-label">CPU{box.load != null ? `, load ${box.load.toFixed(2)}` : ''}</span>
+        <span className="metric-label">{box.load != null ? t('CPU, load {load}', { load: box.load.toFixed(2) }) : t('CPU')}</span>
         <Meter label="CPU" value={box.cpuPct} />
       </div>
       <div className="metric">
         <Roll className="metric-num" value={pct(box.memPct)} />
-        <span className="metric-label">Memory in use</span>
-        <Meter label="Memory in use" value={box.memPct} level={box.memPct >= 90 ? 'crit' : box.memPct >= 80 ? 'warn' : 'ok'} />
+        <span className="metric-label">{t('Memory in use')}</span>
+        <Meter label={t('Memory in use')} value={box.memPct} level={box.memPct >= 90 ? 'crit' : box.memPct >= 80 ? 'warn' : 'ok'} />
       </div>
       {disk != null && (
         <div className="metric">
           <Roll className="metric-num" value={pct(disk)} />
-          <span className="metric-label">Disk used</span>
-          <Meter label="Disk used" value={disk} level={storageLevel(disk, limits)} />
+          <span className="metric-label">{t('Disk used')}</span>
+          <Meter label={t('Disk used')} value={disk} level={storageLevel(disk, limits)} />
         </div>
       )}
       <dl className="ledger">
-        <Row k="Network">
+        <Row k={t('Network')}>
           <span className="num">{speed(box.rx + box.tx)}</span>
         </Row>
         {box.tempC != null && (
-          <Row k="Temperature">
+          <Row k={t('Temperature')}>
             <span className="num">{temp(box.tempC, unit)}</span>
           </Row>
         )}
@@ -518,18 +534,18 @@ function HostBeszel({ host }: { host: string }) {
   return (
     <>
       {(detail?.volumes.length ?? 0) > 0 && (
-        <Section title="Storage" count="from Beszel" id="storage">
+        <Section title="Storage" count={t('from Beszel')} id="storage">
           <VolumeBars volumes={detail!.volumes} />
         </Section>
       )}
-      <Section title="CPU by hour" count="last 7 days, from Beszel" id="cpu">
-        {error ? <Empty>{error}.</Empty> : <HourHeatmap series={detail?.series} label={`CPU by hour on ${host} over the last seven days`} />}
+      <Section title="CPU by hour" count={t('last 7 days, from Beszel')} id="cpu">
+        {error ? <Empty>{error}.</Empty> : <HourHeatmap series={detail?.series} label={t('CPU by hour on {name} over the last seven days', { name: host })} />}
       </Section>
       {list.length > 0 && (
-        <Section title="Busiest containers" count="now, from Beszel" id="busiest">
+        <Section title="Busiest containers" count={t('now, from Beszel')} id="busiest">
           <div className="busiest">
             <div>
-              <h3>CPU</h3>
+              <h3>{t('CPU')}</h3>
               <ol>
                 {byCpu.map((c) => (
                   <li key={c.name}>
@@ -540,7 +556,7 @@ function HostBeszel({ host }: { host: string }) {
               </ol>
             </div>
             <div>
-              <h3>Memory</h3>
+              <h3>{t('Memory')}</h3>
               <ol>
                 {byMem.map((c) => (
                   <li key={c.name}>
@@ -568,7 +584,7 @@ function HostContainers({ host, containers, error }: { host: string; containers:
   );
   return (
     <Section title="Containers" count={fleetText(containers)} action={{ label: 'All stacks', to: '/stacks' }} id="containers">
-      {error && <p className="crit-text">Can't reach {host}: {error}.</p>}
+      {error && <p className="crit-text">{t("Can't reach {name}: {error}.", { name: host, error: error.replace(/\.$/, '') })}</p>}
       {containers.length ? (
         <ul className="host-ctrs">
           {sorted.map((c) => {
@@ -585,7 +601,7 @@ function HostContainers({ host, containers, error }: { host: string; containers:
           })}
         </ul>
       ) : (
-        !error && <Empty>No containers reported yet.</Empty>
+        !error && <Empty>{t('No containers reported yet.')}</Empty>
       )}
     </Section>
   );
@@ -598,12 +614,12 @@ function Datasets({ nas }: { nas: TruenasData }) {
   const top = nas.datasets.slice(0, 3);
   const rest = nas.datasets.slice(3).reduce((n, d) => n + d.usedBytes, 0);
   return (
-    <Section title="Datasets" count={`${nas.datasets.length} top-level`} id="datasets">
+    <Section title="Datasets" count={t('{n} top-level', { n: nas.datasets.length })} id="datasets">
       <Split
-        label="Space by dataset"
+        label={t('Space by dataset')}
         parts={[
           ...top.map((d, i) => ({ value: d.usedBytes, tone: TONES[i], title: d.name })),
-          ...(rest ? [{ value: rest, tone: 'faint' as const, title: 'Everything else' }] : []),
+          ...(rest ? [{ value: rest, tone: 'faint' as const, title: t('Everything else') }] : []),
         ]}
       />
       <dl className="ledger ledger-num">
@@ -622,14 +638,14 @@ function Backups({ now }: { now: number }) {
   const { state, data } = useSource<BackupsData>('backups');
   if (!state) return null;
   return (
-    <Section title="Backups" count="nightly" source={state} className="backups-sec" id="backups">
+    <Section title="Backups" count={t('nightly')} source={state} className="backups-sec" id="backups">
       {data ? (
         <>
-          <BackupSet title="Databases" runs={data.db} now={now} />
-          <BackupSet title="Files" runs={data.files} now={now} />
+          <BackupSet title={t('Databases')} runs={data.db} now={now} />
+          <BackupSet title={t('Files')} runs={data.files} now={now} />
         </>
       ) : (
-        <Empty>Reading the backup logs.</Empty>
+        <Empty>{t('Reading the backup logs.')}</Empty>
       )}
     </Section>
   );
@@ -640,18 +656,18 @@ function BackupSet({ title, runs, now }: { title: string; runs: BackupRun[]; now
   const last = runs[runs.length - 1];
   const recent = runs.slice(-14);
   const labels = [...new Set(runs.flatMap((r) => r.items.map((i) => i.label)))];
-  const failed = last.items.filter((i) => !i.ok).length;
+  const failed = last.items.filter((i) => !i.ok).map((i) => i.label);
   const when = new Date(last.startedAt).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
   return (
     <div className="backup-set">
       <p className="backup-summary">
         <strong>{title}</strong>{' '}
-        {failed
-          ? <span className="crit-text">{failed} of {last.items.length} failed</span>
-          : `${last.items.length} of ${last.items.length}`}
-        , {dayWord(last.startedAt, now)} at {when}
-        {last.finishedAt && last.finishedAt > last.startedAt ? `, took ${duration(last.finishedAt - last.startedAt).replace(/(\d) m\b/g, '$1 min')}` : ''}
-        {last.size ? `. ${last.stored} files, ${duSize(last.size)}.` : '.'}
+        {failed.length > 0
+          ? <span className="crit-text">{t('{n} of {total} failed: {names}', { n: failed.length, total: last.items.length, names: failed.join(', ') })}</span>
+          : t('{n} of {total} complete', { n: last.items.length, total: last.items.length })}
+        , {t('{day} at {time}', { day: dayWord(last.startedAt, now), time: when })}
+        {last.finishedAt && last.finishedAt > last.startedAt ? `, ${t('took {time}', { time: duration(last.finishedAt - last.startedAt).replace(/(\d) m\b/g, '$1 min') })}` : ''}
+        {last.size && last.stored != null ? `. ${tn(last.stored, '{n} file, {size}.', '{n} files, {size}.', { size: duSize(last.size) })}` : '.'}
       </p>
       <ul className="backup-grid">
         {labels.map((label) => {
@@ -663,12 +679,12 @@ function BackupSet({ title, runs, now }: { title: string; runs: BackupRun[]; now
             <span className="backup-label">
               {label}
             </span>
-            <span className="squares" role="img" aria-label={`${label}, last ${recent.length} nights${fails.length ? `: ${fails.length} failed, ${dates}` : ', all complete'}`}>
+            <span className="squares" role="img" aria-label={fails.length ? t('{name}, last {n} nights: {failed} failed, {dates}', { name: label, n: recent.length, failed: fails.length, dates }) : t('{name}, last {n} nights, all complete', { name: label, n: recent.length })}>
               {recent.map((r) => {
                 const it = r.items.find((i) => i.label === label);
                 const cls = !it ? 'sq-none' : it.ok ? 'sq-up' : 'sq-down';
                 const day = new Date(r.startedAt).toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' });
-                return <i key={r.startedAt} className={`sq ${cls}`} title={`${day}: ${!it ? 'not in this run' : it.ok ? 'complete' : 'failed'}`} />;
+                return <i key={r.startedAt} className={`sq ${cls}`} title={`${day}: ${!it ? t('not in this run') : it.ok ? t('complete') : t('failed')}`} />;
               })}
             </span>
           </li>
@@ -679,20 +695,23 @@ function BackupSet({ title, runs, now }: { title: string; runs: BackupRun[]; now
   );
 }
 
-function dayWord(t: number, now: number): string {
-  const a = new Date(t);
+function dayWord(at: number, now: number): string {
+  const a = new Date(at);
   const b = new Date(now);
   a.setHours(0, 0, 0, 0);
   b.setHours(0, 0, 0, 0);
   const diff = Math.round((b.getTime() - a.getTime()) / DAY);
-  return diff === 0 ? 'today' : diff === 1 ? 'yesterday' : shortDate(t);
+  return diff === 0 ? t('today') : diff === 1 ? t('yesterday') : shortDate(at);
 }
+
+/** A drive's temperature, and the word when it is over its limit: color alone says nothing in gray. */
+const heat = (c: number, hot: boolean, unit: Parameters<typeof temp>[1]) => (hot ? t('{temp}, hot', { temp: temp(c, unit) }) : temp(c, unit));
 
 function Disks({ nas }: { nas: TruenasData }) {
   const { temp: unit } = useAppearance();
   const limits = useLimits();
   return (
-    <Section title="Disks" count={plural(nas.disks.length, 'disk')} id="disks">
+    <Section title="Disks" count={tn(nas.disks.length, '{n} disk', '{n} disks')} id="disks">
       <ul className="disks">
         {nas.disks.map((d) => {
           const hot = d.tempC != null && d.tempC >= driveLimits(limits, d.solid).warnC;
@@ -701,8 +720,8 @@ function Disks({ nas }: { nas: TruenasData }) {
               <span className="ident">{d.name}</span>
               <span className="disk-model" title={d.model}>{d.model}</span>
               <span className="num disk-size">{d.sizeBytes ? size(d.sizeBytes) : ''}</span>
-              <span className={`num disk-temp ${hot ? 'warn-text' : ''}`}>{d.tempC != null ? temp(d.tempC, unit) : ''}</span>
-              <span className="disk-pool">{d.pool ?? 'Not in a pool'}</span>
+              <span className={`num disk-temp ${hot ? 'warn-text' : ''}`}>{d.tempC != null ? heat(d.tempC, hot, unit) : ''}</span>
+              <span className="disk-pool">{d.pool ?? t('Not in a pool')}</span>
             </li>
           );
         })}
@@ -717,29 +736,29 @@ function Resources({ sys, nas }: { sys: SystemData | null; nas: TruenasData | nu
   const m = sys.mem;
   const used = m ? Math.max(0, m.total - m.available - m.arc) : 0;
   return (
-    <Section title="Resources" count="last 24 hours" id="resources">
+    <Section title="Resources" count={t('last 24 hours')} id="resources">
       <div className="metric">
         <Roll className="metric-num" value={pct(sys.cpuPct)} />
         <span className="metric-label">
-          CPU, load {sys.load.map((l) => l.toFixed(2)).join(' ')}
+          {t('CPU, load {load}', { load: sys.load.map((l) => l.toFixed(2)).join(' ') })}
         </span>
-        <Spark data={h.cpu} max={100} format={pct} label="CPU, last 24 hours" />
+        <Spark data={h.cpu} max={100} format={pct} label={t('CPU, last 24 hours')} />
       </div>
       {m && (
         <div className="metric">
           <Roll className="metric-num" value={size(used)} />
           <span className="metric-label">
-            Memory in use. {size(m.arc)} ZFS cache, {size(Math.max(0, m.available))} free.
+            {t('Memory in use. {cache} ZFS cache, {free} free.', { cache: size(m.arc), free: size(Math.max(0, m.available)) })}
           </span>
           <Split
-            label="Memory: in use, ZFS cache, free"
+            label={t('Memory: in use, ZFS cache, free')}
             parts={[
-              { value: used, tone: 'ink', title: `In use ${size(used)}` },
-              { value: m.arc, tone: 'mid', title: `ZFS cache ${size(m.arc)}` },
-              { value: Math.max(0, m.available), tone: 'faint', title: `Free ${size(m.available)}` },
+              { value: used, tone: 'ink', title: t('In use {size}', { size: size(used) }) },
+              { value: m.arc, tone: 'mid', title: t('ZFS cache {size}', { size: size(m.arc) }) },
+              { value: Math.max(0, m.available), tone: 'faint', title: t('Free {size}', { size: size(m.available) }) },
             ]}
           />
-          <Spark data={h['mem.used']} format={size} label="Memory in use, last 24 hours" />
+          <Spark data={h['mem.used']} format={size} label={t('Memory in use, last 24 hours')} />
         </div>
       )}
       {nas?.net && (
@@ -759,8 +778,8 @@ function Resources({ sys, nas }: { sys: SystemData | null; nas: TruenasData | nu
 function CpuWeek() {
   const h = useHistory(['cpu'], 24 * 7, 1000, 10 * 60_000);
   return (
-    <Section title="CPU by hour" count="last 7 days" id="cpu">
-      <HourHeatmap series={h.cpu} label="CPU by hour over the last seven days" />
+    <Section title="CPU by hour" count={t('last 7 days')} id="cpu">
+      <HourHeatmap series={h.cpu} label={t('CPU by hour over the last seven days')} />
     </Section>
   );
 }
@@ -779,7 +798,7 @@ function Busiest() {
     <Section title="Busiest containers" action={{ label: 'All stacks', to: '/stacks' }} id="busiest">
       <div className="busiest">
         <div>
-          <h3>CPU</h3>
+          <h3>{t('CPU')}</h3>
           <ol>
             {byCpu.map(([n, s]) => (
               <li key={n}>
@@ -790,7 +809,7 @@ function Busiest() {
           </ol>
         </div>
         <div>
-          <h3>Memory</h3>
+          <h3>{t('Memory')}</h3>
           <ol>
             {byMem.map(([n, s]) => (
               <li key={n}>
@@ -822,7 +841,7 @@ function NasAlerts({ nas, now }: { nas: TruenasData; now: number }) {
           ))}
         </ul>
       ) : (
-        <Empty>None. TrueNAS has nothing to report.</Empty>
+        <Empty>{t('TrueNAS has nothing to report.')}</Empty>
       )}
     </Section>
   );
@@ -832,17 +851,17 @@ function CloudSync({ nas, now }: { nas: TruenasData; now: number }) {
   return (
     <Section title="Cloud sync" id="cloudsync">
       <ul className="task-list">
-        {nas.cloudSync.map((t) => {
-          const bad = t.state === 'FAILED' || t.state === 'ERROR';
-          const state = !t.enabled ? 'Disabled' : t.state === 'RUNNING' ? 'Running now' : t.state ? t.state.charAt(0) + t.state.slice(1).toLowerCase() : 'Never run';
+        {nas.cloudSync.map((job) => {
+          const bad = job.state === 'FAILED' || job.state === 'ERROR';
+          const state = !job.enabled ? t('Disabled') : job.state === 'RUNNING' ? t('Running now') : bad ? t('Failed') : job.state === 'SUCCESS' ? t('Success') : job.state ? job.state.charAt(0) + job.state.slice(1).toLowerCase() : t('Never run');
           return (
-            <li key={t.name}>
-              <span className="task-name">{t.name}</span>
+            <li key={job.name}>
+              <span className="task-name">{job.name}</span>
               <span className={`task-state ${bad ? 'crit-text' : ''}`}>
                 {state}
-                {t.finishedAt && <span className="ledger-aside"> {agoLong(t.finishedAt, now)}</span>}
+                {job.finishedAt && <span className="ledger-aside"> {agoLong(job.finishedAt, now)}</span>}
               </span>
-              {t.error && <span className="ledger-note">{t.error}</span>}
+              {job.error && <span className="ledger-note">{job.error}</span>}
             </li>
           );
         })}

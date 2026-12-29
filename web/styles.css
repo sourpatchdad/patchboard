@@ -576,7 +576,7 @@ a.ident:hover,
 }
 
 .page-title {
-  font: var(--display-weight) 34px/1 var(--f-display);
+  font: var(--display-weight) var(--t-page, 28px)/1.15 var(--f-display);
   color: var(--head);
 }
 
@@ -618,21 +618,114 @@ a.ident:hover,
   max-width: 62ch;
 }
 
+/* The top of every page (components/PageHead.tsx): its name over one quiet
+   line, and what acts on the whole page level with the name. */
 .page-head {
   display: flex;
-  align-items: center;
-  gap: var(--s24);
-  margin-bottom: var(--s8);
+  align-items: flex-start;
+  gap: var(--s8) var(--s16);
+  margin-bottom: var(--s16);
 }
 
-.weather-page .page-head {
-  align-items: baseline;
-  gap: var(--s12);
+.page-titles {
+  flex: 1 1 auto;
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.page-about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s12);
+  margin: 0;
+  font-size: var(--t-body);
+  line-height: 1.4;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A control is taller than the name beside it. It gives that height back, so
+   the name starts at the same place on a page with no control. */
+.page-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  margin-block: calc((32px - var(--ctl-h)) / 2);
 }
 
 .page-head .field {
   margin-left: auto;
   width: min(280px, 50%);
+}
+
+/* An app this page reads stopped answering: said once, above what is now old. */
+.page-behind {
+  margin: 0 0 var(--s16);
+  color: var(--warn);
+  font-size: var(--t-body);
+}
+
+.page-behind p {
+  margin: 0;
+}
+
+/* The way back, first on whatever was opened from a list. */
+.page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+  min-height: var(--ctl-sm-h);
+  margin: 0 0 var(--s4);
+  padding: 0 var(--s8) 0 0;
+  border: 0;
+  background: none;
+  font: 400 var(--t-body)/1 var(--f-body);
+  color: var(--ink-2);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.page-back:hover {
+  color: var(--accent);
+}
+
+/* Logs and Reading: the head sits on the edge of the list it is over. */
+:is(.logs-list, .reader-list) > .page-head {
+  margin-bottom: var(--s12);
+  padding: 0 var(--s20);
+}
+
+@media (max-width: 760px) {
+  :is(.logs-list, .reader-list) > .page-head {
+    padding: 0 var(--s16);
+  }
+}
+
+/* A pane beside its list needs no way back while the list is in view. */
+:is(.reader, .logs-head) > .page-back {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .page-acts {
+    margin-block: calc((32px - var(--tap)) / 2);
+  }
+
+  .page-acts > .button {
+    min-height: var(--tap);
+  }
+
+  .page-back {
+    min-height: var(--tap);
+  }
+}
+
+@media (max-width: 760px) {
+  :is(.reader, .logs-head) > .page-back {
+    display: inline-flex;
+  }
 }
 
 /* ---------- Masthead ---------- */
@@ -979,7 +1072,7 @@ a.jack:focus-visible {
 }
 
 .section-head h2 {
-  font: var(--display-weight) 24px/1.1 var(--f-display);
+  font: var(--display-weight) var(--t-section)/1.1 var(--f-display);
   color: var(--head);
 }
 
@@ -1846,18 +1939,6 @@ input[type='checkbox'] {
   background: var(--raised);
 }
 
-.reader-list-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--s8) var(--s12);
-  padding: 0 var(--s20);
-}
-
-.reader-list-head .text-button {
-  margin-left: auto;
-}
-
 .reader-list .empty,
 .logs-list .empty {
   padding: var(--s16) var(--s20);
@@ -1899,11 +1980,6 @@ input[type='checkbox'] {
 .reader {
   overflow-y: auto;
   padding: var(--s32) var(--s48) 96px;
-}
-
-.reader-back {
-  display: none;
-  margin-bottom: var(--s16);
 }
 
 .reader-head {
@@ -2056,7 +2132,6 @@ input[type='checkbox'] {
 
 /* A phone's Logs keeps the 16px edge every other page has. */
 @media (max-width: 760px) {
-  .logs-list .reader-list-head,
   .logs-list .empty,
   .logs-list .ctr {
     padding-inline: var(--s16);
@@ -2623,10 +2698,6 @@ input[type='checkbox'] {
     padding: var(--s20) var(--s16) 64px;
   }
 
-  .reader-back {
-    display: inline-block;
-  }
-
   .reader-head h1 {
     font-size: 32px;
   }
@@ -2654,11 +2725,7 @@ input[type='checkbox'] {
     font-size: 11.5px;
   }
 
-  .page-head {
-    flex-wrap: wrap;
-  }
-
-  .page-head .field {
+  .page-head > .field {
     width: 100%;
     margin-left: 0;
   }
@@ -2949,23 +3016,6 @@ a.vitals {
 }
 
 /* ---------- Detail pages (container, server) ---------- */
-
-.crumbs {
-  display: flex;
-  gap: var(--s8);
-  font-size: var(--t-body);
-  color: var(--ink-3);
-  margin-bottom: 14px;
-}
-
-.crumbs a {
-  color: var(--ink-3);
-  text-decoration: none;
-}
-
-.crumbs a:hover {
-  color: var(--accent);
-}
 
 .detail-head {
   display: flex;
@@ -3525,7 +3575,7 @@ details[open] > summary::before,
     order: 5;
   }
 
-  .page.detail > .crumbs { order: 0; }
+  .page.detail > .page-back { order: 0; align-self: start; }
   .page.detail > .detail-head { display: contents; }
   .detail-id { order: 1; gap: 14px; }
   .page.detail > .detail-state-row { order: 2; }
@@ -7058,23 +7108,6 @@ button.tile-main {
   flex: none;
 }
 
-.page-head .page-customize {
-  margin-left: 0;
-}
-
-.detail-head .page-customize {
-  margin-left: auto;
-  align-self: center;
-}
-
-.lede-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--s8) var(--s16);
-}
-
 .page-panel {
   width: min(620px, calc(calc(100vw / var(--zoom)) - 24px));
 }
@@ -8113,6 +8146,21 @@ a.vw:hover {
     inset 0 0 0 1px var(--card-hi);
 }
 
+/* A part with something wrong in it, said on its name while another part shows. */
+.seg-mark {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: var(--s6);
+  border-radius: 50%;
+  background: var(--warn);
+  vertical-align: 0.1em;
+}
+
+.seg-mark[data-tone='crit'] {
+  background: var(--crit);
+}
+
 @media (max-width: 760px) {
   .server-hosts-bar {
     margin: var(--s2) 0 var(--s12);
@@ -8630,16 +8678,10 @@ a.date:hover {
     padding-bottom: var(--s20);
   }
 
-  /* Customize joins the title row instead of a row of its own. */
   .upcoming-page:has(.cal-grid) {
     position: relative;
   }
 
-  .upcoming-page:has(.cal-grid) .lede-row {
-    position: absolute;
-    top: 30px;
-    right: 32px;
-  }
 }
 
 /* A wide screen: bigger posters and type, so a day reads from across the room. */
@@ -8808,34 +8850,8 @@ a.date:hover {
   }
 
   /* The nav already says Server; the title row gives its height to the columns. */
-  .server .detail-head {
+  .server .page-head {
     display: none;
-  }
-
-  .server .detail-titles {
-    display: flex;
-    align-items: baseline;
-    gap: var(--s12);
-    min-width: 0;
-  }
-
-  .server .detail-head .page-title {
-    font-size: var(--t-head);
-    margin: 0;
-  }
-
-  .server .detail-ident {
-    margin: 0;
-    font-size: var(--t-meta);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .server .detail-head .button {
-    min-height: 26px;
-    padding: var(--s2) 10px;
-    font-size: var(--t-meta);
   }
 
   .server .detail-grid {
@@ -11620,19 +11636,7 @@ html[data-eink] .car-callout.is-soft .car-num {
 
 /* ---------- Feeds: list pane ---------- */
 
-.feeds-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--s6) var(--s12);
-  padding: 0 var(--s20);
-}
-
 @media (max-width: 760px) {
-  .feeds-head {
-    padding-inline: var(--s16);
-  }
-
   /* One size for every section heading on a phone: widgets, pages, stacks.
      A step above the 15.5px text it heads, not a second title: at 22px on a
      400px screen the headings shouted over what they introduced. */
@@ -11643,18 +11647,10 @@ html[data-eink] .car-callout.is-soft .car-num {
     letter-spacing: -0.01em;
   }
 
-  .page-title {
-    font-size: 27px;
-  }
-
   /* A long title keeps its words together; the count and action wrap instead. */
   .section-head h2 {
     white-space: nowrap;
   }
-}
-
-.feeds-head > :last-child {
-  margin-left: auto;
 }
 
 .feeds-cats {
@@ -11969,11 +11965,6 @@ html[data-eink] .car-callout.is-soft .car-num {
     color: var(--accent);
   }
 
-  .feeds-head .page-customize {
-    min-height: 34px;
-    padding: 5px var(--s12);
-  }
-
   /* The lead says who and when the way the rows under it do. */
   .edition-lead .feed-card-meta {
     justify-content: flex-start;
@@ -12021,28 +12012,6 @@ html[data-eink] .car-callout.is-soft .car-num {
     font-size: var(--t-meta);
   }
 
-  /* Apps: Add and Edit sit level with the title, where Customize is on other pages. */
-  .apps-page .apps-actions {
-    position: absolute;
-    top: 18px;
-    right: 16px;
-    display: flex;
-    gap: var(--s6);
-  }
-
-  .apps-page .apps-actions .button {
-    min-height: 34px;
-    padding: 5px var(--s12);
-    font-size: 13.5px;
-  }
-
-  .apps-page .page-title {
-    padding-right: 130px;
-  }
-}
-
-.apps-actions {
-  display: contents;
 }
 
 /* ---------- Settings, Integrations: set up from the UI ---------- */
@@ -12516,8 +12485,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   a.ident,
   .head-alert a,
   a.overnight,
-  a.date,
-  .crumbs a {
+  a.date {
     position: relative;
   }
 
@@ -12527,8 +12495,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   .head-alert a::after,
   a.overnight::after,
   a.date::after,
-  .now-head a::after,
-  .crumbs a::after {
+  .now-head a::after {
     content: '';
     position: absolute;
     /* 14 each way round 16px text, or as far as --tap when that is more. */
@@ -12619,36 +12586,8 @@ html[data-eink] .car-callout.is-soft .car-num {
 }
 
 @media (max-width: 760px) {
-  /* Customize sits in the page's top-right corner, level with the title,
-     instead of taking a row of its own. */
   .page {
     position: relative;
-  }
-
-  .page .page-customize {
-    position: absolute;
-    top: 18px;
-    right: 16px;
-    margin: 0;
-    min-height: 34px;
-    padding: 5px var(--s12);
-    font-size: 13.5px;
-  }
-
-  /* Server: the line under the title is a quiet note, clear of Customize above
-     it and of the part picker below (whose own backing would cut its descenders). */
-  .server .detail-ident {
-    margin-top: var(--s6);
-    font-size: var(--t-small);
-    line-height: 1.4;
-  }
-
-  .server .detail-head {
-    margin-bottom: var(--s12);
-  }
-
-  .page:has(.page-customize) .page-title {
-    padding-right: 110px;
   }
 
   /* Sort choices fill the row and share it, wrapping rather than clipping a
@@ -12706,10 +12645,6 @@ html[data-eink] .car-callout.is-soft .car-num {
 }
 
 /* ---------- A container's page: what happened, and the way back ---------- */
-
-.ctr-page .crumbs {
-  margin-bottom: var(--s8);
-}
 
 .ctr-page .detail-state {
   margin: 14px 0 var(--s6);
@@ -15527,8 +15462,36 @@ a.req-come:hover .req-title {
 
 .req-done {
   margin: 10px 0 0;
-  font-size: 13.5px;
+  font-size: var(--t-small);
   color: var(--ink-2);
+}
+
+/* Said in the row that was pressed: the page's own line is then only heard. */
+.page:has(.said-here) > .result .req-done {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.page:has(p.crit-text.said-here) > .result + .crit-text {
+  display: none;
+}
+
+p.said-here {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
+}
+
+/* A row that has left the list, for as long as you stay: what became of it, where it was. */
+.lib-gone {
+  display: flex;
+  align-items: center;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 /* Done: a small check draws itself ahead of the words, once. */
@@ -15848,7 +15811,7 @@ html[data-eink] .check-draw path {
 
 /* A button that can't be pressed looks it. */
 .button:disabled,
-.button[aria-disabled='true'] {
+:is(.button, .text-button)[aria-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
   filter: none;
@@ -16048,22 +16011,8 @@ html[data-eink] .check-draw path {
   }
 }
 
-/* Reading's heading keeps one shape: title and Customize on a row, the count under them. */
-.feeds-head {
-  align-items: center;
-}
-
-.feeds-head .section-count {
-  order: 3;
-  flex-basis: 100%;
-}
-
 /* A control beside a title is taller than the title. It gives that height
    back, so the title starts where it does on a page with no control. */
-.feeds-head .page-customize {
-  margin-block: -5px;
-}
-
 @media (min-width: 761px) {
   .page-head > :is(.field, .button) {
     margin-block: -5px;
@@ -19656,15 +19605,6 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 
 /* ---------- Downloads page ---------- */
 
-.dlp-total {
-  display: flex;
-  gap: var(--s16);
-  margin: 0 0 0 auto;
-  font: 500 var(--t-field)/1 var(--f-body);
-  color: var(--ink-2);
-  font-variant-numeric: tabular-nums;
-}
-
 .dlp-clients {
   display: flex;
   flex-wrap: wrap;
@@ -19688,7 +19628,7 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 
 .dlp-client-state {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .dlp-client-actions {
@@ -19752,6 +19692,10 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
   }
 }
 
+.page-toolbar.is-coming {
+  visibility: hidden;
+}
+
 /* Blocking's Pause buttons: a group for screen readers, no box of its own. */
 .dlp-pause {
   display: contents;
@@ -19803,7 +19747,7 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 .dlp-how {
   flex: none;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--t-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -19826,7 +19770,7 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 .dlp-flow,
 .dlp-ratio {
   font-family: var(--f-body);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -19888,7 +19832,7 @@ html[data-eink][data-eink-color] .led[data-state='ok'] {
 
 .dlp-error {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .dlp-actions {
@@ -19999,7 +19943,7 @@ html[data-eink] .dlp-loading::after {
   }
 
   .dlp-name {
-    font-size: 14.5px;
+    font-size: var(--t-body);
     line-height: 1.35;
   }
 
@@ -20024,7 +19968,7 @@ html[data-eink] .dlp-loading::after {
     justify-content: space-between;
     gap: var(--s12);
     color: var(--ink-2);
-    font-size: 12.5px;
+    font-size: var(--t-small);
     line-height: 1.4;
     font-variant-numeric: tabular-nums;
   }
@@ -20126,7 +20070,7 @@ html[data-eink] .dlp-loading::after {
     border-color: transparent;
     background-color: transparent;
     color: var(--ink-2);
-    font-size: 13.5px;
+    font-size: var(--t-small);
     text-align: right;
     text-align-last: right;
   }
@@ -20184,12 +20128,6 @@ html[data-eink] .dlp-loading::after {
     margin-left: 14px;
   }
 
-  /* Apps: Add and Edit are the height of the sort buttons they share a row with. */
-  .apps-actions > .button {
-    min-height: var(--ctl-sm-h);
-    padding: 0 var(--s12);
-    font-size: var(--ctl-sm-fs);
-  }
 }
 
 /* An app's page: the light by its state shows for trouble only, as on Logs. Healthy says so in words. */
@@ -20199,7 +20137,7 @@ html[data-eink] .dlp-loading::after {
 
 .lib-total {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -20267,6 +20205,7 @@ html[data-eink] .dlp-loading::after {
 
 .lib-title {
   color: var(--head);
+  font-size: var(--t-body);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -20293,7 +20232,7 @@ a.lib-title:hover {
 
 .lib-status {
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--t-small);
   white-space: nowrap;
 }
 
@@ -20301,7 +20240,7 @@ a.lib-title:hover {
   margin: var(--s2) 0 0;
   max-width: 72ch;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--t-small);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -20321,7 +20260,7 @@ a.lib-title:hover {
 
 .lib-have {
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .lib-more {
@@ -20599,7 +20538,7 @@ button.media-lib-open {
 }
 
 .media-lib-meta {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   line-height: 1.4;
   color: var(--ink-3);
 }
@@ -20646,7 +20585,7 @@ html[data-eink] .media-lib-row {
 .dlp-panel-facts {
   margin: 0 0 var(--s12);
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .dlp-panel-facts > span {
@@ -20696,7 +20635,7 @@ html[data-eink] .media-lib-row {
   display: grid;
   gap: var(--s4);
   color: var(--ink-3);
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .dlp-setting .field {
@@ -20819,7 +20758,7 @@ html[data-eink] .media-lib-row {
 .lib-ep-code {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-  font-size: 13.5px;
+  font-size: var(--t-small);
 }
 
 .lib-ep-title {
@@ -20846,7 +20785,7 @@ html[data-eink] .media-lib-row {
 
 .lib-test {
   margin: var(--s4) 0 0;
-  font-size: 13.5px;
+  font-size: var(--t-small);
   overflow-wrap: anywhere;
 }
 

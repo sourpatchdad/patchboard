@@ -9,8 +9,11 @@ import type { WeatherData, WeatherHour } from '../../shared/types.ts';
 import type { TempUnit } from '../lib/appearance.ts';
 import { Empty, Led, Section } from '../components/ui.tsx';
 import { useAppearance } from '../lib/appearance.ts';
-import { deg, weatherText } from '../lib/format.ts';
-import { useNow, useSource } from '../lib/store.tsx';
+import { t, tc } from '../lib/i18n.ts';
+import { Behind, PageHead } from '../components/PageHead.tsx';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { agoLong, deg, weatherText } from '../lib/format.ts';
+import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
 
 const clockOf = (iso: string | undefined, h24: boolean) =>
@@ -18,19 +21,21 @@ const clockOf = (iso: string | undefined, h24: boolean) =>
 
 export function Weather() {
   const { state, data: w } = useSource<WeatherData>('weather');
+  const { snap } = useStore();
   const { temp: unit, clock24 } = useAppearance();
   const now = useNow(60_000);
+  if (!snap) return <PageSkeleton className="weather-page" title={t('Weather')} about />;
   if (!state) {
     return (
-      <div className="page">
-        <h1 className="page-title">Weather</h1>
+      <div className="page weather-page">
+        <PageHead title={t('Weather')} />
         <Empty>
-          No forecast yet. <Link to="/settings?tab=connections&setup=weather">Set your location</Link> to turn it on.
+          {t('No forecast yet.')} <Link to="/settings?tab=connections&setup=weather">{t('Set your location')}</Link>
         </Empty>
       </div>
     );
   }
-  if (!w) return null;
+  if (!w) return <PageSkeleton className="weather-page" title={t('Weather')} about />;
   const imperial = unit !== 'c';
   const speed = (kmh?: number) => (kmh == null ? '' : imperial ? `${Math.round(kmh * 0.621)} mph` : `${kmh} km/h`);
   const today = w.days[0];
@@ -43,10 +48,8 @@ export function Weather() {
 
   return (
     <div className="page weather-page">
-      <div className="page-head">
-        <h1 className="page-title">Weather</h1>
-        <span className="section-count">{w.label}</span>
-      </div>
+      <PageHead title={t('Weather')} about={w.label} />
+      <Behind sources={['weather']} />
 
       {(w.alerts ?? []).map((a) => (
         <div className={`weather-alert sev-${a.severity.toLowerCase()}`} key={a.headline}>
@@ -54,7 +57,7 @@ export function Weather() {
           <strong>{a.event}</strong>
           {/* Services often start the headline with the event's own name: say it once. */}
           <span>{withoutEvent(a.headline ?? '', a.event)}</span>
-          {a.until && !/\buntil\b/i.test(a.headline ?? '') && <time>until {new Date(a.until).toLocaleString(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</time>}
+          {a.until && !/\buntil\b/i.test(a.headline ?? '') && <time>{t('until {time}', { time: new Date(a.until).toLocaleString(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' }) })}</time>}
         </div>
       ))}
 
@@ -67,43 +70,43 @@ export function Weather() {
               {weatherText(w.codeNow)}
             </span>
             <small>
-              {w.feelsNow != null && `Feels like ${deg(w.feelsNow, unit)}°. `}
-              {today && `High ${deg(today.high, unit)}°, low ${deg(today.low, unit)}°`}
-              {today && today.precipPct >= 20 ? `, ${today.precipPct}% chance of rain` : ''}
+              {w.feelsNow != null && `${t('Feels like {n}°.', { n: deg(w.feelsNow, unit) })} `}
+              {today && t('High {high}°, low {low}°', { high: deg(today.high, unit), low: deg(today.low, unit) })}
+              {today && today.precipPct >= 20 ? `, ${t('{pct}% chance of rain', { pct: today.precipPct })}` : ''}
             </small>
           </span>
         </div>
         <dl className="weather-facts">
           {w.windNow != null && (
             <div>
-              <dt>Wind</dt>
+              <dt>{t('Wind')}</dt>
               <dd>{speed(w.windNow)}</dd>
             </div>
           )}
           {w.humidityNow != null && (
             <div>
-              <dt>Humidity</dt>
+              <dt>{t('Humidity')}</dt>
               <dd>{w.humidityNow}%</dd>
             </div>
           )}
           {today?.uvMax != null && (
             <div>
-              <dt>UV today</dt>
+              <dt>{t('UV today')}</dt>
               <dd>
                 {today.uvMax}
-                <small>{today.uvMax >= 8 ? ' very high' : today.uvMax >= 6 ? ' high' : today.uvMax >= 3 ? ' moderate' : ' low'}</small>
+                <small> {today.uvMax >= 8 ? t('very high') : today.uvMax >= 6 ? t('high') : today.uvMax >= 3 ? t('moderate') : t('low')}</small>
               </dd>
             </div>
           )}
           {sun && (
             <div className="fact-sun">
-              <dt>Sun</dt>
+              <dt>{t('Sun')}</dt>
               <dd>
                 {sun}
                 {daylight > 0 && (
                   <small>
                     {' '}
-                    {Math.floor(daylight / 60)}h {Math.round(daylight % 60)}m of light
+                    {t('{time} of light', { time: `${Math.floor(daylight / 60)}h ${Math.round(daylight % 60)}m` })}
                   </small>
                 )}
               </dd>
@@ -124,8 +127,8 @@ export function Weather() {
             <li key={d.date}>
               {/* The whole name where there is room, three letters on a phone. */}
               <span className="week-day">
-                <span className="week-long">{i === 0 ? 'Today' : new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'long' })}</span>
-                <span className="week-short">{i === 0 ? 'Today' : new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
+                <span className="week-long">{i === 0 ? t('Today') : new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'long' })}</span>
+                <span className="week-short">{i === 0 ? t('Today') : new Date(`${d.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
               </span>
               <span className="week-cond" title={weatherText(d.code)}>
                 <SkyIcon code={d.code} />
@@ -139,14 +142,13 @@ export function Weather() {
               </span>
               <span className="week-hi">{deg(d.high, unit)}°</span>
               <span className="week-extra">
-                {d.windMax != null && `wind to ${speed(d.windMax)}`}
-                {d.uvMax != null && `, UV ${d.uvMax}`}
+                {[d.windMax != null && t('wind to {speed}', { speed: speed(d.windMax) }), d.uvMax != null && `UV ${d.uvMax}`].filter(Boolean).join(', ')}
               </span>
             </li>
           ))}
         </ul>
         <p className="settings-note">
-          Updated {Math.max(1, Math.round((now - (state.updatedAt ?? now)) / 60_000))} min ago from Open-Meteo and the National Weather Service.
+          {t('Updated {ago} from Open-Meteo and the National Weather Service.', { ago: agoLong(state.updatedAt ?? now, now) })}
         </p>
       </Section>
     </div>
@@ -168,15 +170,15 @@ function HoursCurve({ hours, unit, clock24 }: { hours: WeatherHour[]; unit: Temp
   // Every hour is a mark; the stylesheet shows each second one, or each third on a phone.
   const step = (i: number) => `${i % 2 === 0 ? ' by-2' : ''}${i % 3 === 0 ? ' by-3' : ''}`;
   const hour = (h: WeatherHour, i: number) =>
-    i === 0 ? 'Now' : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase());
+    i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase());
   return (
-    <div className="curve" role="img" aria-label={`Temperature over the next ${hours.length} hours, from ${deg(lo, unit)}° to ${deg(hi, unit)}°`}>
+    <div className="curve" role="img" aria-label={t('Temperature over the next {n} hours, from {low}° to {high}°', { n: hours.length, low: deg(lo, unit), high: deg(hi, unit) })}>
       <div className="curve-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           <path d={hours.map((h, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)} ${y(h.temp).toFixed(2)}`).join(' ')} vectorEffect="non-scaling-stroke" />
         </svg>
         {hours.map((h, i) => (
-          <span key={h.time} className={`curve-mark${step(i)}`} style={{ left: `${x(i)}%`, top: `${y(h.temp)}%` }} title={`${hour(h, i)}: ${weatherText(h.code)}, ${h.precipPct}% chance of rain`}>
+          <span key={h.time} className={`curve-mark${step(i)}`} style={{ left: `${x(i)}%`, top: `${y(h.temp)}%` }} title={`${hour(h, i)}: ${weatherText(h.code)}, ${t('{pct}% chance of rain', { pct: h.precipPct })}`}>
             {deg(h.temp, unit)}°
           </span>
         ))}

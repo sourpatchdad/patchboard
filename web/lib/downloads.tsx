@@ -1,6 +1,8 @@
 // Every configured download client behind one hook, plus the Pause/Resume
 // button that works the same on all of them.
 
+import { t } from './i18n.ts';
+import { Button } from '../components/Button.tsx';
 import { sendOrThrow } from './send.ts';
 import { findContainer } from './services.ts';
 import { useState } from 'react';
@@ -54,9 +56,9 @@ export function PauseButton({ client }: { client: DownloadClient }) {
   }
   return (
     <>
-      <button type="button" className="text-button now-action" disabled={busy} onClick={() => void go()} title={`${action === 'pause' ? 'Pause' : 'Resume'} every download in ${client.label}`} aria-label={`${action === 'pause' ? 'Pause' : 'Resume'} everything in ${client.label}`}>
-        {busy ? (action === 'pause' ? 'Pausing' : 'Resuming') : action === 'pause' ? 'Pause' : 'Resume'}
-      </button>
+      <Button kind="word" className="now-action" busy={busy} onClick={() => void go()} aria-label={action === 'pause' ? t('Pause everything in {name}', { name: client.label }) : t('Resume everything in {name}', { name: client.label })}>
+        {busy ? (action === 'pause' ? t('Pausing') : t('Resuming')) : action === 'pause' ? t('Pause') : t('Resume')}
+      </Button>
       {error && <span className="crit-text now-error">{error}</span>}
     </>
   );

@@ -2,9 +2,9 @@
 // library with Scan. Streams are the ones Home's Right now shows, so the two
 // always agree; libraries are read from the servers while the page is open.
 
+import { Button } from '../components/Button.tsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ConnectOne } from '../components/ConnectOne.tsx';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import type { LibraryDetail, MediaLibraries, MediaLibrary, Stream } from '../../shared/types.ts';
 import { HoldButton } from '../components/Hold.tsx';
@@ -17,8 +17,9 @@ import { StreamRow } from '../components/StreamRow.tsx';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
 import { Segmented } from '../components/Segmented.tsx';
-import { Result } from '../components/Result.tsx';
+import { Result, SaidHere, type Said } from '../components/Result.tsx';
 
 type View = 'watching' | 'libraries';
 const VIEWS: [View, string][] = [
@@ -44,22 +45,16 @@ export function Media() {
   if (!snap) return <PageSkeleton className="media-page" title={tr('Media')} />;
   if (!configured)
     return (
-      <div className="page media-page">
-        <div className="page-head">
-          <h1 className="page-title">{tr('Media')}</h1>
-        </div>
-        <Empty>
-          {tr('Plex, Jellyfin and Emby are not set up.')} <ConnectOne sources={PAGE_SOURCES['/media']} />
-        </Empty>
-      </div>
+      <NotSetUp className="media-page" title={tr('Media')} sources={PAGE_SOURCES['/media']}>
+        {tr('Plex, Jellyfin and Emby are not set up.')}
+      </NotSetUp>
     );
   const streams = servers.flatMap((server) => server.data.streams.map((s) => ({ s, server })));
 
   return (
     <div className="page media-page">
-      <div className="page-head">
-        <h1 className="page-title">{tr('Media')}</h1>
-      </div>
+      <PageHead title={tr('Media')} />
+      <Behind sources={['plex', 'jellyfin', 'emby']} />
       <div className="page-toolbar">
         <Segmented
           className="lib-views"
@@ -71,7 +66,7 @@ export function Media() {
       </div>
       <Result done={said} failed={err} />
       {view === 'watching' && <Watching streams={streams} many={servers.length > 1} ro={ro} onSaid={setSaid} onErr={setErr} />}
-      {view === 'libraries' && <Libraries ro={ro} onSaid={setSaid} onErr={setErr} />}
+      {view === 'libraries' && <Libraries ro={ro} onSaid={setSaid} />}
     </div>
   );
 }
@@ -197,9 +192,12 @@ function LibraryPanel({ library: l }: { library: MediaLibrary }) {
   );
 }
 
-function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => void; onErr: (s: string) => void }) {
+function Libraries({ ro, onSaid }: { ro: boolean; onSaid: (s: string) => void }) {
   const { data, err, reload } = useList<MediaLibraries>('/api/media/libraries');
   const [opened, setOpened] = useState('');
+  const [failed, setFailed] = useState<Said | null>(null);
+  // The scan just asked for, until the server lists it: its row says so at once.
+  const [asked, setAsked] = useState('');
   const scanning = data?.servers.some((s) => s.libraries.some((l) => l.scanning));
   // While a scan runs, look again every few seconds to see it finish.
   useEffect(() => {
@@ -207,16 +205,19 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
     const t = setTimeout(reload, 4000);
     return () => clearTimeout(t);
   }, [scanning, data, reload]);
+  useEffect(() => setAsked(''), [data]);
 
   async function scan(l: MediaLibrary) {
+    const key = `${l.server}:${l.id}`;
     onSaid('');
-    onErr('');
+    setFailed(null);
     try {
       await ask(`/api/media/${l.server}/scan/${encodeURIComponent(l.id)}`);
       onSaid(tr('Scanning {name}.', { name: l.name }));
+      setAsked(key);
       setTimeout(reload, 800);
     } catch (e) {
-      onErr((e as Error).message);
+      setFailed({ at: key, failed: (e as Error).message });
     }
   }
 
@@ -245,7 +246,7 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
                     <span className="media-lib-name">{l.name}</span>
                     <span className="media-lib-meta">
                       {l.count != null && <span>{tr(KIND_COUNT[l.kind], { n: l.count.toLocaleString() })}</span>}
-                      {l.scanning ? <span className="media-scanning">{tr('Scanning')}</span> : l.scannedAt ? <span>{tr('scanned {when}', { when: agoLong(l.scannedAt) })}</span> : null}
+                      {l.scanning || asked === key ? <span className="media-scanning said-here">{tr('Scanning')}</span> : l.scannedAt ? <span>{tr('scanned {when}', { when: agoLong(l.scannedAt) })}</span> : null}
                     </span>
                   </span>
                 );
@@ -262,11 +263,12 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
                     <div className="media-lib-open">{text}</div>
                   )}
                   {!ro && l.canScan && (
-                    <button type="button" className="text-button media-lib-scan" disabled={l.scanning} onClick={() => void scan(l)}>
+                    <Button kind="word" className="media-lib-scan" disabled={l.scanning || asked === key} onClick={() => void scan(l)}>
                       {tr('Scan')}
                       <span className="sr-only"> {l.name}</span>
-                    </button>
+                    </Button>
                   )}
+                  <SaidHere said={failed} at={key} />
                   {opened === key && (
                     <div className="lib-below">
                       <LibraryPanel library={l} />

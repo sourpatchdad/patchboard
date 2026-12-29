@@ -2,6 +2,7 @@
 // from Docker's own labels, so nothing has to be listed in the catalog to show
 // up here. Stacks with a problem sort first; healthy rows stay quiet.
 
+import { Button } from '../components/Button.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { Container, StatsData, UptimeData } from '../../shared/types.ts';
@@ -9,7 +10,7 @@ import { StartHere } from '../components/Actions.tsx';
 import { HealthStrip } from '../components/Squares.tsx';
 import { Icon } from '../components/ui.tsx';
 import { useJson } from '../lib/api.ts';
-import { t } from '../lib/i18n.ts';
+import { t, tn } from '../lib/i18n.ts';
 import { pct, plural, size } from '../lib/format.ts';
 import { containerIcon, iconAsks } from '../../shared/container-icon.ts';
 import { containerMap, ctrState, fleet, fleetText, keepsRestarting, serviceFor, stackKey, statusLine, type JackState, useKnownIcons } from '../lib/services.ts';
@@ -18,6 +19,7 @@ import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
 import { RowUpdate } from '../components/Updater.tsx';
 import { BatchRowStatus, UpdateAllButton, UpdateAllCard, useUpdateBatch } from '../components/UpdateAll.tsx';
+import { PageHead } from '../components/PageHead.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 
@@ -58,7 +60,7 @@ export function Stacks() {
     document.getElementById(`stack-${decodeURIComponent(hash.slice(1))}`)?.scrollIntoView({ block: 'start' });
   }, [hash, !!snap]);
 
-  if (!snap) return <PageSkeleton className="stacks" title="Stacks" rows={8} />;
+  if (!snap) return <PageSkeleton className="stacks" title={t('Stacks')} rows={8} about />;
   const all = [...containerMap(snap).values()];
   // An update waiting, or a newer copy already pulled and not yet running: both are Update's job.
   const hasUpdate = (c: Container) => !!snap.updates[c.name] || !!c.staleImage;
@@ -128,49 +130,54 @@ export function Stacks() {
 
   return (
     <div className="page stacks">
-      <div className="page-head">
-        <h1 className="page-title">Stacks</h1>
-        <input className="field" type="search" placeholder="Filter containers" aria-label="Filter containers by name, stack or image" value={q} onChange={(e) => setQ(e.target.value)} />
+      <PageHead
+        title={t('Stacks')}
+        about={
+          <>
+            <span>{tn(groups.size, '{running} of {of} running in {n} stack', '{running} of {of} running in {n} stacks', { running, of })}</span>
+            {meant > 0 && <span>{t('{n} stopped on purpose', { n: meant })}</span>}
+            {stats && <span>{t('{cpu} CPU, {memory} memory', { cpu: pct(totalCpu), memory: size(totalMem) })}</span>}
+            {hiddenCount > 0 && <span>{tn(hiddenCount, '{n} stack hidden', '{n} stacks hidden')}</span>}
+          </>
+        }
+      >
         <CustomizePage
           page="stacks"
           title="Stacks"
           lists={[{ key: 'hideStacks', title: 'Stacks', note: 'Tap a stack to hide it from this page. Its containers still raise alerts.', items: stackNames }]}
         />
-      </div>
+      </PageHead>
       <div className="page-toolbar">
-        <Segmented<SortKey> className="sort-seg" label="Sort stacks" options={[['problems', 'Problems first'], ['name', 'A to Z'], ['cpu', 'Busiest CPU'], ['memory', 'Most memory']]} value={sort} onChange={setSort} />
+        <Segmented<SortKey> className="sort-seg" label={t('Sort stacks')} options={[['problems', t('Problems first')], ['name', t('A to Z')], ['cpu', t('Busiest CPU')], ['memory', t('Most memory')]]} value={sort} onChange={setSort} />
+        <input className="field" type="search" placeholder={t('Filter containers')} aria-label={t('Filter containers by name, stack or image')} value={q} onChange={(e) => setQ(e.target.value)} />
         {/* Stays while the filter is on, even with nothing left, so there's always a way out. */}
         {(updateCount > 0 || onlyUpdates) && (
           <button type="button" className="chip" aria-pressed={onlyUpdates} onClick={toggleUpdates}>
-            {onlyUpdates ? (updateCount ? `Showing ${plural(updateCount, 'image update')}` : run.batch ? 'Showing the last update run' : 'Show every container') : `Show ${plural(updateCount, 'image update')}`}
+            {onlyUpdates
+              ? updateCount ? tn(updateCount, 'Showing {n} image update', 'Showing {n} image updates') : run.batch ? t('Showing the last update run') : t('Show every container')
+              : tn(updateCount, 'Show {n} image update', 'Show {n} image updates')}
           </button>
         )}
         {/* Two or more waiting, and nothing running: one hold updates them all, in turn. */}
         {onlyUpdates && canUpdate && updateCount > 1 && !run.batch?.active && <UpdateAllButton onStart={run.start} />}
         {ordered.length > 1 && (
-          <button type="button" className="text-button stacks-fold" onClick={() => setAll(!anyOpen)}>
-            {anyOpen ? 'Hide all' : 'Show all'}
-          </button>
+          <Button kind="word" className="stacks-fold" onClick={() => setAll(!anyOpen)}>
+            {anyOpen ? t('Hide all') : t('Show all')}
+          </Button>
         )}
       </div>
       {run.batch && (onlyUpdates || run.batch.active) && <UpdateAllCard batch={run.batch} error={run.error} onStop={run.stop} onDismiss={run.dismiss} />}
       {!run.batch && run.error && <p className="crit-text" role="alert">{run.error}</p>}
       {/* A breadcrumb to a stack you've hidden says so, instead of landing nowhere. */}
       {hash && hiddenStacks.has(decodeURIComponent(hash.slice(1))) && (
-        <p className="update-notice">The {decodeURIComponent(hash.slice(1))} stack is hidden on this page. Customize shows it again.</p>
+        <p className="update-notice">{t('{name} is hidden on this page. Customize shows it again.', { name: decodeURIComponent(hash.slice(1)) })}</p>
       )}
-      <p className="page-lede">
-        {`${running} of ${of} running in ${plural(groups.size, 'stack')}${meant ? `, ${meant} stopped on purpose` : ''}`}
-        {stats ? `, ${pct(totalCpu)} CPU, ${size(totalMem)} memory.` : '.'}
-        {hiddenCount > 0 && ` ${plural(hiddenCount, 'stack')} hidden.`}
-      </p>
-
       <div className="stack-cols" aria-hidden>
         <span />
-        <span>14 days</span>
-        <span>Status</span>
-        <span>CPU</span>
-        <span>Memory</span>
+        <span>{t('14 days')}</span>
+        <span>{t('Status')}</span>
+        <span>{t('CPU')}</span>
+        <span>{t('Memory')}</span>
       </div>
 
       {ordered.map(([project, list]) => {
@@ -189,19 +196,18 @@ export function Stacks() {
                   <span>{size(mem)}</span>
                 </span>
               )}
-              <button
-                type="button"
-                className="text-button stack-toggle"
+              <Button kind="word"
+                className="stack-toggle"
                 aria-expanded={isOpen}
                 aria-controls={`stack-rows-${project}`}
                 onClick={() => setFlipped((prev) => new Map(prev).set(project, !isOpen))}
               >
-                <span className="stack-toggle-word">{isOpen ? 'Hide' : 'Show'}</span>
+                <span className="stack-toggle-word">{isOpen ? t('Hide') : t('Show')}</span>
                 <span className="sr-only"> {project}</span>
                 <svg className="stack-toggle-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
                   <path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-              </button>
+              </Button>
             </header>
             <ul className="stack-rows" id={`stack-rows-${project}`}>
               {list.map((c) => {
@@ -221,9 +227,9 @@ export function Stacks() {
                         <span className="srow-icon"><Icon name={svc?.name ?? c.name} icon={containerIcon(c, all, (n) => serviceFor(snap, n), hasIcon)} size={18} /></span>
                         <span className="srow-name">{c.name}</span>
                         {svc && svc.name.toLowerCase() !== c.name && <span className="srow-app">{svc.name}</span>}
-                        {hasUpdate(c) && !act && <span className="tag tag-update" title={c.staleImage ? 'A newer copy is downloaded; Update switches to it' : 'A newer image is out'}>update</span>}
+                        {hasUpdate(c) && !act && <span className="tag tag-update" title={c.staleImage ? t('A newer copy is downloaded; Update switches to it') : t('A newer image is out')}>{t('update')}</span>}
                       </span>
-                      <HealthStrip states={uptime?.containers[c.name]} days={uptime?.days ?? []} label={`${c.name}, last 14 days`} />
+                      <HealthStrip states={uptime?.containers[c.name]} days={uptime?.days ?? []} label={t('{name}, last 14 days', { name: c.name })} />
                       <span className="srow-status">{statusLine(c)}</span>
                       <span className="srow-num">{load ? pct(load.cpu) : ''}</span>
                       <span className="srow-num">{load ? size(load.memBytes) : ''}</span>
@@ -241,9 +247,9 @@ export function Stacks() {
           </section>
         );
       })}
-      {!all.length && <p className="empty" key="none">{snap.sources.docker?.ok ? 'No containers.' : <>{"Can't see Docker."} <Link to="/settings?tab=connections&setup=docker">{t('Check the connection')}</Link></>}</p>}
+      {!all.length && <p className="empty" key="none">{snap.sources.docker?.ok ? t('No containers.') : <>{t("Can't see Docker.")} <Link to="/settings?tab=connections&setup=docker">{t('Check the connection')}</Link></>}</p>}
       {all.length > 0 && ordered.length === 0 && (
-        <p className="empty">{onlyUpdates && !updateCount ? 'No image updates left. Every container runs its newest image.' : 'Nothing matches that filter.'}</p>
+        <p className="empty">{onlyUpdates && !updateCount ? t('No image updates left. Every container runs its newest image.') : t('Nothing matches.')}</p>
       )}
     </div>
   );

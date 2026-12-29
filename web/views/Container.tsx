@@ -2,6 +2,8 @@
 // logs, how it's wired, what changed, and the runbook section that applies.
 // When something is wrong, the runbook moves to the top.
 
+import { Button } from '../components/Button.tsx';
+import { Back } from '../components/PageHead.tsx';
 import { sendOr } from '../lib/send.ts';
 import { tidyTitles } from '../../shared/bookmarks.ts';
 import { Roll } from '../components/Roll.tsx';
@@ -106,7 +108,7 @@ export function ContainerPage() {
   if (!ctr) {
     return (
       <div className="page detail ctr-page">
-        <Crumbs />
+        <Back to="/stacks">{t('Stacks')}</Back>
         <h1 className="page-title">{name}</h1>
         <Empty>
           {snap.sources.docker?.ok ? 'Docker has no container by this name. Someone may have removed or renamed it.' : "Can't see Docker."}
@@ -144,7 +146,7 @@ export function ContainerPage() {
 
   return (
     <div className="page detail ctr-page">
-      <Crumbs project={ctr.project} host={ctr.host} />
+      <Back to={ctr.project ? `/stacks#${encodeURIComponent(stackKey(ctr.project, ctr.host))}` : '/stacks'}>{t('Stacks')}</Back>
       <header className="detail-head">
         {/* On a phone the header opens up: name, then state and Start, then these links. */}
         <div className="detail-id">
@@ -366,22 +368,6 @@ function AnswersRow({ name, now }: { name: string; now: number }) {
         <Spark data={h[`svc.ms:${name}`]} height={18} format={(v) => `${Math.round(v)} ms`} label={`${name} response time, last 24 hours`} />
       </span>
     </Row>
-  );
-}
-
-function Crumbs({ project, host }: { project?: string; host?: string }) {
-  return (
-    <nav className="crumbs" aria-label="Breadcrumb">
-      <Link to="/stacks">Stacks</Link>
-      {project && (
-        <>
-          <span aria-hidden>/</span>
-          <Link to={`/stacks#${encodeURIComponent(stackKey(project, host))}`} className="mono">
-            {host ? stackKey(project, host) : project}
-          </Link>
-        </>
-      )}
-    </nav>
   );
 }
 
@@ -956,9 +942,7 @@ function SearchMissing({ app }: { app: 'sonarr' | 'radarr' }) {
   const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'failed'>('idle');
   return (
     <Row k="Missing">
-      <button
-        type="button"
-        className="text-button"
+      <Button kind="word"
         disabled={state === 'busy' || state === 'sent'}
         onClick={async () => {
           setState('busy');
@@ -966,7 +950,7 @@ function SearchMissing({ app }: { app: 'sonarr' | 'radarr' }) {
         }}
       >
         {state === 'sent' ? `${app === 'sonarr' ? 'Sonarr' : 'Radarr'} is searching` : state === 'failed' ? 'Try again' : 'Search for everything missing'}
-      </button>
+      </Button>
     </Row>
   );
 }

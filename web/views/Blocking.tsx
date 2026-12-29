@@ -2,8 +2,8 @@
 // pause, the query log with Allow and Block on each domain, and your own
 // lists. The log is read from the blocker while the page is open.
 
+import { Button } from '../components/Button.tsx';
 import { type FormEvent, useEffect, useState } from 'react';
-import { ConnectOne } from '../components/ConnectOne.tsx';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import type { DnsBlockedBy, DnsData, DnsLists, DnsLog, DnsQuery } from '../../shared/types.ts';
 import { Empty } from '../components/ui.tsx';
@@ -14,8 +14,9 @@ import { ask, useList } from '../lib/live-list.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
 import { Segmented } from '../components/Segmented.tsx';
-import { Result } from '../components/Result.tsx';
+import { Result, SaidHere, withGone, type Said } from '../components/Result.tsx';
 
 type Id = 'pihole' | 'adguard';
 const NAMES: Record<Id, string> = { pihole: 'Pi-hole', adguard: 'AdGuard Home' };
@@ -47,16 +48,12 @@ export function Blocking() {
   const ids = ([['pihole', pihole], ['adguard', adguard]] as const).filter(([, s]) => s.state).map(([id]) => id);
   const [on, setOn] = useUrlChoice<Id>('on', ids, ids[0] ?? 'pihole');
   const [view, setView] = useUrlChoice<View>('view', VIEWS.map((v) => v[0]), 'queries');
-  const [said, setSaid] = useState('');
-  const [err, setErr] = useState('');
+  const [said, setSaid] = useState<Said | null>(null);
   const [lists, setLists] = useState<DnsLists | null>(null);
   const [show, setShow] = useUrlChoice<'all' | 'blocked'>('show', ['all', 'blocked'], 'all');
   const [q, setQ] = useState('');
 
-  useEffect(() => {
-    setSaid('');
-    setErr('');
-  }, [view, on]);
+  useEffect(() => setSaid(null), [view, on]);
   // Allow and Block in the log need to know what's already on your lists.
   const listed = useList<DnsLists>(ids.length ? `/api/dns/${on}/domains` : null);
   useEffect(() => setLists(listed.data), [listed.data]);
@@ -64,35 +61,28 @@ export function Blocking() {
   if (!snap) return <PageSkeleton className="blocking-page" title={tr('Ad blocking')} />;
   if (!ids.length)
     return (
-      <div className="page blocking-page">
-        <div className="page-head">
-          <h1 className="page-title">{tr('Ad blocking')}</h1>
-        </div>
-        <Empty>
-          {tr('Pi-hole and AdGuard Home are not set up.')} <ConnectOne sources={PAGE_SOURCES['/blocking']} />
-        </Empty>
-      </div>
+      <NotSetUp className="blocking-page" title={tr('Ad blocking')} sources={PAGE_SOURCES['/blocking']}>
+        {tr('Pi-hole and AdGuard Home are not set up.')}
+      </NotSetUp>
     );
 
-  async function put(domain: string, action: 'allow' | 'block' | 'forget') {
-    setSaid('');
-    setErr('');
+  async function put(domain: string, action: 'allow' | 'block' | 'forget', at = '') {
+    setSaid(null);
     try {
       const r = await ask<{ domain: string }>(`/api/dns/${on}/domains/${action}`, { domain });
-      setSaid(tr(SAID[action], { domain: r.domain }));
+      setSaid({ at, done: tr(SAID[action], { domain: r.domain }) });
       listed.reload();
       return true;
     } catch (e) {
-      setErr((e as Error).message);
+      setSaid({ at, failed: (e as Error).message });
       return false;
     }
   }
 
   return (
     <div className="page blocking-page">
-      <div className="page-head">
-        <h1 className="page-title">{tr('Ad blocking')}</h1>
-      </div>
+      <PageHead title={tr('Ad blocking')} />
+      <Behind sources={['pihole', 'adguard']} />
       <ul className="dlp-clients" aria-label={tr('Blockers')}>
         {ids.map((id) => (
           <Status key={id} id={id} data={(id === 'pihole' ? pihole : adguard).data} ro={ro} />
@@ -108,9 +98,9 @@ export function Blocking() {
         )}
         {view === 'queries' && <input className="field" type="search" placeholder={tr('Filter by domain')} aria-label={tr('Filter by domain')} value={q} onChange={(e) => setQ(e.target.value)} />}
       </div>
-      <Result done={said} failed={err} />
-      {view === 'queries' && <Queries id={on} q={q} blocked={show === 'blocked'} lists={lists} ro={ro} put={put} />}
-      {view === 'lists' && <Lists lists={lists} loadErr={listed.err} ro={ro} put={put} />}
+      <Result done={said?.done} failed={said?.failed} />
+      {view === 'queries' && <Queries id={on} q={q} blocked={show === 'blocked'} lists={lists} ro={ro} put={put} said={said} />}
+      {view === 'lists' && <Lists lists={lists} loadErr={listed.err} ro={ro} put={put} said={said} />}
     </div>
   );
 }
@@ -145,15 +135,15 @@ function Status({ id, data, ro }: { id: Id; data: DnsData | null; ro: boolean })
             <span className="dlp-pause" role="group" aria-label={tr('Pause')}>
               <span className="lib-total" aria-hidden>{tr('Pause')}</span>
               {[5, 30, 60].map((m) => (
-                <button key={m} type="button" className="text-button" disabled={busy} onClick={() => void act(`pause-${m}`)}>
+                <Button kind="word" key={m} busy={busy} onClick={() => void act(`pause-${m}`)}>
                   {m < 60 ? tr('{n} min', { n: m }) : tr('1 h')}
-                </button>
+                </Button>
               ))}
             </span>
           ) : (
-            <button type="button" className="text-button" disabled={busy} onClick={() => void act('resume')}>
+            <Button kind="word" busy={busy} onClick={() => void act('resume')}>
               {tr('Turn back on')}
-            </button>
+            </Button>
           )}
         </span>
       )}
@@ -161,9 +151,11 @@ function Status({ id, data, ro }: { id: Id; data: DnsData | null; ro: boolean })
   );
 }
 
+type Put = (domain: string, action: 'allow' | 'block' | 'forget', at?: string) => Promise<boolean>;
+
 const PAGE = 30;
 
-function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocked: boolean; lists: DnsLists | null; ro: boolean; put: (d: string, a: 'allow' | 'block' | 'forget') => Promise<boolean> }) {
+function Queries({ id, q, blocked, lists, ro, put, said }: { id: Id; q: string; blocked: boolean; lists: DnsLists | null; ro: boolean; put: Put; said: Said | null }) {
   const [term, setTerm] = useState('');
   // Ask the blocker once typing stops, not on every key.
   useEffect(() => {
@@ -181,8 +173,8 @@ function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocke
   useEffect(() => setMore(PAGE), [term, blocked, id]);
 
   async function act(qr: DnsQuery, action: 'allow' | 'block') {
-    setBusy(qr.domain);
-    if (await put(qr.domain, action)) setTimeout(reload, 500);
+    setBusy(qr.id);
+    if (await put(qr.domain, action, qr.id)) setTimeout(reload, 500);
     setBusy('');
   }
 
@@ -208,18 +200,19 @@ function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocke
                       <span>{clock(qr.at)}</span>
                       {qr.blocked ? <span className="blk-why">{tr(BY[qr.by ?? 'list'])}</span> : allowed && <span>{tr('Allowed by your list')}</span>}
                     </div>
+                    <SaidHere said={said} at={qr.id} />
                   </div>
                   {!ro && (
                     <div className="lib-actions">
                       {qr.blocked ? (
-                        <button type="button" className="button button-quiet" disabled={busy === qr.domain} onClick={() => void act(qr, 'allow')}>
+                        <Button busy={busy === qr.id} onClick={() => void act(qr, 'allow')}>
                           {tr('Allow')}
-                        </button>
+                        </Button>
                       ) : (
                         !allowed && (
-                          <button type="button" className="button button-quiet" disabled={busy === qr.domain} onClick={() => void act(qr, 'block')}>
+                          <Button busy={busy === qr.id} onClick={() => void act(qr, 'block')}>
                             {tr('Block')}
-                          </button>
+                          </Button>
                         )
                       )}
                     </div>
@@ -230,9 +223,9 @@ function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocke
           </ul>
           {data.queries.length > more && (
             <div className="dlp-more">
-              <button type="button" className="button button-quiet" onClick={() => setMore((m) => m + PAGE)}>
+              <Button onClick={() => setMore((m) => m + PAGE)}>
                 {tr('Show {n} more', { n: Math.min(PAGE, data.queries.length - more) })}
-              </button>
+              </Button>
               <span className="lib-total">{tr('{shown} of {total}', { shown: more, total: data.queries.length })}</span>
             </div>
           )}
@@ -242,7 +235,7 @@ function Queries({ id, q, blocked, lists, ro, put }: { id: Id; q: string; blocke
   );
 }
 
-function Lists({ lists, loadErr, ro, put }: { lists: DnsLists | null; loadErr: string; ro: boolean; put: (d: string, a: 'allow' | 'block' | 'forget') => Promise<boolean> }) {
+function Lists({ lists, loadErr, ro, put, said }: { lists: DnsLists | null; loadErr: string; ro: boolean; put: Put; said: Said | null }) {
   const [domain, setDomain] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -253,6 +246,9 @@ function Lists({ lists, loadErr, ro, put }: { lists: DnsLists | null; loadErr: s
     if (await put(domain, action)) setDomain('');
     setBusy(false);
   }
+
+  // The last one taken off, said in the place it left.
+  const [gone, setGone] = useState<{ title: string; index: number; domain: string } | null>(null);
 
   if (loadErr) return <p className="crit-text" role="alert">{loadErr}</p>;
   if (!lists) return <div className="dlp-loading" aria-busy="true" />;
@@ -265,20 +261,21 @@ function Lists({ lists, loadErr, ro, put }: { lists: DnsLists | null; loadErr: s
         <Empty>{tr('None yet.')}</Empty>
       ) : (
         <ul className="lib-list">
-          {domains.map((d) => (
+          {withGone(domains.map((d) => (
             <li key={d} className="lib-row no-art">
               <div className="lib-body">
                 <span className="lib-title blk-domain">{d}</span>
+                <SaidHere said={said} at={`list:${d}`} />
               </div>
               {!ro && (
                 <div className="lib-actions">
-                  <button type="button" className="text-button" onClick={() => void put(d, 'forget')}>
+                  <Button kind="word" onClick={() => (setGone({ title, index: domains.indexOf(d), domain: d }), void put(d, 'forget', `list:${d}`))}>
                     {tr('Remove')}
-                  </button>
+                  </Button>
                 </div>
               )}
             </li>
-          ))}
+          )), gone && gone.title === title && said?.at === `list:${gone.domain}` && !domains.includes(gone.domain) ? { index: gone.index, row: <li key="gone" className="lib-gone"><p className="req-done said-here">{said.done}</p></li> } : null)}
         </ul>
       )}
     </section>
@@ -288,12 +285,12 @@ function Lists({ lists, loadErr, ro, put }: { lists: DnsLists | null; loadErr: s
       {!ro && (
         <form className="blk-add" onSubmit={(e) => void add(e, 'block')}>
           <input className="field" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="ads.example.com" aria-label={tr('Domain')} autoComplete="off" autoCapitalize="off" spellCheck={false} inputMode="url" />
-          <button type="button" className="button button-quiet" disabled={busy || !domain.trim()} onClick={(e) => void add(e, 'allow')}>
+          <Button busy={busy} disabled={!domain.trim()} onClick={(e) => void add(e, 'allow')}>
             {tr('Allow')}
-          </button>
-          <button type="submit" className="button" disabled={busy || !domain.trim()}>
+          </Button>
+          <Button kind="plain" type="submit" busy={busy} disabled={!domain.trim()}>
             {tr('Block')}
-          </button>
+          </Button>
         </form>
       )}
       {section(tr('Allowed'), lists.allow)}

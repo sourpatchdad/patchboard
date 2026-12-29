@@ -143,6 +143,16 @@
   of the file it leaves out.
 - **The demo shows one made-up household throughout.** Its server, car, miners
   and people now have the same names on every page.
+- **Every page starts the same way.** Its name, a line that says how things
+  are, then its controls. The way back is one link with the name of where it goes.
+- **A page says which app stopped answering.** It names the app and when it last
+  answered, and keeps what it had. Before, the page looked current.
+- **Search, Approve and Remove answer in the row you pressed.** The words used to
+  show at the top, out of sight in a long list. The rows under it stay put.
+- **Server marks the part that needs you.** Storage, Backups and Machine show it
+  on their tab, and a failed backup is there by name.
+- **Upcoming, Weather and Downloads wait before they say nothing is set up.** On a
+  slow connection they said so for a moment, with everything connected.
 
 ### Behind the scenes
 

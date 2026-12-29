@@ -1,11 +1,15 @@
 // Two weeks of episodes and films as a grid of days: it fills a wide screen
 // instead of stretching one list across it, and folds to a list on a phone.
 
+import { Button } from '../components/Button.tsx';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReleaseItem } from '../../shared/types.ts';
 import { Empty } from '../components/ui.tsx';
-import { dayLabel, dayOffset, plural } from '../lib/format.ts';
+import { t, tn } from '../lib/i18n.ts';
+import { dayLabel, dayOffset } from '../lib/format.ts';
 import { useUrlChoice } from '../lib/url.ts';
+import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 import { CustomizePage } from '../components/PageCustomize.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 import { useNow, useStore } from '../lib/store.tsx';
@@ -38,39 +42,46 @@ export function Upcoming() {
   // The same count as Home's This week: the next seven days from today, a season drop once.
   const thisWeek = groupDrops(shown.filter((i) => dayOffset(i.when, now) >= 0 && dayOffset(i.when, now) < 7)).length;
 
+  if (!snap) return <PageSkeleton className="upcoming-page" title={t('Upcoming')} about />;
+  if (!any)
+    return (
+      <NotSetUp className="upcoming-page" title={t('Upcoming')} sources={['sonarr', 'radarr', 'trakt']}>
+        {t('Sonarr, Radarr and Trakt are not set up.')}
+      </NotSetUp>
+    );
   return (
     <div className="page upcoming-page">
-      <div className="page-head">
-        <h1 className="page-title">Upcoming</h1>
-        {ahead.length > 0 && (
-          <span className="section-count">
-            {plural(thisWeek, 'release')} this week, {groupDrops(shown).length} in two weeks
-          </span>
-        )}
-      </div>
-      <div className="lede-row">
+      <PageHead title={t('Upcoming')} about={ahead.length > 0 ? tn(thisWeek, '{n} release this week, {all} in two weeks', '{n} releases this week, {all} in two weeks', { all: groupDrops(shown).length }) : ''}>
         <CustomizePage
           page="upcoming"
           title="Upcoming"
           lists={[
-            { key: 'hideSources', title: 'Sources', note: 'Tap a source to hide its releases, here and on Home.', items: sources },
-            { key: 'hideShows', title: 'Shows and films', note: 'Tap anything you track but don\'t want on the calendar.', items: [...new Set([...all.map((i) => i.title), ...hiddenShows])].sort() },
+            { key: 'hideSources', title: t('Sources'), note: t('Tap a source to hide its releases, here and on Home.'), items: sources },
+            { key: 'hideShows', title: t('Shows and films'), note: t("Tap anything you track but don't want on the calendar."), items: [...new Set([...all.map((i) => i.title), ...hiddenShows])].sort() },
           ]}
         />
-      </div>
+      </PageHead>
+      <Behind sources={['sonarr', 'radarr', 'trakt']} />
       {ahead.length > 0 && (
-        <Segmented<Kind> className="sort-seg" label="Show" options={[['all', `Everything ${releases.length}`], ['episode', `Episodes ${episodes}`], ['movie', `Films ${films}`]]} value={kind} onChange={setKind} />
+        <div className="page-toolbar">
+          <Segmented<Kind>
+            className="lib-views"
+            label={t('Show')}
+            options={[['all', <>{t('Everything')} <span className="dlp-count">{releases.length}</span></>], ['episode', <>{t('Episodes')} <span className="dlp-count">{episodes}</span></>], ['movie', <>{t('Films')} <span className="dlp-count">{films}</span></>]]}
+            value={kind}
+            onChange={setKind}
+          />
+        </div>
       )}
-      {!any && <Empty>Connect Sonarr, Radarr or Trakt to fill this calendar.</Empty>}
-      {any && byDay.size === 0 && <Empty>{kind === 'all' ? 'Nothing scheduled in the next two weeks.' : 'None of these in the next two weeks.'}</Empty>}
-      {any && byDay.size > 0 && <WeekGrid items={shown} now={now} />}
+      {byDay.size === 0 && <Empty>{kind === 'all' ? t('Nothing scheduled in the next two weeks.') : t('None of these in the next two weeks.')}</Empty>}
+      {byDay.size > 0 && <WeekGrid items={shown} now={now} />}
       <div className="agenda agenda-grid">
         {[...byDay].map(([day, { off, list }]) => (
           <section className={`agenda-day ${off === 0 ? 'is-today' : ''}`} key={day} aria-label={day}>
             <h2 className="agenda-day-head">
               {day}
               <span aria-hidden>{groupDrops(list).length}</span>
-              <span className="sr-only"> ({plural(groupDrops(list).length, 'release')})</span>
+              <span className="sr-only"> ({tn(groupDrops(list).length, '{n} release', '{n} releases')})</span>
             </h2>
             <ul>
               {groupDrops(list).map((it) => (
@@ -105,7 +116,7 @@ function WeekGrid({ items, now }: { items: ReleaseItem[]; now: number }) {
     byDate.set(k, [...(byDate.get(k) ?? []), it]);
   }
   return (
-    <div className="cal-grid" aria-label="Calendar" style={{ '--weeks': days.length / 7 } as React.CSSProperties}>
+    <div className="cal-grid" aria-label={t('Calendar')} style={{ '--weeks': days.length / 7 } as React.CSSProperties}>
       {days.slice(0, 7).map((d) => (
         <span key={`h${d.getDay()}`} className="cal-head" aria-hidden>
           {d.toLocaleDateString(locale(), { weekday: 'short' })}
@@ -122,12 +133,12 @@ function WeekGrid({ items, now }: { items: ReleaseItem[]; now: number }) {
           >
             <h2 className="agenda-day-head">
               {/* Heard as the full date; seen as the short one. */}
-              <span className="sr-only">{d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}{off === 0 ? ', today' : ''}</span>
+              <span className="sr-only">{d.toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}{off === 0 ? `, ${t('today')}` : ''}</span>
               <span aria-hidden className={off === 0 ? 'cal-today' : undefined}>{off === 0 ? d.getDate() : d.getDate() === 1 || d.getTime() === days[0].getTime() ? d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) : d.getDate()}</span>
               {list.length > 1 && (
                 <>
                   <small aria-hidden>{list.length}</small>
-                  <span className="sr-only"> ({list.length} releases)</span>
+                  <span className="sr-only"> ({tn(list.length, '{n} release', '{n} releases')})</span>
                 </>
               )}
             </h2>
@@ -181,9 +192,9 @@ function DayList({ list }: { list: ReturnType<typeof groupDrops> }) {
         ))}
       </ul>
       {more > 0 && (
-        <button type="button" className="text-button cal-more" onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : `${more} more`}
-        </button>
+        <Button kind="word" className="cal-more" onClick={() => setAll(!all)}>
+          {all ? t('Show fewer') : t('{n} more', { n: more })}
+        </Button>
       )}
     </>
   );

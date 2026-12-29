@@ -6,17 +6,19 @@
 // torrent: its files with Skip, Normal or High, its own speed limits, and
 // its category.
 
+import { Button } from '../components/Button.tsx';
 import { sendOr, sendOrThrow } from '../lib/send.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ConnectOne } from '../components/ConnectOne.tsx';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import type { DownloadClientId, DownloadEntry, DownloadList, DownloadState, EntryAction, FilePriority, TorrentDetail } from '../../shared/types.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter } from '../components/ui.tsx';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
 import { Segmented } from '../components/Segmented.tsx';
-import { Result } from '../components/Result.tsx';
+import { Result, SaidHere, withGone, type Said } from '../components/Result.tsx';
 import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/downloads.tsx';
 import { ago, agoLong, breakable, eta, size, speed } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
@@ -51,6 +53,7 @@ const STATE: Record<DownloadState, string> = {
 };
 
 type Row = DownloadEntry & { client: DownloadClient; kind: DownloadList['kind'] };
+const keyOf = (r: Row) => `${r.client.id}:${r.id}`;
 
 /** Each client's list, every few seconds while this tab is in view. */
 function useLists(clients: DownloadClient[]): { lists: Map<DownloadClientId, DownloadList>; errors: Map<DownloadClientId, string>; reload: () => void } {
@@ -107,7 +110,10 @@ export function Downloads() {
   const [more, setMore] = useState(PAGE);
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState('');
-  const [err, setErr] = useState('');
+  const [failed, setFailed] = useState<Said | null>(null);
+  // What became of the last one removed, said in the place it left.
+  const [gone, setGone] = useState<{ index: number; key: string; text: string } | null>(null);
+  useEffect(() => setGone(null), [filter, q]);
 
   const rows: Row[] = useMemo(
     () =>
@@ -119,46 +125,50 @@ export function Downloads() {
   const counts = new Map(FILTERS.map(([f, , states]) => [f, f === 'all' ? rows.length : rows.filter((r) => states.includes(r.state)).length]));
   const needle = q.trim().toLowerCase();
   const states = FILTERS.find((f) => f[0] === filter)![2];
-  const shown = rows.filter((r) => (!states.length || states.includes(r.state)) && (!needle || `${r.name} ${r.category ?? ''} ${r.tracker ?? ''}`.toLowerCase().includes(needle)));
+  const shown = rows.filter((r) => keyOf(r) !== gone?.key && (!states.length || states.includes(r.state)) && (!needle || `${r.name} ${r.category ?? ''} ${r.tracker ?? ''}`.toLowerCase().includes(needle)));
 
   async function act(r: Row, action: EntryAction) {
-    setBusy(`${r.client.id}:${r.id}`);
-    setErr('');
+    const key = keyOf(r);
+    const index = shown.indexOf(r);
+    setBusy(key);
+    setFailed(null);
     try {
       await sendOrThrow(`/api/downloads/${r.client.id}/entries/${encodeURIComponent(r.id)}/${action}`, { act: true, ms: 30_000 });
-      if (action === 'remove') setSaid(tr('Removed {name}. Its files stay.', { name: r.name }));
-      if (action === 'delete') setSaid(tr('Removed {name} and its files.', { name: r.name }));
+      if (action === 'remove' || action === 'delete') {
+        const text = action === 'remove' ? tr('Removed {name}. Its files stay.', { name: r.name }) : tr('Removed {name} and its files.', { name: r.name });
+        setSaid(text);
+        setGone({ index, key, text });
+      }
       reload();
     } catch (e) {
-      setErr((e as Error).message);
+      setFailed({ at: key, failed: (e as Error).message });
     } finally {
       setBusy('');
     }
   }
 
+  if (!snap) return <PageSkeleton className="downloads-page" title={tr('Downloads')} about />;
   if (!configured)
     return (
-      <div className="page downloads-page">
-        <div className="page-head">
-          <h1 className="page-title">{tr('Downloads')}</h1>
-        </div>
-        <Empty>
-          {tr('No download client is set up.')} <ConnectOne sources={PAGE_SOURCES['/downloads']} />
-        </Empty>
-      </div>
+      <NotSetUp className="downloads-page" title={tr('Downloads')} sources={PAGE_SOURCES['/downloads']}>
+        {tr('No download client is set up.')}
+      </NotSetUp>
     );
 
   const down = clients.reduce((n, c) => n + c.data.down, 0);
   const up = clients.reduce((n, c) => n + c.data.up, 0);
   return (
     <div className="page downloads-page">
-      <div className="page-head">
-        <h1 className="page-title">{tr('Downloads')}</h1>
-        <p className="dlp-total">
-          <Flow dir="down" label={tr('Downloading at')}>{speed(down)}</Flow>
-          {up > 0 && <Flow dir="up" label={tr('Uploading at')}>{speed(up)}</Flow>}
-        </p>
-      </div>
+      <PageHead
+        title={tr('Downloads')}
+        about={
+          <>
+            <Flow dir="down" label={tr('Downloading at')}>{speed(down)}</Flow>
+            {up > 0 && <Flow dir="up" label={tr('Uploading at')}>{speed(up)}</Flow>}
+          </>
+        }
+      />
+      <Behind sources={['qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget']} />
 
       <ul className="dlp-clients" aria-label={tr('Download clients')}>
         {clients.map((c) => (
@@ -181,7 +191,8 @@ export function Downloads() {
 
       {!ro && <AddDownload clients={clients} onAdded={(name) => (setSaid(tr('Added {name}.', { name })), reload())} />}
 
-      <div className="page-toolbar dlp-toolbar">
+      {/* Its place is kept until the lists are in: which filters there are depends on them. */}
+      <div className={`page-toolbar dlp-toolbar${lists.size || errors.size ? '' : ' is-coming'}`}>
         <Segmented
           label={tr('Show')}
           options={FILTERS.filter(([f]) => f === 'all' || counts.get(f) || filter === f).map(([f, words]) => [f, <>{tr(words)} <span className="dlp-count">{counts.get(f)}</span></>] as const)}
@@ -191,24 +202,25 @@ export function Downloads() {
         <input className="field" type="search" placeholder={tr('Filter downloads')} aria-label={tr('Filter downloads')} value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} />
       </div>
 
-      <Result done={said} failed={err} />
+      <Result done={said} />
 
       {lists.size === 0 && errors.size === 0 ? (
         <div className="dlp-loading" aria-busy="true" />
-      ) : shown.length === 0 ? (
+      ) : shown.length === 0 && !gone ? (
         <Empty>{needle ? tr('Nothing matches.') : filter === 'all' ? tr('Nothing in any client.') : tr('Nothing here right now.')}</Empty>
       ) : (
         <>
           <ul className="dlp-list">
-            {shown.slice(0, more).map((r) => (
-              <EntryRow key={`${r.client.id}:${r.id}`} r={r} many={clients.length > 1} ro={ro} busy={busy === `${r.client.id}:${r.id}`} onAct={(a) => void act(r, a)} />
-            ))}
+            {withGone(
+              shown.slice(0, more).map((r) => <EntryRow key={keyOf(r)} r={r} many={clients.length > 1} ro={ro} busy={busy === keyOf(r)} failed={failed} onAct={(a) => void act(r, a)} />),
+              gone && { index: gone.index, row: <li key="gone" className="lib-gone"><p className="req-done said-here">{gone.text}</p></li> },
+            )}
           </ul>
           {shown.length > more && (
             <div className="dlp-more">
-              <button type="button" className="button button-quiet" onClick={() => setMore((m) => m + PAGE)}>
+              <Button onClick={() => setMore((m) => m + PAGE)}>
                 {tr('Show {n} more', { n: Math.min(PAGE, shown.length - more) })}
-              </button>
+              </Button>
               <span className="lib-total">{tr('{shown} of {total}', { shown: more, total: shown.length })}</span>
             </div>
           )}
@@ -218,7 +230,7 @@ export function Downloads() {
   );
 }
 
-function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boolean; busy: boolean; onAct: (a: EntryAction) => void }) {
+function EntryRow({ r, many, ro, busy, failed, onAct }: { r: Row; many: boolean; ro: boolean; busy: boolean; failed: Said | null; onAct: (a: EntryAction) => void }) {
   const [open, setOpen] = useState(false);
   // On a phone a torrent's row is its own switch: a tap opens it, a tap on
   // its name closes it again.
@@ -293,21 +305,21 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
       {(r.kind === 'torrent' || !ro) && (
         <div className="dlp-actions">
           {r.kind === 'torrent' && (
-            <button type="button" className="text-button dlp-details-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <Button kind="word" className="dlp-details-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
               {open ? tr('Hide details') : tr('Details')}
-            </button>
+            </Button>
           )}
           {!ro && (
           <>
           {canResume && (
-            <button type="button" className="text-button" disabled={busy} onClick={() => onAct('resume')}>
+            <Button kind="word" busy={busy} onClick={() => onAct('resume')}>
               {tr('Resume')}
-            </button>
+            </Button>
           )}
           {canPause && !canResume && (
-            <button type="button" className="text-button" disabled={busy} onClick={() => onAct('pause')}>
+            <Button kind="word" busy={busy} onClick={() => onAct('pause')}>
               {tr('Pause')}
-            </button>
+            </Button>
           )}
           {r.history ? (
             <HoldButton className="text-button" label={tr('Remove {name} from the history', { name: r.name })} hint={tr('Hold to remove it from the history. The files stay.')} onConfirm={() => onAct('remove')}>
@@ -329,6 +341,7 @@ function EntryRow({ r, many, ro, busy, onAct }: { r: Row; many: boolean; ro: boo
         </div>
       )}
       </div>
+      <SaidHere said={failed} at={keyOf(r)} />
       {open && <TorrentPanel r={r} ro={ro} onDelete={() => onAct('delete')} />}
     </li>
   );
@@ -432,9 +445,9 @@ function TorrentPanel({ r, ro, onDelete }: { r: Row; ro: boolean; onDelete: () =
             <input className="field" inputMode="decimal" placeholder={tr('None')} value={up} disabled={ro} onChange={(e) => setUp(e.target.value)} />
           </label>
           {!ro && (
-            <button type="submit" className="button button-quiet" disabled={busy || !changed}>
+            <Button type="submit" busy={busy} disabled={!changed}>
               {tr('Save')}
-            </button>
+            </Button>
           )}
         </form>
       </div>
@@ -504,10 +517,8 @@ function AltSpeed({ client }: { client: DownloadClient }) {
   const [err, setErr] = useState('');
   return (
     <>
-      <button
-        type="button"
-        className="text-button"
-        disabled={busy}
+      <Button kind="word"
+        busy={busy}
         onClick={async () => {
           setBusy(true);
           setErr((await sendOr(`/api/downloads/${client.id}/altspeed`, { act: true, ms: 30_000 })) ?? '');
@@ -515,7 +526,7 @@ function AltSpeed({ client }: { client: DownloadClient }) {
         }}
       >
         {client.data.altSpeed ? tr('Full speed') : tr('Limit speed')}
-      </button>
+      </Button>
       {err && <span className="crit-text" role="alert">{err}</span>}
     </>
   );
@@ -566,9 +577,9 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
   // A phone keeps the form behind one button, so the list starts a row higher.
   if (phone && !open && !link && !err && !busy)
     return (
-      <button type="button" className="button button-quiet dlp-add-open" aria-expanded={false} onClick={() => setOpen(true)}>
+      <Button className="dlp-add-open" aria-expanded={false} onClick={() => setOpen(true)}>
         {tr('Add a download')}
-      </button>
+      </Button>
     );
   return (
     <form
@@ -589,12 +600,12 @@ function AddDownload({ clients, onAdded }: { clients: DownloadClient[]; onAdded:
           ))}
         </select>
       )}
-      <button type="submit" className="button" disabled={busy || !link.trim()}>
+      <Button kind="plain" type="submit" busy={busy} disabled={!link.trim()}>
         {busy ? tr('Adding') : tr('Add')}
-      </button>
-      <button type="button" className="button button-quiet" disabled={busy} onClick={() => file.current?.click()}>
+      </Button>
+      <Button busy={busy} onClick={() => file.current?.click()}>
         {tr('Add a file')}
-      </button>
+      </Button>
       <input ref={file} type="file" hidden accept=".torrent,.nzb,application/x-bittorrent,application/x-nzb" onChange={(e) => {
         const f = e.target.files?.[0];
         e.target.value = '';
