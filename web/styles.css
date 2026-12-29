@@ -9799,9 +9799,11 @@ a.date:hover {
 }
 
 /* Type: a tile for each face, set in that face. */
+/* As many beside each other as leave a name its room. */
 .font-tiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 104px));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  max-width: 552px;
   gap: var(--s8);
   padding-top: 14px;
 }
@@ -17486,9 +17488,9 @@ html[data-household][data-wall] main {
 }
 
 .region-picks {
-  /* Two even columns, so the three selects share their edges. */
+  /* Two even columns where both can say what is picked, so the three selects share their edges. */
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: 10px var(--s16);
   padding-top: 14px;
 }
@@ -17500,12 +17502,6 @@ html[data-household][data-wall] main {
 /* The third has the longest words: it takes the row. */
 .region-picks label:nth-child(3) {
   grid-column: 1 / -1;
-}
-
-@media (max-width: 760px) {
-  .region-picks {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .look-col .section > .check:first-child,
