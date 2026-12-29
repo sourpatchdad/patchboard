@@ -541,7 +541,7 @@ export function requireAuth(): MiddlewareHandler {
     // A key opens nothing else.
     if (/^\/api\/v1(\/|$)/.test(c.req.path)) {
       const given = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
-      if (looksLikeKey(given)) return checkKey(given) ? next() : c.json({ error: "That API key isn't valid. Make one in Settings, Connections, API keys." }, 401);
+      if (looksLikeKey(given)) return checkKey(given) ? next() : c.json({ error: "That API key isn't valid. Make one in Settings, Connections, Sign-in and keys." }, 401);
     }
     if (config.auth.mode === 'none' || OPEN.has(c.req.path)) return next();
     // Webhooks (Diun) can't sign in; they carry HOOK_TOKEN instead.

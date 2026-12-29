@@ -265,6 +265,14 @@
 - **Widgets read right in other languages.** Decimals follow your region, movie
   releases and episode runs are translated, and Sun and moon fits a phone.
   Calendar says 19:00, not 19, on a 24-hour clock.
+- **Settings says when a list didn't load.** Devices showed an empty page and
+  Connections lost its Set up buttons. Both now say so, with Try again.
+- **Set your town works with All connections open.** That link, and Connect in
+  Jump to, did nothing there.
+- **A setting shows what was saved when its answer gets lost.** On Devices, the
+  switch could go back while the server had kept the change.
+- **Signing out clears more of this browser.** What you last opened from Jump to
+  and the angle of each car stayed behind.
 
 ### Behind the scenes
 

@@ -12806,6 +12806,11 @@ html[data-eink] .route-error-text {
   flex: 0 1 320px;
 }
 
+/* A field or a label stands clear of the rule under its heading. */
+.section > :is(.brand-row, .thresholds) {
+  margin-top: 14px;
+}
+
 /* A section a link pointed at: it clears the header, and the rule under its
    heading takes the accent until you scroll, click or type. No glow, no fade. */
 .section[id],
@@ -20774,11 +20779,6 @@ html[data-eink] .weather-alert {
   border-radius: 0;
   border-block: 1px solid #000;
   background: none;
-}
-
-/* A form under a ruled heading keeps clear of the rule. */
-html[data-eink] .section > .brand-row {
-  margin-top: 14px;
 }
 
 /* ---------- Quiet row actions ----------

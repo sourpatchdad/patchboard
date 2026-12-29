@@ -26,7 +26,7 @@ export function HomeTab() {
         </p>
       </Section>
 
-      <Section title="Pictures" id="pictures" className="span-all">
+      <Section title="Pictures" count={tr('on every device')} id="pictures" className="span-all">
         <OwnPictures label={tr('Pictures')} />
       </Section>
 

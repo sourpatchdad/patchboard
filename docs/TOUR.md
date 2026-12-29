@@ -619,8 +619,8 @@ with a note to update first.
 
 ![First run](screenshots/first-run.webp)
 
-**Coming from Homepage?** Settings, Connections, Apps, Import from Homepage
-takes `services.yaml`, and `bookmarks.yaml`, `settings.yaml` and
+**Coming from Homepage?** Settings, Connections, App catalog, Import from
+Homepage takes `services.yaml`, and `bookmarks.yaml`, `settings.yaml` and
 `widgets.yaml` if you have them.
 
 - Apps, groups, icons, descriptions, containers and links come over, in the

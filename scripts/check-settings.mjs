@@ -145,6 +145,8 @@ try {
     { api: '/api/keys', url: '/settings?tab=connections&part=access', name: 'API keys' },
     { api: '/api/trakt', url: '/settings?tab=connections', name: 'Trakt' },
     { api: '/api/catalog/audit', url: '/settings?tab=connections&part=apps', name: 'the catalog' },
+    { api: '/api/setup/integrations', url: '/settings?tab=connections', name: 'connections' },
+    { api: '/api/household', url: '/settings?tab=devices', name: 'devices' },
   ];
   const FAILURES = {
     'a server error': (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Something went wrong in Patchboard. The server log has the details."}' }),
@@ -384,6 +386,67 @@ try {
     await context.close();
   }
 
+  // A switch that was saved while its answer got lost shows what the server holds.
+  {
+    const { context, page, errors } = await fresh();
+    const before = (await get('/api/household-settings')).names;
+    if (!(await get('/api/household')).length) await fetch(`${base}/api/household`, { method: 'POST', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json' }, body: '{"name":"Hall tablet"}' });
+    await page.route('**/api/household-settings', async (r) => {
+      if (r.request().method() === 'GET') return r.fallback();
+      await r.fetch();
+      await r.abort('connectionreset');
+    });
+    await page.goto(`${base}/settings?tab=devices`);
+    const box = page.locator('.device-names input');
+    await box.click();
+    await page.locator('[role=alert]').filter({ visible: true }).first().waitFor({ timeout: 8000 }).catch(() => {});
+    check('a switch saved without an answer shows what was saved', (await get('/api/household-settings')).names === !before && (await until(async () => (await box.isChecked()) === !before)));
+    check('and throws nothing', !errors.length, errors.join());
+    await put('/api/household-settings', { names: before });
+    await context.close();
+  }
+
+  // A link to one connection works with the list already open: Jump to's here.
+  {
+    const { context, page } = await fresh();
+    await page.goto(`${base}/settings?tab=connections`);
+    await page.locator('.integration').first().waitFor();
+    await page.keyboard.press('Control+k');
+    await page.locator('.palette-input').fill('connect emby');
+    await page.locator('.palette-results [role=option]').first().waitFor();
+    await page.keyboard.press('Enter');
+    check('a link to a connection opens it with the list on screen', await page.locator('.integration.is-open').waitFor({ timeout: 4000 }).then(() => true, () => false), page.url());
+    await context.close();
+  }
+
+  // A board with a header of its own: Edit header leads there, not to choices that change nothing.
+  {
+    const was = await get('/api/boards/home');
+    await put('/api/boards/home', { ...was.board, look: { header: { status: 'small', server: 'hidden', clock: 'small', weather: 'hidden' } } });
+    const { context, page, errors } = await fresh();
+    await page.goto(`${base}/`);
+    await page.getByRole('button', { name: 'Edit header', exact: true }).click();
+    await page.getByText('This board has its own header, the same on every device.').waitFor({ timeout: 4000 }).catch(() => {});
+    check("Edit header says the board has its own, and shows none of this browser's", (await page.locator('.header-panel').getByText('This board has its own header').count()) === 1 && !(await page.locator('.header-panel input').count()));
+    await page.getByRole('button', { name: "Edit this board's header", exact: true }).click();
+    check('and opens the look of the board, being arranged', await page.locator('.look-tray').waitFor({ timeout: 8000 }).then(() => page.locator('.board-wrap.is-arranging').isVisible(), () => false));
+    check('and throws nothing', !errors.length, errors.join());
+    await context.close();
+    // On a phone the panel is longer than the screen: it opens at the header's choices.
+    const small = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true });
+    const phone = await small.newPage();
+    await phone.goto(`${base}/`);
+    await phone.getByRole('button', { name: 'Edit header', exact: true }).tap();
+    await phone.getByRole('button', { name: "Edit this board's header", exact: true }).tap();
+    const box = phone.locator('.look-tray').getByLabel('Show weather', { exact: true });
+    await box.waitFor({ timeout: 8000 }).catch(() => {});
+    await phone.waitForTimeout(600);
+    check("and on a phone the header's choices are in view", await box.evaluate((e) => (({ top, bottom }) => top > 0 && bottom < innerHeight && !!e.closest('label').contains(document.elementFromPoint(e.getBoundingClientRect().x + 4, (top + bottom) / 2)))(e.getBoundingClientRect())).catch(() => false));
+    await small.close();
+    if (was.custom) await put('/api/boards/home', was.board);
+    else await fetch(`${base}/api/boards/home`, { method: 'DELETE', headers: { 'X-Patchboard': 'action' } });
+  }
+
   // The look every new browser starts from.
   {
     const saved = { theme: 'forest', density: 'compact', font: 'system', homeServer: 'hidden' };
@@ -460,4 +523,4 @@ if (failed) {
   console.error(`${failed} of ${failed + passed} Settings checks failed.`);
   process.exit(1);
 }
-console.log(`Settings holds up: ${passed} checks of navigation, failed loads in seven sections three ways, a refusal, a failed save, and saves after a failed read.`);
+console.log(`Settings holds up: ${passed} checks of navigation, failed loads in nine sections three ways, a refusal, a failed save, and saves after a failed read.`);

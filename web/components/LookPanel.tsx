@@ -3,6 +3,7 @@
 // tray along the bottom, so the board above it is what you judge it by. Each
 // part left alone keeps the screen's own.
 
+import { useEffect, useRef } from 'react';
 import type { BoardLook } from '../../shared/board.ts';
 import { type Appearance, useAppearance } from '../lib/appearance.ts';
 import { useEink } from '../lib/eink.ts';
@@ -16,10 +17,14 @@ import { Segmented } from './Segmented.tsx';
 
 const headerOf = (a: Pick<Appearance, keyof HeaderLook>): NonNullable<BoardLook['header']> => ({ status: a.homeStatusSize, server: a.homeServer === 'hidden' ? 'hidden' : 'card', clock: a.homeClockSize, weather: a.homeWeather });
 
-export function LookPanel({ look, wall, onChange, onClose }: { look: BoardLook | undefined; /** A wall board has no header. */ wall: boolean; onChange: (next: BoardLook | undefined) => void; onClose: () => void }) {
+export function LookPanel({ look, wall, atHeader, onChange, onClose }: { look: BoardLook | undefined; /** Opened to change the header: its choices are in view, however short the screen. */ atHeader?: boolean; /** A wall board has no header. */ wall: boolean; onChange: (next: BoardLook | undefined) => void; onClose: () => void }) {
   const mine = useAppearance();
   const phone = usePhone();
   const eink = useEink();
+  const headerRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (atHeader) headerRow.current?.scrollIntoView({ block: 'center' });
+  }, []);
   const l = look ?? {};
   const set = (patch: Partial<BoardLook>) => {
     const next = { ...l, ...patch };
@@ -66,7 +71,7 @@ export function LookPanel({ look, wall, onChange, onClose }: { look: BoardLook |
               <span>{t('The header starts with')}</span>
               <Segmented label={t('The header starts with')} options={[['', t('The server')], ['day', t('The day')]]} value={l.lead ?? ''} onChange={(v) => set({ lead: v === 'day' ? 'day' : undefined })} />
             </div>
-            <div className="ws-row">
+            <div className="ws-row" ref={headerRow}>
               <span>{t('Header')}</span>
               <Segmented label={t('Header')} options={[[false, own], [true, t("This board's own")]]} value={!!l.header} onChange={(v) => set({ header: v ? headerOf(mine) : undefined })} />
               {l.header && <HeaderChoices value={header} onChange={(patch) => set({ header: { ...l.header, ...headerOf({ ...header, ...patch }) } })} />}

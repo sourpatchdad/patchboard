@@ -78,11 +78,12 @@ export function Home() {
   useChromeOnDemand(wall && !snap?.household);
   useWallScale(wall);
   if (!snap) return <HomeSkeleton />;
+  const title = board === HOME_ID ? t('Home') : (snap.boards?.find((b) => b.id === board)?.name ?? t('Board'));
   return (
     <div className="home">
       {/* The page's name for screen readers and headings lists; the board says it visually. */}
-      <h1 className="sr-only" data-bar={board === HOME_ID ? 'Home' : (snap.boards?.find((b) => b.id === board)?.name ?? 'board')}>
-        {snap.brand?.name || 'Patchboard'}, {board === HOME_ID ? 'Home' : (snap.boards?.find((b) => b.id === board)?.name ?? 'board')}
+      <h1 className="sr-only" data-bar={title}>
+        {snap.brand?.name || 'Patchboard'}, {title}
       </h1>
       <Guard on={board} auto text={t('The header hit an error.')} instead={(body) => <header className="masthead">{body}</header>}>
         <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} tight={wall && tight > 0} />

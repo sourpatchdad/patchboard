@@ -949,7 +949,6 @@
  "Your reverse proxy signs people in and passes their name along.": "Je reverse proxy meldt mensen aan en geeft hun naam door.",
  "Your tailnet in the Network widget: which machines are online, and keys about to expire. A key that expires within a week warns in Needs attention; an expired one is an alarm, since that machine has dropped off.": "Je tailnet in de Netwerk-widget: welke machines online zijn en sleutels die bijna verlopen. Een sleutel die binnen een week verloopt, waarschuwt in Vraagt aandacht; een verlopen sleutel is een alarm, want die machine is weggevallen.",
  "Your Trakt calendar for shows and films Sonarr and Radarr don’t track, merged without doubles.": "Je Trakt-agenda voor series en films die Sonarr en Radarr niet volgen, samengevoegd zonder dubbelingen.",
- "every device": "elk apparaat",
  "{n} more": "nog {n}",
  "{n} note": "{n} melding",
  "{n} notes": "{n} meldingen",
@@ -3310,5 +3309,10 @@
  "started|container": "is gestart",
  "restarted|container": "is herstart",
  "{from} to {to}|sunrise and sunset": "{from} tot {to}",
- "H {high}° L {low}°": "H {high}° L {low}°"
+ "H {high}° L {low}°": "H {high}° L {low}°",
+ "This board has its own header, the same on every device.": "Dit bord heeft een eigen kop, op elk apparaat dezelfde.",
+ "Edit this board's header": "De kop van dit bord bewerken",
+ "Teal": "Blauwgroen",
+ "Violet": "Violet",
+ "None (white)": "Geen (wit)"
 }

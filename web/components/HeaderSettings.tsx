@@ -4,6 +4,7 @@
 
 import { type Appearance, setAppearance, useAppearance } from '../lib/appearance.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
+import { Button } from './Button.tsx';
 import { Sheet } from './Sheet.tsx';
 import { Segmented } from './Segmented.tsx';
 import { usePhone } from '../lib/phone.ts';
@@ -50,7 +51,14 @@ export function HeaderSettings() {
 }
 
 /** The header's controls over the board: changes show behind the panel as you make them. */
-export function HeaderPanel({ onClose }: { onClose: () => void }) {
+export function HeaderPanel({ own, onClose }: { /** The board has a header of its own, which this browser's choices don't change: where that is edited, if it can be. */ own?: { edit?: () => void }; onClose: () => void }) {
+  if (own)
+    return (
+      <Sheet title={tr('Edit header')} close={tr('Done')} onClose={onClose} className="header-panel">
+        <p className="settings-note">{tr('This board has its own header, the same on every device.')}</p>
+        {own.edit && <Button onClick={own.edit}>{tr("Edit this board's header")}</Button>}
+      </Sheet>
+    );
   return (
     <Sheet title={tr('Edit header')} close={tr('Done')} onClose={onClose} className="header-panel">
       <p className="settings-note">{tr('This browser only.')}</p>

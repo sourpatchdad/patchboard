@@ -103,7 +103,9 @@ export function tx(english: string, parts: Record<string, ReactNode>): ReactNode
 }
 
 /** Marks English for the catalogs where it's defined; t() translates it where it shows. */
-export const msg = (english: string): string => english;
+export function msg(english: string): string {
+  return english;
+}
 
 /** One form or the other by the language's own plural rule: French counts 0 as one. */
 export function tn(n: number, one: string, many: string, vars?: Record<string, string | number>): string {

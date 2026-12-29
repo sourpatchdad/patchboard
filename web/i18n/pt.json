@@ -949,7 +949,6 @@
  "Your reverse proxy signs people in and passes their name along.": "Seu proxy reverso faz o login das pessoas e repassa o nome delas.",
  "Your tailnet in the Network widget: which machines are online, and keys about to expire. A key that expires within a week warns in Needs attention; an expired one is an alarm, since that machine has dropped off.": "Sua tailnet no widget de Rede: quais máquinas estão online e chaves prestes a expirar. Uma chave que expira em até uma semana gera um aviso em Precisa de atenção; uma expirada é um alarme, já que aquela máquina caiu da rede.",
  "Your Trakt calendar for shows and films Sonarr and Radarr don’t track, merged without doubles.": "Sua agenda do Trakt para séries e filmes que o Sonarr e o Radarr não acompanham, mesclada sem duplicatas.",
- "every device": "todos os dispositivos",
  "{n} more": "mais {n}",
  "{n} note": "{n} nota",
  "{n} notes": "{n} notas",
@@ -3310,5 +3309,10 @@
  "started|container": "iniciou",
  "restarted|container": "reiniciou",
  "{from} to {to}|sunrise and sunset": "{from} às {to}",
- "H {high}° L {low}°": "Máx. {high}° Mín. {low}°"
+ "H {high}° L {low}°": "Máx. {high}° Mín. {low}°",
+ "This board has its own header, the same on every device.": "Este painel tem seu próprio cabeçalho, igual em todos os dispositivos.",
+ "Edit this board's header": "Editar o cabeçalho deste painel",
+ "Teal": "Azul-petróleo",
+ "Violet": "Violeta",
+ "None (white)": "Nenhum (branco)"
 }

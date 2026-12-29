@@ -11,12 +11,14 @@ import { land } from '../../lib/landing.ts';
 import { useStore } from '../../lib/store.tsx';
 import { agoLong } from '../../lib/format.ts';
 import { useJson } from '../../lib/api.ts';
+import { getJson } from '../../lib/get-json.ts';
 import { msg, t as tr, tn, tx } from '../../lib/i18n.ts';
 import { runningHere } from '../../components/ConnectOne.tsx';
 import { PAGE_NAMES } from '../../components/AppSheet.tsx';
 import { opening, Section } from '../../components/ui.tsx';
 import { IntegrationForm, type SetupResult } from '../../components/IntegrationSetup.tsx';
 import { Button } from '../../components/Button.tsx';
+import { LoadFailed } from '../../components/LoadFailed.tsx';
 import { Segmented } from '../../components/Segmented.tsx';
 
 /**
@@ -109,7 +111,8 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
   /** Running here and not connected: shown first, once, when there are any. */
   const ledWithHere = useRef(false);
   // A link from elsewhere (an empty page, a storage note) opens one integration.
-  const wanted = new URLSearchParams(useLocation().search).get('setup');
+  const { search, key } = useLocation();
+  const wanted = new URLSearchParams(search).get('setup');
   const [open, setOpen] = useState<string | null>(wanted);
   const [results, setResults] = useState<Record<string, SetupResult | null>>({});
   // Saved this visit: its row stays in view while its first reading comes in,
@@ -118,15 +121,21 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
   // What a save that connected said. It stays under the row after the form folds, until you leave the page.
   const [found, setFound] = useState<Readonly<Record<string, string>>>({});
   const held = (id: string) => open === id || saved.has(id);
+  const [loadErr, setLoadErr] = useState('');
+  const load = () =>
+    getJson<{ integrations?: SetupIntegration[]; demo: boolean }>('/api/setup/integrations').then((r) => {
+      if (!('data' in r) || !Array.isArray(r.data.integrations)) return setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard."));
+      setLoadErr('');
+      setSetup({ integrations: r.data.integrations, demo: r.data.demo });
+    });
+  useEffect(() => void load(), []);
+  // Also when the link is pressed with this page already open.
   useEffect(() => {
-    fetch('/api/setup/integrations')
-      .then((r) => r.json())
-      .then((b) => setSetup(b as { integrations: SetupIntegration[]; demo: boolean }))
-      .catch(() => setSetup({ integrations: [], demo: false }));
-  }, []);
-  useEffect(() => {
-    if (setup && wanted) land(`int-${wanted}`);
-  }, [!!setup]);
+    if (!setup || !wanted) return;
+    setOpen(wanted);
+    const shown = requestAnimationFrame(() => land(`int-${wanted}`));
+    return () => cancelAnimationFrame(shown);
+  }, [!!setup, wanted, key]);
   if (!snap) return null;
   const status = (i: Integration): { on: boolean; text: string; tone: 'ok' | 'warn' | 'off'; why?: string } => {
     if (i.id === 'updates' && snap.features?.includes('no-docker-cli'))
@@ -273,6 +282,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
           })}
         </p>
       )}
+      {loadErr && <LoadFailed text={loadErr} retry={load} />}
       {which === 'services' && <div className="int-tools">
         <input className="field" type="search" value={find} placeholder={tr('Find a connection')} aria-label={tr('Find a connection')} onChange={(e) => setFind(e.target.value)} />
         <Segmented

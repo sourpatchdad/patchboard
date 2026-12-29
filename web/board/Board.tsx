@@ -1074,7 +1074,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const [viewing, setViewing] = useState<OldVersion | null>(null);
   const [versions, setVersions] = useState(false);
   /** The tray with the board's look is out. */
-  const [looking, setLooking] = useState(false);
+  const [looking, setLooking] = useState<boolean | 'header'>(false);
   /** The bar is out and cards can be moved. One card's settings, opened from the board at rest, leave it at rest. */
   const arranging = editing && !quick && !quickAdd && !viewing;
   /** The widget just added, until its settings are closed. */
@@ -1926,7 +1926,12 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
       {/* The faster way in on a phone, said once where the slower one sits. */}
       {footPhone && canEdit && !editing && <p className="board-foot-hint">{t('Hold a card to arrange.')}</p>}
 
-      {headerOpen && <HeaderPanel onClose={() => setHeaderOpen(false)} />}
+      {headerOpen && (
+        <HeaderPanel
+          own={shown.look?.header && { edit: canEdit ? () => (setHeaderOpen(false), setError(''), setNotice(''), setDraft(begin(board!)), setLooking('header')) : undefined }}
+          onClose={() => setHeaderOpen(false)}
+        />
+      )}
       {creating && <NewBoard onClose={() => setCreating(false)} />}
 
       {clash && (
@@ -1985,7 +1990,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
         </div>
       )}
 
-      {looking && arranging && <LookPanel look={draft.look} wall={!!draft.wall} onChange={(look) => setDraft((d) => (d ? { ...d, look } : d))} onClose={() => setLooking(false)} />}
+      {looking && arranging && <LookPanel atHeader={looking === 'header'} look={draft.look} wall={!!draft.wall} onChange={(look) => setDraft((d) => (d ? { ...d, look } : d))} onClose={() => setLooking(false)} />}
 
       {setting && draft && !viewing && draft.widgets.some((x) => x.id === setting) && (
         <Editor

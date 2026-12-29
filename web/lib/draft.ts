@@ -82,8 +82,19 @@ export function withoutKeys(b: Draft, found: Set<string>): Draft {
   return changed ? { ...b, widgets } : b;
 }
 
+/** When this browser last signed out. A page opened before that writes no draft: its board belongs to whoever left. */
+const LEFT = 'pb-left';
+const leftSince = (opened: number): boolean => {
+  try {
+    return Number(localStorage.getItem(LEFT)) > opened;
+  } catch {
+    return false;
+  }
+};
+
 /** Keep a draft. False when this browser can't, so whoever leaves has to be asked. */
-export function keepDraft(board: string, k: Omit<Kept, 'keys'>): boolean {
+export function keepDraft(board: string, k: Omit<Kept, 'keys'>, opened = performance.timeOrigin): boolean {
+  if (leftSince(opened)) return false;
   const found = new Set<string>();
   const clean = (b: Draft) => withoutKeys(b, found);
   const kept = { ...k, from: withoutKeys(k.from, new Set()), draft: clean(k.draft), past: k.past.slice(-STEPS).map(clean), next: k.next.slice(-STEPS).map(clean) };
@@ -147,9 +158,10 @@ export function keptDraft(board: string, now = Date.now(), tab = thisTab()): Kep
   return best;
 }
 
-/** Signing out leaves nothing of the boards behind. */
-export function dropDrafts(): void {
+/** Signing out leaves nothing of the boards behind, and another tab that is still open can't put any back. */
+export function dropDrafts(now = Date.now()): void {
   try {
     for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key);
+    localStorage.setItem(LEFT, String(now));
   } catch {}
 }

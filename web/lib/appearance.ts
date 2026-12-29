@@ -7,6 +7,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { einkOn, onEink } from './eink.ts';
+import { msg } from './i18n.ts';
 import type { BoardLook } from '../../shared/board.ts';
 import type { DeviceLook } from '../../shared/types.ts';
 import { contrast, MEDIA_COLORS, type CustomColors, DEFAULT_CUSTOM, FONTS, type FontSet, mix, THEMES, type Tokens, tokensFrom } from './themes.ts';
@@ -101,11 +102,11 @@ export const DEFAULTS: Appearance = {
 };
 
 export const ACCENTS: { id: string; name: string; dark: string; light: string }[] = [
-  { id: 'blue', name: 'Blue', dark: '#6ea8fe', light: '#2461c5' },
-  { id: 'teal', name: 'Teal', dark: '#5fd0c5', light: '#0d7068' },
+  { id: 'blue', name: msg('Blue'), dark: '#6ea8fe', light: '#2461c5' },
+  { id: 'teal', name: msg('Teal'), dark: '#5fd0c5', light: '#0d7068' },
   // No green, red or amber: those mean ok, down and warning everywhere.
-  { id: 'violet', name: 'Violet', dark: '#a99bff', light: '#5b4bd1' },
-  { id: 'mono', name: 'None (white)', dark: '#f2f2f2', light: '#111111' },
+  { id: 'violet', name: msg('Violet'), dark: '#a99bff', light: '#5b4bd1' },
+  { id: 'mono', name: msg('None (white)'), dark: '#f2f2f2', light: '#111111' },
 ];
 
 /** A change to the look. Custom colors can be named one at a time: the others stay as they are. */

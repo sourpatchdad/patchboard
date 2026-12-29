@@ -67,6 +67,11 @@ function MakeSheet({ info, onClose }: { info: BackupInfo; onClose: () => void })
   const [wrong, setWrong] = useState<Wrong | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const save = useRef<HTMLButtonElement>(null);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
   // The button that made it is gone: the next thing to press takes the focus.
   useEffect(() => {
     if (file) save.current?.focus();
@@ -79,6 +84,8 @@ function MakeSheet({ info, onClose }: { info: BackupInfo; onClose: () => void })
     setBusy(true);
     setWrong(null);
     const sent = await send<File>('/api/backup', { body: { passphrase: pass, current }, ms: FILE_MS, act: true, file: true });
+    // Canceled while it was being made: no file arrives afterward.
+    if (gone.current) return;
     setBusy(false);
     if (!sent.ok) return setWrong(wrongOf(sent));
     setFile(sent.data);

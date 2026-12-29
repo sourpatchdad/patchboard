@@ -94,5 +94,14 @@ test('what cannot be read is cleared away, and signing out clears everything', (
   keepDraft('home', kept());
   keepDraft('media', kept());
   dropDrafts();
-  assert.equal(box.size(), 1, 'the look stays');
+  assert.deepEqual(Object.keys(localStorage).sort(), ['pb-appearance', 'pb-left'], 'the look stays, and when it was');
+});
+
+test('a tab still open when another signs out writes nothing back, and a page opened after it does', () => {
+  const opened = Date.now() - 60_000;
+  assert.equal(keepDraft('home', kept(), opened), true);
+  dropDrafts();
+  assert.equal(keepDraft('home', kept(), opened), false, 'the tab that was open');
+  assert.equal(keptDraft('home', Date.now(), 'a'), null);
+  assert.equal(keepDraft('home', kept(), Date.now() + 1), true, 'the page after signing in again');
 });

@@ -109,12 +109,17 @@ export function Devices() {
 
   const load = async () => {
     const r = await getJson<Listed[]>('/api/household');
-    if ('data' in r && Array.isArray(r.data)) setList(r.data);
+    if ('data' in r && Array.isArray(r.data)) setList(r.data), setErr('');
     else setErr(('error' in r && r.error) || tr("Can't reach Patchboard."));
+  };
+  /** Not known, and so not shown, when it can't be read. */
+  const loadNames = async () => {
+    const r = await getJson<{ names: boolean }>('/api/household-settings');
+    setNames('data' in r && typeof r.data.names === 'boolean' ? r.data.names : null);
   };
   useEffect(() => {
     void load();
-    void getJson<{ names: boolean }>('/api/household-settings').then((r) => 'data' in r && setNames(r.data.names));
+    void loadNames();
     void fetch('/api/session')
       .then((r) => r.json())
       .then((s: { auth?: string }) => setAuth(s.auth ?? 'none'));
@@ -139,8 +144,9 @@ export function Devices() {
     setNames(on);
     const sent = await send('/api/household-settings', { method: 'PUT', body: { names: on } });
     if (sent.ok) return;
-    setNames(!on);
     setErr(sent.error);
+    // It may have been saved with the answer lost: show what the server has, never a guess.
+    await loadNames();
   };
   const add = async () => {
     setAddErr('');
@@ -158,7 +164,12 @@ export function Devices() {
   };
 
   const wallBoards = (snap?.boards ?? []).filter((b) => b.wall);
-  if (!list) return null;
+  if (!list)
+    return err ? (
+      <Section title="Devices" className="span-all">
+        <LoadFailed text={err} retry={() => Promise.all([load(), loadNames()])} />
+      </Section>
+    ) : null;
   return (
     <Section title="Devices" count={list.length ? String(list.length) : undefined} className="span-all">
       <div className="devices">
