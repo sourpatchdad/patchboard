@@ -202,8 +202,10 @@ when an integration has no icon or has two.
 
 `npm run site` builds it into `site/dist`, which Git ignores. `npm run
 site:check` builds it without the network and checks the page against the
-repository; CI runs that. Cloudflare builds and deploys the site from `dev`
-on each push, using `wrangler.jsonc`.
+repository; CI runs that. Cloudflare builds and deploys the site from `main`
+on each push, using `wrangler.jsonc`, and only while `main` is the latest
+stable release ([RELEASING.md](../docs/RELEASING.md#what-the-public-sees)).
+A change on `dev` never reaches it.
 
 ## Reporting a security problem
 

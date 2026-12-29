@@ -1,12 +1,14 @@
 name: Site
 
-# Lighthouse against patchboard.run: after a change to the site, and once a
-# week. Cloudflare builds and deploys the site from dev by itself; this only
-# checks what it serves.
+# Lighthouse against patchboard.run: after a change to the site and once a
+# week. Run it by hand after a release. Cloudflare builds and deploys the site
+# from main by itself; this only checks what it serves. While main is ahead of
+# the latest stable release the site is an older one, so there is nothing to
+# compare and the checks are skipped. No release waits for this workflow.
 
 on:
   push:
-    branches: [dev]
+    branches: [main]
     paths: ['site/**', 'wrangler.jsonc', 'shared/integrations.ts', 'docs/screenshots/**', 'docs/brand/**']
   schedule:
     - cron: '0 14 * * 1'
@@ -16,14 +18,30 @@ permissions:
   contents: read
 
 jobs:
+  shown:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      state: ${{ steps.ask.outputs.state }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Ask whether main is the site
+        id: ask
+        run: npm run -s site:deploy -- --ask
+
   lighthouse:
+    needs: shown
+    if: needs.shown.outputs.state == 'publish'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - name: Wait for Cloudflare to deploy the push
+      - name: Wait for Cloudflare to deploy it
         if: github.event_name == 'push'
         run: sleep 300
       # Each page in the live sitemap, so a new page is checked without being listed here.
@@ -38,6 +56,8 @@ jobs:
   # redirects from the other names, social images, browser errors and other
   # sites (site/check.mjs). A new page is checked without being listed here.
   live:
+    needs: shown
+    if: needs.shown.outputs.state == 'publish'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -46,7 +66,7 @@ jobs:
           node-version: 26
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
-      - name: Wait for Cloudflare to deploy the push
+      - name: Wait for Cloudflare to deploy it
         if: github.event_name == 'push'
         run: sleep 300
       - run: npm run site:live

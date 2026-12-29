@@ -12,6 +12,7 @@ name: Release
 # kinds of processor; the version tags; the tags people follow; then Docker
 # Hub and the notes. A run that stops can be run again: it keeps the version
 # tags it made. docs/RELEASING.md has the steps, and what to do when one fails.
+# Last, when the release became latest, patchboard.run is built again.
 
 on:
   push:
@@ -233,3 +234,24 @@ jobs:
           pre=""
           case "$TAG" in *-*) pre="--prerelease" ;; esac
           gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag --latest="$LATEST" $pre
+
+  # The site shows the latest stable release, so it is built again once this is
+  # that release and has its page. The release is out whatever happens here.
+  site:
+    needs: [publish, notes]
+    if: needs.publish.outputs.latest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions: {}
+    steps:
+      - name: Ask Cloudflare for a build
+        env:
+          HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "SITE_DEPLOY_HOOK is not set; patchboard.run was not built again."
+            exit 0
+          fi
+          curl -fsS --max-time 30 -X POST "$HOOK" -o /dev/null -w 'Cloudflare answered %{http_code}\n' ||
+            echo "::warning::Cloudflare was not asked for a build. Run the Site rebuild workflow by hand."

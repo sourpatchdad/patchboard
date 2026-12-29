@@ -1,17 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.0.0-rc.2 (2026-12-30)
 
-### Fixed
+A pre-release of 2.0.0, for testing. Most installs should stay on 1.36.0. To
+try it, set the image to `ghcr.io/sourpatchdad/patchboard:2.0.0-rc.2`.
 
-- **A card held at the bottom no longer scrolls the page away.** The page
-  stops where the board ends. Before, it kept going until the board was out
-  of sight, with the mouse wheel too.
-
-## 2.0.0-rc.1 (2026-12-29)
-
-A pre-release of 2.0.0, for testing. Most installs should stay on 1.35.0. To
-try it, set the image to `ghcr.io/sourpatchdad/patchboard:2.0.0-rc.1`.
+New since rc.1: everything in 1.36.0, and a card held near the bottom of a
+board no longer scrolls the page away.
 
 **First, stop Patchboard and copy its data folder.**
 [Upgrading to 2.0](https://github.com/sourpatchdad/patchboard/blob/main/docs/UPGRADING.md)
@@ -347,10 +342,10 @@ Welcome to our newest contributor.
 
 Thanks for helping make Patchboard better.
 
-## 1.36.0-rc.3 (2026-12-25)
+## 1.36.0 (2026-12-30)
 
-A pre-release of 1.36.0, for testing. Most installs should stay on 1.35.0. To
-try it, set the image to `ghcr.io/sourpatchdad/patchboard:1.36.0-rc.3`.
+Updates, sign-in and backups are safer. 1.36 is the last 1.x with new
+features. It gets fixes for security and data loss until six months after 2.0.0.
 
 **First, stop Patchboard and back it up.** 1.35.0 can't read a Trakt sign-in
 this version has encrypted.
@@ -359,6 +354,9 @@ include what to check behind a reverse proxy.
 
 ### Better
 
+- **Markets knows the top 100 coins by ticker.** Type `HYPE` or `SHIB`. When
+  a stock or fund has the same ticker, that still shows the stock: `CAKE` is
+  Cheesecake Factory, and `CAKE-COIN` is the coin.
 - **More of the app speaks your language.** Widget names such as List and
   RSS feeds, what a widget is waiting for, and Mailcow's queue limit are
   translated in all six languages.
@@ -393,6 +391,22 @@ include what to check behind a reverse proxy.
 
 ### Fixed
 
+- **A Home that didn't load no longer turns into the default.** Saving
+  the default there replaced your own. Now any board that doesn't load says
+  so and tries again, and you can't change it until it does.
+- **Edit apps no longer loses live numbers when a load fails.** Saving then
+  removed the live number from every app. Edit apps and an app's own sheet now
+  wait until your saved apps have loaded, and offer Try again.
+- **A new browser no longer replaces your saved look with the default.** It
+  did if the look hadn't loaded when you changed something there. Now that
+  change waits until the look loads, then joins it.
+- **Security fixes for the web server Patchboard is built on.** If a
+  sign-in proxy lets some paths through, check yours against the two rules
+  in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
+- **Markets recognizes Nano (XNO).** `XNO` now shows the coin's price. Before,
+  Markets looked for a stock with that ticker and found none. Thanks to
+  [@dhyabi2](https://github.com/dhyabi2) for their first Patchboard
+  contribution in [#48](https://github.com/sourpatchdad/patchboard/pull/48).
 - **Updates check for unexpected changes to storage locations.** When `~` or
   a shell variable in a Compose file would put an app's data somewhere else,
   Patchboard refuses before pulling and shows both places.
@@ -529,6 +543,8 @@ include what to check behind a reverse proxy.
 
 ### Behind the scenes
 
+- **An older release can get a fix after the next is out.** It is built and checked
+  on a branch of its own and never touches the `dev` or `edge` images.
 - **Tests and adapter checks never open your own data folder.** Each one makes
   a temporary folder first, and stops if it has none.
 - **Updates from Patchboard and from the host are compared before a release.** A
@@ -575,6 +591,16 @@ include what to check behind a reverse proxy.
 - **A guide to how Patchboard is built.** docs/ARCHITECTURE.md covers
   startup, routes, state, tests and adding things; CONTRIBUTING has the
   current steps for a new widget.
+
+### Community contributions
+
+Welcome to our newest contributor.
+
+- [@dhyabi2](https://github.com/dhyabi2) made their first contribution in
+  [#48](https://github.com/sourpatchdad/patchboard/pull/48), fixing the Nano
+  (XNO) price in Markets. Their fix prompted us to add the top 100 coins.
+
+Thanks for helping make Patchboard better.
 
 ## 1.35.0 (2026-12-21)
 

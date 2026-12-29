@@ -147,7 +147,7 @@ test('the release workflow builds, checks and names in that order', () => {
   interface Job { needs?: string | string[]; if?: string; permissions?: Record<string, string>; steps?: { run?: string; uses?: string; with?: Record<string, string> }[]; strategy?: { matrix: Record<string, string[]> }; secrets?: unknown }
   const { jobs, permissions } = parse(readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8')) as { jobs: Record<string, Job>; permissions: Record<string, string> };
   const before = (id: string): string[] => [jobs[id].needs ?? []].flat().flatMap((n) => [n, ...before(n)]);
-  for (const [id, wants] of [['build', ['preflight']], ['check', ['preflight', 'build']], ['publish', ['preflight', 'build', 'check']], ['dockerhub', ['publish', 'check']], ['notes', ['publish', 'check']]] as const) {
+  for (const [id, wants] of [['build', ['preflight']], ['check', ['preflight', 'build']], ['publish', ['preflight', 'build', 'check']], ['dockerhub', ['publish', 'check']], ['notes', ['publish', 'check']], ['site', ['notes', 'publish', 'check']]] as const) {
     for (const w of wants) assert.ok(before(id).includes(w), `${id} after ${w}`);
     assert.ok(!/always|failure|cancelled/.test(jobs[id].if ?? ''), id);
   }
@@ -159,6 +159,44 @@ test('the release workflow builds, checks and names in that order', () => {
   assert.deepEqual(permissions, { contents: 'read' });
   assert.deepEqual(Object.entries(jobs).filter(([, j]) => j.permissions?.packages === 'write').map(([id]) => id), ['build', 'publish']);
   assert.notEqual(jobs.dockerhub.secrets, 'inherit', 'it gets the Docker Hub secrets and no others');
+  assert.deepEqual(Object.entries(jobs).filter(([, j]) => JSON.stringify(j).includes('SITE_DEPLOY_HOOK')).map(([id]) => id), ['site']);
+  assert.equal(jobs.site.if, "needs.publish.outputs.latest == 'true'", 'only the release people get by default');
+  assert.deepEqual(jobs.site.permissions, {});
+});
+
+test('a release comes from main, or as a fix from its own release branch', { skip: process.platform === 'win32' && 'the step is bash, as on the runner' }, () => {
+  const { jobs } = parse(readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8')) as { jobs: Record<string, { steps: { name?: string; run?: string }[] }> };
+  const step = jobs.preflight.steps.find((s) => s.name === 'CI passed on this commit')!.run!;
+  // The step itself, with a git that knows which branches hold the commit, and the CI question written down.
+  const ask = (tag: string, on: string[]) => {
+    const pretend = `git() { case " ${on.map((b) => `origin/${b}`).join(' ')} " in *" $4 "*) return 0;; esac; return 1; }\nnode() { shift; echo "asked $*"; }\n`;
+    const r = spawnSync('bash', ['-e', '-c', pretend + step], { env: { PATH: process.env.PATH, TAG: tag, GITHUB_SHA: 'abc' }, encoding: 'utf8' });
+    return r.status === 0 ? r.stdout.trim() : `refused: ${r.stdout.trim()}`;
+  };
+  assert.equal(ask('v1.37.0', ['main']), 'asked abc main');
+  assert.equal(ask('v1.36.1', ['main', 'release/1.36']), 'asked abc main');
+  assert.equal(ask('v1.36.1', ['release/1.36']), 'asked abc release/1.36');
+  assert.equal(ask('v1.37.0-rc.1', ['dev']), 'asked abc main dev');
+  const refused: [string, string[]][] = [['v1.36.1', ['dev']], ['v1.36.1', ['release/1.37']], ['v1.37.0', ['release/1.37']], ['v1.36.1', []]];
+  for (const [tag, on] of refused) assert.match(ask(tag, on), /^refused: .* is not on main/, `${tag} on ${on}`);
+});
+
+test('a 1.36 fix after 2.0.0 moves 1.36 and 1, and nothing newer', async () => {
+  await released(async (reg, r) => {
+    const six = built(reg);
+    await publish(r, '1.36.0', NEW, six, quiet);
+    await publish(r, '2.0.0-rc.1', NEW, built(reg, '2.0.0-rc.1'), quiet);
+    assert.equal(reg.tags.get('latest'), six.full, 'a pre-release is not the latest');
+    const two = built(reg, '2.0.0');
+    assert.deepEqual(await publish(r, '2.0.0', NEW, two, quiet), { latest: true });
+    assert.equal(reg.tags.get('1'), six.full, '2.0.0 is not a 1');
+    for (const channel of ['dev', 'edge']) reg.tags.set(channel, two.full);
+    const before = new Map(reg.tags);
+    reg.writes.length = 0;
+    assert.deepEqual(await publish(r, '1.36.1', OLD, built(reg, '1.36.1', OLD), quiet), { latest: false });
+    assert.deepEqual(reg.writes, ['1.36.1-slim', '1.36.1', '1.36-slim', '1.36', '1-slim', '1']);
+    for (const [tag, digest] of before) if (!/^1(\.36)?(-slim)?$/.test(tag)) assert.equal(reg.tags.get(tag), digest, tag);
+  });
 });
 
 test('a release comes from main, or as a fix from its own release branch', { skip: process.platform === 'win32' && 'the step is bash, as on the runner' }, () => {

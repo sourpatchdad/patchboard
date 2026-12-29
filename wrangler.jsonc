@@ -1,5 +1,6 @@
 // Serves patchboard.run: the static site that `npm run site` builds into site/dist.
-// Cloudflare builds and deploys it on each push to dev. The app does not use this file.
+// Cloudflare builds it on each push to main, and deploys it only while main is
+// the latest stable release (site/releases.ts). The app does not use this file.
 {
   "name": "patchboard",
   "compatibility_date": "2026-12-01",
