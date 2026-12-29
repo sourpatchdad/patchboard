@@ -177,3 +177,21 @@ test('a release comes from main, or as a fix from its own release branch', { ski
   const refused: [string, string[]][] = [['v1.36.1', ['dev']], ['v1.36.1', ['release/1.37']], ['v1.37.0', ['release/1.37']], ['v1.36.1', []]];
   for (const [tag, on] of refused) assert.match(ask(tag, on), /^refused: .* is not on main/, `${tag} on ${on}`);
 });
+
+test('a 1.36 fix after 2.0.0 moves 1.36 and 1, and nothing newer', async () => {
+  await released(async (reg, r) => {
+    const six = built(reg);
+    await publish(r, '1.36.0', NEW, six, quiet);
+    await publish(r, '2.0.0-rc.1', NEW, built(reg, '2.0.0-rc.1'), quiet);
+    assert.equal(reg.tags.get('latest'), six.full, 'a pre-release is not the latest');
+    const two = built(reg, '2.0.0');
+    assert.deepEqual(await publish(r, '2.0.0', NEW, two, quiet), { latest: true });
+    assert.equal(reg.tags.get('1'), six.full, '2.0.0 is not a 1');
+    for (const channel of ['dev', 'edge']) reg.tags.set(channel, two.full);
+    const before = new Map(reg.tags);
+    reg.writes.length = 0;
+    assert.deepEqual(await publish(r, '1.36.1', OLD, built(reg, '1.36.1', OLD), quiet), { latest: false });
+    assert.deepEqual(reg.writes, ['1.36.1-slim', '1.36.1', '1.36-slim', '1.36', '1-slim', '1']);
+    for (const [tag, digest] of before) if (!/^1(\.36)?(-slim)?$/.test(tag)) assert.equal(reg.tags.get(tag), digest, tag);
+  });
+});
