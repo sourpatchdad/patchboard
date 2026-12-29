@@ -65,6 +65,9 @@
   Cards is one press away.
 - **Home is simpler to look at.** Cards have no outlines, the header stands on
   the page, and a box appears only for trouble.
+- **Home's header is calmer and lines up.** Status, server, time and weather share the
+  same lines, and a weather alert no longer changes the height. Server and the weather
+  each show that they open a page.
 - **App icons stand by themselves, larger and whole.** Trouble shows beside an app's
   name instead of on top of its icon.
 - **An upright tablet keeps more on screen.** Fit takes up empty space first,

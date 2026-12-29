@@ -643,4 +643,4 @@ the UPS joins: its charge, and "On battery, 23 min left" in an outage. Edit
 header turns parts off per device. If a saved board still has a Server
 card, Arrange board can remove it.
 
-![Server graphs with status and time above weather](screenshots/home-header-server.webp)
+![Home's header: how things are, the server, the time and the weather](screenshots/home-header-server.webp)

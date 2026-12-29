@@ -2914,7 +2914,6 @@
  "Length {time}.": "Durée {time}.",
  "Limit {n}%": "Limite {n} %",
  "live": "en direct",
- "Memory in use, excluding ZFS cache": "Mémoire utilisée, sans le cache ZFS",
  "needs a look": "à regarder",
  "newer image available": "image plus récente disponible",
  "Next {n} hours": "{n} prochaines heures",
@@ -2963,7 +2962,6 @@
  "Search sent": "Recherche lancée",
  "Season {n}, episodes {from} to {to}": "Saison {n}, épisodes {from} à {to}",
  "Seeding {n}": "{n} en partage",
- "Server resources": "Ressources du serveur",
  "Services": "Services",
  "Show playback details": "Afficher les détails de lecture",
  "Shows in the header, under the status line. Its settings put it back on the board as a card.": "S'affiche dans l'en-tête, sous la ligne d'état. Ses réglages le remettent sur le tableau sous forme de carte.",
@@ -3311,5 +3309,6 @@
  "stopped|container": "s’est arrêté",
  "started|container": "a démarré",
  "restarted|container": "a redémarré",
- "{from} to {to}|sunrise and sunset": "{from} à {to}"
+ "{from} to {to}|sunrise and sunset": "{from} à {to}",
+ "H {high}° L {low}°": "Max. {high}° Min. {low}°"
 }

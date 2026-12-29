@@ -2617,7 +2617,7 @@ const pickedGroups = (raw?: string) => {
   return list.length ? list : undefined;
 };
 
-export function Vitals({ compact = false }: { compact?: boolean }) {
+function Vitals() {
   const limits = useLimits();
   const { data: sys } = useSource<SystemData>('system');
   const { data: nas } = useSource<TruenasData>('truenas');
@@ -2630,23 +2630,17 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
   const m = sys.mem;
   const used = m ? Math.max(0, m.total - m.available - m.arc) : 0;
   return (
-    <Section title="Server" count={compact ? t('up {time}', { time: uptime(sys.uptimeSec) }) : undefined} action={{ label: 'Details', to: '/server' }} className="vitals-widget">
+    <Section title="Server" action={{ label: 'Details', to: '/server' }} className="vitals-widget">
       <div className="vw-grid">
         <Link to="/server#cpu" className="vw" title={t("CPU by hour, and what's using it")} aria-label={`CPU ${pct(sys.cpuPct)}`}>
           <Roll className="vw-num" value={pct(sys.cpuPct)} />
           <span className="vw-label">{t('CPU')}</span>
-          <Spark data={h.cpu} max={100} height={compact ? 16 : 22} format={pct} label={t('CPU, last 24 hours')} />
-          {/* A phone's header card draws every reading over the same plain bar. */}
-          {compact && <span className="vw-flat"><Meter label={t('CPU in use')} value={sys.cpuPct} /></span>}
+          <Spark data={h.cpu} max={100} height={22} format={pct} label={t('CPU, last 24 hours')} />
         </Link>
         {m && (
           <Link to="/server#resources" className="vw" title={t('What memory goes to')} aria-label={`${t('Memory in use')} ${size(used)}`}>
             <Roll className="vw-num" value={size(used)} />
-            <span className="vw-label">
-              <span className="vw-long">{t('Memory in use')}</span>
-              {/* Four readings share a phone's width: the short name fits on one line. */}
-              {compact && <span className="vw-short">{t('Memory')}</span>}
-            </span>
+            <span className="vw-label">{t('Memory in use')}</span>
             <Split
               label={t('Memory: in use, ZFS cache, free')}
               parts={[
@@ -2655,19 +2649,17 @@ export function Vitals({ compact = false }: { compact?: boolean }) {
                 { value: Math.max(0, m.available), tone: 'faint', title: t('Free {size}', { size: size(m.available) }) },
               ]}
             />
-            {compact && m.total > 0 && <span className="vw-flat"><Meter label={t('Memory in use')} value={(used / m.total) * 100} /></span>}
           </Link>
         )}
         {storage != null && (
           <Link to={pool ? `/server#storage-${encodeURIComponent(pool.name)}` : '/server#storage'} className="vw" title={t('Space, growth and snapshots')} aria-label={`${pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}: ${t('{n}% full', { n: Math.round(storage) })}`}>
             <Roll className="vw-num" value={`${Math.round(storage)}%`} />
-            {/* The header's card is a glance: Storage, with the pool's name in its tooltip and link. */}
-            <span className="vw-label" title={pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}>{pool && !compact ? t('Storage on {name}', { name: pool.name }) : t('Storage')}</span>
+            <span className="vw-label" title={pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}>{pool ? t('Storage on {name}', { name: pool.name }) : t('Storage')}</span>
             <Meter label={pool ? t('Storage used on {name}', { name: pool.name }) : t('Storage used')} value={storage} level={storageLevel(storage, limits)} />
           </Link>
         )}
         {/* Uptime has nowhere more to say, so it isn't a link. */}
-        <div className="vw vw-uptime" title={t('Up since {when}', { when: new Date(Date.now() - sys.uptimeSec * 1000).toLocaleString(locale()) })}>
+        <div className="vw" title={t('Up since {when}', { when: new Date(Date.now() - sys.uptimeSec * 1000).toLocaleString(locale()) })}>
           <Roll className="vw-num" value={uptime(sys.uptimeSec)} />
           <span className="vw-label">{t('Uptime')}</span>
         </div>

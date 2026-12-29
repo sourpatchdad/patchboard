@@ -3,9 +3,8 @@
 
 import { StaleLine, useStaleText } from '../components/Stale.tsx';
 import { sendOr } from '../lib/send.ts';
-import { SkyIcon } from '../components/SkyIcon.tsx';
-import { useChartTip } from '../components/ChartTip.tsx';
 import { AlertActions, IgnoreDevice, useStarted } from '../components/Actions.tsx';
+import { HeaderDay } from '../components/HeaderDay.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
@@ -30,7 +29,7 @@ import type {
   WeatherData,
   UnifiData,
 } from '../../shared/types.ts';
-import { Board, cachedWidgetTypes, type OpenBoard, Vitals } from '../board/Board.tsx';
+import { Board, cachedWidgetTypes, type OpenBoard } from '../board/Board.tsx';
 import { getShown, useShown } from '../lib/appearance.ts';
 import { Ago, Empty, Episode, episodeText, Ident, Led, Meter, Poster, Section, WithSubject } from '../components/ui.tsx';
 import {
@@ -217,7 +216,7 @@ function BoardTabs({ open }: { open: OpenBoard | null }) {
 function HomeSkeleton() {
   return (
     <div className="home" aria-busy="true">
-      <div className="masthead skeleton" style={{ height: 120 }} />
+      <div className="masthead skeleton" style={{ height: 92 }} />
       <div className="patchrow patchrow-loading" />
     </div>
   );
@@ -227,17 +226,6 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
   const { snap } = useStore();
   const { data: weather } = useSource<WeatherData>('weather');
   const { clock24, temp: unit, homeClockSize, homeStatusSize, homeWeather, homeServer, dayFirst } = useShown();
-  const d = new Date(now);
-  // The time and its AM or PM apart, in whatever words the region uses for them.
-  const parts = new Intl.DateTimeFormat(locale(), { hour: clock24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !clock24 }).formatToParts(d);
-  const time = parts
-    .filter((p) => p.type !== 'dayPeriod')
-    .map((p) => p.value)
-    .join('')
-    .trim();
-  const meridiem = parts.find((p) => p.type === 'dayPeriod')?.value;
-  const date = d.toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' });
-
   const alerts = snap!.alerts.filter((a) => a.level !== 'info');
   const running = [...containerMap(snap).values()].filter((c) => c.state === 'running').length;
   const dockerOk = !!snap!.sources.docker?.ok;
@@ -274,90 +262,21 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
   }
   if (homeStatusSize === 'hidden' && homeServer === 'hidden' && homeClockSize === 'hidden' && (!weather || weatherOnBoard || homeWeather === 'hidden')) return <StaleLine />;
 
-  // Time and weather share one card, the way a phone's lock screen sets them:
-  // the time and the temperature on one line at its two edges, the date and
-  // the sky under them, then today's range with a dot for now, the same bar
-  // the Weather page draws for each day. On a phone, which shows the time
-  // itself, the styles drop the clock and the card is the date over the
-  // weather, with the next hours under it.
   const showClock = homeClockSize !== 'hidden';
   const showWeather = !!weather && !weatherOnBoard && homeWeather !== 'hidden';
-  const todayClass = `header-context today is-${homeWeather}${showClock ? '' : ' no-clock'}${showWeather ? '' : ' no-weather'}`;
-  const lo = weather?.days[0]?.low ?? weather?.tempNow ?? 0;
-  const hi = weather?.days[0]?.high ?? weather?.tempNow ?? 0;
-  const nowAt = hi > lo ? Math.min(100, Math.max(0, ((weather!.tempNow - lo) / (hi - lo)) * 100)) : 50;
-  const today = (
-    <>
-      {showClock && (
-        <>
-          <span className="clock">
-            <span className="clock-digits">{time}</span>
-            {meridiem && <small>{meridiem}</small>}
-          </span>
-          <span className="date">{date}</span>
-        </>
-      )}
-      {showWeather && (
-        <>
-          {showClock && <span className="today-sky" aria-hidden><SkyIcon code={weather!.codeNow} day={weather!.isDay !== false} /></span>}
-          <span className="temp">{deg(weather!.tempNow, unit)}°</span>
-          <span className="weather-text">
-            <SkyIcon code={weather!.codeNow} day={weather!.isDay !== false} />
-            {weatherText(weather!.codeNow)}
-          </span>
-          {homeWeather === 'current' && (
-            <span className="today-range" aria-label={t('Today {low}° to {high}°', { low: deg(lo, unit), high: deg(hi, unit) })}>
-              <span aria-hidden>{deg(lo, unit)}°</span>
-              <span className="week-range" aria-hidden>
-                <i style={{ left: 0, right: 0 }} />
-                <b style={{ left: `${nowAt}%` }} />
-              </span>
-              <span aria-hidden>{deg(hi, unit)}°</span>
-            </span>
-          )}
-          {homeWeather === 'current' && showClock && (weather!.hours?.length ?? 0) > 15 && (
-            // A phone's card only: the day ahead, a figure every three hours.
-            <ol className="today-hours" aria-label={t('Next 24 hours')}>
-              {[0, 3, 6, 9, 12, 15].map((i) => weather!.hours![i]).map((h, i) => (
-                <li key={h.time}>
-                  <span>{i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }).replace(/\s?([AP])M/i, (_m, a: string) => a.toLowerCase())}</span>
-                  <b>{deg(h.temp, unit)}°</b>
-                </li>
-              ))}
-            </ol>
-          )}
-          {homeWeather === 'hourly' && (weather!.hours?.length ?? 0) > 1 && <HeaderWeatherChart weather={weather!} clock24={clock24} unit={unit} />}
-          {homeWeather === 'summary' && (
-            <ol className="header-forecast" aria-label={t('Next three days')}>
-              {weather!.days.slice(1, 4).map((w) => (
-                <li key={w.date}>
-                  <span>{new Date(`${w.date}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })}</span>
-                  <strong>{deg(w.high, unit)}°</strong>
-                  <span>{weatherText(w.code)}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {(weather!.alerts ?? []).length > 0 && <span className="masthead-alert">{weather!.alerts![0].event}</span>}
-        </>
-      )}
-    </>
+  const day = (showClock || showWeather) && (
+    <HeaderDay now={now} clock={showClock} weather={showWeather ? weather! : null} view={homeWeather === 'hidden' ? 'current' : homeWeather} clock24={clock24} unit={unit} />
   );
-
-  const day = (showClock || showWeather) && (showWeather ? (
-    <Link to="/weather" className={todayClass} title={t('{place}: the hourly forecast and weather alerts', { place: weather!.label })}>
-      {today}
-    </Link>
-  ) : (
-    <div className={todayClass}>{today}</div>
-  ));
+  const showStatus = homeStatusSize !== 'hidden' && (shows !== 'none' || !!stale);
+  // Trouble has a box, and its lines start lower than the page's: the rest of the header comes down to them.
+  const boxed = showStatus && (status.tone === 'crit' || status.tone === 'warn');
 
   return (
     <>
     {homeStatusSize === 'hidden' && <StaleLine />}
-    <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' && !house ? ' is-quiet' : ''}${house ? ' is-house' : ''}${dayFirst && (showClock || showWeather) ? ' day-first' : ''}`}>
+    <header className={`masthead home-header status-${homeStatusSize} clock-${homeClockSize}${status.tone === 'ok' && !house ? ' is-quiet' : ''}${house ? ' is-house' : ''}${boxed ? ' has-box' : ''}${dayFirst && day ? ' day-first' : ''}`}>
       {dayFirst && day}
-      {homeStatusSize !== 'hidden' && (shows !== 'none' || stale) && <div className={`masthead-status tone-${status.tone}`}>
+      {showStatus && <div className={`masthead-status tone-${status.tone}`}>
         <div className="status-copy">
           {!attentionCard && !alerts.length ? (
             <Link className="status-line is-quiet" to={quietTo}>{status.text}</Link>
@@ -379,46 +298,10 @@ function Masthead({ now, weatherOnBoard, attentionCard, attentionOff, slim, tigh
           <Overnight now={now} />
         </div>
       </div>}
-      {homeServer === 'card' ? <div className="header-board-vitals"><Vitals compact /></div>
-        : homeServer !== 'hidden' && <HeaderServer storage={homeServer === 'full'} />}
+      {homeServer !== 'hidden' && <HeaderServer />}
       {!dayFirst && day}
     </header>
     </>
-  );
-}
-
-/** The next twelve hours: temperature above the chance-of-rain bars. */
-function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; clock24: boolean; unit: 'f' | 'c' | 'both' }) {
-  const hours = (weather.hours ?? []).slice(0, 12);
-  const low = Math.min(...hours.map((h) => h.temp));
-  const high = Math.max(...hours.map((h) => h.temp));
-  const y = (v: number) => 29 - ((v - low) / Math.max(2, high - low)) * 24;
-  const x = (i: number) => 4 + (i / Math.max(1, hours.length - 1)) * 192;
-  const points = hours.map((h, i) => `${x(i)},${y(h.temp)}`).join(' ');
-  const rain = Math.max(...hours.map((h) => h.precipPct));
-  const xs = hours.map((_, i) => x(i) / 200);
-  const tip = useChartTip(xs, (i) => ({
-    x: xs[i],
-    y: y(hours[i].temp) / 50,
-    text: hours[i].precipPct ? t('{temp}°, {rain}% rain', { temp: deg(hours[i].temp, unit), rain: hours[i].precipPct }) : `${deg(hours[i].temp, unit)}°`,
-    when: i === 0 ? t('Now') : new Date(hours[i].time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 }),
-  }));
-  return (
-    <span className="header-weather-chart">
-      <span className="header-chart-caption"><span>{t('Next {n} hours', { n: hours.length })} · °{unit === 'c' ? 'C' : 'F'}</span><span>{t('Rain {n}%', { n: rain })}</span></span>
-      <span className="header-chart-plot" {...tip.handlers}>
-        <svg viewBox="0 0 200 50" preserveAspectRatio="none" role="img" aria-label={t('Temperature {low} to {high} degrees. Chance of rain up to {rain} percent.', { low: deg(low, unit), high: deg(high, unit), rain })}>
-          {hours.map((h, i) => <rect key={h.time} className="header-rain" x={x(i) - 2} y={49 - h.precipPct * 0.16} width="4" height={Math.max(0.5, h.precipPct * 0.16)} />)}
-          <polyline className="header-temperature" points={points} vectorEffect="non-scaling-stroke" />
-        </svg>
-        {tip.overlay}
-      </span>
-      <span className="header-hour-labels">
-        {hours.filter((_, i) => i === 0 || i === Math.floor(hours.length / 2) || i === hours.length - 1).map((h, i) => (
-          <span key={h.time}><b>{deg(h.temp, unit)}°</b> {i === 0 ? tc('Now', 'first hour of a forecast') : new Date(h.time).toLocaleTimeString(locale(), { hour: 'numeric', hour12: !clock24 })}</span>
-        ))}
-      </span>
-    </span>
   );
 }
 

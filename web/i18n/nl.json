@@ -2914,7 +2914,6 @@
  "Length {time}.": "Lengte {time}.",
  "Limit {n}%": "Limiet {n}%",
  "live": "live",
- "Memory in use, excluding ZFS cache": "Geheugen in gebruik, zonder ZFS-cache",
  "needs a look": "bekijk dit",
  "newer image available": "nieuwere image beschikbaar",
  "Next {n} hours": "Komende {n} uur",
@@ -2963,7 +2962,6 @@
  "Search sent": "Zoekopdracht verstuurd",
  "Season {n}, episodes {from} to {to}": "Seizoen {n}, afleveringen {from} tot {to}",
  "Seeding {n}": "{n} aan het seeden",
- "Server resources": "Serverbronnen",
  "Services": "Diensten",
  "Show playback details": "Afspeeldetails tonen",
  "Shows in the header, under the status line. Its settings put it back on the board as a card.": "Staat in de kop, onder de statusregel. In de instellingen zet je het als kaart terug op het bord.",
@@ -3311,5 +3309,6 @@
  "stopped|container": "is gestopt",
  "started|container": "is gestart",
  "restarted|container": "is herstart",
- "{from} to {to}|sunrise and sunset": "{from} tot {to}"
+ "{from} to {to}|sunrise and sunset": "{from} tot {to}",
+ "H {high}° L {low}°": "H {high}° L {low}°"
 }
