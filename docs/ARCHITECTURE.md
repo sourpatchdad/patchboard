@@ -275,6 +275,7 @@ New words a person reads go through `t()` and into all six catalogs in
 | Home, keyboard and layout in a browser | `npm run test:ui` | Chrome or Chromium |
 | Settings, links into it and failed loads | `npm run test:settings` | Chrome or Chromium |
 | A stopped container: its page, its 30 days, Start, sign-in | `node scripts/check-trouble.mjs` | a build and a browser |
+| Every page on a slow line: nothing moves, one name in one place, one solid button | `node scripts/check-pages.mjs` | a build and a browser |
 | Arranging by hand: drag, resize, undo, hold, names | `node scripts/check-arrange.mjs` | a build and a browser |
 | Shortened lists, and Fit settling | `node scripts/check-lists.mjs` | a build and a browser |
 | Accessibility, touch, contrast, zoom | `node scripts/check-accessibility.mjs`, `check-touch.mjs`, `check-contrast.mjs`, `check-zoom.mjs`, `check-text-zoom.mjs` | a build and a browser |
