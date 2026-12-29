@@ -27,6 +27,8 @@ const bad = [];
 let passed = 0;
 /** Shortened lists that were given room. */
 let roomed = 0;
+/** Of those, beside a column that ran past the end. */
+let beside = 0;
 const is = (what, ok, was = '') => (ok ? passed++ : bad.push(`${what}${was ? `: ${was}` : ''}`));
 
 /** In the page: every card's place on the page, and how many rows it shows. */
@@ -231,6 +233,8 @@ async function check(browser, base, board, screen) {
           c.querySelector('.cell-body').style.minHeight = `${c.querySelector('.cell-body').offsetHeight + end - c.getBoundingClientRect().bottom + 40}px`;
         }, plan.far);
         await settled(page);
+        // Too far past the window, Fit gives up and shows every list whole: there are no rows to come back.
+        if (!(await page.locator(`#${plan.list} .cell-more`).count())) continue;
       }
       const rows = () => page.evaluate((id) => document.querySelectorAll(`#${id} .cell-body li`).length, plan.list);
       const before = await rows();
@@ -238,6 +242,7 @@ async function check(browser, base, board, screen) {
       await settled(page);
       const now = await rows();
       roomed++;
+      if (crowded) beside++;
       is(`${at}, and ${plan.list} stayed short`, now > before, `${before} rows, then ${now}, after ${plan.gives} went`);
     }
     return ids.length;
@@ -275,6 +280,7 @@ try {
     }));
   }
   if (!roomed) bad.push('No shortened list was given room, so that was not checked');
+  else if (!beside && args.length === 0) bad.push('No list was given room beside a column that runs past the end, so that was not checked');
   if (!lists) bad.push('No list was shortened, so nothing was checked');
 } finally {
   await browser?.close().catch(() => {});
