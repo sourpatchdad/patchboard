@@ -9,6 +9,7 @@ import { type Board, BOARD_ID, HOME_ID, knownWidget, MAX_BOARDS, validateBoard }
 import { type AppOrder, validateOrder } from '../shared/order.ts';
 import { SECRET_REF } from '../shared/jsonwidget.ts';
 import { type Pages, validatePages } from '../shared/pages.ts';
+import { type Menu, validateMenu } from '../shared/menu.ts';
 import { exportExtras, importExtras, saveExtras, saveHome, unreadableBoards } from './boards.ts';
 import { kvGet, kvSet, transaction } from './db.ts';
 import { sealOrder } from './sealwidgets.ts';
@@ -37,7 +38,7 @@ function cleanNotes(raw: unknown): { notes: Notes } | { error: string } {
 }
 
 /** The parts of a setup file this version reads. */
-const PARTS = new Set(['patchboard', 'version', 'exportedAt', 'board', 'boards', 'unreadBoards', 'apps', 'pages', 'brand', 'notes', 'thresholds']);
+const PARTS = new Set(['patchboard', 'version', 'exportedAt', 'board', 'boards', 'unreadBoards', 'apps', 'pages', 'menu', 'brand', 'notes', 'thresholds']);
 
 type Unread = { id: string; board: unknown }[];
 
@@ -69,6 +70,7 @@ export function exportSetup() {
     ...(unread.length ? { unreadBoards: unread } : {}),
     apps: kvGet('app-order') ?? null,
     pages: kvGet('pages') ?? {},
+    menu: kvGet('menu') ?? {},
     brand: kvGet('brand') ?? {},
     notes: kvGet('board-notes') ?? {},
     thresholds: savedThresholds(),
@@ -85,6 +87,8 @@ export interface SetupPlan {
   unknownParts: string[];
   apps: AppOrder | null;
   pages: Pages;
+  /** Absent in files from before the menu could change: the one here stays. */
+  menu: Menu | null;
   brand: Exclude<ReturnType<typeof cleanBrand>, { error: string }>;
   /** Absent in files from before notes: the notes here stay. */
   notes: Notes | null;
@@ -98,7 +102,7 @@ export interface SetupPlan {
  * Files without a version are from before it was written, and read as 1.
  */
 export function checkSetup(parsed: unknown, { demo }: { demo: boolean }): { plan: SetupPlan } | { error: string } {
-  const raw = (parsed && typeof parsed === 'object' ? parsed : null) as { patchboard?: string; version?: unknown; exportedAt?: unknown; board?: unknown; boards?: unknown; apps?: unknown; pages?: unknown; brand?: unknown; notes?: unknown; thresholds?: unknown } | null;
+  const raw = (parsed && typeof parsed === 'object' ? parsed : null) as { patchboard?: string; version?: unknown; exportedAt?: unknown; board?: unknown; boards?: unknown; apps?: unknown; pages?: unknown; menu?: unknown; brand?: unknown; notes?: unknown; thresholds?: unknown } | null;
   if (!raw || raw.patchboard !== 'setup') return { error: "That isn't a Patchboard setup file." };
   const version = raw.version ?? 1;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return { error: "This setup file's version isn't one Patchboard knows." };
@@ -115,6 +119,8 @@ export function checkSetup(parsed: unknown, { demo }: { demo: boolean }): { plan
   if (apps && 'error' in apps) return { error: `Apps: ${apps.error}` };
   const pages = raw.pages ? validatePages(raw.pages) : null;
   if (pages && 'error' in pages) return { error: `Pages: ${pages.error}` };
+  const menu = raw.menu != null ? validateMenu(raw.menu) : null;
+  if (menu && 'error' in menu) return { error: `Menu: ${menu.error}` };
   const brand = raw.brand ? cleanBrand(raw.brand) : {};
   if ('error' in brand) return { error: `Name: ${brand.error}` };
   const notes = cleanNotes(raw.notes);
@@ -130,6 +136,7 @@ export function checkSetup(parsed: unknown, { demo }: { demo: boolean }): { plan
       unknownParts: Object.keys(raw).filter((k) => !PARTS.has(k)).map((k) => k.replace(/[^\w. -]/g, '').slice(0, 40)).filter(Boolean).slice(0, 10),
       apps: apps ? apps.order : null,
       pages: pages ? pages.pages : {},
+      menu: menu ? menu.menu : null,
       brand,
       notes: raw.notes != null ? notes.notes : null,
       thresholds: thresholds ? thresholds.values : null,
@@ -174,6 +181,8 @@ export interface SetupPreview {
   apps: number;
   groups: number;
   pages: number;
+  /** null: the file is from before the menu could change, and the one here stays. Else whether it differs from the usual one. */
+  menu: boolean | null;
   /** null: the file has no notes, and the ones here stay. */
   notes: number | null;
   /** null: the file sets no alert thresholds, and the ones here stay. */
@@ -205,6 +214,7 @@ export function previewSetup(plan: SetupPlan, has: { secret: (name: string) => b
     apps: apps ? new Set([...Object.values(apps.apps).flat(), ...(apps.added ?? []).map((a) => a.name)]).size : 0,
     groups: apps ? apps.groups.length : 0,
     pages: Object.keys(plan.pages).length,
+    menu: plan.menu ? !!(plan.menu.order?.length || plan.menu.hidden?.length) : null,
     notes: plan.notes ? Object.keys(plan.notes).length : null,
     // An empty map writes nothing, so the thresholds here stay, the same as a file without any.
     thresholds: plan.thresholds && Object.keys(plan.thresholds).length ? Object.values(plan.thresholds).filter((v) => v != null).length : null,
@@ -217,7 +227,7 @@ export function previewSetup(plan: SetupPlan, has: { secret: (name: string) => b
 }
 
 /** The stages of a restore, in the order they're written. */
-export const RESTORE_STAGES = ['board', 'boards', 'apps', 'pages', 'brand', 'notes', 'thresholds'] as const;
+export const RESTORE_STAGES = ['board', 'boards', 'apps', 'pages', 'menu', 'brand', 'notes', 'thresholds'] as const;
 
 /**
  * Write a checked setup in one transaction. When any stage throws, nothing is
@@ -238,6 +248,8 @@ export function applySetup(plan: SetupPlan, after: (stage: (typeof RESTORE_STAGE
       after('apps');
       kvSet('pages', plan.pages);
       after('pages');
+      if (plan.menu) kvSet('menu', plan.menu);
+      after('menu');
       kvSet('brand', plan.brand);
       after('brand');
       if (plan.notes) kvSet('board-notes', plan.notes);

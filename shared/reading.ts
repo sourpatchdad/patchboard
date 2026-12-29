@@ -4,6 +4,7 @@
 // and the history behind a line, comes in through the context.
 
 import { daysUntil, nextDay } from './almanac.ts';
+import { backupJobs, inTrouble } from './backups.ts';
 import { NUMBERS, type Widget } from './board.ts';
 import { softTires } from './car.ts';
 import { parseEntities } from './ha.ts';
@@ -11,6 +12,7 @@ import { houseTitle } from './house.ts';
 import {
   type Alert,
   type ArrData,
+  type BackupsData,
   type CarData,
   type DnsData,
   type FastmailData,
@@ -38,6 +40,7 @@ import {
   type SystemData,
   type TruenasData,
   type UnifiData,
+  type UptimeKumaData,
   type WeatherData,
 } from './types.ts';
 
@@ -301,6 +304,14 @@ export function readingOf(w: Widget, ctx: ReadingContext): Reading | null | unde
       }
       if (which === 'power') return { value: `${Math.round(up.reduce((n, m) => n + (m.powerW ?? 0), 0))} W`, sub: up.length === 1 ? up[0].name : f.t('{n} miners', { n: up.length }) };
       return { value: hashrate(up.reduce((n, m) => n + m.hashGh, 0)), sub: up.length === 1 ? up[0].name : f.t('{n} miners', { n: up.length }), line: up.length === 1 && minerPast ? { data: minerPast, label: f.t('Hashrate, last 24 hours'), min: 0 } : undefined };
+    }
+    case 'backups': {
+      const has = { backups: data<BackupsData>('backups'), backrest: data<UptimeKumaData>('backrest'), healthchecks: data<UptimeKumaData>('healthchecks') };
+      if (!has.backups && !has.backrest && !has.healthchecks) return Object.values(has).some((d) => d === null) ? null : undefined;
+      const jobs = backupJobs(has, ctx.now, w.config?.checks === 'all');
+      const bad = jobs.filter(inTrouble);
+      const named = (j: (typeof jobs)[number]) => (j.set === 'databases' ? f.t('Databases') : j.set === 'files' ? f.t('Files') : j.name);
+      return { value: f.count(bad.length), sub: bad.length ? bad.map(named).join(', ') : jobs.length ? f.t('Every backup is fine') : f.t('No backups yet'), tone: bad.length ? 'warn' : undefined };
     }
     case 'monitoring': {
       const lists = [data<MonitorData>('netdata'), data<MonitorData>('prometheus'), data<MonitorData>('grafana')].filter((x) => x !== undefined);

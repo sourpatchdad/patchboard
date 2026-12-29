@@ -14,6 +14,7 @@ export interface SetupPreviewData {
   apps: number;
   groups: number;
   pages: number;
+  menu: boolean | null;
   notes: number | null;
   thresholds: number | null;
   missingSecrets: number;
@@ -45,6 +46,7 @@ export function SetupPreview({ file, p }: { file: string; p: SetupPreviewData })
         <Row k={tr('Boards')}>{tn(p.widgets, '{boards}, with 1 widget', '{boards}, with {n} widgets', { boards: p.boards })}</Row>
         <Row k={tr('Apps')}>{tn(p.groups, '{apps}, in 1 group', '{apps}, in {n} groups', { apps: p.apps })}</Row>
         <Row k={tr('Page settings')}>{p.pages || tr('None, so every page goes back to its default')}</Row>
+        <Row k={tr('Menu')}>{p.menu === null ? stays : p.menu ? tr('Its own order') : tr('The usual one')}</Row>
         <Row k={tr('Notes')}>{p.notes === null ? stays : p.notes}</Row>
         <Row k={tr('Alert thresholds')}>{p.thresholds === null ? stays : p.thresholds ? tn(p.thresholds, '1 changed from the default', '{n} changed from the default') : tr('All at the default')}</Row>
         <Row k={tr('Name')}>{p.name || tr('None, so the name goes back to Patchboard')}</Row>

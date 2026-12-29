@@ -26,6 +26,7 @@ import { authLocked, config, envHas } from './config.ts';
 import { copyDatabase, kvGet, SCHEMA } from './db.ts';
 import { APP_VERSION } from './hub.ts';
 import { isPicture } from './icon-store.ts';
+import { cleanPicture } from './pictures.ts';
 import { unreadableSecrets } from './secrets.ts';
 import { unreadableSettings } from './setup.ts';
 import { beforeFolders, LIVE, lastRestore, type Plan, readPlan, signInWasOff, syncDir, tidyWork, WORK, writePlan } from './swap.ts';
@@ -125,7 +126,7 @@ export async function makeBackup(passphrase: string): Promise<Readable> {
 
 async function make(passphrase: string, ended: () => void): Promise<Readable> {
   dropUpload();
-  const icons = [...filesIn('icons'), ...filesIn('app-icon')];
+  const icons = [...filesIn('icons'), ...filesIn('app-icon'), ...filesIn('pictures')];
   const size = (f: string) => (existsSync(join(config.dataDir, f)) ? statSync(join(config.dataDir, f)).size : 0);
   room(size('patchboard.db') + size('patchboard.db-wal'));
   const dir = makeWork(`make-${newId()}`);
@@ -308,9 +309,15 @@ export function rebuildDatabase(received: string, to: string): void {
   }
 }
 
-/** Whether a file is a picture. The server's own icon also has to be the size its name says. */
+/** Whether a file is a picture. The server's own icon also has to be the size its name says, and a picture of the person's what would be kept here. */
 function pictureAt(name: string, path: string): boolean {
   const b = readFileSync(path);
+  if (name.startsWith('pictures/')) {
+    // Read as one just added is. It keeps its name, which the widgets go by.
+    const p = cleanPicture(b);
+    if (p && !p.data.equals(b)) writeFileSync(path, p.data);
+    return !!p;
+  }
   const size = name.startsWith('app-icon/') ? Number(/-(\d+)\.png$/.exec(name)![1]) : 0;
   return size ? pngSize(b)?.every((n) => n === size) === true : isPicture(b);
 }
@@ -333,7 +340,7 @@ export async function openBackup(id: string, passphrase: string): Promise<Backup
     const h = await readBackup(work('upload'), passphrase, {
       ready: (files) => {
         room(files.reduce((n, f) => n + f.size, 0) + files.find((f) => f.name === 'patchboard.db')!.size);
-        for (const dir of ['icons', 'app-icon']) if (files.some((f) => f.name.startsWith(`${dir}/`))) mkdirSync(join(staged, dir));
+        for (const dir of ['icons', 'app-icon', 'pictures']) if (files.some((f) => f.name.startsWith(`${dir}/`))) mkdirSync(join(staged, dir));
       },
       write: async (f, bytes) => {
         const to = f.name === 'patchboard.db' || f.name === 'secret.key' ? join(raw, f.name) : join(staged, f.name);
@@ -347,7 +354,7 @@ export async function openBackup(id: string, passphrase: string): Promise<Backup
     rebuildDatabase(join(raw, 'patchboard.db'), join(staged, 'patchboard.db'));
     const text = readFileSync(join(raw, 'secret.key'), 'utf8').trim();
     if (!text) throw new BackupError(DAMAGED);
-    const preview = settle(join(staged, 'patchboard.db'), text, h, { id, icons: names.filter((n) => n.startsWith('icons/')).length, leftOut });
+    const preview = settle(join(staged, 'patchboard.db'), text, h, { id, icons: names.filter((n) => n.startsWith('icons/')).length, pictures: names.filter((n) => n.startsWith('pictures/')).length, leftOut });
     // With the variable in use here, everything is sealed with that instead, and the file would open nothing.
     if (!variableKey()) writeFileSync(join(staged, 'secret.key'), text, { mode: 0o600 });
     if (upload !== up) throw new BackupError('That backup is no longer here. Choose the file again.', 409);
@@ -363,7 +370,7 @@ export async function openBackup(id: string, passphrase: string): Promise<Backup
 }
 
 /** Fit the rebuilt database to this server, its key and its sign-in, and read what it holds. */
-function settle(path: string, text: string, h: BackupHeader & { outside: string[] }, about: Pick<BackupPreview, 'id' | 'icons' | 'leftOut'>): BackupPreview {
+function settle(path: string, text: string, h: BackupHeader & { outside: string[] }, about: Pick<BackupPreview, 'id' | 'icons' | 'pictures' | 'leftOut'>): BackupPreview {
   const db = new DatabaseSync(path);
   try {
     db.exec('pragma secure_delete = on; pragma journal_mode = memory');

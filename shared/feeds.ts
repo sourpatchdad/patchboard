@@ -46,6 +46,7 @@ export const WIDGET_SOURCES: Partial<Record<WidgetType, string[]>> = {
   git: ['gitea'],
   monitoring: ['netdata', 'prometheus', 'grafana'],
   miners: ['bitaxe'],
+  backups: ['backups', 'backrest', 'healthchecks'],
 };
 
 /** Widgets that show without any of these, and read them when they're on. */

@@ -106,7 +106,7 @@ No route file imports another route file or `index.ts`.
 | `downloads.ts`, `library.ts`, `requests.ts`, `media.ts`, `dns.ts` | the Downloads, Library, Requests and Media pages, ad blocking |
 | `home-control.ts`, `car.ts` | Proxmox, Home Assistant, chores, Wake-on-LAN, the car |
 | `connections.ts`, `backup.ts` | setting up integrations from the UI and the Homepage import; full backups, the setup file and saved keys |
-| `layout.ts`, `assets.ts`, `images.ts`, `server-info.ts` | boards, app order, pages and brand; icons; pictures from other apps; the Server page |
+| `layout.ts`, `assets.ts`, `images.ts`, `pictures.ts`, `server-info.ts` | boards, app order, pages, menu and brand; icons; pictures from other apps; the Pictures widget; the Server page |
 | `public.ts` | what answers without signing in: health, household links, the e-paper panel |
 
 Rules every route follows:
@@ -196,9 +196,16 @@ A setting read through `config` takes the first of these that has it:
 Some come from the environment only, such as `PORT`, `DEMO`, `READ_ONLY`,
 `TRUSTED_PROXIES` and `PATCHBOARD_SECRET_KEY`. A restore from a
 setup file (`server/restore.ts`) replaces boards, app layout, pages and the
-brand, and notes when the file has them; it merges alert thresholds. It
+brand, and notes and the menu when the file has them; it merges alert thresholds. It
 never touches connections or keys. [BACKUP.md](BACKUP.md) has the
 details for users.
+
+The person's own pictures are files in `pictures/`, named after their
+content. `server/pictures.ts` reads each one's parts and writes a new file from
+the ones a picture needs, both when it is added and when a backup brings it, so
+nothing the camera wrote gets in. The browser never names an Immich picture
+freely: `server/picture-lists.ts` hands out lists for the widgets on saved
+boards, and only a picture on one of them is served.
 
 A full backup is another path. `server/backup.ts` makes one from a copy of
 the database sealed again with a key of its own, and `server/backup-file.ts`

@@ -35,6 +35,8 @@ export interface BackupPreview extends BackupUpload {
   connections: number;
   secrets: number;
   icons: number;
+  /** The person's own, for the Pictures widget. */
+  pictures: number;
   /** The first day of its history. */
   since?: number;
   /** Household devices and API keys in it that this server doesn't have: they work again afterward. */

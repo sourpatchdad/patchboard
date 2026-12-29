@@ -62,6 +62,7 @@ import { registerAssets, registerIcons } from './routes/assets.ts';
 import { registerCar } from './routes/car.ts';
 import { registerServerInfo } from './routes/server-info.ts';
 import { registerImages } from './routes/images.ts';
+import { registerPictures } from './routes/pictures.ts';
 import { registerPublic, panelReading } from './routes/public.ts';
 
 loadSavedSettings();
@@ -215,6 +216,7 @@ registerCar(app, deps);
 registerIcons(app, deps);
 registerServerInfo(app, deps);
 registerImages(app, deps);
+registerPictures(app, deps);
 registerPublic(app, deps);
 // Static client and SPA fallback.
 const indexPath = join(config.staticDir, 'index.html');

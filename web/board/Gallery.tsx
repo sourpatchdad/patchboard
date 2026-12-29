@@ -54,6 +54,8 @@ export const ALSO: Partial<Record<WidgetType, string>> = {
   managers: 'arr lidarr readarr prowlarr bazarr music books subtitles indexers',
   documents: 'paperless scans paper',
   git: 'gitea forgejo code repositories',
+  pictures: 'photos photo frame slideshow immich album family',
+  backups: 'backrest restic borg healthchecks cron nightly',
   monitoring: 'netdata prometheus alertmanager grafana alarms',
 };
 

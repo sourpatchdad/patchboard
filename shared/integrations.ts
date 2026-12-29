@@ -553,9 +553,9 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'immich',
     name: 'Immich',
-    adds: "A Photos widget: how many photos and videos, how much space they take, and what Immich is working on, such as thumbnails or face detection. The Immich tile shows the photo count, or what it's processing.",
+    adds: "A Photos widget: how many photos and videos, how much space they take, and what Immich is working on, such as thumbnails or face detection. A Pictures widget can show your favorites, an album, this day in other years, or anything in it. The Immich tile shows the photo count, or what it's processing.",
     env: ['IMMICH_URL', 'IMMICH_KEY'],
-    where: 'Immich, signed in as an admin: Account Settings, API Keys, New API Key. Give it All permissions, or at least server.statistics and job.read.',
+    where: 'Immich, signed in as an admin: Account Settings, API Keys, New API Key. Give it All permissions, or at least server.statistics and job.read, and for Pictures also asset.read, asset.view, album.read and memory.read.',
     source: true,
   },
   {
@@ -664,7 +664,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'backrest',
     name: 'Backrest',
-    adds: 'Each backup plan joins the Uptime widget, with its recent backups. A plan whose last backup failed shows in Needs attention with what restic said.',
+    adds: 'Each backup plan joins the Uptime and Backups widgets, with its recent backups. A plan whose last backup failed shows in Needs attention with what restic said.',
     env: ['BACKREST_URL'],
     optional: ['BACKREST_USERNAME', 'BACKREST_PASSWORD'],
     where: 'The address of Backrest itself. The name and password only if sign-in is turned on there.',
@@ -681,7 +681,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'healthchecks',
     name: 'Healthchecks.io',
-    adds: 'Your cron jobs and backups join the Uptime widget. A job that misses its check-in shows in Needs attention.',
+    adds: 'Your cron jobs and backups join the Uptime widget, and the backups a Backups widget too. A job that misses its check-in shows in Needs attention.',
     env: ['HEALTHCHECKS_KEY'],
     optional: ['HEALTHCHECKS_URL'],
     where: 'Healthchecks: a project, Settings, API Access, Create API key (the read-only one is enough). Leave the address empty for healthchecks.io.',
@@ -708,7 +708,7 @@ export const INTEGRATIONS: Integration[] = [
   {
     id: 'backups',
     name: 'Backup logs',
-    adds: 'Nightly backups as a grid of nights per job, and a one-line overnight summary on Home.',
+    adds: 'A Backups widget, nightly backups as a grid of nights per job, and a one-line overnight summary on Home.',
     env: [],
     optional: ['LOGS_PATH'],
     where: 'Mount the folder your backup scripts log to at /logs, read-only (docs/CONFIGURATION.md has the format).',

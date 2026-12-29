@@ -10,6 +10,15 @@
 - **Import from Homepage brings tabs, columns and order.** Each tab becomes a
   board. Before anything is saved, a report names what comes over, what stays
   behind and why. Nothing you have is replaced.
+- **Put the menu in your order, and hide pages.** In Settings, Look. It changes
+  on every device; a phone keeps its own tabs. Jump to and links still open a
+  hidden page.
+- **A Pictures widget shows your photos.** Yours or Immich's: favorites, an
+  album, or this day in other years. Patchboard makes yours smaller and leaves
+  out where they were taken. A full backup carries them.
+- **A Backups widget says how each backup went.** It reads your scripts' logs,
+  Backrest's plans and Healthchecks' backup jobs, and puts the failed and late
+  ones first, with why.
 - **Choose how many apps stand in a row.** An Apps widget shown as tiles has
   the setting. A narrow card or a phone shows as many as fit.
 

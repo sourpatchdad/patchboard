@@ -41,6 +41,8 @@ import { ListeningWidget, WatchedWidget } from './Media.tsx';
 import { CamerasWidget } from './Cameras.tsx';
 import { BookmarksWidget, ClocksWidget, ReleasesWidget, RssWidget, SearchWidget } from './Outside.tsx';
 import { FrameWidget } from './FrameWidget.tsx';
+import { PicturesWidget } from './PicturesWidget.tsx';
+import { BackupsWidget } from './BackupsWidget.tsx';
 import { VersionClash } from '../components/VersionClash.tsx';
 import { type Clash, type Loaded, addBoard, putBoard, type Tried } from '../lib/boards.ts';
 import { LinkdingWidget } from './LinkdingWidget.tsx';
@@ -2569,6 +2571,10 @@ function WidgetContent({ w, board, now, saved, editing, downloadsOnBoard }: Body
       return <RoomsWidget entities={w.config?.entities} />;
     case 'miners':
       return <MinersWidget />;
+    case 'pictures':
+      return <PicturesWidget board={board} id={w.id} config={w.config} now={now} saved={saved} />;
+    case 'backups':
+      return <BackupsWidget config={w.config} now={now} />;
     default:
       // A widget type with no case above does not compile, rather than drawing an empty card.
       return w.type satisfies never;

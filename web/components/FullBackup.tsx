@@ -142,6 +142,7 @@ function Brings({ p }: { p: BackupPreview }) {
         {row(tr('Connections'), p.connections)}
         {row(tr('Saved secrets'), p.secrets)}
         {row(tr('Uploaded icons'), p.icons)}
+        {row(tr('Pictures'), p.pictures)}
         {p.since !== undefined && row(tr('History'), tr('from {date}', { date: day(p.since) }))}
         {row(tr('Sign-in after'), SIGN_IN()[p.signIn])}
       </dl>
@@ -151,7 +152,7 @@ function Brings({ p }: { p: BackupPreview }) {
           {p.keys.length > 0 && <li>{tr('These API keys work again: {names}', { names: p.keys.join(', ') })}</li>}
           {p.outside.length > 0 && <li>{tr('These were set in the environment there, so set them here too: {names}', { names: names(p.outside) })}</li>}
           {p.unreadable > 0 && <li>{tn(p.unreadable, "1 saved value in it can't be read by any key. Enter it again afterward.", "{n} saved values in it can't be read by any key. Enter them again afterward.")}</li>}
-          {p.leftOut > 0 && <li>{tn(p.leftOut, "1 icon in it isn't a picture, so it stays behind.", "{n} icons in it aren't pictures, so they stay behind.")}</li>}
+          {p.leftOut > 0 && <li>{tn(p.leftOut, "1 file in it isn't a picture, so it stays behind.", "{n} files in it aren't pictures, so they stay behind.")}</li>}
         </ul>
       )}
     </>
@@ -388,7 +389,7 @@ export function FullBackup() {
   return (
     <Section title="Full backup">
       <p className="settings-note">
-        {tr('Everything Patchboard keeps, in one file locked with a passphrase: boards, apps, connections, saved keys, sign-in, household devices, icons and history. It restores on this server or a new one.')}{' '}
+        {tr('Everything Patchboard keeps, in one file locked with a passphrase: boards, apps, connections, saved keys, sign-in, household devices, icons, pictures and history. It restores on this server or a new one.')}{' '}
         <a href={HELP.backup} target="_blank" rel="noreferrer">
           {tr('Backing up Patchboard')}
         </a>

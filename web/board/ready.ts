@@ -31,9 +31,9 @@ export function needsTerms(w: WidgetType): string {
 
 /** Gallery sections, so 60 widgets read as five short rows. A test holds every widget to one of them. */
 export const KINDS: [string, WidgetType[]][] = [
-  [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'linkding', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets', 'frame']],
+  [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'linkding', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets', 'pictures', 'frame']],
   [msg('Media'), ['now', 'upcoming', 'recent', 'nextup', 'watched', 'leaving', 'listening', 'requests', 'downloads', 'managers', 'books', 'photos']],
-  [msg('Server'), ['vitals', 'storage', 'drives', 'container', 'changes', 'uptime', 'monitoring', 'proxmox', 'dockerhosts', 'hosts', 'power', 'sync', 'releases', 'json']],
+  [msg('Server'), ['vitals', 'storage', 'drives', 'container', 'changes', 'uptime', 'monitoring', 'proxmox', 'dockerhosts', 'hosts', 'power', 'sync', 'backups', 'releases', 'json']],
   [msg('Files and work'), ['documents', 'nextcloud', 'git']],
   [msg('House and network'), ['homeassistant', 'halist', 'climate', 'shades', 'people', 'rooms', 'cameras', 'car', 'printer', 'wake', 'network', 'dns', 'speed', 'miners']],
 ];

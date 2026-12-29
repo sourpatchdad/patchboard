@@ -50,6 +50,7 @@ export const KINDS: { name: RegExp; max: number }[] = [
   { name: /^secret\.key$/, max: 1024 },
   { name: /^icons\/[a-f0-9]{16}\.(?:png|jpg|webp|svg|gif|ico)$/, max: 10 * MB },
   { name: /^app-icon\/(?:color|mono)-(?:64|180|192|512)\.png$/, max: 8 * MB },
+  { name: /^pictures\/[a-f0-9]{32}\.(?:jpg|png|webp)$/, max: 5 * MB },
 ];
 
 export interface BackupHeader {
