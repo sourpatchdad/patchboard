@@ -814,7 +814,7 @@ h2.status-line {
 .status-told {
   margin: var(--s4) 0 0;
   font-size: var(--t-small);
-  color: var(--ink);
+  color: var(--ink-2);
 }
 
 .status-line {
@@ -991,13 +991,13 @@ a.jack:focus-visible {
 }
 
 .section-count {
-  font: 400 var(--t-meta)/1 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 .section-stale {
-  font: 400 var(--t-meta)/1 var(--f-body);
+  font: 400 var(--t-small)/1.3 var(--f-body);
   color: var(--warn);
   font-variant-numeric: tabular-nums;
 }
@@ -6421,7 +6421,7 @@ body.is-lifting::after {
     -webkit-touch-callout: none;
   }
 
-  :is(input, textarea, [contenteditable], pre, code, .mono, .logs-out, .log-tail, .dlp-raw, .whats-new-release, .releases, .section-error, .dns-error, .printer-error) {
+  :is(input, textarea, [contenteditable], pre, code, .mono, .logs-out, .log-tail, .dlp-raw, .whats-new-release, .releases, .section-error, .printer-error) {
     -webkit-user-select: text;
     user-select: text;
   }
@@ -7233,7 +7233,7 @@ html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child
 }
 
 .cell .cell-body > .section > .section-head h2 {
-  font-size: 20px;
+  font-size: var(--t-head);
 }
 
 /* Wide widgets: lists flow into columns instead of one long stretched list. */
@@ -7244,16 +7244,8 @@ html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child
   .agenda-compact,
   .calw-days,
   .cell .alerts,
-  .kuma-list,
-  .drive-list,
-  .host-list,
-  .pve-guests,
-  .ups-list,
   .book-list,
-  .req-list,
-  .wake-list,
-  .nas-volumes,
-  .nas-disks {
+  .req-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
     column-gap: var(--s32);
@@ -7277,10 +7269,6 @@ html:not([data-eink]) .cell .cell-body :is(li:last-child, :is(ul, ol):last-child
     grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
   }
 
-  /* A host row carries four meters: it needs a wider column to stay whole. */
-  .host-list {
-    grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
-  }
 }
 
 /* Narrow widgets: the inbox puts the subject under the sender. */
@@ -7375,6 +7363,371 @@ a.vw:hover {
 
 .board-swatches .swatch-pick {
   font-size: var(--t-field);
+}
+
+/* ---------- What widgets are made of (components/Rows.tsx) ---------- */
+
+/* A list of things: the name leads, the rest is quieter, one value at the
+   right. A hairline between rows and none around them. */
+.rows {
+  display: grid;
+}
+
+.row {
+  min-width: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s2) var(--s12);
+  padding: var(--s6) 0;
+  color: inherit;
+  font-size: var(--t-body);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+button.row-in {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row.has-lead > .row-in {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.row-lead {
+  display: grid;
+  align-self: center;
+}
+
+.row-main {
+  display: flex;
+  align-items: baseline;
+  gap: 0 var(--s8);
+  min-width: 0;
+}
+
+.row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--head);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.row-aside {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+/* What's left of the line is the sub's, cut at its end; under the name on a narrow card it has room to finish. */
+.row-sub {
+  flex: 1 1 0;
+  min-width: 4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.row-value {
+  justify-self: end;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.row-value.warn-text,
+.row-value.crit-text {
+  font-weight: 500;
+}
+
+.row-in > .meter,
+.row-why {
+  grid-column: 1 / -1;
+}
+
+.row.has-lead > .row-in > :is(.meter, .row-why) {
+  grid-column: 2 / -1;
+}
+
+.row-in > .meter {
+  margin: var(--s2) 0 var(--s4);
+}
+
+.row-why {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.row.is-muted .row-name {
+  color: var(--ink-3);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s16);
+}
+
+.row > .row-actions {
+  margin: 0 0 var(--s6);
+}
+
+:is(.row, .rows-head) .row-actions .text-button {
+  color: var(--ink-2);
+}
+
+:is(.row, .rows-head) .row-actions .text-button:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+
+:is(.row, .rows-head) .row-actions .text-button.is-danger:is(:hover, :focus-visible, .is-holding) {
+  color: var(--crit);
+}
+
+@media (hover: hover) {
+  :is(a, button).row-in:hover .row-name,
+  a.row-name:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--ink-3);
+    text-underline-offset: 4px;
+  }
+}
+
+.rows-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s4) var(--s8);
+  padding-bottom: var(--s4);
+}
+
+* + .rows-head {
+  margin-top: var(--s16);
+}
+
+.section-head + .rows-head {
+  margin-top: var(--s4);
+}
+
+.rows-head h3 {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--head);
+}
+
+.rows-head a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rows-aside {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rows-head > .row-actions {
+  margin-left: auto;
+}
+
+/* Readings of one thing, side by side: each a number, its name, its meter. */
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--s6) var(--s16);
+  padding-bottom: var(--s8);
+}
+
+.gauge {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.gauge-words {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge b {
+  font-weight: 500;
+  color: var(--head);
+}
+
+.gauge b.warn-text {
+  color: var(--warn);
+}
+
+.gauge b.crit-text {
+  color: var(--crit);
+}
+
+/* Numbers that are the point: one large, the others small enough to leave it so. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s4) var(--s24);
+  padding: var(--s4) 0 var(--s8);
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s6);
+  margin: 0;
+}
+
+.figure-value {
+  font: 500 var(--t-section)/1.1 var(--f-display);
+  color: var(--head);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure.is-lead .figure-value {
+  font-size: 40px;
+  letter-spacing: -0.03em;
+}
+
+.figure-value.warn-text {
+  color: var(--warn);
+}
+
+.figure-value.crit-text {
+  color: var(--crit);
+}
+
+.figure-unit {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.note {
+  margin: var(--s8) 0 0;
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
+.note.warn-text {
+  color: var(--warn);
+}
+
+.note.crit-text {
+  color: var(--crit);
+}
+
+.note a:not(.text-button) {
+  color: inherit;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+/* Storage: a disk is a short name and a temperature, so many fit side by side. */
+.nas-disks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--s6) var(--s20);
+  margin-top: var(--s8);
+}
+
+.nas-disks li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s8);
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.nas-disk {
+  min-width: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.dns-actions {
+  margin-top: var(--s8);
+  font-size: var(--t-small);
+}
+
+/* A narrow card: the rest goes under the name, whole. */
+@container (max-width: 360px) {
+  .row-main {
+    display: grid;
+    gap: 0;
+  }
+
+  .row-sub {
+    white-space: normal;
+  }
+}
+
+/* A wide one: columns, each with its rule, the first row's too. */
+@container (min-width: 760px) {
+  .rows {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    column-gap: var(--s32);
+    align-items: start;
+  }
+
+  .row:first-child {
+    border-top: 1px solid var(--line-soft);
+  }
+}
+
+@media (pointer: coarse) {
+  :is(a, button).row-in {
+    min-height: var(--tap);
+    align-content: center;
+  }
+
+  /* As tall as a finger, and no taller a row than the words need. */
+  .row-actions .text-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+  }
+
+  .row-actions .text-button::after {
+    inset: 0 -6px;
+  }
+
+  .row > .row-actions {
+    margin: calc(var(--s6) * -1) 0 0;
+  }
+
+  a.row-name,
+  .note a,
+  .rows-head h3 a {
+    position: relative;
+  }
+
+  :is(a.row-name, .note a, .rows-head h3 a)::after {
+    content: '';
+    position: absolute;
+    inset: calc((100% - var(--tap)) / 2) -8px;
+  }
 }
 
 /* ---------- Weather page ---------- */
@@ -10537,40 +10890,6 @@ html[data-eink] .car-callout.is-soft .car-num {
   text-decoration: underline;
 }
 
-/* ---------- Wake ---------- */
-
-.wake-list {
-  list-style: none;
-  margin: 0;
-  padding: var(--s6) 0 0;
-}
-
-.wake-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--s12);
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-/* ---------- Internet speed ---------- */
-
-.speed-nums {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s4) var(--s20);
-  margin: var(--s4) 0 var(--s12);
-}
-
-.speed-nums p {
-  margin: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-}
-
 .speed-big {
   font: 500 34px/1.1 var(--f-display);
   color: var(--head);
@@ -10579,11 +10898,6 @@ html[data-eink] .car-callout.is-soft .car-num {
 
 .speed-big.warn-text {
   color: var(--warn);
-}
-
-.speed-mid {
-  font: 500 20px/1.1 var(--f-display);
-  color: var(--head);
 }
 
 .speed-unit {
@@ -10612,148 +10926,6 @@ html[data-eink] .car-callout.is-soft .car-num {
 .feeds-selects select {
   width: 100%;
   min-width: 0;
-}
-
-/* ---------- Storage (Unraid, Synology, QNAP) ---------- */
-
-.nas-system + .nas-system {
-  margin-top: var(--s16);
-  padding-top: 14px;
-  border-top: 1px solid var(--line-soft);
-}
-
-.nas-name {
-  margin: 0 0 var(--s8);
-  font-size: var(--t-body);
-  font-weight: 600;
-}
-
-.nas-name a {
-  color: var(--head);
-  text-decoration: none;
-}
-
-.nas-name span {
-  font: 400 12.5px var(--f-body);
-  color: var(--ink-3);
-}
-
-.nas-state {
-  margin: 0 0 var(--s8);
-  font-size: 13.5px;
-}
-
-.nas-volumes,
-.nas-disks {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nas-volumes {
-  display: grid;
-  gap: var(--s8);
-  margin-bottom: var(--s12);
-}
-
-.nas-volumes li {
-  display: grid;
-  grid-template-columns: minmax(60px, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s12);
-  font-size: 13.5px;
-}
-
-.nas-vol-name {
-  color: var(--head);
-}
-
-.nas-vol-num {
-  font-size: var(--t-meta);
-  color: var(--ink-3);
-}
-
-.nas-disks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--s4) var(--s16);
-}
-
-.nas-disks li {
-  display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s8);
-  font-size: 12.5px;
-  color: var(--head);
-}
-
-.nas-disk-temp {
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-
-.nas-disks .drive-warn .nas-disk-temp {
-  color: var(--warn);
-}
-
-.nas-disks .drive-failed .nas-disk-temp {
-  color: var(--crit);
-}
-
-/* Network: the gateway's line out, under the counts. */
-.net-health {
-  margin-top: var(--s8);
-}
-
-.net-block + .net-block {
-  margin-top: 14px;
-}
-
-.net-sub {
-  margin: 0 0 var(--s4);
-  font-size: var(--t-body);
-  font-weight: 600;
-  color: var(--head);
-}
-
-.net-sub span {
-  margin-left: var(--s6);
-  font: 400 var(--t-meta) var(--f-body);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.net .drive-list li {
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-}
-
-.net .drive-list li > span:nth-child(n + 4) {
-  display: none;
-}
-
-.net .drive-name {
-  font: 500 13.5px var(--f-body);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.net .drive-model {
-  text-align: right;
-}
-
-.drive-list.pt-list li {
-  grid-template-columns: 8px minmax(0, 1.1fr) minmax(0, 1fr) auto auto;
-}
-
-.pt-list .drive-name {
-  font: 600 13.5px var(--f-body);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.pt-list .drive-num {
-  white-space: nowrap;
 }
 
 /* ---------- Calendar ---------- */
@@ -10915,340 +11087,6 @@ html[data-eink] .car-callout.is-soft .car-num {
   margin-top: var(--s8);
 }
 
-/* ---------- Power (NUT) ---------- */
-
-.ups-list {
-  display: grid;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ups-list li {
-  display: grid;
-  gap: var(--s6);
-}
-
-.ups-head {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s12);
-  font-size: var(--t-body);
-}
-
-.ups-name {
-  color: var(--head);
-  font-weight: 600;
-}
-
-.ups-state {
-  color: var(--ink-3);
-}
-
-.ups-nums {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s4) 14px;
-  font-size: var(--t-meta);
-  color: var(--ink-3);
-}
-
-/* ---------- Hosts (Glances) ---------- */
-
-.host-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.host-list li {
-  display: grid;
-  grid-template-columns: minmax(70px, 1fr) repeat(3, minmax(0, 1fr)) auto;
-  align-items: center;
-  gap: var(--s12);
-  padding: var(--s8) 0;
-  border-top: 1px solid var(--line-soft);
-}
-
-.host-list li:first-child {
-  border-top: 0;
-}
-
-.host-name {
-  color: var(--head);
-  font-weight: 600;
-  font-size: var(--t-body);
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.host-stat {
-  display: grid;
-  gap: var(--s4);
-  font-size: 11.5px;
-  color: var(--ink-3);
-  min-width: 0;
-}
-
-.host-meta {
-  font-size: 11.5px;
-  color: var(--ink-3);
-  white-space: pre;
-  text-align: right;
-}
-
-.host-list .is-off .host-meta {
-  grid-column: 2 / -1;
-  text-align: left;
-}
-
-/* A narrow card: name over its numbers. */
-@container (max-width: 420px) {
-  .host-list li {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .host-name {
-    grid-column: 1;
-  }
-
-  .host-meta {
-    grid-column: 2 / 4;
-    grid-row: 1;
-  }
-}
-
-/* ---------- Sync (Syncthing): the drive list's rows, a name column that fits words ---------- */
-
-.drive-list.sync-list li {
-  grid-template-columns: 8px minmax(0, 1.3fr) minmax(0, 1fr) 7.5ch;
-}
-
-.sync-name {
-  color: var(--head);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sync-list li.is-paused .drive-dot {
-  background: var(--line);
-}
-
-/* Devices have no size, so their status takes that column too. */
-.sync-devices li > .drive-model {
-  grid-column: 3 / 5;
-}
-
-.sync-devices {
-  margin-top: 10px;
-  padding-top: var(--s4);
-  border-top: 1px solid var(--line);
-}
-
-/* ---------- Drives (Scrutiny) ---------- */
-
-.drive-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.drive-list li {
-  display: grid;
-  grid-template-columns: 8px 64px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 10px;
-  padding: var(--s6) 0;
-  border-top: 1px solid var(--line-soft);
-  font-size: 13.5px;
-}
-
-.drive-list li:first-child {
-  border-top: 0;
-}
-
-.drive-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--quiet);
-}
-
-.drive-warn .drive-dot {
-  background: var(--warn);
-}
-
-.drive-failed .drive-dot {
-  background: var(--crit);
-}
-
-.drive-name {
-  color: var(--head);
-  font-size: 12.5px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.drive-model {
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.drive-warn .drive-model {
-  color: var(--warn);
-}
-
-.drive-failed .drive-model {
-  color: var(--crit);
-}
-
-.drive-num {
-  font-size: var(--t-meta);
-  color: var(--ink-2);
-  text-align: right;
-}
-
-/* ---------- Proxmox ---------- */
-
-.pve-nodes,
-.pve-guests {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pve-nodes {
-  gap: var(--s8);
-  margin-bottom: var(--s12);
-}
-
-.pve-nodes li {
-  display: grid;
-  grid-template-columns: minmax(48px, auto) minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  font-size: 13.5px;
-}
-
-.pve-node-name {
-  font-weight: 600;
-  color: var(--head);
-}
-
-.pve-node-stat {
-  display: grid;
-  gap: var(--s4);
-  font-size: var(--t-meta);
-  color: var(--ink-3);
-}
-
-.pve-guests li {
-  border-top: 1px solid var(--line-soft);
-}
-
-/* Each guest is a button: tap to see what you can do with it. */
-.pve-row {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: var(--s12);
-  width: 100%;
-  padding: var(--s6) 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--t-body);
-  text-align: left;
-  cursor: pointer;
-}
-
-.pve-row:disabled {
-  cursor: default;
-}
-
-@media (hover: hover) {
-  .pve-row:not(:disabled):hover .pve-name {
-    color: var(--accent);
-  }
-}
-
-.pve-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s6) var(--s16);
-  padding: 0 0 10px 76px;
-  font-size: 13.5px;
-}
-
-.pve-where {
-  color: var(--ink-3);
-  font-size: 12.5px;
-}
-
-.pve-kind {
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-
-.pve-name {
-  color: var(--head);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pve-num {
-  font-size: 12.5px;
-  color: var(--ink-2);
-  text-align: right;
-}
-
-.pve-guests .is-stopped .pve-name {
-  color: var(--ink-3);
-}
-
-.pve-off {
-  grid-column: span 2;
-  justify-self: end;
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
-/* ---------- Photos (Immich) ---------- */
-
-.photo-queues {
-  display: grid;
-  gap: var(--s6);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--t-body);
-}
-
-.photo-queues li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s12);
-  color: var(--ink-2);
-}
-
-.photo-queue-n {
-  font: 400 12.5px var(--f-body);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ---------- Requests ---------- */
 
 .req-list {
@@ -11354,111 +11192,15 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 }
 
-/* ---------- Ad blocking ---------- */
-
-.dns-one + .dns-one {
-  margin-top: 18px;
-  padding-top: var(--s16);
-  border-top: 1px solid var(--line-soft);
-}
-
-.dns-name {
-  margin: 0 0 var(--s4);
-  font-size: var(--t-small);
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-.dns-big {
-  margin: var(--s4) 0 0;
-  color: var(--ink-2);
-}
-
-.dns-pct {
-  font: 500 34px/1.1 var(--f-display);
-  color: var(--head);
-  letter-spacing: -0.02em;
-  margin-right: var(--s4);
-}
-
-.dns-sub,
-.dns-state {
-  margin: var(--s4) 0 0;
-  font-size: 13.5px;
-  color: var(--ink-3);
-}
-
-.dns-state.warn-text {
-  color: var(--warn);
-}
-
-/* Paused: the number is stale, so the state line leads. */
-.dns-one.is-paused .dns-pct {
-  color: var(--ink-3);
-}
-
-.dns-actions {
+/* Uptime: the last checks before the word, each word's column as wide as the next. */
+.has-beats .row-value {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s4) var(--s16);
-  margin-top: var(--s12);
-}
-
-.dns-label {
-  font-size: 13.5px;
-  color: var(--ink-3);
-}
-
-.dns-error {
-  margin: var(--s8) 0 0;
-  font-size: var(--t-small);
-}
-
-/* ---------- Uptime Kuma ---------- */
-
-.kuma-list {
-  list-style: none;
-  margin: 0;
-  padding: var(--s2) 0 0;
-}
-
-.kuma {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(3.6em, auto);
   align-items: center;
-  column-gap: var(--s12);
-  padding: var(--s8) 0;
-  border-bottom: 1px solid var(--line-soft);
+  gap: var(--s12);
 }
 
-.kuma-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kuma-num {
-  font: 400 12.5px/1 var(--f-body);
-  color: var(--ink-3);
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.kuma-down .kuma-num {
-  color: var(--crit);
-}
-
-.kuma-pending .kuma-num {
-  color: var(--warn);
-}
-
-.kuma-why {
-  grid-column: 1 / -1;
-  margin-top: 3px;
-  font-size: var(--t-small);
-  color: var(--ink-3);
+.beats-word {
+  min-width: 3.6em;
 }
 
 .beats {
@@ -11486,13 +11228,6 @@ html[data-eink] .car-callout.is-soft .car-num {
 
 .beat-maintenance {
   background: var(--accent);
-}
-
-.kuma-more {
-  display: inline-block;
-  margin-top: 10px;
-  font-size: var(--t-small);
-  color: var(--ink-3);
 }
 
 /* Narrower cards keep fewer checks, so names stay whole. */
@@ -12450,19 +12185,19 @@ html[data-eink] .car-callout.is-soft .car-num {
   /* In a row of buttons that can wrap, a text button is really 44px tall
      instead of reaching past its line, so a wrapped second line never
      covers the first. */
-  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .dns-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button,
+  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button,
   .text-button.lib-open {
     min-height: var(--tap);
     display: inline-flex;
     align-items: center;
   }
 
-  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .dns-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button::after,
+  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .lib-season-actions, .dlp-files-head, .media-actions, .device-page-links) .text-button::after,
   .text-button.lib-open::after {
     inset: 0 -6px;
   }
 
-  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .dns-actions, .lib-season-actions) {
+  :is(.dlp-actions, .lib-actions, .req-actions, .dlp-client-actions, .lib-season-actions) {
     column-gap: 14px;
   }
 
@@ -16224,7 +15959,6 @@ a.req-title:hover {
     min-height: var(--tap);
   }
 
-  .dns-actions button,
   .dns button {
     min-width: var(--tap);
     min-height: var(--tap);
@@ -18546,7 +18280,7 @@ html.wall-swipe .widget-page {
 }
 
 /* Compact: three items at most, and none of the small print under them. */
-.cell.is-compact :is(.play-sub, .settings-note, .ledger-aside, .ws-hint) {
+.cell.is-compact :is(.row-sub, .note:not(.warn-text, .crit-text), .play-sub, .settings-note, .ledger-aside, .ws-hint) {
   display: none;
 }
 
@@ -18623,59 +18357,6 @@ html.wall-swipe .widget-page {
   align-self: center;
   justify-self: center;
   color: var(--ink-2);
-}
-
-/* Media managers and monitoring alerts: a line per app or alert, its name,
-   what's going on, and a number or how long ago, ruled like Drives. */
-.app-rows {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.app-rows li {
-  display: grid;
-  grid-template-columns: minmax(5em, auto) minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 10px;
-  padding: var(--s6) 0;
-  border-top: 1px solid var(--line-soft);
-  font-size: 13.5px;
-}
-
-.app-rows li:first-child {
-  border-top: 0;
-}
-
-.app-row-name {
-  color: var(--head);
-  font-weight: 600;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.app-row-state {
-  min-width: 0;
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-row-num {
-  color: var(--ink-2);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.monitoring .app-rows li {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.monitoring .app-row-state {
-  grid-column: 1;
-  grid-row: 2;
 }
 
 /* List: an add box, then the open items as checkboxes, the done ones folded away. */
@@ -19021,65 +18702,6 @@ html[data-eink] .spark-lines polyline.is-soft {
 
 html[data-eink] .room-strip i {
   filter: grayscale(1) contrast(1.3);
-}
-
-/* Miners: a block each, name and model, then hashrate, temperature and power, then its day. */
-.miner-list {
-  display: grid;
-  gap: 14px;
-  margin: var(--s4) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.miner-list li + li {
-  padding-top: var(--s12);
-  border-top: 1px solid var(--line-soft);
-}
-
-.miner-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s2) 10px;
-}
-
-.miner-name {
-  font: 600 14.5px/1.3 var(--f-body);
-  color: var(--head);
-}
-
-.miner-model {
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
-.miner-nums {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--s4) var(--s20);
-  margin: var(--s6) 0 var(--s8);
-}
-
-.miner-nums p {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s6);
-  margin: 0;
-}
-
-.miner-down {
-  margin: var(--s6) 0 0;
-  font-size: 13.5px;
-}
-
-.miner-nums .warn-text {
-  color: var(--warn);
-}
-
-.miner-nums .crit-text {
-  color: var(--crit);
 }
 
 /* E-ink drops shadows, so a day not yet watched keeps its outline as a

@@ -71,6 +71,12 @@
 
 ### Better
 
+- **Server and app widgets read the same way.** The name leads, one number or
+  word sits at the right, and trouble comes first with its reason under it. One
+  text size, one meter, bigger main numbers.
+- **A widget whose app is down stays on the board.** It used to vanish until
+  the app first answered. Now it says which app it waits for, or why it can't
+  reach it.
 - **A family screen says what works, in words the house uses.** "Photos aren't
   working" instead of a container's name, and otherwise what works now. New devices start
   this way; for others, pick Problems shown in Settings, Devices.
