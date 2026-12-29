@@ -2,16 +2,17 @@
 // from Docker's own labels, so nothing has to be listed in the catalog to show
 // up here. Stacks with a problem sort first; healthy rows stay quiet.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { Container, StatsData, UptimeData } from '../../shared/types.ts';
+import { StartHere } from '../components/Actions.tsx';
 import { HealthStrip } from '../components/Squares.tsx';
 import { Icon } from '../components/ui.tsx';
 import { useJson } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { pct, plural, size } from '../lib/format.ts';
 import { containerIcon, iconAsks } from '../../shared/container-icon.ts';
-import { containerMap, ctrState, fleet, fleetText, serviceFor, stackKey, statusLine, type JackState, useKnownIcons } from '../lib/services.ts';
+import { containerMap, ctrState, fleet, fleetText, keepsRestarting, serviceFor, stackKey, statusLine, type JackState, useKnownIcons } from '../lib/services.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
@@ -35,6 +36,8 @@ export function Stacks() {
   const run = useUpdateBatch();
   const [sort, setSort] = useUrlChoice<SortKey>('sort', ['problems', 'name', 'cpu', 'memory'], 'problems');
   const { hash } = useLocation();
+  // Its trouble decides its place for as long as the page is open: one started here stays under the finger.
+  const placed = useRef(new Map<string, number>());
   // Every stack folds. A phone starts with the healthy ones folded, a wider
   // screen with all open; a tap flips one, and arriving at a stack opens it.
   const [flipped, setFlipped] = useState<Map<string, boolean>>(() => new Map(hash ? [[decodeURIComponent(hash.slice(1)), true]] : []));
@@ -77,7 +80,12 @@ export function Stacks() {
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   const s = stats?.containers ?? {};
-  const worst = (list: Container[]) => Math.min(...list.map((c) => rank[ctrState(c)]));
+  const placeOf = (c: Container) => {
+    const at = Math.min(rank[ctrState(c)], placed.current.get(c.name) ?? 9);
+    placed.current.set(c.name, at);
+    return at;
+  };
+  const worst = (list: Container[]) => Math.min(...list.map(placeOf));
   const cpuOf = (list: Container[]) => list.reduce((n, c) => n + (s[c.name]?.cpu ?? 0), 0);
   const memOf = (list: Container[]) => list.reduce((n, c) => n + (s[c.name]?.memBytes ?? 0), 0);
   const ordered = [...groups].sort(([a, la], [b, lb]) => {
@@ -93,7 +101,7 @@ export function Stacks() {
     list.sort((x, y) => {
       if (sort === 'cpu') return (s[y.name]?.cpu ?? -1) - (s[x.name]?.cpu ?? -1);
       if (sort === 'memory') return (s[y.name]?.memBytes ?? -1) - (s[x.name]?.memBytes ?? -1);
-      if (sort === 'problems') return rank[ctrState(x)] - rank[ctrState(y)] || x.name.localeCompare(y.name);
+      if (sort === 'problems') return placeOf(x) - placeOf(y) || x.name.localeCompare(y.name);
       return x.name.localeCompare(y.name);
     });
   }
@@ -204,8 +212,10 @@ export function Stacks() {
                 // In an Update all run, its place in the run; a cancelled one gets its own button back.
                 const inRun = run.batch?.items.find((i) => i.container === c.name && i.status !== 'cancelled');
                 const act = onlyUpdates && canUpdate && (hasUpdate(c) || !!inRun);
+                // Stopped with nobody saying it was meant: Start is beside it.
+                const fix = !act && !snap.readOnly && placeOf(c) === rank.down && !keepsRestarting(c);
                 return (
-                  <li key={c.name} className={act ? 'has-act' : undefined}>
+                  <li key={c.name} className={act || fix ? 'has-act' : undefined}>
                     <Link to={`/c/${c.name}`} className="srow" data-state={st}>
                       <span className="srow-id">
                         <span className="srow-icon"><Icon name={svc?.name ?? c.name} icon={containerIcon(c, all, (n) => serviceFor(snap, n), hasIcon)} size={18} /></span>
@@ -218,6 +228,7 @@ export function Stacks() {
                       <span className="srow-num">{load ? pct(load.cpu) : ''}</span>
                       <span className="srow-num">{load ? size(load.memBytes) : ''}</span>
                     </Link>
+                    {fix && <span className="srow-act"><StartHere name={c.name} up={c.state === 'running'} /></span>}
                     {act && (
                       <span className="srow-act">
                         {inRun ? <BatchRowStatus item={inRun} /> : <RowUpdate name={c.name} />}

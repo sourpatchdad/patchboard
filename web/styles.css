@@ -2150,6 +2150,14 @@ input[type='checkbox'] {
   color: var(--ink-3);
 }
 
+/* Start, or Stop, beside the name: the tools for reading the log keep the far side. */
+.logs-fix {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+  min-height: var(--ctl-h);
+}
+
 .logs-tools {
   margin-left: auto;
   display: flex;
@@ -3622,20 +3630,11 @@ details[open] > summary::before,
   align-items: center;
 }
 
-.squares-lg {
-  grid-auto-columns: 14px;
-  gap: var(--s4);
-}
-
 .sq,
 .hq {
   display: block;
   aspect-ratio: 1;
   border-radius: var(--radius-mark);
-}
-
-.squares-lg .sq {
-  border-radius: 3px;
 }
 
 .sq-up {
@@ -3667,17 +3666,73 @@ details[open] > summary::before,
   opacity: 0.8;
 }
 
-.health-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  margin: var(--s4) 0 0;
+/* A page's width of days. Each kind has its own height, so a bad one stands
+   out by its shape before its color. */
+.daystrip-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 3px;
+  height: 32px;
 }
 
-.health-caption {
+.daystrip .sq {
+  aspect-ratio: auto;
+  height: 12px;
+}
+
+.daystrip .sq-down {
+  height: 100%;
+}
+
+.daystrip .sq-warn {
+  height: 24px;
+}
+
+.daystrip .sq-off {
+  background-position: bottom;
+}
+
+.daystrip-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: var(--s6);
+  font-size: var(--t-meta);
   color: var(--ink-3);
-  font-size: 13.5px;
+}
+
+.days30-sum {
+  margin: var(--s8) 0 0;
+  font-size: var(--t-body);
+  color: var(--ink-2);
+}
+
+.days30-list {
+  margin-top: var(--s12);
+}
+
+.days30-list li {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr) auto;
+  gap: 0 var(--s12);
+  padding: var(--s8) 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--t-body);
+}
+
+.days30-list :is(time, .days30-long) {
+  font-size: var(--t-small);
+  line-height: 21px;
+  color: var(--ink-3);
+}
+
+.days30-list .tone-crit .days30-long {
+  color: var(--crit);
+}
+
+.days30-list .tone-warn .days30-long {
+  color: var(--warn);
 }
 
 .heat {
@@ -3935,10 +3990,6 @@ details[open] > summary::before,
     grid-template-columns: minmax(0, 1fr) 56px 72px;
   }
 
-  .squares-lg {
-    grid-auto-columns: 8px;
-    gap: 3px;
-  }
 }
 
 /* ---------- Checks, backups, overnight ---------- */
@@ -5533,12 +5584,40 @@ button:has(> .arrow:only-child) {
 
 /* ---------- Sign-in and activity ---------- */
 
+/* Signed out: the sign-in and nothing around it, a little above the middle. */
+.signin-page {
+  display: grid;
+  grid-template-rows: 2fr auto 3fr;
+  min-height: calc(100dvh / var(--zoom));
+  padding: max(var(--s24), env(safe-area-inset-top)) var(--s24) max(var(--s24), env(safe-area-inset-bottom));
+}
+
+.signin-page > .signin {
+  grid-row: 2;
+}
+
 .signin {
-  max-width: 452px;
-  margin: calc(12vh / var(--zoom)) auto 0;
-  padding: 0 var(--s16);
+  width: min(100%, 360px);
+  margin: 0 auto;
   display: grid;
   gap: 14px;
+}
+
+.signin .page-lede {
+  margin: 0 0 var(--s8);
+}
+
+.signin-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+  font: var(--display-weight) var(--t-section)/1.2 var(--f-display);
+  letter-spacing: var(--display-tracking);
+  color: var(--head);
+}
+
+.signin-name .pb-mark {
+  height: 28px;
 }
 
 .signin-field {
@@ -7814,6 +7893,11 @@ a.vw:hover {
 /* The page's own tabs sit as far under its title as every other page's do. */
 .page-head + .settings-tabs {
   margin-top: var(--s20);
+}
+
+/* A line that was fixed from here says so, quietly, where the button was. */
+:is(.alert, .head-alert).is-up {
+  color: var(--ink-3);
 }
 
 /* Needs attention: Ignore sits after the alert, small, so the row stays one line. */
@@ -12621,7 +12705,7 @@ html[data-eink] .car-callout.is-soft .car-num {
   }
 }
 
-/* ---------- A container's page: the fix and the logs side by side ---------- */
+/* ---------- A container's page: what happened, and the way back ---------- */
 
 .ctr-page .crumbs {
   margin-bottom: var(--s8);
@@ -12632,22 +12716,132 @@ html[data-eink] .car-callout.is-soft .car-num {
 }
 
 .ctr-page .detail-grid {
-  margin-top: 22px;
+  margin-top: var(--s24);
 }
 
 .ctr-page .section {
   margin-bottom: var(--s32);
 }
 
+.ctr-wait {
+  height: 420px;
+}
+
+.story {
+  margin-top: var(--s12);
+}
+
+.story-step {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 0 var(--s16);
+  font-size: var(--t-body);
+  color: var(--ink-2);
+}
+
+.story-at {
+  font-size: var(--t-small);
+  line-height: 21px;
+  color: var(--ink-3);
+}
+
+/* One line down the side, with a mark where each thing happened. */
+.story-what {
+  position: relative;
+  min-width: 0;
+  padding: 0 0 var(--s16) var(--s20);
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.story-step:last-child .story-what {
+  border-left-color: transparent;
+  padding-bottom: 0;
+}
+
+.story-what::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.story-step.tone-crit .story-what::before {
+  background: var(--crit);
+}
+
+.story-step.tone-warn .story-what::before {
+  background: var(--warn);
+}
+
+.story-what strong {
+  color: var(--head);
+}
+
+/* Its size is set before a line has come, so nothing under it moves. */
+.story-log {
+  height: 126px;
+  margin-top: var(--s8);
+  padding: var(--s8) var(--s12);
+  border-radius: var(--radius);
+}
+
+.story-output,
+.story-note,
+.story-need {
+  display: block;
+  font-size: var(--t-small);
+}
+
+.story-note {
+  margin-top: var(--s6);
+  color: var(--ink-3);
+}
+
 @media (min-width: 1081px) {
   .ctr-page .detail-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: 0 var(--s48);
   }
 
   .side-logs .log-tail {
     height: min(420px, calc(calc(100vh / var(--zoom)) - 430px));
     min-height: 260px;
+  }
+}
+
+@media (max-width: 760px) {
+  .story-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .story-at {
+    padding-left: var(--s20);
+    border-left: 1px solid var(--line);
+  }
+
+  .story-at:empty {
+    display: none;
+  }
+
+  .story-step:last-child .story-at {
+    border-left-color: transparent;
+  }
+
+  .story-step:has(time) .story-what::before {
+    top: -14px;
+  }
+
+  .days30-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .days30-list time {
+    grid-column: 1 / -1;
   }
 }
 
@@ -13530,31 +13724,6 @@ html[data-eink] .route-error-text {
     min-width: 0;
     max-width: none;
     order: 2;
-  }
-}
-
-/* One column with something wrong: the live logs come first, where the error
-   is, then the fix and the details. */
-@media (max-width: 1080px) {
-  .detail-grid.has-problem {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .detail-grid.has-problem > .detail-main,
-  .detail-grid.has-problem > .detail-side {
-    display: contents;
-  }
-
-  .detail-grid.has-problem .side-logs {
-    order: -1;
-    margin-bottom: 28px;
-  }
-
-  /* With a runbook, the fix leads: its first step reads the logs anyway. */
-  .detail-grid.has-runbook .runbook-urgent {
-    order: -2;
-    margin-bottom: 28px;
   }
 }
 
@@ -15500,13 +15669,6 @@ html[data-eink] .check-draw path {
   }
 }
 
-/* A stopped container: Start leads, styled as the main action. */
-.ctr-actions-wrap.is-stopped .ctr-actions .button {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg);
-}
-
 /* Arranging on a phone: the bar floats over the bottom, so the board ends above it. */
 @media (max-width: 760px) {
   .board-wrap.is-editing {
@@ -15979,27 +16141,6 @@ a.req-title:hover {
 .palette-icon {
   display: grid;
   place-items: center;
-}
-
-/* One column, something wrong: the fix, then the logs, then the facts. */
-@media (max-width: 1080px) {
-  .detail-grid.is-trouble {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .detail-grid.is-trouble > .detail-main,
-  .detail-grid.is-trouble > .detail-side {
-    display: contents;
-  }
-
-  .detail-grid.is-trouble .detail-facts {
-    order: 1;
-  }
-
-  .detail-grid.is-trouble .detail-later {
-    order: 2;
-  }
 }
 
 /* On the board, the gutter between cards is the only space under the apps. */

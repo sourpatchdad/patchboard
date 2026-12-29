@@ -71,6 +71,17 @@
 
 ### Better
 
+- **A stopped container's page says what happened, on one screen.** When it stopped,
+  its exit code, its last log lines and when Patchboard noticed, with Start beside it.
+  Your runbook comes next, and nothing moves as the page loads.
+- **A container's page shows its last 30 days.** Each day has a mark, and each stop,
+  restart and update its time and how long it lasted. Time nobody watched says so.
+- **Start answers where you pressed it.** On Home, Stacks, Logs and a container's own
+  page, the line says when the container is running again, and it keeps its place.
+- **Logs can show only the problems.** One box leaves out every line that is not a
+  warning or an error.
+- **Sign-in stands alone.** The page no longer shows menus that lead nowhere until you
+  are signed in.
 - **Patchboard remembers when it first noticed each problem.** The time lasts over a
   restart, and starts again only once the problem has been gone for five minutes. The
   API gives it as `noticed`.

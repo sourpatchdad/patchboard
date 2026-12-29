@@ -5,14 +5,16 @@
 import { send } from '../lib/send.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button.tsx';
-import { t } from '../lib/i18n.ts';
+import { Mark } from '../components/Mark.tsx';
+import { markLang, t } from '../lib/i18n.ts';
 
 export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' | 'removed' }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(() => new URLSearchParams(location.search).get('signin_error') ?? '');
   const [busy, setBusy] = useState(false);
-  const [provider, setProvider] = useState('your identity provider');
+  const [provider, setProvider] = useState('');
   const field = useRef<HTMLInputElement>(null);
+  useEffect(() => markLang());
   useEffect(() => {
     if (mode !== 'oidc') return;
     void (async () => {
@@ -21,13 +23,21 @@ export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' | 'remo
     })();
   }, [mode]);
 
+  // Every place the page is one of: the mark and the name, then what to do here.
+  const head = (
+    <h1 className="signin-name">
+      <Mark />
+      Patchboard
+    </h1>
+  );
+
   if (mode === 'oidc') {
     return (
       <div className="signin">
-        <h1 className="page-title">Patchboard</h1>
-        <p className="page-lede">Sign in to see your server.</p>
+        {head}
+        <p className="page-lede">{t('Sign in to see your server.')}</p>
         <a className="button board-save" href="/api/oidc/login">
-          Sign in with {provider}
+          {provider ? t('Sign in with {provider}', { provider }) : t('Sign in')}
         </a>
         {error && (
           <p className="crit-text" role="alert">
@@ -50,10 +60,9 @@ export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' | 'remo
   if (mode === 'forward') {
     return (
       <div className="signin">
-        <h1 className="page-title">Sign in through your proxy</h1>
+        <h1 className="page-title">{t('Sign in through your proxy')}</h1>
         <p className="page-lede">
-          Patchboard expects your reverse proxy (Authelia, Authentik, Cloudflare Access or similar) to sign you in and pass your name along. This request
-          arrived without it. Open Patchboard through the proxy's address.
+          {t("Patchboard expects your reverse proxy (Authelia, Authentik, Cloudflare Access or similar) to sign you in and pass your name along. This request arrived without it. Open Patchboard through the proxy's address.")}
         </p>
       </div>
     );
@@ -78,14 +87,14 @@ export function SignIn({ mode }: { mode: 'password' | 'forward' | 'oidc' | 'remo
         requestAnimationFrame(() => field.current?.select());
       }}
     >
-      <h1 className="page-title">Patchboard</h1>
-      <p className="page-lede">Sign in to see your server.</p>
+      {head}
+      <p className="page-lede">{t('Sign in to see your server.')}</p>
       <label className="signin-field">
-        <span>Password</span>
+        <span>{t('Password')}</span>
         <input ref={field} className="field" type="password" aria-invalid={!!error || undefined} aria-describedby={error ? 'signin-error' : undefined} autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      <Button kind="solid" type="submit" disabled={!password} busy={busy} working="Signing in...">
-        Sign in
+      <Button kind="solid" type="submit" disabled={!password} busy={busy} working={t('Signing in...')}>
+        {t('Sign in')}
       </Button>
       {error && (
         <p id="signin-error" className="crit-text" role="alert">

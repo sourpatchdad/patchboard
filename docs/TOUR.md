@@ -134,9 +134,15 @@ shows the server as a picture.
 
 ![Server](screenshots/server.webp)
 
-**A container:** the problem and your runbook's fix, live logs, and start,
+**A container:** what it is doing in one sentence, live logs, and start,
 restart, update and roll back.
 
+- When it stops, **What happened** gives the time, the exit code, its last
+  log lines and when Patchboard noticed, with Start beside the sentence. Your
+  runbook comes next. It lists facts and never guesses at a cause.
+- **Last 30 days** marks each day: down, failing its health check, stopped on
+  purpose, or not watched because Patchboard was off. Under it, each event and
+  how long it lasted.
 - **What's new** lists releases since the running version, from the
   image's GitHub source, flagging security fixes and breaking changes.
 - An update not healthy within two minutes rolls back on its own.
@@ -148,6 +154,7 @@ restart, update and roll back.
 **Stacks:** containers by compose project, sorted by problems, CPU or
 memory.
 
+- A container that is down has Start in its row.
 - Hide folds a stack; Hide all and Show all do every one. Phones start with
   healthy stacks folded.
 - Other Docker hosts show as their own stacks ("dns on pi"), named like
@@ -372,7 +379,8 @@ size and monitoring. Filter, toggle monitoring, search missing.
 ![Ad blocking](screenshots/blocking.webp)
 
 **Logs:** live from Docker, stamped in your time zone, whatever the
-container's.
+container's. **Problems only** keeps the warnings and errors, and a stopped
+container has Start beside its name.
 
 ![Logs](screenshots/logs.webp)
 

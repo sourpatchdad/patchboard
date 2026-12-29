@@ -7,30 +7,57 @@
 //   busy" questions like CPU by hour of the week.
 
 import type { DayState, Series } from '../../shared/types.ts';
+import { shortDate } from '../lib/format.ts';
+import { msg, t, tn } from '../lib/i18n.ts';
 import { locale } from '../lib/region.ts';
 
 const STATE_TEXT: Record<DayState, string> = {
-  up: 'no problems',
-  warn: 'failed its health check',
-  down: 'was down',
-  off: 'stopped on purpose',
-  part: "not watched all day, no problems in the rest",
-  none: 'not watched',
+  up: msg('no problems'),
+  warn: msg('failed its health check'),
+  down: msg('was down'),
+  off: msg('stopped on purpose'),
+  part: msg('watched for part of the day, no problems in it'),
+  none: msg('not watched'),
 };
 
 const dayName = (t: number) => new Date(t).toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
-export function HealthStrip({ states, days, label, large = false }: { states: DayState[] | undefined; days: number[]; label: string; large?: boolean }) {
-  if (!states) return <span className={`squares ${large ? 'squares-lg' : ''}`} aria-hidden />;
+export function HealthStrip({ states, days, label }: { states: DayState[] | undefined; days: number[]; label: string }) {
+  if (!states) return <span className="squares" aria-hidden />;
   const bad = states.filter((s) => s === 'down' || s === 'warn').length;
   const watched = states.filter((s) => s !== 'none').length;
   const summary = watched === 0 ? 'not watched yet' : bad ? `${bad} of ${watched} days with problems` : `no problems in ${watched} days`;
   return (
-    <span className={`squares ${large ? 'squares-lg' : ''}`} role="img" aria-label={`${label}: ${summary}`}>
+    <span className="squares" role="img" aria-label={`${label}: ${summary}`}>
       {states.map((s, i) => (
-        <i key={days[i]} className={`sq sq-${s}`} title={`${dayName(days[i])}: ${STATE_TEXT[s]}`} />
+        <i key={days[i]} className={`sq sq-${s}`} title={`${dayName(days[i])}: ${t(STATE_TEXT[s])}`} />
       ))}
     </span>
+  );
+}
+
+/**
+ * The same days wide enough to read across a page: down stands full height,
+ * a failing health check is open, and a day nobody watched is an outline, so
+ * none of it hangs on color.
+ */
+export function DayStrip({ states, days, label }: { states: DayState[]; days: number[]; label: string }) {
+  const n = (s: DayState) => states.filter((x) => x === s).length;
+  const said = ([['down', msg('Down on {n} day'), msg('Down on {n} days')], ['warn', msg('Failed its health check on {n} day'), msg('Failed its health check on {n} days')], ['off', msg('Stopped on purpose on {n} day'), msg('Stopped on purpose on {n} days')], ['none', msg('Not watched on {n} day'), msg('Not watched on {n} days')]] as [DayState, string, string][])
+    .filter(([s]) => n(s))
+    .map(([s, one, many]) => tn(n(s), one, many));
+  return (
+    <div className="daystrip">
+      <span className="daystrip-days" role="img" aria-label={`${label}: ${said.join(', ') || t('No problems.')}`}>
+        {states.map((s, i) => (
+          <i key={days[i]} className={`sq sq-${s}`} title={`${dayName(days[i])}: ${t(STATE_TEXT[s])}`} />
+        ))}
+      </span>
+      <span className="daystrip-ends" aria-hidden>
+        <span>{shortDate(days[0])}</span>
+        <span>{t('Today')}</span>
+      </span>
+    </div>
   );
 }
 

@@ -2,11 +2,10 @@
 // one sentence; space goes to what is new, in progress, broken or coming up.
 
 import { StaleLine, useStaleText } from '../components/Stale.tsx';
-import { LOOP_TITLE } from '../../shared/stopped.ts';
 import { sendOr } from '../lib/send.ts';
 import { SkyIcon } from '../components/SkyIcon.tsx';
 import { useChartTip } from '../components/ChartTip.tsx';
-import { IgnoreAlert, IgnoreDevice, StartButton, StopButton } from '../components/Actions.tsx';
+import { AlertActions, IgnoreDevice, useStarted } from '../components/Actions.tsx';
 import { HeaderServer } from '../components/HeaderServer.tsx';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { HOME_ID } from '../../shared/board.ts';
@@ -404,7 +403,6 @@ function HeaderWeatherChart({ weather, clock24, unit }: { weather: WeatherData; 
  * worst first, each one a link to its fix. Three show; the rest open in place.
  */
 function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fewer?: boolean }) {
-  const readOnly = useStore().snap?.readOnly;
   const [all, setAll] = useState(false);
   // On a phone the why stays folded, like a tooltip: tap a line without a link to read it.
   const [told, setTold] = useState<string | null>(null);
@@ -417,7 +415,7 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
   const opener = useRef<HTMLButtonElement>(null);
   // Problems first, worst first; then quiet notes, like an app Patchboard
   // can't reach, in gray.
-  const list = byUrgency(alerts);
+  const { rows: list, started, up } = useStarted(byUrgency(alerts));
   // Three, or every critical one when there are more: the worst is never behind the link.
   // A wall too tall for its screen names only the critical ones, or the worst one, and counts the rest.
   const SHOWN = Math.max(fewer ? 1 : 3, list.filter((a) => a.level === 'critical').length);
@@ -486,6 +484,7 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
   const problems = hidden.length - notes;
   const more = [problems && t('{n} more', { n: problems }), notes && tn(notes, '{n} note', '{n} notes')].filter(Boolean).join(', ');
   const row = (a: Alert) => {
+    if (up(a)) return <li key={a.id} className="head-alert is-up"><span role="status">{t('{name} is running again.', { name: a.subject! })}</span></li>;
     const body = (
       <>
         <Led state={alertLed[a.level]} />
@@ -516,16 +515,7 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
         ) : (
           <span tabIndex={-1}>{body}</span>
         )}
-        {!readOnly && a.subject && a.source === 'unifi' && <IgnoreDevice name={a.subject} id={a.id} ignored={false} />}
-        {/* A stopped container's fix is Start, so it sits in the sentence. One that keeps restarting needs its logs instead. */}
-        {!readOnly && a.subject && a.id === `ctr-down-${a.subject}` && a.say?.key === '{name} is not running' && <StartButton name={a.subject} />}
-        {a.subject && a.say?.key === LOOP_TITLE && (
-          <>
-            {!readOnly && <StopButton name={a.subject} />}
-            <Link className="text-button alert-ignore" to={`/logs/${encodeURIComponent(a.subject)}`} aria-label={`${a.subject} logs`}>Logs</Link>
-          </>
-        )}
-        {!readOnly && a.subject && a.id === `ctr-down-${a.subject}` && <IgnoreAlert name={a.subject} />}
+        <AlertActions alert={a} onStarted={started} />
       </li>
     );
   };
@@ -613,12 +603,13 @@ function IgnoredDevices() {
   );
 }
 
-export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
+export function Attention({ alerts, now, ofApp }: { alerts: Alert[]; now: number; /** On an app's own page: only what's wrong, never that all is well. */ ofApp?: boolean }) {
+  const { rows, started, up } = useStarted(alerts);
   const { snap } = useStore();
   const blind = snap ? blindSpot(snap) : null;
   const serious = needsYou(alerts).length;
   const stale = useStaleText(true);
-  const clear = serious === 0 && (stale ? (
+  const clear = serious === 0 && !ofApp && (stale ? (
     <p className="stale-line">{stale}</p>
   ) : (
     <div className="all-clear">
@@ -629,12 +620,13 @@ export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
       </p>
     </div>
   ));
-  if (!alerts.length) return <Section title="Needs attention" className="attention">{clear}<IgnoredDevices /></Section>;
+  if (!rows.length) return <Section title="Needs attention" className="attention">{clear}<IgnoredDevices /></Section>;
   return (
     <Section title="Needs attention" count={serious || undefined} className="attention">
       {clear}
       <ul className="alerts">
-        {alerts.map((a) => {
+        {rows.map((a) => {
+          if (up(a)) return <li key={a.id} className="alert is-up"><div role="status">{t('{name} is running again.', { name: a.subject! })}</div></li>;
           const body = (
             <>
               <Led state={alertLed[a.level]} />
@@ -656,9 +648,7 @@ export function Attention({ alerts, now }: { alerts: Alert[]; now: number }) {
               ) : (
                 <div>{body}</div>
               )}
-              {/* A stopped container you switched off on purpose: one click and it stays quiet until it runs again. */}
-              {!snap?.readOnly && a.subject && /^ctr-(down|parked)-/.test(a.id) && <IgnoreAlert key={a.id} name={a.subject} />}
-              {!snap?.readOnly && a.subject && a.source === 'unifi' && <IgnoreDevice name={a.subject} id={a.id} ignored={false} />}
+              <AlertActions alert={a} onStarted={started} />
             </li>
           );
         })}

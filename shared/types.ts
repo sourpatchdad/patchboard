@@ -336,6 +336,8 @@ export interface ContainerDetail {
   startedAt: number | null;
   finishedAt: number | null;
   exitCode: number | null;
+  /** The kernel killed it for its memory use, by Docker's own flag. */
+  oomKilled?: boolean;
   restartCount: number;
   restartPolicy: string;
   state: string;
