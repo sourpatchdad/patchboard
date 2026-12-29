@@ -7340,7 +7340,7 @@ html[data-eink] .tab-row {
 .cell[data-filled] .cell-body {
   display: flex;
   flex-direction: column;
-  min-height: var(--raised);
+  min-height: var(--fill);
 }
 
 .cell[data-filled] .cell-body > .section {
