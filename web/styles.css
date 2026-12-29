@@ -5430,14 +5430,14 @@ button:has(> .arrow:only-child) {
 }
 
 .vw-num {
-  font: 500 24px/1 var(--f-body);
+  font: 500 var(--t-section)/1.1 var(--f-body);
   letter-spacing: -0.03em;
   color: var(--head);
   font-variant-numeric: tabular-nums;
 }
 
 .vw-label {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 

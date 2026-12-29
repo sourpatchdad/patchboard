@@ -12,6 +12,7 @@ import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { agoLong } from '../lib/format.ts';
 import { t } from '../lib/i18n.ts';
 import { useStore } from '../lib/store.tsx';
+import { useWidget } from '../board/widget-context.ts';
 import { Empty, Meter, Section } from './ui.tsx';
 
 export type Tone = 'warn' | 'crit';
@@ -166,7 +167,9 @@ export function Note({ tone, children }: { tone?: Tone; children: ReactNode }) {
 
 /** How many a list holds back, and where the rest are. */
 export function More({ n, where, to, href }: { n: number; /** The app that has them. */ where?: string; to?: string; href?: string }) {
-  if (n <= 0) return null;
+  // A list cut to fit the board has the board's own "Show 3 more" under it.
+  const { fitted } = useWidget();
+  if (n <= 0 || fitted) return null;
   const words = where ? t('{n} more in {name}', { n, name: where }) : t('{n} more', { n });
   return <p className="note">{to ? <Link to={to}>{words}</Link> : href ? <a href={href} target="_blank" rel="noopener noreferrer">{words}</a> : words}</p>;
 }
