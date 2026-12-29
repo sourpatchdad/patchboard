@@ -14661,6 +14661,13 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   overflow-wrap: anywhere;
 }
 
+/* A finger's room above and below the link; the lines stay where they are. */
+@media (pointer: coarse) {
+  .section-error a {
+    padding-block: var(--s12);
+  }
+}
+
 .feeds-clear {
   align-self: center;
 }
