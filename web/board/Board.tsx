@@ -1198,16 +1198,19 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
         const next = { ...now, widgets: now.widgets.map((w) => (d.widgets.includes(w) ? (kept.widgets.find((x) => x.id === w.id) ?? w) : w)) };
         // That isn't a step to undo.
         if (hist.settled.current === now) hist.settled.current = next;
-        setDraft(next);
+        flushSync(() => setDraft(next));
       }
       return setNotice(t('Saved, without what you changed since. Save again to keep that too.'));
     }
-    setSetting(null);
-    setFresh('');
-    setNotice('');
-    if (!quick) return doneArranging();
-    setQuick(false);
-    setDraft(null);
+    // Drawn before anything else can happen: a letter typed into a field about to go would be lost.
+    flushSync(() => {
+      setSetting(null);
+      setFresh('');
+      setNotice('');
+      if (!quick) return doneArranging();
+      setQuick(false);
+      setDraft(null);
+    });
   };
   /** Out of a card's settings. At rest that drops the change, and a card that was only being added. */
   const closeSettings = () => {

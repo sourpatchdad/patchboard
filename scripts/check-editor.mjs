@@ -509,6 +509,59 @@ const PARTS = {
     await page.waitForTimeout(2_000);
     is('from a card at rest: the first is saved', (await saved('feeds')).config?.title === 'One', JSON.stringify(await saved('feeds')));
     is('and the second still there to save', (await editor(page).count()) === 1 && (await name.inputValue()) === 'Two');
+    // Typed the moment the save comes back, before the page has drawn again: kept, or the field is gone already.
+    for (const from of ['Arrange', 'a card at rest']) {
+      await put(first);
+      await page.goto('about:blank');
+      await page.goto(server.base);
+      await page.locator('#w-now').waitFor();
+      await quiet(page);
+      hold = 0;
+      if (from === 'Arrange') {
+        await arrange(page);
+        await key(page, '#w-upcoming .cell-remove');
+        await key(page, '#w-now .cell-settings');
+        await editor(page).waitFor();
+      } else {
+        await quick(page, 'now');
+        await editor(page).getByLabel('Name', { exact: true }).fill('One');
+      }
+      const typed = await page.evaluate(async (from) => {
+        const field = [...document.querySelectorAll('.editor label')].find((l) => l.querySelector('span')?.textContent === 'Name').querySelector('input');
+        const real = window.fetch;
+        const type = () => {
+          if (!field.isConnected) return 'too late';
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, 'Late');
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+          return 'typed';
+        };
+        const done = new Promise((ok) => {
+          window.fetch = async (at, init) => {
+            const res = await real(at, init);
+            if (init?.method !== 'PUT') return res;
+            window.fetch = real;
+            for (const read of ['json', 'text']) {
+              const was = res[read].bind(res);
+              res[read] = async () => {
+                const v = await was();
+                // In line ahead of the redraw this answer sets off.
+                const line = new MessageChannel();
+                line.port1.onmessage = () => ok(type());
+                line.port2.postMessage(0);
+                return v;
+              };
+            }
+            return res;
+          };
+        });
+        const root = from === 'Arrange' ? '.board-bar' : '.editor';
+        [...document.querySelectorAll(`${root} button`)].find((b) => b.textContent.trim() === 'Save').click();
+        const how = await done;
+        await new Promise((ok) => setTimeout(ok, 600));
+        return how === 'too late' ? how : /Late/.test(document.querySelector('#w-now .section-head').textContent) ? 'kept' : 'lost';
+      }, from);
+      is(`typed as the save comes back, from ${from}`, typed !== 'lost', typed);
+    }
   },
 
   // An entry that would be dropped stops Save, and says which it is.
