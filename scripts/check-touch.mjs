@@ -18,6 +18,10 @@ const LEAST = { phone: 43, tablet: 43, small: 40 };
 const AT_ONCE = 5;
 const VIEW_MS = 40_000;
 const PAGES = { home: '/', apps: '/apps', stacks: '/stacks', container: '/c/jellyfin', server: '/server', logs: '/logs', upcoming: '/upcoming', reading: '/reading', media: '/media', downloads: '/downloads', library: '/library', requests: '/requests', blocking: '/blocking', monitor: '/monitor', weather: '/weather', look: '/settings?tab=look', homeset: '/settings?tab=home', devices: '/settings?tab=devices', alerts: '/settings?tab=alerts', connections: '/settings?tab=connections', activity: '/settings?tab=activity' };
+// A page's other views: their rows and buttons are not the first view's.
+for (const [page, key, views] of [['library', 'view', ['wanted', 'queue', 'history', 'subtitles', 'indexers', 'add']], ['media', 'view', ['libraries']], ['requests', 'view', ['coming', 'ask']], ['blocking', 'view', ['lists']], ['server', 'show', ['backups']]]) {
+  for (const v of views) PAGES[`${page}-${v}`] = `${PAGES[page]}?${key}=${v}`;
+}
 const touch = { hasTouch: true, isMobile: true, reducedMotion: 'reduce', serviceWorkers: 'block' };
 const SCREENS = {
   phone: { viewport: { width: 402, height: 874 }, ...touch },
@@ -31,6 +35,8 @@ function short([least, sheet]) {
   const out = [];
   for (const e of root.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=slider]')) {
     if (e.disabled || e.closest('[inert], [aria-hidden=true]')) continue;
+    // Inside a closed <details>: it has a size, and nobody sees it.
+    if (!e.checkVisibility()) continue;
     // Names under a heading on a wide screen stand two to a finger's height.
     if (innerWidth > 760 && e.closest('.now-block, .stream')) continue;
     // A box takes its label's room.
