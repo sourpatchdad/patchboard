@@ -13,7 +13,7 @@ import { useJson } from '../lib/api.ts';
 import { t, tn } from '../lib/i18n.ts';
 import { pct, plural, size } from '../lib/format.ts';
 import { containerIcon, iconAsks } from '../../shared/container-icon.ts';
-import { containerMap, ctrState, fleet, fleetText, keepsRestarting, serviceFor, stackKey, stackLabel, statusLine, type JackState, useKnownIcons } from '../lib/services.ts';
+import { containerMap, ctrState, fleet, fleetText, keepsRestarting, serviceFor, stackKey, stackLabel, statusLine, stoppedText, type JackState, useKnownIcons } from '../lib/services.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { CustomizePage } from '../components/PageCustomize.tsx';
@@ -139,7 +139,7 @@ export function Stacks() {
         about={
           <>
             <span>{tn(groups.size, '{running} of {of} running in {n} stack', '{running} of {of} running in {n} stacks', { running, of })}</span>
-            {meant > 0 && <span>{t('{n} stopped on purpose', { n: meant })}</span>}
+            {meant > 0 && <span>{stoppedText(meant)}</span>}
             {stats && <span>{t('{cpu} CPU, {memory} memory', { cpu: pct(totalCpu), memory: size(totalMem) })}</span>}
             {hiddenCount > 0 && <span>{tn(hiddenCount, '{n} stack hidden', '{n} stacks hidden')}</span>}
           </>

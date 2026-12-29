@@ -1812,6 +1812,16 @@ html[data-eink] .palette-item[aria-selected='true'] {
   text-overflow: ellipsis;
 }
 
+/* On a phone a name takes a second line before it is cut. */
+@media (max-width: 760px) {
+  .palette-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+}
+
 .palette-hint {
   font: 400 var(--t-meta)/1 var(--f-body);
   color: var(--ink-3);
@@ -3639,6 +3649,8 @@ details[open] > summary::before,
     grid-row: 2;
     padding-left: 28px;
     font-size: var(--t-small);
+    /* Why it stopped is read whole here: a phone has nothing to hover. */
+    white-space: normal;
   }
 
   .srow .srow-num {
@@ -4531,6 +4543,11 @@ details[open] > summary::before,
   .topbar-end .pill {
     font-size: var(--t-micro);
     padding: var(--s4) var(--s6);
+  }
+
+  /* A lost line is the news: what the device is waits, so search stays on the screen. */
+  .topbar-end:has(.live) .pill {
+    display: none;
   }
 
   /* Search opens as a sheet at the top, clear of the keyboard. */
@@ -6654,6 +6671,13 @@ body.is-lifting::after {
 
 /* ---------- Editing apps ---------- */
 
+/* Cards with a worded button need room for the name beside it. */
+@media (min-width: 761px) {
+  .edit-section .tile-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+}
+
 .tiles-arranging .tile-arrange {
   display: flex;
   align-items: center;
@@ -6715,6 +6739,17 @@ body.is-lifting::after {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
+}
+
+/* On a phone the name gets the row, and the button goes under it. */
+@media (max-width: 760px) {
+  .icon-pick {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .icon-pick > .icon-preview {
+    grid-row: span 2;
+  }
 }
 
 .icon-preview {
@@ -17960,7 +17995,7 @@ html.wall-swipe .widget-page {
 
 .device-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: var(--s12) var(--s16);
 }
 
@@ -21249,19 +21284,25 @@ html[data-eink] .home-header .today {
     }
   }
 
-  /* Sort choices share one row, each as wide as its word needs. */
+  /* Sort choices share one row, each as wide as its word needs, and take a
+     second row before one is cut. */
   .sort-seg,
   .sort-seg:has(> :nth-child(3):last-child) {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .sort-seg button,
   .page-toolbar > .sort-seg > button {
     flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+
+  /* Four don't fit the narrowest phones: two rows of two. */
+  @media (max-width: 380px) {
+    .page-toolbar > .sort-seg:has(> :nth-child(4)) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   /* A page's views fill the row while they fit, and slide once they don't. */

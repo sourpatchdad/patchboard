@@ -772,7 +772,7 @@
  "Replace": "Reemplazar",
  "Replaced. Every open tab shows the new boards.": "Reemplazado. Todas las pestañas abiertas muestran los tableros nuevos.",
  "request {id}": "solicitud {id}",
- "Required. Containers, stacks, logs, stats, health, actions and updates.": "Obligatorio. Contenedores, pilas, registros, estadísticas, salud, acciones y actualizaciones.",
+ "Required. Containers, stacks, logs, stats, health, actions and updates.": "Obligatorio. Contenedores, stacks, registros, estadísticas, salud, acciones y actualizaciones.",
  "reset the Home board": "restableció el tablero de Inicio",
  "Reset to defaults": "Restablecer valores por defecto",
  "restarted": "reinició",
@@ -2015,7 +2015,7 @@
  "14 days": "14 días",
  "A newer copy is downloaded; Update switches to it": "Hay una copia más nueva descargada; Actualizar cambia a ella",
  "A newer image is out": "Hay una imagen más nueva",
- "A to Z": "De la A a la Z",
+ "A to Z": "De A a Z",
  "All {n} in {name}": "Los {n} de {name}",
  "All feeds": "Todas las fuentes",
  "Any time": "Cualquier fecha",
@@ -3295,5 +3295,7 @@
  "You're on v{version}, from the {tag} tag.": "Usas la v{version}, de la etiqueta {tag}.",
  "You're on v{version}.": "Usas la v{version}.",
  "Your compose file pins {tag}, which never moves. Change it to {latest} or {one}, then run {command}.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {latest} o {one} y ejecuta {command}.",
- "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {next} y ejecuta {command}."
+ "Your compose file pins {tag}, which never moves. Change it to {next}, then run {command}.": "Tu archivo Compose fija {tag}, que nunca cambia. Cámbialo por {next} y ejecuta {command}.",
+ "{n} stopped on purpose|one": "{n} detenido a propósito",
+ "Finished|container": "Terminado"
 }

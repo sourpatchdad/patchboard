@@ -4,7 +4,7 @@
 // how long it has been up.
 
 import { isMeant } from '../../shared/stopped.ts';
-import { keepsRestarting, MEANT_TEXT, standingOf } from './services.ts';
+import { keepsRestarting, meantText, standingOf } from './services.ts';
 import type {
   SourceId,
   ArrData,
@@ -209,7 +209,7 @@ export function appStat(s: Service, snap: Snapshot, containers: Map<string, Cont
   // 2. The container itself.
   if (ctr && (ctr.state !== 'running' || keepsRestarting(ctr))) {
     const how = standingOf(ctr);
-    if (isMeant(how)) return { tone: 'idle', text: t(MEANT_TEXT[how]), title: how === 'scheduled' ? t('{name} finished its last run: {status}', { name: s.name, status: ctr.status }) : `${s.name}: ${t(MEANT_TEXT[how]).toLowerCase()}. ${ctr.status}` };
+    if (isMeant(how)) return { tone: 'idle', text: meantText(how), title: how === 'scheduled' ? t('{name} finished its last run: {status}', { name: s.name, status: ctr.status }) : `${s.name}: ${meantText(how).toLowerCase()}. ${ctr.status}` };
     const exited = /Exited \((\d+)\)/.exec(ctr.status)?.[1];
     // "Exited (1) 2 hours ago" -> "2h ago", short enough for a phone tile.
     const when = ctr.status.replace(/^Exited \(\d+\)\s*/, '').replace(/^About an? /i, '1 ');

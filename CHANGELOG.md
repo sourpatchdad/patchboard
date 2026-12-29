@@ -162,6 +162,12 @@
 
 ### Fixed
 
+- **Stacks and Jump to show whole words on a phone.** Sort choices, the reason a
+  container stopped and long results were cut. Editing an app shows the whole
+  icon name, and Edit apps the whole name of each link.
+- **Search stays on a phone while Patchboard reconnects.** The word
+  Reconnecting pushed it off the screen on a household device. Choices in
+  Settings, Devices aren't cut on a computer either.
 - **Your language reaches the whole app.** Widgets and their options, Edit
   apps, Jump to, Help, What's new and pull to refresh still said much in
   English whatever language you picked. Jump to finds things in both.

@@ -133,7 +133,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
     /** The English beside it, so "logs" finds the page whatever language it is shown in. */
     const also = (english: string, more = '') => [t(english) === english ? '' : english, more].filter(Boolean).join(' ') || undefined;
     const view = (id: string, name: string, to: string, more?: string, hint = t('View')): Item => ({ id, label: t(name), hint, terms: also(name, more), run: go(to) });
-    const part = (id: string, name: string, to: string, more?: string): Item => ({ id, label: t('Settings: {part}', { part: t(name) }), hint: t('Settings'), terms: also(name, more), run: go(to) });
+    const part = (id: string, name: string, to: string, more?: string): Item => ({ id, label: t('Settings: {part}', { part: t(name) }), hint: t('Settings'), terms: also(msg('Settings'), also(name, more)), run: go(to) });
     const look = (id: string, name: string, change: Parameters<typeof setAppearance>[0]): Item => ({ id, label: t(name), hint: t('Appearance'), terms: also(name), run: () => setAppearance(change) });
     const out: Item[] = [
       view('v-home', msg('Home'), '/'),
