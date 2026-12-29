@@ -17,8 +17,6 @@ export interface WidgetSettings {
   days?: number;
   /** Arranging the board: a widget that hides when quiet shows anyway, so it can be moved. */
   editing?: boolean;
-  /** Its settings are open beside it: it draws what is typed as it is typed. */
-  setting?: boolean;
   /** Opens this widget's settings straight from the board; closing them saves. */
   configure?: () => void;
   /** Drawn in the widget gallery or a settings sheet: a picture of the widget, so setup hints stay out and empty ones show sample content. */

@@ -121,9 +121,9 @@ export function SearchWidget({ config }: { config?: Record<string, string> }) {
 }
 
 export function ClocksWidget({ config, now }: { config?: Record<string, string>; now: number }) {
-  const { style, preview, setting } = useWidget();
-  // Drawn as it is typed, so a zone that isn't one yet stays out until it is.
-  const places = clockPlaces(config?.zones ?? '').filter((p) => p.zone || !(preview || setting));
+  const { style, preview } = useWidget();
+  // The preview draws what is typed as it is typed, so a zone that isn't one yet stays out until it is.
+  const places = clockPlaces(config?.zones ?? '').filter((p) => p.zone || !preview);
   if (style === 'big') {
     return (
       <Section title="Clocks" className="clocks clocks-big">
