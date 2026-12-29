@@ -1178,18 +1178,33 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   /** Whether this browser could keep the draft: when it couldn't, closing the tab still asks. */
   const [safe, setSafe] = useState(false);
   useLeaveGuard(dirty, safe ? t("Your changes to this board aren't saved. They wait here, on this device, until you come back.") : t("Your changes to this board aren't saved."), safe);
+  // Escape while looking at a saved version goes back to arranging.
+  useEffect(() => {
+    if (!viewing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role=dialog]')) return;
+      e.preventDefault();
+      setViewing(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewing]);
+  // A card taken off the board, or undone away, takes its settings with it.
+  useEffect(() => {
+    if (setting && !draft?.widgets.some((w) => w.id === setting)) (setSetting(null), setFresh(''));
+  }, [setting, draft]);
   // Escape leaves Arrange when there is nothing to lose, as it closes every sheet.
   const leave = useRef(doneArranging);
   leave.current = doneArranging;
   useEffect(() => {
-    if (!editing || quick || dirty) return;
+    if (!editing || quick || dirty || viewing) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.body.classList.contains('is-lifting') || document.querySelector('[role=dialog]')) return;
       leave.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing, quick, dirty]);
+  }, [editing, quick, dirty, viewing]);
   const shown = viewing?.board ?? draft ?? board;
   // The board's look while it's on screen, and a draft's while arranging. Until it has loaded,
   // the one from the last visit stays (lib/appearance.ts).
@@ -1497,7 +1512,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   };
   useEffect(() => {
     if (!editing) (setGone(''), setLooking(false));
-    if (!editing || quickAdd) return;
+    if (!editing || quickAdd || viewing) return;
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('[aria-modal="true"]') || (e.target as HTMLElement).closest('input, textarea')) return;
       const k = e.key.toLowerCase();
@@ -1507,7 +1522,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing, quickAdd]);
+  }, [editing, quickAdd, viewing]);
   if (missing)
     return (
       <Empty>

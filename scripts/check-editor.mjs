@@ -145,6 +145,15 @@ const PARTS = {
     await quiet(page);
     is('picking one shows it on the board', (await ids(page)) === was, `${await ids(page)} | ${was}`);
     is('and saves nothing', !(await get()).board.widgets.some((w) => w.id === 'changes'));
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Escape');
+    await quiet(page);
+    is('Escape goes back to arranging', !(await page.locator('.board-viewing').count()) && (await page.locator('.is-arranging').count()) === 1);
+    if (!(await page.locator('.is-arranging').count())) await arrange(page);
+    if (!(await page.getByRole('button', { name: 'Saved versions' }).isVisible())) await more(page);
+    await page.getByRole('button', { name: 'Saved versions' }).click();
+    await list.nth(1).locator('button').click();
+    await page.locator('.board-viewing').waitFor();
     await page.locator('.board-viewing').getByRole('button', { name: 'Cancel' }).click();
     await quiet(page);
     is('Cancel goes back to the board', (await ids(page)) === now);
@@ -247,6 +256,21 @@ const PARTS = {
     await page.locator('#w-now .cell-settings').focus();
     await page.keyboard.press('Enter');
     is('a name typed is one undo', (await editor(page).getByLabel('Name', { exact: true }).inputValue()) === old);
+  },
+
+  // A card removed with its settings open: Undo brings the card, not the settings.
+  async gone(open) {
+    const page = await open(1440, 900);
+    await arrange(page);
+    await key(page, '#w-now .cell-settings');
+    await editor(page).waitFor();
+    await page.locator('#w-now .cell-remove').focus();
+    await page.keyboard.press('Enter');
+    await quiet(page);
+    is('the settings go with the card', !(await editor(page).count()));
+    await undo(page).click();
+    await quiet(page);
+    is('Undo brings back the card alone', (await ids(page)).includes('now') && !(await editor(page).count()));
   },
 
   // On a phone: Arrange, the card, the change, Save.
