@@ -3300,5 +3300,7 @@
  "That version is on the board. Save to keep it.": "Diese Version ist auf dem Board. Speichere, um sie zu behalten.",
  "Until {when}": "Bis {when}",
  "today, {time}": "heute, {time}",
- "yesterday, {time}": "gestern, {time}"
+ "yesterday, {time}": "gestern, {time}",
+ "No hosts yet.": "Noch keine Hosts.",
+ "No miners yet.": "Noch keine Miner."
 }

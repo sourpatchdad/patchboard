@@ -125,7 +125,7 @@ try {
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: /^Arrange board/ }).click();
   await page.locator('#w-feeds').hover();
-  const grip = await page.locator('#w-feeds [data-grip="cell"]').boundingBox();
+  const grip = await page.locator('#w-feeds .cell-handle').boundingBox();
   const grid = await page.locator('.board').boundingBox();
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();

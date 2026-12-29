@@ -3300,5 +3300,7 @@
  "That version is on the board. Save to keep it.": "Die versie staat op het bord. Bewaar om hem te houden.",
  "Until {when}": "Tot {when}",
  "today, {time}": "vandaag, {time}",
- "yesterday, {time}": "gisteren, {time}"
+ "yesterday, {time}": "gisteren, {time}",
+ "No hosts yet.": "Nog geen hosts.",
+ "No miners yet.": "Nog geen miners."
 }

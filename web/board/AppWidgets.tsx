@@ -172,6 +172,7 @@ export function MinersWidget() {
   const watts = miners.reduce((n, m) => n + (m.ok ? (m.powerW ?? 0) : 0), 0);
   return (
     <Section title="Miners" source={state} count={miners.length > 1 ? `${hashrate(total)}, ${Math.round(watts)} W` : undefined}>
+      {!miners.length && <Empty>{t('No miners yet.')}</Empty>}
       <Rows>
         {miners.map((m) => {
           const tone = m.tempC != null && m.tempC >= MINER_HOT_C ? 'crit' : m.tempC != null && m.tempC >= MINER_WARM_C ? 'warn' : undefined;

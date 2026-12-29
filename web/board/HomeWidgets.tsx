@@ -942,6 +942,7 @@ export function HostsWidget() {
   const down = hosts.filter((h) => !h.ok).length;
   return (
     <Section title="Hosts" source={state} count={down ? tr('{n} not answering', { n: down }) : tn(hosts.length, '{n} host', '{n} hosts')}>
+      {!hosts.length && <Empty>{tr('No hosts yet.')}</Empty>}
       <Rows>
         {list.slice(0, limit).map((h) => (
           <Row
