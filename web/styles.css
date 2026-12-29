@@ -19326,7 +19326,7 @@ html[data-eink] .dlp-loading::after {
   .lib-two {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 48px;
+    column-gap: var(--s48);
     max-width: none;
   }
 
@@ -20010,7 +20010,7 @@ html[data-eink] .media-lib-row {
   .blk-lists {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 48px;
+    column-gap: var(--s48);
     max-width: 1376px;
   }
 }
