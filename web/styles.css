@@ -12080,10 +12080,21 @@ p.update-notes {
   color: var(--ink-3);
 }
 
-/* Touch: clear of the tap areas of Dismiss and Hold on the line above, in every density. */
+/* Touch: Dismiss and Hold on the line above reach past their text, so this
+   line has an area of its own over theirs, in every density. */
 @media (pointer: coarse) {
   .update-notes {
-    margin-top: var(--s8);
+    margin-top: var(--s12);
+  }
+
+  .update-notes summary {
+    position: relative;
+  }
+
+  .update-notes summary::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
   }
 }
 

@@ -192,6 +192,8 @@ has the steps, and the way back.
   page out 60 times a second. They move once a second now, which saves a phone's battery.
 - **A container's page opens when Patchboard can't read its last update.** One failed
   request used to replace the page, with its log and its Start and Stop buttons.
+- **A tap on an update's release notes no longer presses Hold.** On a touch screen,
+  Hold at this version and Dismiss also answered just above the line under them.
 - **A log that couldn't be read says so.** Logs and a container's page said it had
   written nothing yet. Try again is beside the line.
 - **Downloads doesn't call a client empty when it couldn't be read.** The line for each

@@ -46,7 +46,7 @@ import { LoadFailed } from '../components/LoadFailed.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
 import { active, UpdateButton, UpdateNotice, UpdatePanel, UpdateUndo, useUpdateJob } from '../components/Updater.tsx';
 import { Spark } from '../components/Spark.tsx';
-import { Empty, Icon, Ident, Section } from '../components/ui.tsx';
+import { breakable, Empty, Icon, Ident, Section } from '../components/ui.tsx';
 import { useHistory, useJson } from '../lib/api.ts';
 import { ago, agoLong, count, forLong, pct, shortDate, size, speed } from '../lib/format.ts';
 import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
@@ -161,7 +161,7 @@ export function ContainerPage() {
             <h1 className="page-title">{svc?.name ?? name}</h1>
             <p className="detail-ident">
               <Ident>{name}</Ident>
-              <span className="mono">{ctr.image}</span>
+              <span className="mono">{breakable(ctr.image)}</span>
             </p>
           </div>
         </div>
@@ -264,7 +264,7 @@ export function ContainerPage() {
               <dl className="ledger">
                 {svc && checkFor(snap, svc.name) && <AnswersRow name={svc.name} now={now} />}
                 <Row k={t('Image')}>
-                  <span className="mono wrap">{d.image}</span>
+                  <span className="mono wrap">{breakable(d.image)}</span>
                 </Row>
                 {d.imageCreated && <Row k={t('Image built')}>{agoLong(d.imageCreated, now)}</Row>}
                 <Row k={t('Created')}>{shortDate(d.created)}</Row>
@@ -289,7 +289,7 @@ export function ContainerPage() {
                 )}
                 {d.workingDir && (
                   <Row k={t('Compose folder')}>
-                    <span className="mono wrap">{d.workingDir}</span>
+                    <span className="mono wrap">{breakable(d.workingDir)}</span>
                   </Row>
                 )}
               </dl>

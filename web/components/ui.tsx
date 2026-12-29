@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { inkFor, readInk } from '../lib/ink.ts';
 import { WidgetCtx } from '../board/widget-context.ts';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { SourceState } from '../../shared/types.ts';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
@@ -129,6 +129,15 @@ export function WithSubject({ title, subject }: { title: string; subject?: strin
     </>
   );
 }
+
+/** An image or a path on a narrow screen: a new line starts after a slash or a colon before a word is broken. */
+export const breakable = (text: string): ReactNode =>
+  text.match(/[^/:]*[/:]|[^/:]+$/g)?.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;

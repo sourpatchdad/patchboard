@@ -36,6 +36,29 @@ const PAGES = [
   '/settings?tab=connections', '/settings?tab=connections&part=access', '/settings?tab=connections&part=apps',
   '/settings?tab=connections&part=backup', '/settings?tab=activity',
 ];
+/** Runs in the page. An update's buttons move along their line with its words
+    ("found 9 minutes ago"), and the line under it has to answer below each of
+    them: pressed 12px above its middle, at 40 lengths. */
+function noticeSweep() {
+  const notice = document.querySelector('.update-notice');
+  const line = document.querySelector('.update-notes summary');
+  if (!notice || !line) return ['no update with release notes to press'];
+  line.scrollIntoView({ block: 'center' });
+  const [words, was] = [notice.firstChild, notice.firstChild.data];
+  const bad = new Set();
+  for (let n = 0; n < 40; n++) {
+    words.data = was + ' x'.repeat(n);
+    const r = line.getBoundingClientRect();
+    for (const b of notice.querySelectorAll('a, button')) {
+      const q = b.getBoundingClientRect();
+      const x = q.left + q.width / 2;
+      if (x < r.right && !line.contains(document.elementFromPoint(x, r.top + r.height / 2 - 12))) bad.add(`"${b.textContent}" answers for the release notes under it`);
+      if (!b.contains(document.elementFromPoint(x, q.top + q.height / 2 + 11))) bad.add(`"${b.textContent}" loses its lower edge`);
+    }
+  }
+  words.data = was;
+  return [...bad];
+}
 const touch = { isMobile: true, hasTouch: true };
 const SIZES = [
   { name: 'desktop', viewport: { width: 1440, height: 900 } },
@@ -311,6 +334,7 @@ try {
         await settle(900);
         note(where, await check({ scope: null, touch: isTouch }));
         measured++;
+        if (isTouch && !live && path === '/c/sonarr') note(where, await page.evaluate(noticeSweep));
 
         // Everything a button opens, one at a time, then closed again.
         const openers = await page.evaluate((skip) => {
