@@ -356,7 +356,7 @@ export function Feeds() {
 
         {error && <Empty>{t("Couldn't load the articles: {error}", { error })}</Empty>}
         {unsaved && <p className="crit-text" role="alert">{unsaved}</p>}
-        {!data && !error && <Empty>{t('Loading.')}</Empty>}
+        {!data && !error && <Empty>{t('Loading')}</Empty>}
         {/* The full list only beside an open article; with none open, the edition is the list. */}
         {selected && (
         <ul className="entries">

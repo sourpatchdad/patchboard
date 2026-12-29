@@ -3360,7 +3360,9 @@ details[open] > summary::before,
   white-space: nowrap;
 }
 
+/* The container's own name is read whole; the app's gives way first. */
 .srow-app {
+  flex: 0 100 auto;
   color: var(--ink-3);
   font-size: var(--t-small);
   white-space: nowrap;
@@ -4643,6 +4645,7 @@ details[open] > summary::before,
 }
 
 .tile-name {
+  align-self: end;
   font-size: var(--t-field);
   font-weight: 500;
   color: var(--head);
@@ -4656,6 +4659,7 @@ details[open] > summary::before,
    centers the name on the icon instead of leaving an empty second line. */
 .tile-name:last-child {
   grid-row: 1 / span 2;
+  align-self: center;
 }
 
 .tile-update {
@@ -4667,6 +4671,7 @@ details[open] > summary::before,
 }
 
 .tile-stat {
+  align-self: start;
   font: 400 var(--t-meta)/1.35 var(--f-body);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
@@ -4679,7 +4684,7 @@ details[open] > summary::before,
 /* What's wrong is said whole, on a second line when it needs one. */
 .tile:is([data-tone='warn'], [data-tone='crit']) .tile-stat {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .tile[data-tone='warn'] .tile-stat {
@@ -4738,6 +4743,22 @@ details[open] > summary::before,
 
 .tile-edit:hover {
   color: var(--head);
+}
+
+/* With a mouse they come up over the card's end, so at rest its words have the whole width. */
+@media (hover: hover) and (pointer: fine) {
+  .tile > :is(.tile-edit, .tile-more) {
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    right: 1px;
+    background: var(--surface);
+  }
+
+  .tile > .tile-edit:has(+ .tile-more) {
+    right: 29px;
+    border-radius: var(--radius) 0 0 var(--radius);
+  }
 }
 
 /* No hover on a touch screen: the pencil stays in view, and the arrow that
@@ -4804,12 +4825,13 @@ details[open] > summary::before,
   margin-top: var(--s12);
 }
 
-/* The page about apps never cuts one's name or state: a long one takes a second line. */
+/* The page about apps never cuts one's name or state: a long one takes a second line,
+   between words. Only a single word wider than the whole card is ever broken. */
 .apps-page .tile :is(.tile-name, .tile-stat) {
   display: block;
   overflow: visible;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
 
@@ -4838,16 +4860,17 @@ details[open] > summary::before,
     padding-top: var(--s4);
   }
 
+  /* Two side by side, or one where half the screen is too narrow for a name of one long word. */
   .tile-grid,
   .tiles-large .tile-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(172px, 34%)), 1fr));
     gap: var(--s6);
   }
 
   .tile-main {
     grid-template-columns: 26px minmax(0, 1fr);
     column-gap: var(--s8);
-    padding: var(--s8);
+    padding: var(--s8) var(--s4) var(--s8) var(--s8);
   }
 
   .tile-icon {
@@ -5316,7 +5339,7 @@ details[open] > summary::before,
 
   .tile-stat {
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -13356,11 +13379,11 @@ html[data-eink] .route-error-text {
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
 }
 
-/* The boards, and what changes the one below. */
+/* The boards, and what changes the one below: the only place a board is changed from. */
 .board-tabs-row {
   display: flex;
   align-items: center;
@@ -13384,9 +13407,83 @@ html[data-eink] .route-error-text {
   color: var(--head);
 }
 
-.board-acts[data-off],
-.home:has(.is-arranging) .board-acts {
+.board-tabs-row [data-off],
+.home:has(.is-arranging, .is-editing) :is(.board-acts, .board-new) {
   visibility: hidden;
+}
+
+/* The plus belongs to the tabs, one step after the last of them. */
+.board-new {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--ctl-sm-h);
+  min-height: var(--ctl-sm-h);
+  margin-left: calc(-1 * var(--s16));
+  color: var(--ink-3);
+}
+
+.board-new:hover {
+  color: var(--head);
+}
+
+.board-menu {
+  position: relative;
+  display: flex;
+  margin-inline: calc(-1 * var(--s8));
+}
+
+.board-menu-open {
+  -webkit-tap-highlight-color: transparent;
+  display: grid;
+  place-items: center;
+  width: var(--ctl-sm-h);
+}
+
+/* Opened: the same panel as More in the top bar, its right edge on the page's own. */
+.board-menu-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: var(--s8);
+  width: max-content;
+  min-width: 180px;
+  max-width: min(280px, 80vw);
+  display: grid;
+  padding: var(--s6);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: inset 0 1px 0 var(--card-hi), var(--float-shadow);
+}
+
+.board-menu-item {
+  display: flex;
+  align-items: center;
+  min-height: var(--ctl-h);
+  padding: var(--s6) var(--s12);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: 500 var(--t-body)/1.35 var(--f-body);
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.board-menu-item:hover,
+.board-menu-item:active,
+.board-menu-item:focus-visible {
+  color: var(--head);
+  background: var(--card-hi);
+}
+
+.board-menu-hint {
+  margin: var(--s6) 0 0;
+  padding: var(--s8) var(--s12) var(--s6);
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--t-small);
+  color: var(--ink-3);
 }
 
 /* Taking hold of a card outside Arrange: a mouse finds the handle at its top edge. */
@@ -14037,7 +14134,17 @@ html[data-eink] .cell.is-dragging .cell-body { box-shadow: 0 0 0 2px var(--ink);
 .board-turn { display: inline-flex; gap: var(--s4); }
 .board-turn .text-button { display: grid; place-items: center; min-width: var(--ctl-h); min-height: var(--ctl-h); }
 @media (pointer: coarse) {
-  .board-turn .text-button, .board-acts .text-button { min-width: var(--tap); min-height: var(--tap); }
+  .board-turn .text-button, .board-acts .text-button, .board-new { min-width: var(--tap); min-height: var(--tap); }
+  .board-menu-item { min-height: var(--tap); }
+}
+/* A phone's line holds the boards and all three: closer together, and the dots end on the page's edge. */
+@media (max-width: 760px) {
+  /* In a language with long words the actions take a line of their own before the tabs run out of room. */
+  .board-tabs-row { flex-wrap: wrap; gap: 0 var(--s12); }
+  .board-tabs { flex: 1 1 130px; }
+  .board-acts { gap: var(--s12); }
+  .board-menu { margin-inline: calc(-1 * var(--s8)) calc(-1 * var(--s12)); }
+  .board-menu-list { right: var(--s12); }
 }
 .board-turn [aria-disabled='true'] { opacity: 0.35; cursor: default; }
 .board-bar-hint.is-gone { color: var(--ink); }
@@ -18716,12 +18823,40 @@ html[data-eink] .fr-sheet {
 }
 
 /* Connect: quiet beside the app until it's set up, then gone. */
-.tile-connect {
+/* Connect ends the card's second line, so the name over it keeps the full width. */
+.tile:has(> .tile-connect) {
   display: grid;
-  place-items: center;
-  flex-shrink: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.tile:has(> .tile-connect) > .tile-main {
+  grid-area: 1 / 1 / 3 / 4;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+}
+
+.tile:has(> .tile-connect) .tile-name {
+  grid-column: 2 / 4;
+}
+
+.tile:has(> .tile-connect) > :is(.tile-edit, .tile-more) {
+  grid-area: 1 / 4 / 3 / 5;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* Its own line stays clear of what comes up under the pointer. */
+  .tile:has(> .tile-connect) > :is(.tile-edit, .tile-more) {
+    bottom: 50%;
+  }
+}
+
+.tile-connect {
+  grid-area: 2 / 3;
+  align-self: start;
+  position: relative;
   padding: 0 var(--s8);
   font-size: var(--t-meta);
+  line-height: 1.35;
   color: var(--ink-3);
   border-radius: var(--radius);
   text-decoration: none;
@@ -19172,7 +19307,7 @@ html[data-eink] .dlp-loading::after {
     overflow: hidden;
   }
 
-  .dlp-row:not(.is-open) :is(.dlp-how, .dlp-meta) {
+  .dlp-row:not(.is-open):has(.dlp-brief) :is(.dlp-how, .dlp-meta) {
     display: none;
   }
 
@@ -19399,6 +19534,11 @@ html[data-eink] .dlp-loading::after {
   max-width: 1600px;
 }
 
+/* One column of rows keeps its buttons near the titles. */
+.library-page > .lib-list:not(.lib-two) {
+  max-width: 960px;
+}
+
 /* Poster, then what it is, then what you can do. */
 .lib-row {
   display: grid;
@@ -19599,7 +19739,6 @@ a.lib-title:hover {
     align-self: end;
     flex-wrap: nowrap;
     gap: 0 var(--s2);
-    margin-right: -6px;
   }
 
   .lib-collection .lib-actions .button,
@@ -21422,36 +21561,34 @@ ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.ale
   display: none;
 }
 
-/* Library rows on a wide screen: Monitored, Search and the like are quiet
-   words that take the accent on hover, as on a phone and on Downloads. A box
-   around each, on every row, was the loudest thing on the page. */
-@media (min-width: 761px) {
-  :is(.lib-actions, .lib-season-actions) {
-    gap: 0 var(--s20);
-  }
+/* Rows in Library and Ad blocking: Monitored, Search, Block and the like are
+   quiet words that take the accent on hover, as on Downloads. A box around
+   each, on every row, was the loudest thing on the page. */
+:is(.lib-actions, .lib-season-actions) {
+  gap: 0 var(--s20);
+}
 
-  :is(.lib-actions, .lib-season-actions) .button-quiet,
-  :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed] {
-    min-height: 0;
-    padding: var(--s4) 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    color: var(--ink-2);
-    font-weight: 500;
-  }
+:is(.lib-actions, .lib-season-actions) .button-quiet,
+:is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed] {
+  min-height: 0;
+  padding: var(--s4) 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-weight: 500;
+}
 
-  :is(.lib-actions, .lib-season-actions) .button-quiet:is(:hover, :focus-visible):not(:disabled) {
-    color: var(--accent);
-  }
+:is(.lib-actions, .lib-season-actions) .button-quiet:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--accent);
+}
 
-  :is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed='false'] {
-    color: var(--ink-3);
-  }
+:is(.lib-actions, .lib-season-actions) .button-quiet[aria-pressed='false'] {
+  color: var(--ink-3);
 }
 
 /* Under a finger the quiet words keep a full-size tap area. */
-@media (min-width: 761px) and (pointer: coarse) {
+@media (pointer: coarse) {
   :is(.lib-actions, .lib-season-actions) {
     gap: 0 var(--s6);
   }
@@ -21461,6 +21598,32 @@ ul:not(:has(> .head-alert:not(.alert-info, .head-alert-more))) > .head-alert.ale
     min-width: var(--tap);
     min-height: var(--tap);
     padding: 0 var(--s6);
+  }
+
+  /* Their words, not their tap areas, line up with the row. */
+  :is(.lib-actions, .lib-season-actions) > .button-quiet:first-child {
+    margin-left: calc(-1 * var(--s6));
+  }
+
+  :is(.lib-actions, .lib-season-actions) > .button-quiet:last-child {
+    margin-right: calc(-1 * var(--s6));
+  }
+
+  .lib-actions:not(:has(> .button-quiet)) {
+    gap: 0 var(--s20);
+  }
+}
+
+/* What went wrong is Patchboard speaking, not the log. */
+.logs-out .load-failed {
+  margin: var(--s4) 0;
+  font: 400 var(--t-body)/1.5 var(--f-body);
+}
+
+/* On a phone the one action of a failed download is where the others are: at the right. */
+@media (max-width: 760px) {
+  .dlp-actions {
+    margin-left: auto;
   }
 }
 
@@ -21665,6 +21828,11 @@ a.row-update-note:not(.crit-text):hover {
   visibility: hidden;
 }
 
+.busy-swap > [data-off] .spin {
+  /* Out of sight it still turned, and kept a phone drawing sixty times a second. */
+  animation: none;
+}
+
 .busy-swap .spin {
   border-color: color-mix(in srgb, currentColor 30%, transparent);
   border-top-color: currentColor;
@@ -21815,7 +21983,6 @@ html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: in
 @media (max-width: 760px) {
   .is-editing .board-bar:has(.board-bar-tools.is-open) { max-height: 62dvh; }
 }
-.board-foot-hint { margin: var(--s2) 0 0; text-align: center; font-size: var(--t-small); color: var(--ink-3); }
 /* Arrange's More panel in three groups: layout, colors, starting over. A rule divides them. */
 .board-tools-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8) var(--s16); min-width: 0; }
 .board-tools-group + .board-tools-group { padding-left: var(--s16); border-left: 1px solid var(--line); }

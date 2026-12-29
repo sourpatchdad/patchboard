@@ -240,11 +240,12 @@ export function Apps() {
   const match = (name: string) => name.toLowerCase().includes(q.toLowerCase());
   const extra = (audit.data?.discovered ?? []).filter((d) => match(d.name) || match(d.container));
   const dock = snap.catalog.dock.filter((b) => match(b.name));
+  const none = !snap.catalog.dock.length && !snap.catalog.groups.some((g) => g.services.length);
 
   return (
     <div className="page apps-page" ref={setPageEl}>
       <PageHead title={t('Apps')}>
-        {!draft && !snap.readOnly && (
+        {!draft && !snap.readOnly && !none && (
           <>
             <Button aria-label={t('Add an app')} onClick={() => setAdding(true)}>
               {t('Add')}
@@ -278,6 +279,10 @@ export function Apps() {
             </Button>
           </span>
         </div>
+      ) : none ? (
+        <p className="empty">
+          {t('No apps yet.')} {!snap.readOnly && <Button kind="word" onClick={() => setAdding(true)}>{t('Add an app')}</Button>}
+        </p>
       ) : (
         <div className="page-toolbar">
           <Segmented<TileSort> className="sort-seg" label={t('Sort apps')} options={[['catalog', t('Your order')], ['status', t('Problems first')], ['name', t('A to Z')]]} value={sort} onChange={setSort} />

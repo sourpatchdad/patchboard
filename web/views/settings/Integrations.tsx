@@ -270,7 +270,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
     }
   };
   return (
-    <Section title={which === 'notify' ? msg('Where alerts go') : msg('Connections')} count={tr('{on} of {all} on', { on: on.length, all: rows.length })} className="span-all" id={which === 'notify' ? 'notifications' : 'integrations'}>
+    <Section title={which === 'notify' ? msg('Where alerts go') : msg('Connections')} named={which !== 'notify'} count={tr('{on} of {all} on', { on: on.length, all: rows.length })} className="span-all" id={which === 'notify' ? 'notifications' : 'integrations'}>
       {which === 'services' && (
         <p className="settings-note">
           {tr('Keys stay encrypted on this server and never reach a browser. A variable in your environment wins over this page and shows here as locked.')}

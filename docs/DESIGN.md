@@ -60,12 +60,20 @@ one click.
   phone. The top bar says when the connection is lost and nothing while it is
   live. Quiet status stays on one
   desktop line. All of it is on by default, with on/off controls in
-  Settings, Home and from Edit header beside Arrange board, which opens
+  Settings, Home and from Edit header in the board's menu, which opens
   them over the board with the header left in view. Sizes and
   forecasts are secondary controls. Header choices apply per device and
   leave saved boards alone. New boards leave out a duplicate Server card;
   saved widgets stay as they are. An unreachable integration leads with the
   connection problem, never a reassuring line that contradicts it.
+- **One toolbar for a board.** Everything that changes a board stands in one
+  line over it: the tabs with a plus after them, then Add widget, Arrange and
+  a menu for what is needed less often. On a phone the plus is in the menu.
+  No action appears twice, and the foot of the page has none. A wall board
+  has no such line, so its bar at the bottom holds them.
+- **Words stay whole.** A name wraps between words and gets the width its card
+  has. Buttons that show only under the mouse lie over the card's end and keep
+  no room. An action that is always there stands on the second line.
 - **List alignment.** Reading metadata and calendar rows keep consistent
   desktop baselines. When Reading and This week sit side by side at close
   heights, they can share a bottom edge if a small adjustment fits.

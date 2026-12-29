@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { StartHere, StopButton } from '../components/Actions.tsx';
 import { t, tn } from '../lib/i18n.ts';
-import { Empty } from '../components/ui.tsx';
+import { LoadFailed } from '../components/LoadFailed.tsx';
 import { Back, PageHead } from '../components/PageHead.tsx';
 import { Segmented } from '../components/Segmented.tsx';
 import { LEVEL_ERROR, LEVEL_WARN, lineClass, logTime, useLogStream } from '../lib/logs.ts';
@@ -34,7 +34,7 @@ export function Logs() {
   const containers = useMemo(() => [...containerMap(snap).values()], [snap]);
   const current = name ? containers.find((c) => c.name === name) : undefined;
 
-  const { lines, status, failure } = useLogStream(name, undefined, undefined, current?.state === 'running');
+  const { lines, status, failure, retry } = useLogStream(name, undefined, undefined, current?.state === 'running');
 
   useEffect(() => {
     if (follow && paneRef.current) paneRef.current.scrollTop = paneRef.current.scrollHeight;
@@ -133,6 +133,10 @@ export function Logs() {
             </li>
           ))}
         </ul>
+        {!snap && <div className="dlp-loading" aria-busy="true" />}
+        {snap && !containers.length && (
+          <p className="empty">{snap.sources.docker?.ok ? t('No containers.') : <>{t("Can't see Docker.")} <Link to="/settings?tab=connections&setup=docker">{t('Check the connection')}</Link></>}</p>
+        )}
       </aside>
 
       <section className="logs-pane" aria-label={name ? t('{name} logs', { name }) : t('Logs')}>
@@ -190,6 +194,7 @@ export function Logs() {
                   {l.text || ' '}
                 </div>
               ))}
+              {status === 'lost' && <LoadFailed text={t("Couldn't read its log.")} retry={retry} />}
               {status === 'failed' && <p className="logs-note">{t("Couldn't read its log: {error}", { error: failure ?? '' })}</p>}
               {status === 'ended' &&
                 (name && serviceFor(snap, name)?.expectStopped ? (
@@ -208,7 +213,6 @@ export function Logs() {
           </div>
         )}
       </section>
-      {containers.length === 0 && !name && <Empty>{t('No containers yet. Is the Docker socket mounted?')}</Empty>}
     </div>
   );
 }

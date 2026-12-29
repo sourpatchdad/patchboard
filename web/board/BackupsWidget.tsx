@@ -56,7 +56,7 @@ export function BackupsWidget({ config, now }: { config?: Record<string, string>
   // What needs a look is never what gets cut.
   const shown = Math.max(limit, trouble);
   return (
-    <Section title="Backups" source={one} count={trouble ? t('{n} to look at', { n: trouble }) : undefined} className="backups-widget">
+    <Section title="Backups" source={one} count={trouble ? tn(trouble, '{n} needs you', '{n} need you') : undefined} className="backups-widget">
       {jobs.length ? (
         <Rows label={t('Backups')}>
           {jobs.slice(0, shown).map((j) => (

@@ -13,7 +13,7 @@
 - **Put the menu in your order, and hide pages.** In Settings, Look. It changes
   on every device; a phone keeps its own order of tabs. Jump to and links still open a
   hidden page.
-- **A Pictures widget shows your photos.** Yours or Immich's: favorites, an
+- **A Pictures widget shows photos.** Your own or Immich's: favorites, an
   album, or this day in other years. Patchboard makes yours smaller and leaves
   out where they were taken. A full backup carries them.
 - **A Backups widget says how each backup went.** It reads your scripts' logs,
@@ -59,8 +59,13 @@
   buttons in the bar or Ctrl+Z and Ctrl+Shift+Z.
 - **Holding a card on a touch screen picks it up.** Arrange opens with that card in hand,
   so one press moves it.
-- **Arrange sits beside the board tabs.** It was at the foot of the page. With a mouse,
-  a card also has a handle at its top edge.
+- **Everything that changes a board is in one line above it.** Add widget and
+  Arrange stand beside the tabs, with a plus for a new board. A menu holds the
+  header, the look and saved versions.
+- **A card has a handle at its top edge.** With a mouse, take a card by it and drag,
+  without opening Arrange first.
+- **App names use the whole card.** Cards no longer keep room for buttons that show only
+  under the mouse, so a name wraps between words. Stacks shows a container's full name.
 - **A small phone arranges a list of names.** The whole board fits in one short list.
   Cards is one press away.
 - **Home is simpler to look at.** Cards have no outlines, the header stands on
@@ -78,8 +83,8 @@
   board that nearly fits keeps its lists short.
 - **Playback bars wear quieter colors.** Each service keeps one of its own, and none
   looks like a warning any more. Settings, Look can turn them all gray.
-- **The top bar says when the connection is lost, on every screen.** Live is how it
-  should be, so that word is gone. Phones and tablets, which never showed it,
+- **The top bar says when the connection is lost, on every screen.** The word Live
+  is gone. Phones and tablets, which never showed it,
   now say Reconnecting or Offline.
 - **Rows, cards and buttons keep the same distances everywhere.** Spaces, corners
   and short motions now come from one small scale, so pages line up with each other.
@@ -127,8 +132,8 @@
 - **The rest of the widgets follow the same pattern.** Downloads, requests,
   books, feeds, shades, chores and rooms share one row, one meter and the same
   words for the same thing. Buttons are easier to hit on a phone.
-- **A widget with several apps says which one isn't answering.** Right now,
-  Downloads, Listening and others used to leave a silent app out, as if it had
+- **A widget with several apps says which one isn't answering.** The
+  Downloads widget and others used to leave a silent app out, as if it had
   nothing to show.
 - **Server and app widgets read the same way.** The name leads, one number or
   word sits at the right, and trouble comes first with its reason under it. One
@@ -136,7 +141,7 @@
 - **A widget whose app is down stays on the board.** It used to vanish until
   the app first answered. Now it says which app it waits for, or why it can't
   reach it.
-- **A family screen says what works, in words the house uses.** "Photos aren't
+- **A household device says what works, in words the house uses.** "Photos aren't
   working" instead of a container's name, and otherwise what works now. New devices start
   this way; for others, pick Problems shown in Settings, Devices.
 - **Household devices show what's playing, not who's watching.** Tablets
@@ -176,6 +181,22 @@
 
 ### Fixed
 
+- **Home no longer redraws all the time on a phone.** A hidden ring in the Start button
+  kept turning while a problem was on screen, and used battery.
+- **A container's page opens when Patchboard can't read its last update.** One failed
+  request used to replace the page, with its log and its Start and Stop buttons.
+- **A log that couldn't be read says so.** Logs and a container's page said it had
+  written nothing yet. Try again is beside the line.
+- **Downloads doesn't call a client empty when it couldn't be read.** The line for each
+  client says what went wrong.
+- **Lists that didn't load have Try again.** Library, Requests, Media, Downloads and Ad
+  blocking used to stay on the error. Ad blocking keeps the lines it had.
+- **Logs waits for the containers before it says there are none.** An Apps page with no
+  apps says so too, and offers to add one.
+- **A phone shows what each item in Library's queue is doing.** Downloading and Queued
+  were left out there.
+- **Row buttons in Library and Ad blocking are quiet words everywhere.** On a wide screen
+  they stand near the titles again.
 - **Server's parts fit a phone in every language.** Storage, Backups and Machine take the width their words need, so none is cut in German or Spanish.
 - **What you change while a board is saving is kept.** On a slow line, anything
   changed after Save was gone when the save ended. Now the board stays open with it.

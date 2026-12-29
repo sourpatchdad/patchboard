@@ -5,7 +5,7 @@
 //   - the page scrolling sideways;
 //   - a box that scrolls further than what's in it (an invisible tap area or
 //     hint stretching it, as a stream's card once did);
-//   - text cut off without an ellipsis;
+//   - text cut off without an ellipsis, or a word broken in the middle;
 //   - anything opened that leaves the screen;
 //   - on touch, a control that answers less than 44px around its middle, or
 //     one another control's tap area covers;
@@ -126,6 +126,21 @@ function inspect({ scope, touch }) {
     // Text for screen readers only is meant to be clipped to a pixel.
     if (el.clientWidth <= 1 || el.closest('.sr-only, .visually-hidden')) continue;
     if (el.scrollWidth > el.clientWidth + 2) bad.push(`${name(el)} cuts its text off`);
+  }
+
+  // A word broken in the middle: text wraps between words, and its box makes room for the longest.
+  const range = document.createRange();
+  for (const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); walk.nextNode(); ) {
+    const node = walk.currentNode;
+    const el = node.parentElement;
+    // Addresses, commands and log lines may break anywhere.
+    if (!node.data.trim() || !shown(el) || el.closest('.sr-only, .visually-hidden, pre, code, textarea, [role=log]')) continue;
+    for (const word of node.data.matchAll(/\p{L}{4,}/gu)) {
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0.5).map((r) => Math.round(r.top)));
+      if (lines.size > 1) bad.push(`${name(el)} breaks the word ${word[0]}`);
+    }
   }
 
   // Icons cut in half by the edge of a box that clips or scrolls sideways.

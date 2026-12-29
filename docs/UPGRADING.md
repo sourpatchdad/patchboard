@@ -36,7 +36,8 @@ fixes for anything that loses data, for six months after 2.0.0.
 - **Boards keep their layout.** Cards stay in their columns, and phones keep
   their own order. Spacing is more even, so a card can be a little taller or
   shorter than it was.
-- **Arrange and Add widget are beside the board tabs.** With a mouse, take a
+- **Arrange and Add widget are beside the board tabs,** with Edit header and New
+  board in the menu after them. With a mouse, take a
   card by the handle at its top edge. On a phone, hold it.
 - **A widget's settings open beside its card,** and the card changes as you do.
 - **Home's header is one line.** What needs you, the server, the time and the

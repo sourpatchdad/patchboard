@@ -55,7 +55,7 @@ everything as it is. If it doesn't start on what was restored, the next start
 puts back everything that was there. The page says so each time.
 
 What was there before stays in the data folder, as `before-restore-` and a
-code. The Backup page can go back to it or delete it. If sign-in was off
+code. Settings, Connections, Backup can go back to it or delete it. If sign-in was off
 then, going back turns it off, and the page says so first. It holds keys like
 the rest of the folder does. Only the newest one is kept.
 

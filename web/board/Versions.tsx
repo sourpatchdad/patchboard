@@ -60,7 +60,7 @@ export function Versions({ board, onPick, onClose }: { board: string; onPick: (v
   return (
     <Sheet title={t('Saved versions')} onClose={onClose} className="versions" note={<p className="settings-note">{t('The last 20 times this board was saved. Pick one to see it.')}</p>}>
       {error && <LoadFailed text={error} retry={load} />}
-      {!got && !error && <p className="settings-note" role="status">{t('Loading...')}</p>}
+      {!got && !error && <p className="settings-note" role="status">{t('Loading')}</p>}
       {got?.versions.length === 0 && <p className="settings-note">{t('None yet. Each save from now on is kept here.')}</p>}
       {!!got?.versions.length && (
         <ol className="drawer-list version-list">

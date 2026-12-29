@@ -41,6 +41,8 @@ export function useLogStream(name: string | undefined, tail = 400, max = 3000, r
   const [status, setStatus] = useState<LogStatus>('idle');
   const [failure, setFailure] = useState('');
   const [opened, setOpened] = useState(0);
+  /** The stream never opened: there is no telling what the log holds. */
+  const [lost, setLost] = useState(false);
   const state = useRef<{ name?: string; n: number; at: number; texts: Set<string>; empty: number }>({ n: 0, at: 0, texts: new Set(), empty: 0 });
 
   useEffect(() => {
@@ -49,6 +51,7 @@ export function useLogStream(name: string | undefined, tail = 400, max = 3000, r
     if (s.name !== name) {
       state.current = { name, n: 0, at: 0, texts: new Set(), empty: 0 };
       setLines([]);
+      setLost(false);
     }
     const again = state.current.at > 0;
     setStatus('streaming');
@@ -67,6 +70,8 @@ export function useLogStream(name: string | undefined, tail = 400, max = 3000, r
     // Docker's since is in whole seconds, so lines in that second come again; they're skipped below.
     const since = again ? `&since=${Math.floor(state.current.at / 1000)}` : '';
     const es = new EventSource(`/api/logs/${encodeURIComponent(name)}?tail=${again ? max : tail}${since}`);
+    let heard = false;
+    es.onopen = () => ((heard = true), setLost(false));
     es.onmessage = (m) => {
       const l = JSON.parse(m.data as string) as { stream: 'out' | 'err'; text: string; at?: number };
       const s = state.current;
@@ -92,6 +97,7 @@ export function useLogStream(name: string | undefined, tail = 400, max = 3000, r
     });
     es.onerror = () => {
       state.current.empty++;
+      if (!heard) setLost(true);
       setStatus((s) => (s === 'failed' ? s : 'ended'));
       es.close();
     };
@@ -110,5 +116,5 @@ export function useLogStream(name: string | undefined, tail = 400, max = 3000, r
   }, [status, running]);
 
   // A reopen on its way is still following, not stopped.
-  return { lines, status: status === 'ended' && running ? 'streaming' : status, failure };
+  return { lines, status: lost && status !== 'failed' && !lines.length ? 'lost' as const : status === 'ended' && running ? 'streaming' as const : status, failure, retry: () => setOpened((o) => o + 1) };
 }

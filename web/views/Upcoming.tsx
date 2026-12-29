@@ -195,7 +195,7 @@ function DayList({ list }: { list: ReturnType<typeof groupDrops> }) {
       </ul>
       {more > 0 && (
         <Button kind="word" className="cal-more" onClick={() => setAll(!all)}>
-          {all ? t('Show fewer') : t('{n} more', { n: more })}
+          {all ? t('Show fewer') : t('Show {n} more', { n: more })}
         </Button>
       )}
     </>

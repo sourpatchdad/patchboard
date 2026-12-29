@@ -2,15 +2,16 @@
 
 /** A sheet over a page: where it is, and what to press, in turn. With a ? in front, only if it's there. */
 export const SHEETS = {
-  gallery: ['/', '.board-foot button:text-is("Add widget")'],
-  widget: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:has(strong:text("Notes"))'],
+  gallery: ['/', '.board-act-add'],
+  widget: ['/', '.board-act-add', '.gallery-card button:has(strong:text("Notes"))'],
   // A screen of one column has one size, so there the card goes straight onto the board.
-  numbers: ['/', '.board-foot button:text-is("Add widget")', '.gallery-card button:has(strong:text("API numbers"))', '?.size-add'],
+  numbers: ['/', '.board-act-add', '.gallery-card button:has(strong:text("API numbers"))', '?.size-add'],
   editor: ['/', 'button[aria-label="Arrange board"]', '#w-upcoming .cell-settings'],
   'board-look': ['/', 'button[aria-label="Arrange board"]', '.board-tools-toggle', '#board-tools button:text-is("Look")'],
   versions: ['/', 'button[aria-label="Arrange board"]', '.board-tools-toggle', 'button:text-is("Saved versions")'],
-  'new-board': ['/', 'button:text-is("New board")'],
-  header: ['/', '.board-header-settings'],
+  // Beside the tabs on a wide screen, in the menu on a phone.
+  'new-board': ['/', '.board-new, .board-menu-open', '?.board-menu-item:text-is("New board")'],
+  header: ['/', '.board-menu-open', '.board-menu-item:text-is("Edit header")'],
   help: ['/', '.topbar-help'],
   more: ['/', 'nav button:has-text("More")'],
   customize: ['/server', 'button:text-is("Customize")'],

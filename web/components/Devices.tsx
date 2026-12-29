@@ -166,12 +166,12 @@ export function Devices() {
   const wallBoards = (snap?.boards ?? []).filter((b) => b.wall);
   if (!list)
     return err ? (
-      <Section title="Devices" className="span-all">
+      <Section title="Devices" named className="span-all">
         <LoadFailed text={err} retry={() => Promise.all([load(), loadNames()])} />
       </Section>
     ) : null;
   return (
-    <Section title="Devices" count={list.length ? String(list.length) : undefined} className="span-all">
+    <Section title="Devices" named className="span-all">
       <div className="devices">
         <div className="device-list">
           {list.length > 0 && (
@@ -231,7 +231,7 @@ export function Devices() {
           {list.length > 0 && names !== null && (
             <label className="check device-names">
               <input type="checkbox" checked={names} disabled={readOnly} onChange={(e) => void saveNames(e.target.checked)} />
-              {tr('Devices show who is watching, listening and asking')}
+              {tr('Household devices show who is watching, listening and asking')}
             </label>
           )}
           {auth === 'forward' && list.length > 0 && (

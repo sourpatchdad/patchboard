@@ -23,7 +23,8 @@ import { Result, SaidHere, withGone, type Said } from '../components/Result.tsx'
 import { type DownloadClient, PauseButton, useDownloadClients } from '../lib/downloads.tsx';
 import { ago, agoLong, breakable, eta, size, speed } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
-import { useList } from '../lib/live-list.ts';
+import { LoadFailed } from '../components/LoadFailed.tsx';
+import { call, useList } from '../lib/live-list.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
@@ -71,9 +72,7 @@ function useLists(clients: DownloadClient[]): { lists: Map<DownloadClientId, Dow
       const got = await Promise.all(
         ids.split(',').map(async (id) => {
           try {
-            const res = await fetch(`/api/downloads/${id}/list`);
-            const body = (await res.json()) as DownloadList & { error?: string };
-            return [id, res.ok ? body : null, res.ok ? '' : (body.error ?? `HTTP ${res.status}`)] as const;
+            return [id, await call<DownloadList>(`/api/downloads/${id}/list`), ''] as const;
           } catch (err) {
             return [id, null, (err as Error).message] as const;
           }
@@ -200,8 +199,9 @@ export function Downloads() {
 
       {!ro && <AddDownload clients={clients} onAdded={(name) => (setGone(null), setSaid(tr('Added {name}.', { name })), reload())} />}
 
-      {/* Its place is kept until the lists are in: which filters there are depends on them. */}
-      <div className={`page-toolbar dlp-toolbar${lists.size || errors.size ? '' : ' is-coming'}`}>
+      {/* Its place is kept until the lists are in: which filters there are depends on them.
+          With no list read there is nothing to filter, and each client's line says why. */}
+      {(lists.size > 0 || !errors.size) && <div className={`page-toolbar dlp-toolbar${lists.size ? '' : ' is-coming'}`}>
         <Segmented
           label={tr('Show')}
           options={FILTERS.filter(([f]) => f === 'all' || counts.get(f) || filter === f).map(([f, words]) => [f, <>{tr(words)} <span className="dlp-count">{counts.get(f)}</span></>] as const)}
@@ -209,12 +209,12 @@ export function Downloads() {
           onChange={(f) => (setFilter(f), setMore(PAGE))}
         />
         <input className="field" type="search" placeholder={tr('Filter downloads')} aria-label={tr('Filter downloads')} value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} />
-      </div>
+      </div>}
 
       <Result done={said} />
 
-      {lists.size === 0 && errors.size === 0 ? (
-        <div className="dlp-loading" aria-busy="true" />
+      {lists.size === 0 ? (
+        errors.size === 0 && <div className="dlp-loading" aria-busy="true" />
       ) : shown.length === 0 && !gone ? (
         <Empty>{needle ? tr('Nothing matches.') : filter === 'all' ? tr('Nothing in any client.') : tr('Nothing here right now.')}</Empty>
       ) : (
@@ -407,7 +407,7 @@ function TorrentPanel({ r, ro, onDelete }: { r: Row; ro: boolean; onDelete: () =
     }
   }
 
-  if (err) return <p className="crit-text dlp-panel">{err}</p>;
+  if (err) return <div className="dlp-panel"><LoadFailed text={err} retry={reload} /></div>;
   if (!data) return <div className="dlp-panel dlp-loading" aria-busy="true" />;
   const bytes = (v: string) => Math.round((Number(v.replace(',', '.')) || 0) * MB);
   const changed = bytes(down) !== data.limits.down || bytes(up) !== data.limits.up;

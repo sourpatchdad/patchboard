@@ -68,7 +68,7 @@ export function AppTiles({
           <section className="tile-group" key={g.name} aria-label={g.name}>
             <header className="tile-group-head">
               <h2>{g.name}</h2>
-              {trouble > 0 && <span className="tile-group-trouble">{tn(trouble, '{n} needs attention', '{n} need attention')}</span>}
+              {trouble > 0 && <span className="tile-group-trouble">{tn(trouble, '{n} needs you', '{n} need you')}</span>}
             </header>
             {/* One Tab stop per group; arrow keys move between its apps. */}
             <Roving as="ul" className="tile-grid">
@@ -89,7 +89,7 @@ export function TileLegend() {
   return (
     <p className="tile-legend">
       <span className="lg-line-warn">
-        <i className="lg-dot lg-warn" /> {t('needs a look')}
+        <i className="lg-dot lg-warn" /> {t('needs you')}
       </span>
       <span className="lg-line-crit">
         <i className="lg-dot lg-crit" /> {t('down')}

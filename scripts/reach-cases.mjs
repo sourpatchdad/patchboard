@@ -68,7 +68,7 @@ export async function reachCases(browser, base) {
   await Promise.all([
     run('Add widget', {}, async (page, say) => {
       await page.goto(base);
-      const add = page.locator('.board-foot').getByRole('button', { name: 'Add widget' });
+      const add = page.locator('.board-act-add');
       await add.click();
       await dialog(page, say, 'the gallery');
       // One that comes in more than one size, so it opens on its own page.
@@ -84,7 +84,7 @@ export async function reachCases(browser, base) {
       if (await page.locator('[role=dialog]').count()) return;
       await kept(page, say, 'closing the gallery');
       say(!(await locked(page)), 'the page stays out of reach after the gallery');
-      await page.locator('.board-foot, .board-bar').getByRole('button', { name: 'Add widget' }).first().click();
+      await page.locator('.board-acts, .board-bar').getByRole('button', { name: 'Add widget' }).first().click();
       await card.click();
       await page.getByRole('button', { name: 'All widgets' }).waitFor();
       await page.keyboard.press('Escape');

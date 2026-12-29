@@ -2,6 +2,7 @@
 // they're open, rather than from the snapshot.
 
 import { sendOrThrow, SLOW_MS } from './send.ts';
+import { t } from './i18n.ts';
 import { useCallback, useEffect, useState } from 'react';
 
 /** Ask an app to do something, through this server. What it answers, or why not, thrown. */
@@ -9,7 +10,8 @@ export const ask = <T = unknown>(url: string, body: unknown = {}): Promise<T> =>
 
 /** Fetch JSON, or throw the server's own words. */
 export async function call<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  // The browser's own words for this are "Failed to fetch".
+  const res = await fetch(url).catch(() => Promise.reject(new Error(t("Can't reach Patchboard."))));
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
   return body;

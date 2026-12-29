@@ -165,7 +165,7 @@ export function Days30({ name, history, error }: { name: string; history: Contai
   if (!history)
     return (
       <Section title="Last 30 days" className="days30">
-        <Empty>{error ? t("Couldn't read its history: {error}", { error }) : t('Loading.')}</Empty>
+        <Empty>{error ? t("Couldn't read its history: {error}", { error }) : t('Loading')}</Empty>
       </Section>
     );
   const { days, states, entries, now } = history;

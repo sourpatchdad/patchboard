@@ -117,7 +117,7 @@ function MakeSheet({ info, onClose }: { info: BackupInfo; onClose: () => void })
           {wrong && !wrong.field && <p className="crit-text" role="alert">{wrong.text}</p>}
           <div className="choice-row">
             <Button kind="solid" type="submit" busy={busy} working={tr('Making it...')}>
-              {tr('Make backup')}
+              {tr('Make a backup')}
             </Button>
           </div>
         </>
@@ -291,7 +291,7 @@ export function RestoreSheet({ info, first, onClose }: { info: Pick<BackupInfo, 
               </div>
               <div className="choice-row">
                 <Button kind="solid" type="submit" busy={busy === 'open'} working={tr('Checking...')}>
-                  {tr('Check it')}
+                  {tr('Check the backup')}
                 </Button>
               </div>
             </>
@@ -300,7 +300,7 @@ export function RestoreSheet({ info, first, onClose }: { info: Pick<BackupInfo, 
             <>
               <Brings p={brings} />
               <p className="settings-note">
-                {tr('Restoring replaces everything Patchboard keeps on this server with this: boards, apps, connections, sign-in and history. Patchboard restarts, and everyone signs in again. A copy of what is here now stays on the server, so you can go back.')}
+                {tr('Restoring replaces everything Patchboard keeps on this server with what is in this backup. Patchboard restarts, and everyone signs in again. A copy of what is here now stays on the server, so you can go back.')}
               </p>
               {info.password && (
                 <div className="ws-form">

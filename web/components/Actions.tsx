@@ -188,7 +188,7 @@ export function IgnoreDevice({ name, id, ignored }: { name: string; id: string; 
         title={ignored ? t('Report {name} again while it is offline', { name }) : t('Off on purpose: no alert until it is online again')}
         onClick={() => void send({ ignore: !ignored })}
       >
-        {ignored ? t('Report again') : t('Ignore')}
+        {ignored ? t('Stop ignoring') : t('Ignore')}
       </button>
       {error}
     </>

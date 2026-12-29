@@ -59,7 +59,7 @@ export function Editor({ w, alone, fresh, phone, columns, size, fitShows, change
         <>
           {error && <p className="crit-text" role="alert">{error}</p>}
           {note && !error && <p className="settings-note" role="status">{note}</p>}
-          <Button kind="solid" busy={busy} working={busy ? t('Saving...') : undefined} onClick={onSave}>{t('Save')}</Button>
+          <Button kind="solid" busy={busy} working={busy ? t('Saving...') : undefined} onClick={onSave}>{alone ? t('Save') : t('Save board')}</Button>
         </>
       )}
     >

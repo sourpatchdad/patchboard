@@ -50,10 +50,12 @@ import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { GRAB_ROWS, grabRows, grabTotal } from '../lib/grabs.ts';
 import { releaseQuality, releaseTitle } from '../../shared/release.ts';
 import { alertAge, alertDetail, alertTitle, byUrgency, houseStatus, needsYou } from '../lib/attention.ts';
+import { BoardMenu } from '../components/BoardMenu.tsx';
 import { Button } from '../components/Button.tsx';
 import { FirstRun } from '../components/FirstRun.tsx';
 import { Guard } from '../components/Guard.tsx';
 import { locale } from '../lib/region.ts';
+import { usePhone } from '../lib/phone.ts';
 import { msg, t, tc, tn, tx } from '../lib/i18n.ts';
 
 export function Home() {
@@ -65,9 +67,9 @@ export function Home() {
   const [widgets, setWidgets] = useState<string[]>(() => cachedWidgetTypes(board, getShown().homeStatusSize));
   /** How tightly the wall board below is drawn, for the status line. */
   const [tight, setTight] = useState(0);
-  /** Opens Arrange or Add widget on the board below, once it can be changed. */
-  const [open, setOpen] = useState<OpenBoard | null>(null);
-  const onEditable = useCallback((o: OpenBoard | null) => setOpen(() => o), []);
+  /** What the toolbar opens on the board below, and whether its cards can be changed yet. */
+  const [tools, setTools] = useState<{ open: OpenBoard; ready: boolean } | null>(null);
+  const onTools = useCallback((open: OpenBoard | null, ready: boolean) => setTools(open && { open, ready }), []);
   // A wall board: one status line instead of the header, no tabs, and on a
   // household device no navigation either; swiping moves between pages.
   const wall = widgets.includes('@wall');
@@ -89,8 +91,8 @@ export function Home() {
         <Masthead now={now} weatherOnBoard={widgets.includes('weather')} attentionCard={widgets.includes('attention-card')} attentionOff={widgets.includes('@no-attention')} slim={wall} tight={wall && tight > 0} />
       </Guard>
       {board === HOME_ID && <FirstRunSheet />}
-      {!wall && <BoardTabs open={open} />}
-      <Board key={board} id={board} now={now} onWidgets={setWidgets} onTight={setTight} onEditable={onEditable} />
+      {!wall && <BoardToolbar open={tools?.open} ready={!!tools?.ready} />}
+      <Board key={board} id={board} now={now} onWidgets={setWidgets} onTight={setTight} onTools={onTools} />
     </div>
   );
 }
@@ -175,10 +177,12 @@ function FirstRunSheet() {
   return <FirstRun onDone={() => (setClosed(true), setOpen(false))} />;
 }
 
-/** One tab per board, once there is more than Home. Wall boards belong to
- * their screens, so they stay out; Settings, Devices opens them to edit. */
-function BoardTabs({ open }: { open: OpenBoard | null }) {
+/** The boards, and everything that changes them, in one line. A tab per board
+ * once there is more than Home, with a plus for the next one. Wall boards belong
+ * to their screens, so they stay out; Settings, Devices opens them to edit. */
+function BoardToolbar({ open, ready }: { open?: OpenBoard; /** The board's cards can be changed. */ ready: boolean }) {
   const { snap } = useStore();
+  const phone = usePhone();
   const boards = (snap?.boards ?? []).filter((b) => !b.wall);
   const row = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
@@ -192,6 +196,13 @@ function BoardTabs({ open }: { open: OpenBoard | null }) {
     if (by.left < room.left || by.right > room.right) nav.scrollLeft += by.left - room.left - (room.width - by.width) / 2;
   }, [pathname, boards.length]);
   if (boards.length < 2 && snap?.readOnly) return null;
+  // Beside the tabs where there is room for it, and in the menu everywhere else: never both.
+  const plus = !snap?.readOnly && !phone && boards.length > 1;
+  const more = [
+    { label: t('Edit header'), run: () => open?.('header') },
+    ...(ready ? [{ label: t('Look'), run: () => open?.('look') }, { label: t('Saved versions'), run: () => open?.('versions') }] : []),
+    ...(plus ? [] : [{ label: t('New board'), run: () => open?.('new') }]),
+  ];
   return (
     <div className="board-tabs-row">
       {boards.length > 1 && (
@@ -203,11 +214,19 @@ function BoardTabs({ open }: { open: OpenBoard | null }) {
           ))}
         </nav>
       )}
+      {plus && (
+        <Button kind="word" className="board-new" aria-label={t('New board')} title={t('New board')} data-off={!open || undefined} onClick={() => open?.('new')}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+            <path d="M8 3v10M3 8h10" />
+          </svg>
+        </Button>
+      )}
       {/* Their room is kept while the board loads, so nothing under them moves. */}
       {!snap?.readOnly && (
-        <span className="board-acts" data-off={!open || undefined}>
-          <Button kind="word" className="board-act-add" onClick={() => open?.('add')}>{t('Add widget')}</Button>
-          <Button kind="word" aria-label={t('Arrange board')} onClick={() => open?.('arrange')}>{t('Arrange')}</Button>
+        <span className="board-acts">
+          <Button kind="word" className="board-act-add" data-off={!ready || undefined} onClick={() => open?.('add')}>{t('Add widget')}</Button>
+          <Button kind="word" className="board-act-arrange" data-off={!ready || undefined} aria-label={t('Arrange board')} onClick={() => open?.('arrange')}>{t('Arrange')}</Button>
+          <BoardMenu off={!open} actions={more} hint={phone && ready ? t('Hold a card to arrange.') : undefined} />
         </span>
       )}
     </div>

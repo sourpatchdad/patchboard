@@ -11,6 +11,7 @@ import { HoldButton } from '../components/Hold.tsx';
 import { Empty, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
+import { LoadFailed } from '../components/LoadFailed.tsx';
 import { ask as askServer, call, useList } from '../lib/live-list.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
@@ -178,7 +179,7 @@ function Waiting({ ro, onSaid, onTotal }: { ro: boolean; onSaid: (s: string) => 
   return (
     <>
       {data && data.total > data.items.length && <Total list={data} label={tr('{n} waiting', { n: data.total })} />}
-      {err && <p className="crit-text" role="alert">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
@@ -193,7 +194,7 @@ function Waiting({ ro, onSaid, onTotal }: { ro: boolean; onSaid: (s: string) => 
               actions={
                 !ro && (
                   <>
-                    <Button kind="plain" busy={busy === r.id} aria-label={tr('Approve {title}', { title: r.title })} onClick={() => void act(r, 'approve')}>
+                    <Button kind="word" busy={busy === r.id} aria-label={tr('Approve {title}', { title: r.title })} onClick={() => void act(r, 'approve')}>
                       {tr('Approve')}
                     </Button>
                     <HoldButton className="text-button" danger disabled={busy === r.id} label={tr('Decline {title}', { title: r.title })} hint={tr('Hold to decline')} onConfirm={() => void act(r, 'decline')}>
@@ -215,7 +216,7 @@ function Waiting({ ro, onSaid, onTotal }: { ro: boolean; onSaid: (s: string) => 
 }
 
 function Coming({ onTotal }: { onTotal: OnTotal }) {
-  const { data, err } = useList<RequestList>('/api/requests/coming');
+  const { data, err, reload } = useList<RequestList>('/api/requests/coming');
   const total = data?.total;
   useEffect(() => {
     if (total !== undefined) onTotal('coming', total);
@@ -223,7 +224,7 @@ function Coming({ onTotal }: { onTotal: OnTotal }) {
   return (
     <>
       {data && data.total > data.items.length && <Total list={data} label={tr('{n} on the way', { n: data.total })} />}
-      {err && <p className="crit-text" role="alert">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (

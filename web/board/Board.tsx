@@ -235,6 +235,8 @@ function footReserve(el: HTMLElement, zoom = 1): number {
   // A foot that slides in over the bottom takes no room: the lowest card's box may run on
   // by the gap under it, which is empty, and a little more. 28 at the usual 24px gap.
   if (cs.position === 'fixed') return -(rowGap(el) + 4);
+  // Most days it is empty: no news about a version.
+  if (cs.display === 'none') return 0;
   return foot.getBoundingClientRect().height + parseFloat(cs.marginTop) * zoom;
 }
 
@@ -373,6 +375,15 @@ const measures = new WeakMap<Element, () => void>();
 
 /** How far past the screen, as a share of it, a fitted board may run and still keep its lists short. */
 const NEARLY = 0.25;
+
+/** Where a card stands once it has stopped gliding, in screen pixels. Measured on its way, a board that runs past the screen could look as if it fit. */
+function landed(c: HTMLElement, zoom: number): DOMRect {
+  const r = c.getBoundingClientRect();
+  const going = getComputedStyle(c).transform;
+  if (going === 'none') return r;
+  const m = new DOMMatrix(going);
+  return new DOMRect(r.x - m.e * zoom, r.y - m.f * zoom, r.width, r.height);
+}
 
 /**
  * Fit the screen: while the board runs past the bottom of the window, take
@@ -534,7 +545,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       // The foot (Customize, New board) stays on screen too.
       const reserve = footReserve(el);
       let floor = window.innerHeight - reserve - 20 - window.scrollY;
-      const cells = [...el.querySelectorAll<HTMLElement>(':scope > .cell')].map((c) => ({ c, r: c.getBoundingClientRect(), w: widgets.find((x) => `w-${x.id}` === c.id) }));
+      const drawnAt = parseFloat(getComputedStyle(document.body).zoom) || 1;
+      const cells = [...el.querySelectorAll<HTMLElement>(':scope > .cell')].map((c) => ({ c, r: landed(c, drawnAt), w: widgets.find((x) => `w-${x.id}` === c.id) }));
       // A wall board's cards run to the very bottom, so the few pixels the page keeps
       // under the board count too: without them a board could sit 4px past the screen
       // and read as fitting. Skipped while the board is still as tall as its cards
@@ -718,10 +730,11 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
       // rows come back, one at a time, wherever there is room under the card.
       const lowest = Math.max(0, ...cells.map((x) => x.r.bottom));
       const hopeless = !upright && over.length > 0 && lowest - screen > innerHeight * NEARLY;
-      if (!wall && !arranging && !hopeless && cells.length) {
+      if (!wall && !hopeless && cells.length) {
         const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
         reach.current ??= Math.max(screen, ...cells.map((x) => x.r.bottom)) + window.scrollY;
-        const end = Math.max(floor, reach.current - window.scrollY);
+        // With the pixel or two the next look allows: rows that came back only then made the board change as Arrange opened.
+        const end = Math.max(floor, reach.current - window.scrollY + 2);
         for (const x of cells) {
           const id = x.w?.id;
           if (!x.w || !id || x.w.type === 'now' || x.w.type === 'weather' || trim[id] === undefined || (retaken.current.get(id) ?? 0) > 2) continue;
@@ -747,8 +760,8 @@ function useFit(on: boolean, el: HTMLDivElement | null, widgets: Widget[], arran
         }
       }
       setOver(Math.max(0, ...cells.filter((x) => !asked(x.c)).map((x) => Math.round(x.r.bottom - screen))));
-      // Arranging keeps the counts you see and only reports the overflow; the
-      // lists get their full length back once you're viewing again.
+      // Arranging only reports the overflow of a board too tall for Fit; its lists
+      // are shown whole once you're viewing again.
       if (hopeless && !arranging) setGaveUp(true);
       if (cells.length) el.dataset.settled = '';
       recount.current();
@@ -890,7 +903,7 @@ function useListCardAlignment(el: HTMLDivElement | null, widgets: string, paused
       const zoom = parseFloat(getComputedStyle(document.body).zoom) || 1;
       const reserve = footReserve(el);
       const freeRoom = (innerHeight - el.getBoundingClientRect().bottom - scrollY - reserve - 20) / zoom;
-      const occupied = [...el.querySelectorAll<HTMLElement>(':scope > .cell')].map((cell) => ({ cell, rect: cell.getBoundingClientRect() }));
+      const occupied = [...el.querySelectorAll<HTMLElement>(':scope > .cell')].map((cell) => ({ cell, rect: landed(cell, zoom) }));
       const cards = occupied.filter(({ cell }) => cell.dataset.type === 'feeds' || cell.dataset.type === 'upcoming').map(({ cell, rect }) => {
         const body = cell.querySelector<HTMLElement>('.cell-body')!;
         const content = body.firstElementChild;
@@ -1020,9 +1033,9 @@ function ArrangeList({ list, home, onSay, onOrder, onEdit, onRemove, onHold, onC
 }
 
 /** What the row of board tabs asks of the board under it. */
-export type OpenBoard = (what: 'arrange' | 'add') => void;
+export type OpenBoard = (what: 'arrange' | 'add' | 'look' | 'header' | 'versions' | 'new') => void;
 
-export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void; onEditable?: (open: OpenBoard | null) => void }) {
+export function Board({ id = HOME_ID, now, onWidgets, onTight, onTools }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void; onTools?: (open: OpenBoard | null, ready: boolean) => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
   const { board, custom, missing, failed, unreadable, retry, save, rev, latest, show } = useBoard(id);
@@ -1556,24 +1569,31 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     return () => clearTimeout(timer);
   }, [draft, cols, chosen, boardEl, footPhone, quick]);
   const openBoard: OpenBoard = (what) => {
+    // These three change nothing on the board by opening.
+    if (what === 'header') return setHeaderOpen(true);
+    if (what === 'new') return setCreating(true);
+    if (what === 'versions') return setVersions(true);
     if (!board) return;
     // A card's settings are open over the board at rest: what was changed in them comes along.
     if (draftRef.current) {
       setQuick(false);
       if (what === 'add') setAdding(true);
+      if (what === 'look') setLooking(true);
       return;
     }
     setError('');
     setNotice('');
     setDraft(begin(board));
     if (what === 'add') (setQuickAdd(true), setAdding(true));
+    if (what === 'look') setLooking(true);
   };
   const openRef = useRef(openBoard);
   openRef.current = openBoard;
   useEffect(() => {
-    onEditable?.(canEdit ? (what) => openRef.current(what) : null);
-    return () => onEditable?.(null);
-  }, [canEdit, id]);
+    // A board that didn't load can't be arranged; the header and a new board don't need it.
+    onTools?.(board && !snap?.readOnly ? (what) => openRef.current(what) : null, canEdit);
+    return () => onTools?.(null, false);
+  }, [canEdit, !board, snap?.readOnly, id]);
   // Ctrl+Z and Ctrl+Shift+Z, as everywhere else. A text field keeps its own.
   const turn = useRef(hist);
   turn.current = hist;
@@ -2007,27 +2027,23 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
       <div className="board-foot" inert={editing || undefined}>
           {/* The version lives in Settings; here it speaks up only when there is news. */}
           <VersionLine newsOnly />
-          {!snap?.readOnly && (
+          {/* Everything else is in the toolbar over the board. A wall has none, so its bar holds them all. */}
+          {shown.wall && !snap?.readOnly && (
             <button type="button" className="text-button board-header-settings" aria-label={t('Edit header')} onClick={() => setHeaderOpen(true)}>
               {footPhone ? t('Header') : t('Edit header')}
             </button>
           )}
-          {canEdit && <><button type="button" className="text-button board-customize board-add-widget" onClick={() => (setError(''), setNotice(''), setDraft(begin(board!)), setQuickAdd(true), setAdding(true))}>
+          {shown.wall && canEdit && <><button type="button" className="text-button board-customize board-add-widget" onClick={() => (setError(''), setNotice(''), setDraft(begin(board!)), setQuickAdd(true), setAdding(true))}>
             {t('Add widget')}
           </button>
-          {/* A wall has no tabs row to hold it. */}
-          {shown.wall && (
-            <button type="button" className="text-button board-customize" aria-label={t('Arrange board')} onClick={() => (setError(''), setNotice(''), setDraft(begin(board!)))}>
-              {footPhone ? t('Arrange') : t('Arrange board')}
-            </button>
-          )}
+          <button type="button" className="text-button board-customize" aria-label={t('Arrange board')} onClick={() => (setError(''), setNotice(''), setDraft(begin(board!)))}>
+            {footPhone ? t('Arrange') : t('Arrange board')}
+          </button>
           </>}
-          {!snap?.readOnly && <button type="button" className="text-button board-customize" onClick={() => setCreating(true)}>
+          {shown.wall && !snap?.readOnly && <button type="button" className="text-button board-customize" onClick={() => setCreating(true)}>
             {t('New board')}
           </button>}
         </div>
-      {/* The faster way in on a phone, said once where the slower one sits. */}
-      {footPhone && canEdit && !editing && <p className="board-foot-hint">{t('Hold a card to arrange.')}</p>}
 
       {headerOpen && (
         <HeaderPanel
@@ -2413,8 +2429,8 @@ function Cell(props: {
         <div className="cell-body" inert={editing || undefined} style={{ minHeight: props.alignedHeight ? `${props.alignedHeight - 24}px` : undefined, '--fit-poster-height': props.posterHeight ? `${props.posterHeight}px` : undefined } as CSSProperties}>
           <CellContent {...props.body} w={w} editing={editing} ctx={{ ...settingsOf(w, props.limit, phone && !editing), editing, setting: props.set, configure: props.onQuick }} />
           {!!props.left && (
-            <Button kind="word" className="cell-more" aria-expanded={props.open} aria-label={`${widgetTitle(w) || t(info.name)}: ${props.open ? t('Show less') : t('Show {n} more', { n: props.left })}`} onClick={props.onMore}>
-              {props.open ? t('Show less') : t('Show {n} more', { n: props.left })}
+            <Button kind="word" className="cell-more" aria-expanded={props.open} aria-label={`${widgetTitle(w) || t(info.name)}: ${props.open ? t('Show fewer') : t('Show {n} more', { n: props.left })}`} onClick={props.onMore}>
+              {props.open ? t('Show fewer') : t('Show {n} more', { n: props.left })}
             </Button>
           )}
         </div>
@@ -2488,10 +2504,10 @@ function BoardFailed({ retry, unreadable, remove }: { retry: () => Promise<void>
   };
   return (
     <div className="board board-loading">
-      <LoadFailed text={unreadable ? t("This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Nothing on it has changed.") : t("Can't load this board right now. Nothing on it has changed.")} retry={retry} />
+      <LoadFailed text={unreadable ? t("This Patchboard can't read this board. A newer version saved it, or its saved copy is damaged. Updating Patchboard may open it. Nothing on it has changed.") : t("Can't load this board right now. Nothing on it has changed.")} retry={retry} />
       {unreadable && remove && (
         <p className="settings-note">
-          <HoldButton className="text-button" danger hint={remove === HOME_ID ? t('Hold to reset') : t('Hold to delete')} onConfirm={() => void drop()}>
+          <HoldButton className="text-button" danger hint={remove === HOME_ID ? t('Hold to start over') : t('Hold to delete')} onConfirm={() => void drop()}>
             {remove === HOME_ID ? t('Start over') : t('Delete this board')}
           </HoldButton>
           {error && <span role="alert"> {error}</span>}
@@ -2718,7 +2734,7 @@ function backToArrange(): void {
     const at = document.activeElement;
     // Safari leaves focus on the page's main region after a press on a button.
     if (at && at !== document.body && at.id !== 'main-content' && at.isConnected) return;
-    (document.querySelector<HTMLElement>('.board-acts button:last-child') ?? document.querySelector<HTMLElement>('.board-foot .board-customize'))?.focus({ preventScroll: true });
+    (document.querySelector<HTMLElement>('.board-act-arrange') ?? document.querySelector<HTMLElement>('.board-foot .board-customize'))?.focus({ preventScroll: true });
   }, 50);
 }
 

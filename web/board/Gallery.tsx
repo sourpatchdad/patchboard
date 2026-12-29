@@ -250,7 +250,7 @@ function Size({ w, name, only, disabled, columns, colWidth, onScreen, samples, r
     <li className="size-card" data-size={w.size} data-carry="" style={{ gridColumn: `span ${span}` }} {...drag}>
       <Preview w={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} />
       <Button className="size-add" disabled={disabled} onClick={() => onAdd(w)} aria-label={only ? t('Add {name}', { name }) : t('Add {name}, {size}', { name, size: spanOf(w, columns) >= columns ? t('Full width') : t('{n} of {total} columns wide', { n: spanOf(w, columns), total: columns }) })}>
-        {only ? t('Add') : t('Add at width {n}', { n: label })}
+        {only ? t('Add') : spanOf(w, columns) >= columns ? t('Add at full width') : t('Add at width {n}', { n: label })}
       </Button>
     </li>
   );

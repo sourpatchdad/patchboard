@@ -1363,7 +1363,7 @@ export function RequestsWidget({ now }: { now: number }) {
       )}
       {data && data.pending > shown.length && (
         <Note>
-          {snap?.household ? tr('{n} more waiting in Overseerr', { n: data.pending - shown.length }) : <Link to="/requests">{tr('{n} more waiting', { n: data.pending - shown.length })}</Link>}
+          {snap?.household ? tr('{n} more waiting', { n: data.pending - shown.length }) : <Link to="/requests">{tr('{n} more waiting', { n: data.pending - shown.length })}</Link>}
         </Note>
       )}
       {done && !(doneBook && booksShown.length > 0) && (

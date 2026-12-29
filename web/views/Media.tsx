@@ -11,6 +11,7 @@ import { HoldButton } from '../components/Hold.tsx';
 import { Ago, Empty, Episode, Meter, Poster, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong, eta } from '../lib/format.ts';
 import { msg, tn, t as tr } from '../lib/i18n.ts';
+import { LoadFailed } from '../components/LoadFailed.tsx';
 import { ask, useList } from '../lib/live-list.ts';
 import { itemHref, type MediaServer, streamProps, useMediaServers } from '../lib/media.ts';
 import { StreamRow } from '../components/StreamRow.tsx';
@@ -143,10 +144,10 @@ const SOURCE: Record<MediaLibrary['server'], string> = { plex: 'tautulli', jelly
 
 /** One library opened: how much it holds, where it reads from, and what came in last. */
 function LibraryPanel({ library: l }: { library: MediaLibrary }) {
-  const { data, err } = useList<LibraryDetail>(`/api/media/${l.server}/library/${encodeURIComponent(l.id)}`);
+  const { data, err, reload } = useList<LibraryDetail>(`/api/media/${l.server}/library/${encodeURIComponent(l.id)}`);
   const { servers } = useMediaServers();
   const server = servers.find((s) => s.id === SOURCE[l.server]);
-  if (err) return <p className="crit-text lib-panel">{err}</p>;
+  if (err) return <div className="lib-panel"><LoadFailed text={err} retry={reload} /></div>;
   if (!data) return <div className="dlp-loading lib-panel" aria-busy="true" />;
   return (
     <div className="lib-panel media-lib">
@@ -224,7 +225,7 @@ function Libraries({ ro, onSaid }: { ro: boolean; onSaid: (s: string) => void })
     }
   }
 
-  if (err) return <p className="crit-text" role="alert">{err}</p>;
+  if (err) return <LoadFailed text={err} retry={reload} />;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   return (
     <>

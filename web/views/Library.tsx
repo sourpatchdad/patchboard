@@ -14,6 +14,7 @@ import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong, breakable, clock, size } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
+import { LoadFailed } from '../components/LoadFailed.tsx';
 import { ask, call, useList } from '../lib/live-list.ts';
 import { locale } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
@@ -144,7 +145,7 @@ function Items({ app, shows, ro, act, said }: { app: ArrApp; shows: boolean; ro:
         <input className="field" type="search" placeholder={shows ? tr('Filter shows') : tr('Filter films')} aria-label={shows ? tr('Filter shows') : tr('Filter films')} value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} />
         {data && <span className="lib-total">{shows ? tr('{n} shows', { n: all.length }) : tr('{n} films', { n: all.length })}</span>}
       </div>
-      {err && <p className="crit-text" role="alert">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : shown.length === 0 ? (
@@ -208,7 +209,7 @@ function Items({ app, shows, ro, act, said }: { app: ArrApp; shows: boolean; ro:
 }
 
 function Wanted({ app, shows, ro, act, said }: { app: ArrApp; shows: boolean; ro: boolean; act: Act; said: Said | null }) {
-  const { data, err } = useList<WantedList>(`/api/library/${app}/wanted`);
+  const { data, err, reload } = useList<WantedList>(`/api/library/${app}/wanted`);
   return (
     <>
       {data && data.total > 0 && (
@@ -224,7 +225,7 @@ function Wanted({ app, shows, ro, act, said }: { app: ArrApp; shows: boolean; ro
           )}
         </div>
       )}
-      {err && <p className="crit-text" role="alert">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
@@ -266,7 +267,7 @@ function ShowPanel({ app, id, title, ro, act, said }: { app: ArrApp; id: number;
   const { data, err, reload } = useList<ShowDetail>(`/api/library/${app}/items/${id}/show`);
   const [season, setSeason] = useState<number | null>(null);
   const now = Date.now();
-  if (err) return <p className="crit-text lib-panel">{err}</p>;
+  if (err) return <div className="lib-panel"><LoadFailed text={err} retry={reload} /></div>;
   if (!data) return <div className="lib-panel dlp-loading" aria-busy="true" />;
   // The newest season with episodes on the way or missing opens first.
   const shown = season ?? data.seasons.find((s) => s.number > 0)?.number ?? null;
@@ -344,8 +345,8 @@ const EVENT: Record<HistoryEvent, string> = {
 };
 
 function History({ app }: { app: ArrApp }) {
-  const { data, err } = useList<HistoryItem[]>(`/api/library/${app}/history`);
-  if (err) return <p className="crit-text" role="alert">{err}</p>;
+  const { data, err, reload } = useList<HistoryItem[]>(`/api/library/${app}/history`);
+  if (err) return <LoadFailed text={err} retry={reload} />;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   if (!data.length) return <Empty>{tr('Nothing has happened yet.')}</Empty>;
   return (
@@ -422,7 +423,7 @@ function Subtitles({ kind, ro, said, onSaid }: { kind: SubtitleKind } & Say) {
           )}
         </div>
       )}
-      {err && <p className="crit-text" role="alert">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
@@ -495,7 +496,7 @@ function Indexers({ ro, said, onSaid }: Say) {
     }
   }
 
-  if (err) return <p className="crit-text" role="alert">{err}</p>;
+  if (err) return <LoadFailed text={err} retry={reload} />;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   const failing = data.indexers.filter((i) => i.enabled && i.failingUntil).length;
   return (
@@ -560,7 +561,7 @@ function Queue({ app, ro, act, said }: { app: ArrApp; ro: boolean; act: Act; sai
   const { data, err, reload } = useList<ArrQueueItem[]>(`/api/library/${app}/queue`, QUEUE_EVERY_MS);
   return (
     <>
-      {err && <p className="crit-text" role="alert">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.length === 0 ? (

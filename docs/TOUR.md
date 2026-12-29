@@ -9,7 +9,7 @@ What needs you, then the server, then the time beside the weather, on one
 line across the top. Only trouble gets a box. Server and the weather open
 their pages.
 
-- **Edit header**, at Home's foot, opens below the header so changes show
+- **Edit header**, in the menu beside Arrange, opens below the header so changes show
   live: four checkboxes, plus Sizes and forecast details. Per device.
 - **Arrange board** edits the shared layout; saved boards stay put.
 - **The version**, bottom left, reads "Update to v1.2.0" when a release is
@@ -58,7 +58,7 @@ The container stays out of Needs attention until it runs again, so a later
 crash shows. **Always** keeps it out every time it stops. Settings, Alerts
 lists every container you ignored, with **Stop ignoring**. An offline UniFi device has Ignore too: it stays quiet until it
 is online again. A line under the list names what you ignored, with
-**Report again**.
+**Stop ignoring**.
 
 ## Pages
 
@@ -87,8 +87,8 @@ it, or open `/monitor`.
   second. A tap lifts dimming for two minutes.
 - **Problems shown,** for each device: all of them, only apps the house uses, or
   none. For the house, "Photos aren't working" stands in for a container's
-  name, and a good day says what works now. It adds that whoever runs the server has
-  been told only once a notification went out. An app's own name in your app
+  name, and a good day says what works now. After a notification has gone out, it also
+  says that whoever runs the server has been told. An app's own name in your app
   list wins: call Immich "Family photos" and that is what it says.
 - **Names stay off:** a household device shows what is playing and asked for,
   not by whom. A switch under the list of devices shows names on all of them.
@@ -435,7 +435,7 @@ start from a layout.
 - Changes you haven't saved stay on that device through a reload or a
   closed tab, and the board offers them back. Keys typed into an API numbers
   widget are left out, so type those again.
-- **Saved versions,** under More, lists the last 20 times the board was
+- **Saved versions,** in the menu beside Arrange, lists the last 20 times the board was
   saved and what changed. Pick one to see it on the board, then use it
   and save. Household devices can't open them.
 - A phone keeps its own order. Hold a card there to pick it up: the order you
@@ -459,8 +459,8 @@ start from a layout.
   Arrange board says by how much. Fit reruns on width or header changes.
   An upright tablet closes up empty space first, keeps three rows in each
   list and every playback bar, and scrolls by what's left.
-- **New board**, at any board's foot, starts empty or from a layout; tabs
-  switch boards.
+- **New board**, the plus beside the tabs, starts empty or from a layout.
+  With one board, and on a phone, it is in the menu beside Arrange.
 - Six wall layouts: clock and weather, markets, house, cameras, media, and
   the car with tires, battery, range, charging and locks.
 - **For a wall screen** boards show one status line, no header or tabs,
@@ -468,7 +468,7 @@ start from a layout.
 
 ![Arrange board with clear card gutters](screenshots/customize.webp)
 
-**Add widget,** at any board's foot or in the arrange bar.
+**Add widget,** above any board or in the arrange bar.
 
 - Every widget, live, in Everyday, Media, Server, Files and work, and House
   and network.

@@ -70,16 +70,19 @@ export function useUpdateJob(name: string) {
 
   useEffect(() => {
     let stop: (() => void) | undefined;
+    let gone = false;
     setJob(null);
     setHidden(false);
     void (async () => {
-      const j = (await (await fetch(`/api/containers/${encodeURIComponent(name)}/job`)).json()) as UpdateJob | null;
-      if (!j) return;
+      // An error isn't a job, and the page around this one still works without it.
+      const res = await fetch(`/api/containers/${encodeURIComponent(name)}/job`).catch(() => null);
+      const j = res?.ok ? ((await res.json().catch(() => null)) as UpdateJob | null) : null;
+      if (!j?.id || gone) return;
       setJob(j);
       if (active(j)) stop = follow(j.id);
       else if (dismissedJobs().includes(j.id)) setHidden(true);
     })();
-    return () => stop?.();
+    return () => ((gone = true), stop?.());
   }, [name, follow]);
 
   const post = async (url: string) => {

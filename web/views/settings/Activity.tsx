@@ -104,7 +104,7 @@ export function Activity() {
     void load();
   }, []);
   return (
-    <Section title="Activity" count={rows ? tr('{n} recent', { n: rows.length }) : undefined} className="span-all">
+    <Section title="Activity" named count={rows ? tr('{n} recent', { n: rows.length }) : undefined} className="span-all">
       {loadErr ? (
         <LoadFailed text={loadErr} retry={load} />
       ) : !rows ? null : !rows.length ? (

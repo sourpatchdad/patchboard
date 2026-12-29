@@ -11,6 +11,7 @@ import { Empty } from '../components/ui.tsx';
 import { clock } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
 import { locale } from '../lib/region.ts';
+import { LoadFailed } from '../components/LoadFailed.tsx';
 import { ask, useList } from '../lib/live-list.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
@@ -181,10 +182,10 @@ function Queries({ id, q, blocked, lists, ro, put, said }: { id: Id; q: string; 
 
   return (
     <>
-      {err ? (
-        <p className="crit-text" role="alert">{err}</p>
-      ) : !data ? (
-        <div className="dlp-loading" aria-busy="true" />
+      {/* One refresh that failed doesn't take the lines away. */}
+      {err && <LoadFailed text={err} retry={reload} />}
+      {!data ? (
+        !err && <div className="dlp-loading" aria-busy="true" />
       ) : !data.queries.length ? (
         <Empty>{term ? tr('No queries match.') : tr('No queries yet.')}</Empty>
       ) : (

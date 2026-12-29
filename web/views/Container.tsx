@@ -42,6 +42,8 @@ import { codeIn, Days30, troubleIn, WhatHappened } from '../components/Story.tsx
 import { msg, t, tn } from '../lib/i18n.ts';
 import { addCopyButtons } from '../lib/copy-buttons.ts';
 import { type Action, ContainerActions, IgnoreAlert, IgnoreButtons, VERB } from '../components/Actions.tsx';
+import { LoadFailed } from '../components/LoadFailed.tsx';
+import { PageSkeleton } from '../components/PageSkeleton.tsx';
 import { active, UpdateButton, UpdateNotice, UpdatePanel, UpdateUndo, useUpdateJob } from '../components/Updater.tsx';
 import { Spark } from '../components/Spark.tsx';
 import { Empty, Icon, Ident, Section } from '../components/ui.tsx';
@@ -104,14 +106,14 @@ export function ContainerPage() {
   // Trouble keeps its page until you leave: started again, the fix and the log stay where they were.
   const trouble = useRef<{ name: string; noticed?: number } | null>(null);
 
-  if (!snap) return null;
+  if (!snap) return <PageSkeleton className="detail ctr-page" title={name} />;
   if (!ctr) {
     return (
       <div className="page detail ctr-page">
         <Back to="/stacks">{t('Stacks')}</Back>
         <h1 className="page-title">{name}</h1>
         <Empty>
-          {snap.sources.docker?.ok ? t('Docker has no container by this name. Someone may have removed or renamed it.') : t("Can't see Docker.")}
+          {snap.sources.docker?.ok ? t('Docker has no container by this name. Someone may have removed or renamed it.') : <>{t("Can't see Docker.")} <Link to="/settings?tab=connections&setup=docker">{t('Check the connection')}</Link></>}
         </Empty>
       </div>
     );
@@ -292,7 +294,7 @@ export function ContainerPage() {
                 )}
               </dl>
             ) : (
-              <Empty>{detail.error ?? t('Loading.')}</Empty>
+              <Empty>{detail.error ?? t('Loading')}</Empty>
             )}
           </Section>
           {d && <Wiring d={d} />}
@@ -447,7 +449,7 @@ function Resources({ name, cpu, mem }: { name: string; cpu?: number; mem?: numbe
 }
 
 function LogTail({ name, running }: { name: string; running: boolean }) {
-  const { lines, status, failure } = useLogStream(name, 150, 400, running);
+  const { lines, status, failure, retry } = useLogStream(name, 150, 400, running);
   const { clock24 } = useAppearance();
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
@@ -473,6 +475,7 @@ function LogTail({ name, running }: { name: string; running: boolean }) {
           {l.text || ' '}
         </div>
       ))}
+      {status === 'lost' && <LoadFailed text={t("Couldn't read its log.")} retry={retry} />}
       {status === 'failed' && <p className="logs-note">{t("Couldn't read logs: {error}", { error: failure })}</p>}
       {status === 'ended' && lines.length === 0 && <p className="logs-note">{t('It has written nothing yet.')}</p>}
       {status === 'ended' && lines.length > 0 && <p className="logs-note">{t('It stopped here. These are its last lines.')}</p>}

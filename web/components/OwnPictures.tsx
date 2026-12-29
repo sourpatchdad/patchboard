@@ -160,7 +160,7 @@ export function AlbumField({ label, value, onChange }: { label: string; value: s
     <label>
       <span>{label}</span>
       <select className="field" value={value} disabled={!albums} onChange={(e) => onChange(e.target.value)}>
-        {!albums && <option value={value}>{error ? t('Not available') : t('Loading')}</option>}
+        {!albums && <option value={value}>{error ? t("Couldn't load the albums") : t('Loading')}</option>}
         {albums && !albums.some((a) => a.id === value) && <option value={value}>{value ? t('An album Immich no longer lists') : t('Pick one')}</option>}
         {albums?.map((a) => (
           <option key={a.id} value={a.id}>

@@ -46,7 +46,7 @@ export async function send<T = Record<string, unknown>>(url: string, { method = 
     if (name) return { ok: true, data: new File([await res.blob()], name, { type: 'application/octet-stream' }) as T, status };
     text = await res.text();
   } catch {
-    if (stop.signal.aborted) return { ok: false, error: act ? t('No answer. It may still have worked.') : t('No answer. It may have been saved.'), status, late: true };
+    if (stop.signal.aborted) return { ok: false, error: act ? t('No answer. It may have worked, so check before you try again.') : t('No answer. It may have been saved, so reload to check.'), status, late: true };
     return { ok: false, error: t("Can't reach Patchboard. Try again."), status };
   } finally {
     clearTimeout(timer);

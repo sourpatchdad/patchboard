@@ -16,6 +16,8 @@ export function Section(props: {
   action?: { label: string; to?: string; href?: string; onClick?: () => void };
   source?: SourceState;
   className?: string;
+  /** The page is already called this: the heading is there for a screen reader, and only the count shows. */
+  named?: boolean;
   /** An anchor, so a link elsewhere can land on this section. */
   id?: string;
   children: ReactNode;
@@ -35,10 +37,10 @@ export function Section(props: {
       : null;
   return (
     <section className={`section ${className ?? ''}`} id={id}>
-      <header className="section-head">
+      <header className={props.named && count == null ? 'sr-only' : 'section-head'}>
         {/* A light only when it says something: a healthy widget wears none. */}
         {led && led.state !== 'ok' && <Led state={led.state} label={led.label} />}
-        <h2>{title}</h2>
+        <h2 className={props.named ? 'sr-only' : undefined}>{title}</h2>
         {count != null && <span className="section-count">{count}</span>}
         {source && !source.ok && source.error && (
           <span className="section-stale">{source.updatedAt ? t('Last answered {ago}', { ago: agoLong(source.updatedAt) }) : t('Not reachable')}</span>

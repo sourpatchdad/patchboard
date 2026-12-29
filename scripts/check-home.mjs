@@ -39,9 +39,13 @@ try {
     assert(res.ok(), `${path}: ${await res.text()}`);
   };
   const fits = () => page.waitForFunction(() => {
-    const foot = document.querySelector('.board-foot');
-    return foot && foot.getBoundingClientRect().bottom + window.scrollY <= innerHeight;
+    const cards = [...document.querySelectorAll('.board .cell')];
+    return cards.length > 0 && Math.max(...cards.map((c) => c.getBoundingClientRect().bottom + window.scrollY)) <= innerHeight && document.documentElement.scrollHeight <= innerHeight + 1;
   });
+  const editHeader = async () => {
+    await page.getByRole('button', { name: 'Board options', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit header', exact: true }).click();
+  };
   const created = await page.request.post(`${base}/api/boards`, {
     data: { version: 1, name: 'Other board', widgets: [] }, headers: { 'X-Patchboard': 'action' },
   });
@@ -127,7 +131,10 @@ try {
   await go();
   assert.equal(await page.locator('.hs-server').count(), 1, 'older numeric preferences adopt the graphical header');
   await fits();
+  const settled = () => page.waitForFunction(() => document.querySelector('.board[data-settled]'));
   await page.waitForTimeout(500);
+  // Fit may still be giving rows back: compared once the board has come to rest.
+  await settled();
   const positions = () => page.locator('.board > .cell').evaluateAll((cells) => Object.fromEntries(cells.map((cell) => {
     const r = cell.getBoundingClientRect();
     return [cell.id, { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height }];
@@ -159,7 +166,6 @@ try {
   await page.mouse.up();
   assert.equal(await page.locator('#w-feeds').evaluate((el) => getComputedStyle(el).gridColumnStart), '3', 'dragging places Reading in the selected column');
   // Fit takes a step at a time after a card moves: measured once the board has come to rest.
-  const settled = () => page.waitForFunction(() => document.querySelector('.board[data-settled]'));
   await page.waitForTimeout(400);
   await settled();
   const arranged = await positions();
@@ -170,7 +176,34 @@ try {
   await settled();
   const afterSave = await positions();
   for (const id of Object.keys(arranged)) for (const axis of ['x', 'y', 'width', 'height']) {
-    assert(Math.abs(arranged[id][axis] - afterSave[id][axis]) < 4, `${id} matches its arranged preview after Save: ${axis}`);
+    assert(Math.abs(arranged[id][axis] - afterSave[id][axis]) < 4, `${id} matches its arranged preview after Save: ${axis} ${arranged[id][axis]} then ${afterSave[id][axis]}`);
+  }
+  // Cards glide to their places once one is set down. Drawn fifty times slower, Fit still goes by where they land.
+  {
+    const cdp = await page.context().newCDPSession(page);
+    for (const to of [0.5, 0.16, 0.84]) {
+      await page.getByRole('button', { name: /^Arrange board/ }).click();
+      await page.waitForTimeout(300);
+      await page.locator('#w-feeds').hover();
+      const from = await page.locator('#w-feeds .cell-handle').boundingBox();
+      const on = await page.locator('.board').boundingBox();
+      await cdp.send('Animation.enable');
+      await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.02 });
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(on.x + on.width * to, Math.max(140, from.y - 100), { steps: 12 });
+      await page.mouse.up();
+      await page.waitForTimeout(700);
+      await settled();
+      await cdp.send('Animation.setPlaybackRate', { playbackRate: 1 });
+      const shown = await positions();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await page.getByRole('button', { name: /^Arrange board/ }).waitFor();
+      await page.waitForTimeout(250);
+      await settled();
+      const kept = await positions();
+      for (const id of Object.keys(shown)) assert(Math.abs(shown[id].height - kept[id].height) < 4, `${id} keeps the height it had when a card was set down at ${to}: ${shown[id].height} then ${kept[id].height}`);
+    }
   }
   if (original.custom) await action('/api/boards/home', original.board);
   else await page.request.delete(base + '/api/boards/home', { headers: { 'X-Patchboard': 'action' } });
@@ -181,17 +214,17 @@ try {
   await page.getByLabel('Show server details', { exact: true }).uncheck();
   await go();
   assert.equal(await page.locator('.hs-server').count(), 0, 'header stats can be turned off');
-  await page.getByRole('button', { name: 'Edit header', exact: true }).click();
+  await editHeader();
   await page.getByLabel('Show server details', { exact: true }).check();
   await page.getByLabel('Show time and date', { exact: true }).uncheck();
   await page.getByLabel('Show weather', { exact: true }).uncheck();
   await go();
   assert.equal(await page.locator('.hs-day').count(), 0, 'turning time and weather off leaves no empty column');
-  await page.getByRole('button', { name: 'Edit header', exact: true }).click();
+  await editHeader();
   for (const label of ['Show status', 'Show server details', 'Show time and date', 'Show weather']) await page.getByLabel(label, { exact: true }).uncheck();
   await go();
   assert.equal(await page.locator('.masthead').count(), 0, 'all header parts can be switched off');
-  await page.getByRole('button', { name: 'Edit header', exact: true }).click();
+  await editHeader();
   await page.getByRole('button', { name: 'Restore default header', exact: true }).click();
   await go();
   const headerCard = page.locator('.hs-server');
@@ -263,6 +296,43 @@ try {
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   assert(await page.getByRole('button', { name: 'New board', exact: true }).evaluate((el) => el === document.activeElement), 'focus returns to New board');
+  // One toolbar: every action is on screen once, and nothing is left at the foot of the board.
+  for (const name of ['Add widget', 'New board', 'Board options']) assert.equal(await page.getByRole('button', { name, exact: true }).count(), 1, `${name} is on Home once`);
+  assert.equal(await page.locator('.board-foot button').filter({ visible: true }).count(), 0, "nothing to press at the board's foot");
+  {
+    const dots = page.getByRole('button', { name: 'Board options', exact: true });
+    const list = page.locator('.board-menu-list');
+    const on = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim());
+    await dots.focus();
+    await page.keyboard.press('Enter');
+    await list.waitFor();
+    assert.equal(await dots.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(await list.locator('button').allInnerTexts(), ['Edit header', 'Look', 'Saved versions'], 'the plus has New board, so the menu leaves it out');
+    await page.keyboard.press('Tab');
+    assert.equal(await on(), 'Edit header', 'Tab goes into the menu');
+    await page.keyboard.press('Escape');
+    assert.equal(await list.count(), 0, 'Escape closes it');
+    assert.equal(await on(), 'Board options', 'and focus is back on its button');
+    await page.keyboard.press('Enter');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+    await list.waitFor({ state: 'detached', timeout: 2000 });
+    await dots.click();
+    await page.mouse.click(4, 600);
+    await list.waitFor({ state: 'detached', timeout: 2000 });
+    // Look and Saved versions work from the board at rest, and leave it as it was.
+    await dots.click();
+    await list.getByRole('button', { name: 'Saved versions' }).click();
+    await page.getByRole('dialog', { name: 'Saved versions' }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Saved versions' }).waitFor({ state: 'detached' });
+    assert.equal(await on(), 'Board options', 'closing Saved versions gives focus back');
+    await dots.click();
+    await list.getByRole('button', { name: 'Look' }).click();
+    await page.locator('.look-tray').waitFor();
+    await page.locator('.board-bar').getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.locator('.board-bar').waitFor({ state: 'detached' });
+    assert.deepEqual(await board(), saved, 'opening either one changed nothing');
+  }
   await page.getByRole('button', { name: /^Arrange board/ }).click();
   await page.getByRole('button', { name: 'Edit Reading', exact: true }).focus();
   await page.getByRole('button', { name: 'Edit Reading', exact: true }).click();
@@ -279,7 +349,10 @@ try {
   assert.equal(await page.locator('[inert]').count(), 0, 'closing overlays restores the page');
   await page.locator('.skip-link').focus();
   await page.keyboard.press('Enter');
-  assert(await page.locator('#main-content').evaluate((el) => el === document.activeElement), 'Skip to content moves focus to main');
+  // It gets there, and nothing that was closing takes it away again.
+  await page.waitForFunction(() => document.activeElement?.id === 'main-content', null, { timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => document.activeElement?.id || document.activeElement?.outerHTML.slice(0, 160)), 'main-content', 'Skip to content moves focus to main');
   // The remaining editors use the same blocking-dialog contract.
   const setupState = async () => {
     const { exportedAt, ...state } = await (await page.request.get(base + '/api/setup')).json();
@@ -392,6 +465,81 @@ try {
   assert(Math.abs(edges[0] - edges[1]) < 2, 'Reading and This week align when their content is close in height');
   const shelfTop = await page.locator('#w-recent').evaluate((card) => card.getBoundingClientRect().top);
   assert(Math.max(...edges) < shelfTop, 'aligning card edges preserves the full-width row below');
+  // The snapshot works and everything else fails: each page says so, keeps what still works, and claims nothing.
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+    const p = await context.newPage();
+    const thrown = [];
+    p.on('pageerror', (e) => thrown.push(e.message));
+    let down = true;
+    await p.route('**/api/**', (r) => (down && !/\/api\/(snapshot|events|boards)/.test(r.request().url()) ? r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"Could not reach the app"}' }) : r.continue()));
+    await p.goto(base + '/c/jellyfin');
+    await p.getByRole('button', { name: /^Restart/ }).first().waitFor({ timeout: 8000 });
+    await p.getByText("Couldn't read its log.").waitFor();
+    await p.goto(base + '/logs/immich-server');
+    await p.getByText("Couldn't read its log.").waitFor();
+    assert.equal(await p.getByText('It has written nothing yet.').count(), 0, "a log that couldn't be read is not an empty one");
+    await p.goto(base + '/downloads');
+    await p.locator('.dlp-clients .crit-text').first().waitFor();
+    assert.equal(await p.getByText('Nothing in any client.').count(), 0, "a client that couldn't be read is not an empty one");
+    for (const path of ['/library', '/library?view=history', '/requests', '/blocking', '/media?view=libraries']) {
+      down = true;
+      await p.goto(base + path);
+      const failed = p.locator('main .load-failed').first();
+      await failed.waitFor();
+      down = false;
+      await failed.getByRole('button', { name: 'Try again' }).click();
+      await failed.waitFor({ state: 'detached', timeout: 5000 });
+    }
+    assert.deepEqual(thrown, [], 'no page falls over');
+    await context.close();
+  }
+  // Nothing turns or fades for ever on a page at rest: on a phone that is battery.
+  for (const width of [402, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: 874 }, ...(width < 500 ? { isMobile: true, hasTouch: true } : {}) });
+    const p = await context.newPage();
+    for (const path of ['/', '/server', '/stacks', '/apps', '/downloads', '/library']) {
+      await p.goto(base + path);
+      await p.locator('main h1, .board .cell').first().waitFor();
+      await p.waitForTimeout(700);
+      const turning = await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity).map((a) => `${a.animationName} on .${a.effect.target.className}`));
+      assert.deepEqual([...new Set(turning)], [], `${path} at ${width} is still at rest`);
+    }
+    await context.close();
+  }
+  // The toolbar on a phone: a whole fingertip each, on screen, in every language.
+  for (const [width, language] of [[402, 'en'], [360, 'en'], [360, 'de'], [360, 'fr'], [360, 'es'], [360, 'it'], [360, 'nl'], [360, 'pt']]) {
+    const context = await browser.newContext({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+    const p = await context.newPage();
+    await p.addInitScript((l) => localStorage.setItem('pb-appearance', JSON.stringify({ lang: l })), language);
+    await p.goto(base + '/');
+    await p.locator('.board .cell').first().waitFor();
+    await p.locator('.board-act-arrange:not([data-off])').waitFor();
+    await p.locator('.board-menu-open').tap();
+    await p.locator('.board-menu-list').waitFor();
+    const at = `${width} ${language}`;
+    const small = await p.evaluate(() => {
+      const bad = [];
+      const boxes = [...document.querySelectorAll('.board-acts button')].map((e) => [e.getAttribute('aria-label') ?? e.textContent, e.getBoundingClientRect(), e]);
+      for (const [name, b] of boxes) if (b.width < 43.5 || b.height < 43.5) bad.push(`${name} is ${Math.round(b.width)} by ${Math.round(b.height)}`);
+      for (const [name, b, e] of boxes) {
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        const w = words.getBoundingClientRect();
+        if (b.left < 0 || b.right > innerWidth || w.left < b.left - 1 || w.right > b.right + 1) bad.push(`${name} is cut off`);
+      }
+      const top = boxes.slice(0, 3);
+      for (let i = 1; i < top.length; i++) if (top[i][1].left < top[i - 1][1].right - 0.5) bad.push(`${top[i - 1][0]} and ${top[i][0]} overlap`);
+      const tabs = document.querySelector('.board-tabs').getBoundingClientRect().width;
+      if (tabs < 120) bad.push(`the boards have ${Math.round(tabs)}px`);
+      if (document.documentElement.scrollWidth > innerWidth) bad.push('the page scrolls sideways');
+      return bad;
+    });
+    assert.deepEqual(small, [], `the toolbar at ${at}`);
+    assert.equal(await p.locator('.board-menu-item').count(), 4, `${at}: New board is in the menu where there is no plus`);
+    assert.equal(await p.locator('.board-new').count(), 0, `${at}: and only there`);
+    await context.close();
+  }
   // On a phone, Add widget lives under More in the arrange bar: opening it keeps every tool on screen.
   // A short phone screen: the bar's height cap is what used to push the tools off the side.
   await page.setViewportSize({ width: 390, height: 640 });
@@ -556,7 +704,7 @@ try {
     assert(p.failed > before, `${why}: the board was asked for again`);
   };
   const names = async () => { const { board: b } = await board(); return [b.name, ...b.widgets.map((w) => w.type)].join(); };
-  const editors = (p) => p.locator('.board-customize, .board-start').filter({ hasText: /Arrange|Add widget/ });
+  const editors = (p) => p.locator('.board-acts button, .board-foot button, .board-start').filter({ hasText: /Arrange|Add widget/, visible: true });
   const asleep = (p) => p.locator('.load-failed', { hasText: "Can't load" });
   for (const [at, how] of Object.keys(ways).entries()) {
     await action('/api/boards/home', kept);

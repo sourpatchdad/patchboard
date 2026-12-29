@@ -195,7 +195,7 @@ const PARTS = {
     await quiet(page);
     is('the card follows', (await rows()) < long, `${long} | ${await rows()}`);
     is('nothing is saved yet', JSON.stringify((await get()).board) === was);
-    await editor(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await editor(page).getByRole('button', { name: /^Save( board)?$/ }).click();
     await editor(page).waitFor({ state: 'detached' });
     is('three actions change it and save it', !!(await saved('upcoming')).config?.limit, JSON.stringify(await saved('upcoming')));
     await page.waitForTimeout(120);
@@ -291,7 +291,7 @@ const PARTS = {
     const thin = await editor(page).evaluate((el) => [...el.querySelectorAll('.drawer-head button, .stepper button, summary, select, .editor-foot button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43).map((b) => `${Math.round(b.getBoundingClientRect().height)} ${b.textContent.slice(0, 20)}`).join());
     is('every button is as tall as a finger', !thin, thin);
     await editor(page).locator('.stepper button').first().tap();
-    await editor(page).getByRole('button', { name: 'Save', exact: true }).tap();
+    await editor(page).getByRole('button', { name: /^Save( board)?$/ }).tap();
     await atRest(page);
     is('four actions change it and save it', !!(await saved('upcoming')).config?.limit);
     is('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -320,7 +320,7 @@ const PARTS = {
   async gallery(open) {
     const page = await open(1440, 900);
     const was = (await ids(page)).split(',');
-    await page.locator('.board-foot').getByRole('button', { name: 'Add widget' }).click();
+    await page.locator('.board-act-add').click();
     const card = (name) => page.locator('.gallery-card button').filter({ has: page.locator('strong', { hasText: new RegExp(`^\\s*${name}\\s*$`) }) }).first();
     await page.getByLabel('Search widgets').fill('notes');
     await quiet(page);
@@ -503,7 +503,7 @@ const PARTS = {
     await quick(page, 'feeds');
     const name = editor(page).getByLabel('Name', { exact: true });
     await name.fill('One');
-    await editor(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await editor(page).getByRole('button', { name: /^Save( board)?$/ }).click();
     await page.waitForTimeout(200);
     await name.fill('Two');
     await page.waitForTimeout(2_000);
@@ -555,7 +555,7 @@ const PARTS = {
           };
         });
         const root = from === 'Arrange' ? '.board-bar' : '.editor';
-        [...document.querySelectorAll(`${root} button`)].find((b) => b.textContent.trim() === 'Save').click();
+        [...document.querySelectorAll(`${root} button`)].find((b) => /^Save( board)?$/.test(b.textContent.trim())).click();
         const how = await done;
         await new Promise((ok) => setTimeout(ok, 600));
         return how === 'too late' ? how : /Late/.test(document.querySelector('#w-now .section-head').textContent) ? 'kept' : 'lost';
@@ -632,7 +632,7 @@ const PARTS = {
     await quiet(page);
     const now = await x();
     is('picking the other moves it', Math.abs(now - at) > 100, `${at} ${now}`);
-    await editor(page).getByRole('button', { name: 'Save', exact: true }).or(page.locator('.board-bar .board-save')).first().tap();
+    await editor(page).getByRole('button', { name: /^Save( board)?$/ }).or(page.locator('.board-bar .board-save')).first().tap();
     await atRest(page);
     const after = (await get()).board;
     is('the wide layout is as it was', JSON.stringify(after.widgets) === JSON.stringify(before.widgets));
@@ -694,7 +694,7 @@ const PARTS = {
     is('focus goes to the search', await find.evaluate((e) => e === document.activeElement), await focused(page));
     await editor(page).getByText('Edit as text').click();
     is('the lines are what they always were', (await editor(page).locator('textarea').inputValue()) === 'Asia/Tokyo\nMom=America/Chicago', await editor(page).locator('textarea').inputValue());
-    await editor(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await editor(page).getByRole('button', { name: /^Save( board)?$/ }).click();
     await editor(page).waitFor({ state: 'detached' });
     is('saved as lines', (await saved('clocks-1')).config.zones === 'Asia/Tokyo\nMom=America/Chicago', JSON.stringify(await saved('clocks-1')));
     is('and nobody else was asked', !out.length, out.join());

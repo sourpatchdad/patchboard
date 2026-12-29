@@ -458,6 +458,7 @@ try {
     await put('/api/boards/home', { ...was.board, look: { header: { status: 'small', server: 'hidden', clock: 'small', weather: 'hidden' } } });
     const { context, page, errors } = await fresh();
     await page.goto(`${base}/`);
+    await page.getByRole('button', { name: 'Board options', exact: true }).click();
     await page.getByRole('button', { name: 'Edit header', exact: true }).click();
     await page.getByText('This board has its own header, the same on every device.').waitFor({ timeout: 4000 }).catch(() => {});
     check("Edit header says the board has its own, and shows none of this browser's", (await page.locator('.header-panel').getByText('This board has its own header').count()) === 1 && !(await page.locator('.header-panel input').count()));
@@ -469,6 +470,7 @@ try {
     const small = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true });
     const phone = await small.newPage();
     await phone.goto(`${base}/`);
+    await phone.getByRole('button', { name: 'Board options', exact: true }).tap();
     await phone.getByRole('button', { name: 'Edit header', exact: true }).tap();
     await phone.getByRole('button', { name: "Edit this board's header", exact: true }).tap();
     const box = phone.locator('.look-tray').getByLabel('Show weather', { exact: true });
