@@ -22409,7 +22409,9 @@ html[data-eink] .picture img {
   gap: var(--s8);
 }
 
+/* Rows as tall as their pictures: with a limit on the height they would close up and overlap. */
 .own-grid.is-short {
+  grid-auto-rows: max-content;
   max-height: 23rem;
   overflow-y: auto;
   overscroll-behavior: contain;
