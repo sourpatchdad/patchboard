@@ -108,7 +108,7 @@ function Panel({ page, title, sections, lists, saved, narrow, onClose }: { page:
           {groups.map((g) => {
             const ids = order.filter((id) => (label(id)?.group ?? '') === g);
             return (
-              <div key={g || 'all'}>
+              <div key={g || 'all'} className="sec-group">
                 {g && <h3 className="jw-sub">{g}</h3>}
                 <ul className="sec-list">
                   {ids.map((id, i) => (

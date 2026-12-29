@@ -7164,6 +7164,10 @@ button.tile-main {
   width: min(620px, calc(calc(100vw / var(--zoom)) - 24px));
 }
 
+.sec-group + .sec-group {
+  margin-top: var(--s20);
+}
+
 .sec-list {
   list-style: none;
   margin: var(--s8) 0 0;

@@ -60,8 +60,9 @@ async function shoot(page, name, opts = {}) {
 }
 
 /** One element instead of the page. */
-async function shootEl(locator, name) {
-  await save(await locator.screenshot(), name);
+async function shootEl(locator, name, room = 0) {
+  const b = room && (await locator.boundingBox());
+  await save(b ? await locator.page().screenshot({ clip: { x: Math.max(0, b.x - room), y: Math.max(0, b.y - room), width: b.width + 2 * room, height: b.height + 2 * room } }) : await locator.screenshot(), name);
 }
 
 /**
@@ -558,9 +559,9 @@ try {
   const cardPage = await cardContext.newPage();
   await cardPage.goto(demo.base + '/');
   await settle(cardPage);
-  await shootEl(cardPage.locator('.masthead'), 'home-header-server');
+  await shootEl(cardPage.locator('.masthead'), 'home-header-server', 16);
   await cardPage.emulateMedia({ forcedColors: 'active' });
-  await shootEl(cardPage.locator('.masthead'), 'home-header-contrast');
+  await shootEl(cardPage.locator('.masthead'), 'home-header-contrast', 16);
   await cardContext.close();
 
   console.log('First run');
