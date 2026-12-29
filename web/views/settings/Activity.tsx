@@ -30,6 +30,13 @@ const ACTION_TEXT: Record<string, string> = {
   'icon.upload': msg('uploaded an icon'),
   'pages.save': msg('customized a page'),
   'setup.import': msg('restored a setup file'),
+  'apps.import-homepage': msg('imported a Homepage setup'),
+  'backup.made': msg('made a full backup'),
+  'backup.restoring': msg('started restoring a full backup'),
+  'backup.restored': msg('restored a full backup'),
+  'backup.putting-back': msg('started going back to before the restore'),
+  'backup.put-back': msg('went back to before the restore'),
+  'backup.previous-deleted': msg('deleted the copy from before the restore'),
   'update.dismiss': msg('dismissed an image update mark for'),
   'trakt.connect': msg('started a Trakt sign-in'),
   'trakt.disconnect': msg('disconnected Trakt'),
@@ -74,7 +81,7 @@ const ACTION_TEXT: Record<string, string> = {
 
 /** What an action was done to, in words: a title or name over an id. */
 function auditSubject(r: AuditRow): string | undefined {
-  if (r.action.startsWith('auth.')) return undefined;
+  if (r.action.startsWith('auth.') || r.action.startsWith('backup.') || r.action === 'apps.import-homepage') return undefined;
   if (r.action.startsWith('requests.')) return r.detail || tr('request {id}', { id: r.target });
   if (r.action.startsWith('setup.') && r.action !== 'setup.thresholds' && r.action !== 'setup.import') return INTEGRATIONS.find((i) => i.id === r.target)?.name ?? r.target;
   return r.detail && (r.action.startsWith('downloads.item.') || r.action.startsWith('arr.')) ? r.detail : r.target;

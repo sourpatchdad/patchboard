@@ -105,7 +105,7 @@ No route file imports another route file or `index.ts`.
 | `containers.ts`, `updates.ts` | one container's logs, details and actions; updates, holds and the Diun hook |
 | `downloads.ts`, `library.ts`, `requests.ts`, `media.ts`, `dns.ts` | the Downloads, Library, Requests and Media pages, ad blocking |
 | `home-control.ts`, `car.ts` | Proxmox, Home Assistant, chores, Wake-on-LAN, the car |
-| `connections.ts`, `backup.ts` | setting up integrations from the UI; the setup file and saved keys |
+| `connections.ts`, `backup.ts` | setting up integrations from the UI and the Homepage import; full backups, the setup file and saved keys |
 | `layout.ts`, `assets.ts`, `images.ts`, `server-info.ts` | boards, app order, pages and brand; icons; pictures from other apps; the Server page |
 | `public.ts` | what answers without signing in: health, household links, the e-paper panel |
 
@@ -193,6 +193,17 @@ setup file (`server/restore.ts`) replaces boards, app layout, pages and the
 brand, and notes when the file has them; it merges alert thresholds. It
 never touches connections or keys. [BACKUP.md](BACKUP.md) has the
 details for users.
+
+A full backup is another path. `server/backup.ts` makes one from a copy of
+the database sealed again with a key of its own, and `server/backup-file.ts`
+is the format: a list of files that may have only the names in `KINDS`, so a
+new kind of file is one line there. To restore, it unpacks and checks
+everything in `restore/`, and copies the rows into a new database made from
+`SCHEMA`. A database that arrives is only read. `server/swap.ts` moves the
+result into place at the next start, before the database opens, which is why
+`index.ts` imports it first. The move is one rename at a time from a plan on
+disk, so a start that was cut off carries on, and one that never got as far as
+listening is undone.
 
 ## The browser
 

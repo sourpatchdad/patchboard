@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### New
+
+- **Back up everything in one file, and restore it in Settings.** Boards, apps,
+  connections, keys, sign-in, devices, icons and history, locked with a
+  passphrase. A restore checks the whole file first and keeps what was there.
+- **Import from Homepage brings tabs, columns and order.** Each tab becomes a
+  board. Before anything is saved, a report names what comes over, what stays
+  behind and why. Nothing you have is replaced.
+- **Choose how many apps stand in a row.** An Apps widget shown as tiles has
+  the setting. A narrow card or a phone shows as many as fit.
+
 ### Fixed
 
 - **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.

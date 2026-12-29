@@ -23,6 +23,7 @@ import { SignedInAccounts } from './settings/SignedInAccounts.tsx';
 import { SavedSecrets } from './settings/SavedSecrets.tsx';
 import { CatalogCheck } from './settings/CatalogCheck.tsx';
 import { SetupFile } from './settings/SetupFile.tsx';
+import { FullBackup } from '../components/FullBackup.tsx';
 import { Digest } from './settings/Digest.tsx';
 import { Ignored } from './settings/Ignored.tsx';
 import { Thresholds } from './settings/Thresholds.tsx';
@@ -120,7 +121,12 @@ export function Settings() {
             </>
           )}
           {part === 'apps' && <CatalogCheck />}
-          {part === 'backup' && <SetupFile />}
+          {part === 'backup' && (
+            <>
+              <FullBackup />
+              <SetupFile />
+            </>
+          )}
         </>
       )}
       {tab === 'devices' && <Devices />}

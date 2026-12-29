@@ -492,7 +492,7 @@ household link.
 
 ![Settings, Devices: a kitchen tablet's pages, screen and look](screenshots/settings-devices.webp)
 
-**Connections** holds sign-in, your app catalog and the setup file.
+**Connections** holds sign-in, your app catalog and backups.
 
 - **All connections:** every service, one line each, set up in place:
   address, key, test, Save.
@@ -501,10 +501,13 @@ household link.
 - Keys are encrypted and never shown again. Environment values show locked.
 - **Sign-in and keys** opens with Security: sign-in, whether changes are
   allowed, how Patchboard reaches Docker and what the environment sets.
-- **Backup** downloads the setup file and restores one. Before Replace, a
-  preview counts the boards, widgets, apps, notes and thresholds in the
-  file and says what stays. The setup file isn't a full backup;
-  [BACKUP.md](BACKUP.md) covers that.
+- **Backup** makes a full backup: everything Patchboard keeps, keys
+  included, in one file locked with a passphrase. Restoring one checks the
+  whole file and says what it holds before anything changes, and what was
+  there before stays, so you can go back.
+- Under it, the **setup file** carries only boards, apps, page settings, notes
+  and thresholds. Before Replace, a preview counts what is in the file and
+  says what stays. [BACKUP.md](BACKUP.md) compares the two.
 
 **Settings, Alerts:**
 
@@ -556,8 +559,8 @@ still guards it.
 
 One prefilled sheet: name and icon, your town, this browser's language,
 clock, units and region, and running containers that look like apps,
-grouped by stack. Open Patchboard accepts it; Restore a setup file brings
-another server's boards and apps. A password typed on the sheet is set
+grouped by stack. Open Patchboard accepts it; Restore a backup or setup
+file brings another server's, all of it or its boards and apps. A password typed on the sheet is set
 either way. All of it lives in Settings later.
 
 With sign-in off, the sheet recommends a password. Going on without one
@@ -571,9 +574,20 @@ with a note to update first.
 
 ![First run](screenshots/first-run.webp)
 
-**Coming from Homepage?** Paste its `services.yaml` in Settings,
-Connections for its apps, groups, icons and links. Widget keys stay behind;
-Patchboard suggests connections instead.
+**Coming from Homepage?** Settings, Connections, Apps, Import from Homepage
+takes `services.yaml`, and `bookmarks.yaml`, `settings.yaml` and
+`widgets.yaml` if you have them.
+
+- Apps, groups, icons, descriptions, containers and links come over, in the
+  order of the layout in `settings.yaml`.
+- Each tab becomes a board with its groups as tiles, and its columns as the
+  most apps in a row. Home stays as it is.
+- Before anything is saved, the sheet names what comes over, what comes a
+  little differently, what is here already and what stays behind.
+- Nothing you have is replaced. An app, link or board of the same name stays
+  yours. Two apps with one name both come, the second with its group's name.
+- Keys and passwords stay behind, and are never shown. Patchboard names the
+  integrations to connect instead.
 
 ![Import from Homepage](screenshots/import-homepage.webp)
 

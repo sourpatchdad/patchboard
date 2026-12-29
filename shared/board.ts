@@ -5,7 +5,7 @@
 // Runtime code is fine here: no Node or DOM use.
 
 import { HA_WIDGETS, parseEntities } from './ha.ts';
-import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, tagField, type WidgetField, zonesField } from './fields.ts';
+import { acrossField, bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, tagField, type WidgetField, zonesField } from './fields.ts';
 import { validateJsonConfig } from './jsonwidget.ts';
 import { KEEP_ERROR, KEEP_MAX, sizeOf, unknownFields } from './keep.ts';
 
@@ -377,7 +377,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
         ['tiles', 'Tiles with a live number'],
       ],
       names: true,
-      fields: [groupsField],
+      fields: [groupsField, acrossField],
     },
   },
   weather: {

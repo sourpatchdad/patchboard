@@ -6,7 +6,7 @@ import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import { describeSetup, setupIntegration, checkValues, missing, candidate, saveValues, adoptEnvironment, clearIntegration } from '../setup.ts';
 import { config, withConfig } from '../config.ts';
-import { recordAudit, kvGet, kvSet } from '../db.ts';
+import { recordAudit, kvGet, kvSet, transaction } from '../db.ts';
 import { who } from './util.ts';
 import { fieldLabel } from '../../shared/setup.ts';
 import { sourceOf } from '../../shared/feeds.ts';
@@ -17,9 +17,13 @@ import { demoDigestInput } from '../demo.ts';
 import { canFindKey, keyContainer, keyAddresses, findKey } from '../keyfind.ts';
 import { request, getJson } from '../http.ts';
 import { validateOrder, adoptYaml, type AppOrder } from '../../shared/order.ts';
-import { getYamlCatalog, setCatalogOrder } from '../catalog.ts';
+import { getCatalog, getYamlCatalog, setCatalogOrder } from '../catalog.ts';
 import { sealOrder } from '../sealwidgets.ts';
-import { fromHomepage } from '../homepage.ts';
+import { fromHomepage, planHomepage } from '../homepage.ts';
+import type { HomepageSummary } from '../../shared/homepage.ts';
+import { boardId } from '../../shared/board.ts';
+import { cleanBrand } from '../../shared/brand.ts';
+import { boardList, putBoard } from '../boards.ts';
 import { plexSections } from '../adapters/media-control.ts';
 import { traktStatus, startDeviceFlow, traktDisconnect } from '../trakt-auth.ts';
 import type { ChecksData } from '../../shared/types.ts';
@@ -196,33 +200,68 @@ export function registerConnections(app: Hono, { hub }: RouteDeps): void {
     return c.json({ apps: n, links: getYamlCatalog().dock.length });
   });
 
-  // Homepage's services.yaml and bookmarks.yaml, pasted in: preview what would
-  // come over, then add it beside the apps already saved. Nothing saved is replaced.
+  // A Homepage setup, pasted in: says what would come over and what wouldn't,
+  // then adds it beside what is saved. Nothing saved is replaced, and it all
+  // lands together or not at all.
   app.post('/api/catalog/import-homepage', async (c) => {
     if (c.req.header('x-patchboard') !== 'action') return c.json({ error: 'Missing action header' }, 403);
     if (Number(c.req.header('content-length') ?? 0) > 1_000_000) return c.json({ error: 'That is more than 1 MB of YAML.' }, 413);
-    const body = (await c.req.json().catch(() => null)) as { services?: unknown; bookmarks?: unknown; apply?: unknown } | null;
-    if (typeof body?.services !== 'string' || !body.services.trim()) return c.json({ error: "Paste Homepage's services.yaml first." }, 400);
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    const text = (k: string) => (typeof body?.[k] === 'string' ? (body[k] as string) : '');
+    if (!text('services').trim() && !text('bookmarks').trim()) return c.json({ error: "Paste Homepage's services.yaml first." }, 400);
     let found;
     try {
-      found = fromHomepage(body.services, typeof body.bookmarks === 'string' ? body.bookmarks : '');
+      found = fromHomepage({ services: text('services'), bookmarks: text('bookmarks'), settings: text('settings'), widgets: text('widgets') });
     } catch (e) {
       return c.json({ error: (e as Error).message }, 400);
     }
-    const prev = kvGet<AppOrder>('app-order');
-    const next = adoptYaml(found.catalog, prev);
-    const apps = (next.added?.length ?? 0) - (prev?.added?.length ?? 0);
-    const links = (next.addedLinks?.length ?? 0) - (prev?.addedLinks?.length ?? 0);
-    const all = found.catalog.groups.reduce((k, g) => k + g.services.length, 0);
-    const summary = { groups: found.catalog.groups.map((g) => g.name), apps, links, already: all - apps, integrations: found.integrations };
-    if (body.apply !== true) return c.json(summary);
+    const prev = kvGet<AppOrder>('app-order') ?? null;
+    if (prev && 'error' in validateOrder(prev)) return c.json({ error: "This Patchboard can't read the saved apps. A newer version saved them, or the saved copy is damaged. Nothing has changed." }, 409);
+    const cat = getCatalog();
+    const plan = planHomepage(
+      found,
+      {
+        order: prev,
+        apps: new Map([...cat.groups.flatMap((g) => g.services.map((s) => [s.name, g.name] as const)), ...(cat.hiddenApps ?? []).map((h) => [h.service.name, h.group] as const)]),
+        links: [...cat.dock, ...(cat.hiddenDock ?? [])].map((b) => b.name),
+        boards: boardList(),
+      },
+      { boards: body?.boards !== false },
+    );
+    const sources = hub.snapshot().sources as Record<string, unknown>;
+    const summary: HomepageSummary = {
+      apps: plan.apps,
+      links: plan.links,
+      boards: plan.boards.map((b) => b.name!),
+      tabs: found.tabs.map((t) => t.name),
+      ...(found.title ? { title: found.title } : {}),
+      integrations: found.integrations.filter((id) => !sources[id]),
+      notes: plan.notes,
+    };
+    if (body?.apply !== true) return c.json(summary);
     if (config.demo) return c.json({ error: "Demo mode doesn't save apps." }, 400);
-    const v = validateOrder(next);
+    const v = validateOrder(plan.order);
     if ('error' in v) return c.json({ error: v.error }, 400);
-    kvSet('app-order', sealOrder(v.order));
+    const brand = body.name === true && found.title ? cleanBrand({ name: found.title.slice(0, 40) }) : null;
+    try {
+      transaction(() => {
+        kvSet('app-order', sealOrder(v.order));
+        for (const b of plan.boards) {
+          const put = putBoard(boardId(b.name!, boardList().map((x) => x.id)), b);
+          if ('error' in put) throw new Error(put.error);
+        }
+        if (brand && !('error' in brand)) kvSet('brand', { ...kvGet<Record<string, unknown>>('brand'), ...brand });
+      });
+    } catch (e) {
+      console.error('patchboard: the Homepage import failed, nothing changed:', (e as Error).message);
+      return c.json({ error: "Patchboard couldn't save the import, so nothing has changed. Try again." }, 500);
+    }
     setCatalogOrder(v.order);
     hub.emitCatalog();
-    recordAudit(who(c), 'apps.import-homepage', 'apps', `${apps} apps, ${links} links`);
+    if (plan.boards.length) hub.emitBoards();
+    if (brand && !('error' in brand)) hub.emitBrand(kvGet('brand') ?? {});
+    const n = plan.apps.reduce((k, g) => k + g.apps.length, 0);
+    recordAudit(who(c), 'apps.import-homepage', 'apps', `${n} apps, ${plan.links.length} links, ${plan.boards.length} boards`);
     return c.json({ ...summary, saved: true });
   });
 
