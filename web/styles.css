@@ -22386,3 +22386,15 @@ html[data-eink] .hs-alert::before { box-sizing: border-box; width: 8px; height: 
   .hs-weather .sky-icon,
   .hs-go { color: LinkText; }
 }
+
+/* Touch: three rows whose buttons stand close enough to share a finger's reach. */
+@media (pointer: coarse) {
+  .arrange-btns {
+    margin-right: var(--s4);
+  }
+
+  .dlp-row,
+  .integration {
+    padding-block: var(--s12);
+  }
+}
