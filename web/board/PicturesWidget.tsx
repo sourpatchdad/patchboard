@@ -63,6 +63,8 @@ export function PicturesWidget({ board, id, config, now, saved }: { board: strin
   const { list, error } = usePictures(saved ? `/api/pictures/of/${encodeURIComponent(board)}/${encodeURIComponent(id)}` : `/api/pictures/try?${new URLSearchParams({ from, album, pictures: ticked.split('\n').slice(0, 60).join('\n') })}`, [from, album, ticked].join());
   const [pressed, setPressed] = useState(0);
   const [bad, setBad] = useState<string[]>([]);
+  // One that didn't load is passed over until the list comes again: the network may only have been away.
+  useEffect(() => setBad([]), [list]);
   const [up, setUp] = useState<Up | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(1.5);
