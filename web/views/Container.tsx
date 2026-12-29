@@ -40,14 +40,14 @@ import type {
 } from '../../shared/types.ts';
 import { type Container as DockerContainer, daysUntil } from '../../shared/types.ts';
 import { codeIn, Days30, troubleIn, WhatHappened } from '../components/Story.tsx';
-import { t } from '../lib/i18n.ts';
+import { msg, t, tn } from '../lib/i18n.ts';
 import { copyText } from '../lib/copy.ts';
 import { type Action, ContainerActions, IgnoreAlert, IgnoreButtons, VERB } from '../components/Actions.tsx';
 import { active, UpdateButton, UpdateNotice, UpdatePanel, UpdateUndo, useUpdateJob } from '../components/Updater.tsx';
 import { Spark } from '../components/Spark.tsx';
 import { Empty, Icon, Ident, Section } from '../components/ui.tsx';
 import { useHistory, useJson } from '../lib/api.ts';
-import { ago, agoLong, forLong, pct, plural, shortDate, size, speed } from '../lib/format.ts';
+import { ago, agoLong, count, forLong, pct, shortDate, size, speed } from '../lib/format.ts';
 import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
 import { checkFor, containerMap, ctrState, isExternal, serviceFor, stackKey, keepsRestarting, standingOf } from '../lib/services.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
@@ -111,7 +111,7 @@ export function ContainerPage() {
         <Back to="/stacks">{t('Stacks')}</Back>
         <h1 className="page-title">{name}</h1>
         <Empty>
-          {snap.sources.docker?.ok ? 'Docker has no container by this name. Someone may have removed or renamed it.' : "Can't see Docker."}
+          {snap.sources.docker?.ok ? t('Docker has no container by this name. Someone may have removed or renamed it.') : t("Can't see Docker.")}
         </Empty>
       </div>
     );
@@ -261,38 +261,38 @@ export function ContainerPage() {
             {d ? (
               <dl className="ledger">
                 {svc && checkFor(snap, svc.name) && <AnswersRow name={svc.name} now={now} />}
-                <Row k="Image">
+                <Row k={t('Image')}>
                   <span className="mono wrap">{d.image}</span>
                 </Row>
-                {d.imageCreated && <Row k="Image built">{agoLong(d.imageCreated, now)}</Row>}
-                <Row k="Created">{shortDate(d.created)}</Row>
-                {d.startedAt && <Row k="Started">{agoLong(d.startedAt, now)}</Row>}
-                {d.finishedAt && <Row k="Stopped">{agoLong(d.finishedAt, now)}</Row>}
-                <Row k="Restarts">
+                {d.imageCreated && <Row k={t('Image built')}>{agoLong(d.imageCreated, now)}</Row>}
+                <Row k={t('Created')}>{shortDate(d.created)}</Row>
+                {d.startedAt && <Row k={t('Started')}>{agoLong(d.startedAt, now)}</Row>}
+                {d.finishedAt && <Row k={t('Stopped')}>{agoLong(d.finishedAt, now)}</Row>}
+                <Row k={t('Restarts')}>
                   <span className="num">{d.restartCount}</span>
-                  <span className="ledger-aside">policy {d.restartPolicy}</span>
+                  <span className="ledger-aside">{t('policy {name}', { name: d.restartPolicy })}</span>
                 </Row>
                 {d.project && (
-                  <Row k="Stack">
+                  <Row k={t('Stack')}>
                     <Link to={`/stacks#${encodeURIComponent(stackKey(d.project, ctr.host))}`} className="ident">
                       {d.project}
                     </Link>
-                    {d.service && <span className="ledger-aside">service {d.service}</span>}
+                    {d.service && <span className="ledger-aside">{t('service {name}', { name: d.service })}</span>}
                   </Row>
                 )}
                 {d.update && !d.update.ok && (
-                  <Row k="Updates">
+                  <Row k={t('Updates')}>
                     <span className="ledger-aside">{d.update.reason}</span>
                   </Row>
                 )}
                 {d.workingDir && (
-                  <Row k="Compose folder">
+                  <Row k={t('Compose folder')}>
                     <span className="mono wrap">{d.workingDir}</span>
                   </Row>
                 )}
               </dl>
             ) : (
-              <Empty>{detail.error ?? 'Loading.'}</Empty>
+              <Empty>{detail.error ?? t('Loading.')}</Empty>
             )}
           </Section>
           {d && <Wiring d={d} />}
@@ -303,7 +303,7 @@ export function ContainerPage() {
   );
 }
 
-const UPDATE_KIND: Record<UpdateRecord['kind'], string> = { update: 'Updated', rollback: 'Rolled back', 'auto-rollback': 'Rolled back on its own' };
+const UPDATE_KIND: Record<UpdateRecord['kind'], string> = { update: msg('Updated'), rollback: msg('Rolled back'), 'auto-rollback': msg('Rolled back on its own') };
 
 /** What ran when: this container's updates and rollbacks, kept past a restart. */
 function UpdateHistory({ name, jobEnd }: { name: string; jobEnd: string }) {
@@ -316,13 +316,13 @@ function UpdateHistory({ name, jobEnd }: { name: string; jobEnd: string }) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   };
   return (
-    <Section title="Updates" count={list.length > 8 ? `last 8 of ${list.length}` : undefined}>
+    <Section title="Updates" count={list.length > 8 ? t('last {n} of {all}', { n: 8, all: list.length }) : undefined}>
       <ul className="update-history">
         {list.slice(0, 8).map((r) => (
           <li key={`${r.at}:${r.kind}`}>
             <span className="uh-when">{when(r.at)}</span>
             <span className="uh-what">
-              {UPDATE_KIND[r.kind]}
+              {t(UPDATE_KIND[r.kind])}
               {r.from && r.to && r.from !== r.to && (
                 <code className="uh-images">
                   {r.from.slice(0, 7)} → {r.to.slice(0, 7)}
@@ -331,7 +331,7 @@ function UpdateHistory({ name, jobEnd }: { name: string; jobEnd: string }) {
             </span>
             {r.status === 'failed' ? (
               <span className="crit-text" title={r.error}>
-                failed
+                {t('failed')}
               </span>
             ) : (
               <span className="uh-took num">{r.tookMs !== undefined ? took(r.tookMs) : ''}</span>
@@ -349,23 +349,23 @@ function AnswersRow({ name, now }: { name: string; now: number }) {
   const h = useHistory([`svc.ms:${name}`], 24, 120);
   if (!ck) return null;
   return (
-    <Row k="Answers">
+    <Row k={t('Answers')}>
       {ck.ok ? (
         <span>
           <span className="num">{ck.ms} ms</span> <span className="ledger-aside">HTTP {ck.status}, {ago(ck.at, now)}</span>
         </span>
       ) : (
-        <span className="crit-text">{ck.error ?? 'No answer'}</span>
+        <span className="crit-text">{ck.error ?? t('No answer')}</span>
       )}
       <span className="ledger-aside mono">{ck.target}</span>
       {ck.pinned && (
-        <span className="ledger-aside" title="Self-signed, trusted on first use. Checks accept this certificate and no other.">
-          own certificate {ck.pinned}
+        <span className="ledger-aside" title={t('Self-signed, trusted on first use. Checks accept this certificate and no other.')}>
+          {t('own certificate {id}', { id: ck.pinned })}
         </span>
       )}
       <CertChanged name={name} />
       <span className="ledger-spark">
-        <Spark data={h[`svc.ms:${name}`]} height={18} format={(v) => `${Math.round(v)} ms`} label={`${name} response time, last 24 hours`} />
+        <Spark data={h[`svc.ms:${name}`]} height={18} format={(v) => `${Math.round(v)} ms`} label={t('{name} response time, last 24 hours', { name })} />
       </span>
     </Row>
   );
@@ -429,17 +429,17 @@ function Resources({ name, cpu, mem }: { name: string; cpu?: number; mem?: numbe
   const cpuPeak = peak(cpuSeries);
   const memPeak = peak(memSeries);
   return (
-    <Section title="Resources" count="last 24 hours">
+    <Section title="Resources" count={t('last 24 hours')}>
       <div className="metrics">
         <div className="metric">
           <Roll className="metric-num" value={cpu == null ? '...' : pct(cpu)} />
-          <span className="metric-label">{name.includes('@') ? `CPU, share of ${name.split('@').pop()}` : 'CPU, share of the server'}{cpuPeak != null && `. Peak ${pct(cpuPeak)}`}</span>
-          <Spark data={cpuSeries} format={pct} label={`${name} CPU, last 24 hours`} />
+          <span className="metric-label">{name.includes('@') ? t('CPU, share of {name}', { name: name.split('@').pop()! }) : t('CPU, share of the server')}{cpuPeak != null && `. ${t('Peak {n}', { n: pct(cpuPeak) })}`}</span>
+          <Spark data={cpuSeries} format={pct} label={t('{name} CPU, last 24 hours', { name })} />
         </div>
         <div className="metric">
           <Roll className="metric-num" value={mem == null ? '...' : size(mem)} />
-          <span className="metric-label">Memory{memPeak != null && `. Peak ${size(memPeak)}`}</span>
-          <Spark data={memSeries} format={size} label={`${name} memory, last 24 hours`} />
+          <span className="metric-label">{t('Memory')}{memPeak != null && `. ${t('Peak {n}', { n: size(memPeak) })}`}</span>
+          <Spark data={memSeries} format={size} label={t('{name} memory, last 24 hours', { name })} />
         </div>
       </div>
     </Section>
@@ -460,7 +460,7 @@ function LogTail({ name, running }: { name: string; running: boolean }) {
       role="log"
       // New lines arrive every few seconds; a screen reader reads the tail on request, not each line.
       aria-live="off"
-      aria-label={`${name} logs, newest last`}
+      aria-label={t('{name} logs, newest last', { name })}
       ref={ref}
       onScroll={(e) => {
         const el = e.currentTarget;
@@ -473,10 +473,10 @@ function LogTail({ name, running }: { name: string; running: boolean }) {
           {l.text || ' '}
         </div>
       ))}
-      {status === 'failed' && <p className="logs-note">Couldn't read logs: {failure}</p>}
-      {status === 'ended' && lines.length === 0 && <p className="logs-note">It has written nothing yet.</p>}
-      {status === 'ended' && lines.length > 0 && <p className="logs-note">It stopped here. These are its last lines.</p>}
-      {status === 'streaming' && lines.length === 0 && <p className="logs-note">Waiting for output.</p>}
+      {status === 'failed' && <p className="logs-note">{t("Couldn't read logs: {error}", { error: failure })}</p>}
+      {status === 'ended' && lines.length === 0 && <p className="logs-note">{t('It has written nothing yet.')}</p>}
+      {status === 'ended' && lines.length > 0 && <p className="logs-note">{t('It stopped here. These are its last lines.')}</p>}
+      {status === 'streaming' && lines.length === 0 && <p className="logs-note">{t('Waiting for output.')}</p>}
     </div>
   );
 }
@@ -487,7 +487,7 @@ function HealthLog({ log, now }: { log: ContainerDetail['healthLog']; now: numbe
       <div className="logs-out wrap health-out">
         {log.map((l, i) => (
           <div key={i} className={`ll ${l.exitCode ? 'll-error' : ''}`}>
-            {ago(l.at, now)} exit {l.exitCode}: {l.output || '(no output)'}
+            {ago(l.at, now)} {t('exit {code}', { code: l.exitCode })}: {l.output || t('(no output)')}
           </div>
         ))}
       </div>
@@ -497,7 +497,7 @@ function HealthLog({ log, now }: { log: ContainerDetail['healthLog']; now: numbe
 
 function Runbook({ sections, open = false }: { sections: RunbookSection[]; open?: boolean }) {
   return (
-    <Section title="Runbook" className={open ? 'runbook runbook-urgent' : 'runbook'} count={sections.length > 1 ? `${sections.length} sections` : undefined}>
+    <Section title="Runbook" className={open ? 'runbook runbook-urgent' : 'runbook'} count={sections.length > 1 ? t('{n} sections', { n: sections.length }) : undefined}>
       {sections.map((s) => (
         <RunbookBlock key={s.title} section={s} open={open} />
       ))}
@@ -521,11 +521,11 @@ function RunbookBlock({ section, open }: { section: RunbookSection; open: boolea
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'copy';
-      btn.textContent = 'Copy';
+      btn.textContent = t('Copy');
       btn.addEventListener('click', async () => {
         const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
-        btn.textContent = (await copyText(code.replace(/\n$/, ''))) ? 'Copied' : 'Select and copy';
-        setTimeout(() => (btn.textContent = 'Copy'), 1600);
+        btn.textContent = (await copyText(code.replace(/\n$/, ''))) ? t('Copied') : t('Select and copy');
+        setTimeout(() => (btn.textContent = t('Copy')), 1600);
       });
       pre.appendChild(btn);
     }
@@ -546,38 +546,38 @@ function Wiring({ d }: { d: ContainerDetail }) {
     <Section title="Wiring">
       <dl className="ledger">
         {d.ports.length > 0 && (
-          <Row k="Ports">
+          <Row k={t('Ports')}>
             <ul className="plain">
               {d.ports.map((p) => (
                 <li key={p.container} className="mono">
-                  {p.host ? `${p.host} → ${p.container}` : `${p.container}, not published`}
+                  {p.host ? `${p.host} → ${p.container}` : t('{port}, not published', { port: p.container })}
                 </li>
               ))}
             </ul>
           </Row>
         )}
         {d.dependsOn.length > 0 && (
-          <Row k="Depends on">
+          <Row k={t('Depends on')}>
             <CtrLinks names={d.dependsOn} />
           </Row>
         )}
         {d.usedBy.length > 0 && (
-          <Row k="Used by">
+          <Row k={t('Used by')}>
             <CtrLinks names={d.usedBy} />
           </Row>
         )}
         {d.networks.length > 0 && (
-          <Row k="Networks">
+          <Row k={t('Networks')}>
             <span className="mono wrap">{d.networks.join(', ')}</span>
           </Row>
         )}
         {d.mounts.length > 0 && (
-          <Row k="Mounts">
+          <Row k={t('Mounts')}>
             <ul className="plain mounts">
               {d.mounts.map((m) => (
                 <li key={m.target}>
                   <span className="mono">{m.target}</span>
-                  {!m.rw && <span className="tag">read-only</span>}
+                  {!m.rw && <span className="tag">{t('read-only')}</span>}
                   <span className="mono mount-src">{m.source}</span>
                 </li>
               ))}
@@ -636,14 +636,14 @@ function AppPanel({ name }: { name: string }) {
   if (arr) {
     const next = arr.upcoming.find((u) => Date.parse(u.when) > Date.now() && !u.hasFile);
     return (
-      <Section title={name === 'sonarr' ? 'In Sonarr' : 'In Radarr'} action={{ label: 'Library', to: `/library?app=${name}` }}>
+      <Section title={t('In {name}', { name: name === 'sonarr' ? 'Sonarr' : 'Radarr' })} action={{ label: 'Library', to: `/library?app=${name}` }}>
         <dl className="ledger">
-          <Row k="Queue">{plural(arr.queueTotal, 'item')}</Row>
-          <Row k="Import problems">{arr.problems.length || 'None'}</Row>
+          <Row k={t('Queue')}>{tn(arr.queueTotal, '{n} item', '{n} items')}</Row>
+          <Row k={t('Import problems')}>{arr.problems.length || t('None')}</Row>
           {!readOnly && <SearchMissing app={name as 'sonarr' | 'radarr'} />}
-          <Row k="Health">{arr.health.length ? arr.health.map((h) => h.message).join(' ') : 'No warnings'}</Row>
+          <Row k={t('Health')}>{arr.health.length ? arr.health.map((h) => h.message).join(' ') : t('No warnings')}</Row>
           {next && (
-            <Row k="Next">
+            <Row k={t('Next')}>
               {next.title} <span className="ledger-aside">{shortDate(Date.parse(next.when))}</span>
             </Row>
           )}
@@ -656,9 +656,9 @@ function AppPanel({ name }: { name: string }) {
     const d = media.data;
     const next = 'nextUp' in d ? d.nextUp : [];
     return (
-      <Section title={`In ${media.label}`} action={{ label: 'Media', to: '/media' }}>
+      <Section title={t('In {name}', { name: media.label })} action={{ label: 'Media', to: '/media' }}>
         <dl className="ledger">
-          <Row k="Streams">
+          <Row k={t('Streams')}>
             {d.streams.length
               ? <span>{d.streams.map((s, i) => (
                   <span key={`${s.user}:${s.title}:${i}`}>
@@ -666,23 +666,23 @@ function AppPanel({ name }: { name: string }) {
                     {s.user}: <StreamRow compact stream={s} {...streamProps(media, s)} />
                   </span>
                 ))}</span>
-              : 'Nobody watching'}
+              : t('Nobody watching')}
           </Row>
-          <Row k="Transcoding">{d.streams.filter((s) => s.transcode).length || 'None'}</Row>
+          <Row k={t('Transcoding')}>{d.streams.filter((s) => s.transcode).length || t('None')}</Row>
           {d.library && (
-            <Row k="Library">
+            <Row k={t('Library')}>
               {[
-                plural(d.library.movies, 'film'),
-                plural(d.library.shows, 'show'),
-                plural(d.library.episodes, 'episode'),
-                d.library.songs ? plural(d.library.songs, 'song') : '',
+                tn(d.library.movies, '{n} film', '{n} films', { n: count(d.library.movies) }),
+                tn(d.library.shows, '{n} show', '{n} shows', { n: count(d.library.shows) }),
+                tn(d.library.episodes, '{n} episode', '{n} episodes', { n: count(d.library.episodes) }),
+                d.library.songs ? tn(d.library.songs, '{n} song', '{n} songs', { n: count(d.library.songs) }) : '',
               ]
                 .filter(Boolean)
                 .join(', ')}
             </Row>
           )}
-          {d.recent[0] && <Row k="Last added">{d.recent[0].title}</Row>}
-          {next.length > 0 && <Row k="Next up">{next.slice(0, 3).map((n) => n.title).join(', ')}</Row>}
+          {d.recent[0] && <Row k={t('Last added')}>{d.recent[0].title}</Row>}
+          {next.length > 0 && <Row k={t('Next up')}>{next.slice(0, 3).map((n) => n.title).join(', ')}</Row>}
         </dl>
       </Section>
     );
@@ -691,21 +691,21 @@ function AppPanel({ name }: { name: string }) {
   if (dl) {
     const q = dl.data;
     return (
-      <Section title={`In ${dl.label}`} action={{ label: 'Downloads', to: '/downloads' }}>
+      <Section title={t('In {name}', { name: dl.label })} action={{ label: 'Downloads', to: '/downloads' }}>
         <dl className="ledger">
-          <Row k="State">
-            {q.paused ? 'Paused' : q.downloading ? 'Downloading' : 'Idle'} <PauseButton client={dl} />
+          <Row k={t('State')}>
+            {q.paused ? t('Paused') : q.downloading ? t('Downloading') : t('Idle')} <PauseButton client={dl} />
           </Row>
-          <Row k={q.kind === 'usenet' ? 'In the queue' : 'Downloading'}>
+          <Row k={q.kind === 'usenet' ? t('In the queue') : t('Downloading')}>
             {q.downloading} <span className="ledger-aside">{speed(q.down)}</span>
           </Row>
           {q.kind !== 'usenet' && (
-            <Row k="Seeding">
+            <Row k={t('Seeding')}>
               {q.seeding} <span className="ledger-aside">{speed(q.up)}</span>
             </Row>
           )}
-          {q.kind !== 'usenet' && <Row k="Stalled">{q.stalled}</Row>}
-          <Row k={q.kind === 'usenet' ? 'Failed today' : 'Errored'}>{q.errored.length ? q.errored.join(', ') : 'None'}</Row>
+          {q.kind !== 'usenet' && <Row k={t('Stalled')}>{q.stalled}</Row>}
+          <Row k={q.kind === 'usenet' ? t('Failed today') : t('Errored')}>{q.errored.length ? q.errored.join(', ') : t('None')}</Row>
         </dl>
       </Section>
     );
@@ -716,7 +716,7 @@ function AppPanel({ name }: { name: string }) {
         <dl className="ledger">
           {frigate.cameras.map((c) => (
             <Row key={c.name} k={c.name}>
-              {c.online ? `${c.fps} fps` : <span className="crit-text">Offline</span>}
+              {c.online ? `${c.fps} fps` : <span className="crit-text">{t('Offline')}</span>}
             </Row>
           ))}
         </dl>
@@ -727,29 +727,29 @@ function AppPanel({ name }: { name: string }) {
     const busy = immich.queues.filter((q) => q.active + q.waiting > 0);
     const failed = immich.queues.reduce((n, q) => n + q.failed, 0);
     return (
-      <Section title="In Immich" action={{ label: 'Open Immich', href: immich.webUrl }}>
+      <Section title={t('In {name}', { name: 'Immich' })} action={{ label: t('Open {name}', { name: 'Immich' }), href: immich.webUrl }}>
         <dl className="ledger">
-          <Row k="Library">
-            {immich.photos.toLocaleString(locale())} photos, {immich.videos.toLocaleString(locale())} videos <span className="ledger-aside">{size(immich.usage)}</span>
+          <Row k={t('Library')}>
+            {t('{photos} photos, {videos} videos', { photos: count(immich.photos), videos: count(immich.videos) })} <span className="ledger-aside">{size(immich.usage)}</span>
           </Row>
-          <Row k="Working on">{busy.length ? busy.map((q) => `${QUEUE_NAMES[q.name] ?? q.name} ${(q.active + q.waiting).toLocaleString(locale())}`).join(', ') : 'Nothing'}</Row>
-          {failed > 0 && <Row k="Failed jobs"><span className="warn-text">{failed}</span></Row>}
-          {immich.version && <Row k="Version">{immich.version}</Row>}
+          <Row k={t('Working on')}>{busy.length ? busy.map((q) => `${QUEUE_NAMES[q.name] ?? q.name} ${(q.active + q.waiting).toLocaleString(locale())}`).join(', ') : t('Nothing')}</Row>
+          {failed > 0 && <Row k={t('Failed jobs')}><span className="warn-text">{failed}</span></Row>}
+          {immich.version && <Row k={t('Version')}>{immich.version}</Row>}
         </dl>
       </Section>
     );
   }
   if ((name === 'nextcloud' || name === 'nextcloud-app') && nextcloud) {
     return (
-      <Section title="In Nextcloud" action={{ label: 'Open Nextcloud', href: nextcloud.webUrl }}>
+      <Section title={t('In {name}', { name: 'Nextcloud' })} action={{ label: t('Open {name}', { name: 'Nextcloud' }), href: nextcloud.webUrl }}>
         <dl className="ledger">
-          <Row k="Files">{nextcloud.files.toLocaleString(locale())}</Row>
-          <Row k="Users">
-            {nextcloud.users} {nextcloud.activeToday != null && <span className="ledger-aside">{nextcloud.activeToday} active today</span>}
+          <Row k={t('Files')}>{nextcloud.files.toLocaleString(locale())}</Row>
+          <Row k={t('Users')}>
+            {nextcloud.users} {nextcloud.activeToday != null && <span className="ledger-aside">{t('{n} active today', { n: nextcloud.activeToday })}</span>}
           </Row>
-          {nextcloud.freeBytes != null && <Row k="Free space">{size(nextcloud.freeBytes)}</Row>}
-          <Row k="App updates">{nextcloud.appUpdates ? <a href={`${nextcloud.webUrl}/settings/apps/updates`} target="_blank" rel="noreferrer">{nextcloud.appUpdates}</a> : 'None'}</Row>
-          {nextcloud.version && <Row k="Version">{nextcloud.version}</Row>}
+          {nextcloud.freeBytes != null && <Row k={t('Free space')}>{size(nextcloud.freeBytes)}</Row>}
+          <Row k={t('App updates')}>{nextcloud.appUpdates ? <a href={`${nextcloud.webUrl}/settings/apps/updates`} target="_blank" rel="noreferrer">{nextcloud.appUpdates}</a> : t('None')}</Row>
+          {nextcloud.version && <Row k={t('Version')}>{nextcloud.version}</Row>}
         </dl>
       </Section>
     );
@@ -757,10 +757,10 @@ function AppPanel({ name }: { name: string }) {
   const other = name === 'bazarr' ? bazarr : name === 'prowlarr' ? prowlarr : null;
   if (other) {
     return (
-      <Section title={name === 'bazarr' ? 'In Bazarr' : 'In Prowlarr'} action={{ label: name === 'bazarr' ? 'Subtitles' : 'Indexers', to: `/library?view=${name === 'bazarr' ? 'subtitles' : 'indexers'}` }}>
+      <Section title={t('In {name}', { name: name === 'bazarr' ? 'Bazarr' : 'Prowlarr' })} action={{ label: name === 'bazarr' ? 'Subtitles' : 'Indexers', to: `/library?view=${name === 'bazarr' ? 'subtitles' : 'indexers'}` }}>
         <dl className="ledger">
-          {name === 'bazarr' && <Row k="Missing subtitles">{other.queueTotal ? other.queueTotal.toLocaleString(locale()) : 'None'}</Row>}
-          <Row k="Health">{other.health.length ? other.health.map((h) => h.message).join(' ') : 'No warnings'}</Row>
+          {name === 'bazarr' && <Row k={t('Missing subtitles')}>{other.queueTotal ? other.queueTotal.toLocaleString(locale()) : t('None')}</Row>}
+          <Row k={t('Health')}>{other.health.length ? other.health.map((h) => h.message).join(' ') : t('No warnings')}</Row>
         </dl>
       </Section>
     );
@@ -768,9 +768,9 @@ function AppPanel({ name }: { name: string }) {
   const listening = name === 'audiobookshelf' ? { label: 'Audiobookshelf', d: abs } : name === 'navidrome' ? { label: 'Navidrome', d: navi } : null;
   if (listening?.d) {
     return (
-      <Section title={`In ${listening.label}`}>
+      <Section title={t('In {name}', { name: listening.label })}>
         <dl className="ledger">
-          <Row k="Listening">
+          <Row k={t('Listening')}>
             {listening.d.streams.length
               ? <span>{listening.d.streams.map((s, i) => (
                   <span key={`${s.user}:${s.title}:${i}`}>
@@ -778,7 +778,7 @@ function AppPanel({ name }: { name: string }) {
                     {s.user}: <StreamRow compact stream={s} service={name as 'navidrome' | 'audiobookshelf'} label={listening.label} />
                   </span>
                 ))}</span>
-              : 'Nobody right now'}
+              : t('Nobody right now')}
           </Row>
         </dl>
       </Section>
@@ -788,23 +788,23 @@ function AppPanel({ name }: { name: string }) {
     return (
       <Section title="Requests" action={{ label: 'All requests', to: '/requests' }}>
         <dl className="ledger">
-          <Row k="Waiting">{seerr.pending ? seerr.requests.slice(0, 5).map((r) => r.title).join(', ') : 'Nothing'}</Row>
-          <Row k="On the way">{seerr.processing || 'None'}</Row>
+          <Row k={t('Waiting')}>{seerr.pending ? seerr.requests.slice(0, 5).map((r) => r.title).join(', ') : t('Nothing')}</Row>
+          <Row k={t('On the way')}>{seerr.processing || t('None')}</Row>
         </dl>
       </Section>
     );
   }
   if (name === 'readmeabook' && rmab) {
-    const titles = (list: ReadMeABookData['waitingList'], n: number) => list.slice(0, 5).map((r) => (r.progress != null ? `${r.title} (${r.progress}%)` : r.title)).join(', ') + (n > 5 ? `, and ${n - 5} more` : '');
+    const titles = (list: ReadMeABookData['waitingList'], n: number) => list.slice(0, 5).map((r) => (r.progress != null ? `${r.title} (${r.progress}%)` : r.title)).join(', ') + (n > 5 ? `, ${t('and {n} more', { n: n - 5 })}` : '');
     const last = rmab.arrived[0];
     return (
-      <Section title="In ReadMeABook" action={{ label: 'Open ReadMeABook', href: `${rmab.webUrl}/requests` }}>
+      <Section title={t('In {name}', { name: 'ReadMeABook' })} action={{ label: t('Open {name}', { name: 'ReadMeABook' }), href: `${rmab.webUrl}/requests` }}>
         <dl className="ledger">
-          <Row k="Waiting">{rmab.waiting ? titles(rmab.waitingList, rmab.waiting) : 'Nothing'}</Row>
-          <Row k="Downloading">{rmab.active ? titles(rmab.activeList, rmab.active) : 'Nothing'}</Row>
-          <Row k="Failed">{rmab.failed ? <span title={rmab.failedList.map((r) => `${r.title}: ${r.error ?? 'no reason given'}`).join('\n')}>{titles(rmab.failedList, rmab.failed)}</span> : 'None'}</Row>
-          {last && <Row k="Last arrived">{`${last.title}${last.at ? `, ${agoLong(last.at, Date.now())}` : ''}`}</Row>}
-          {rmab.health && <Row k="Health">{rmab.health === 'healthy' ? 'Healthy' : <span className="crit-text">{rmab.issues?.join('. ') || rmab.health}</span>}</Row>}
+          <Row k={t('Waiting')}>{rmab.waiting ? titles(rmab.waitingList, rmab.waiting) : t('Nothing')}</Row>
+          <Row k={t('Downloading')}>{rmab.active ? titles(rmab.activeList, rmab.active) : t('Nothing')}</Row>
+          <Row k={t('Failed')}>{rmab.failed ? <span title={rmab.failedList.map((r) => `${r.title}: ${r.error ?? t('no reason given')}`).join('\n')}>{titles(rmab.failedList, rmab.failed)}</span> : t('None')}</Row>
+          {last && <Row k={t('Last arrived')}>{`${last.title}${last.at ? `, ${agoLong(last.at, Date.now())}` : ''}`}</Row>}
+          {rmab.health && <Row k={t('Health')}>{rmab.health === 'healthy' ? t('Healthy') : <span className="crit-text">{rmab.issues?.join('. ') || rmab.health}</span>}</Row>}
         </dl>
       </Section>
     );
@@ -813,7 +813,7 @@ function AppPanel({ name }: { name: string }) {
     const now = Date.now();
     const words = (state: string) => state.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
     return (
-      <Section title="In Autobrr" action={{ label: 'Open Autobrr', href: autobrr.webUrl }}>
+      <Section title={t('In {name}', { name: 'Autobrr' })} action={{ label: t('Open {name}', { name: 'Autobrr' }), href: autobrr.webUrl }}>
         <dl className="ledger">
           {autobrr.networks.map((n) => {
             const out = n.channels.filter((c) => !c.monitoring);
@@ -822,37 +822,37 @@ function AppPanel({ name }: { name: string }) {
               <Row key={n.id} k={n.name}>
                 {!n.connected ? (
                   <span className={n.down ? 'crit-text' : undefined} title={n.errors.join('\n') || undefined}>
-                    {n.down ? 'Not connected' : 'Connecting'}
-                    {n.since ? `, since ${agoLong(n.since, now)}` : ''}
+                    {n.down ? t('Not connected') : t('Connecting')}
+                    {n.since ? `, ${agoLong(n.since, now)}` : ''}
                   </span>
                 ) : out.length ? (
                   <span className={n.down ? 'crit-text' : undefined} title={n.errors.join('\n') || undefined}>
-                    {`Connected, but not in ${out.map((c) => `${c.name}${c.state ? ` (${words(c.state)})` : ''}`).join(', ')}`}
+                    {t('Connected, but not in {names}', { names: out.map((c) => `${c.name}${c.state ? ` (${words(c.state)})` : ''}`).join(', ') })}
                   </span>
                 ) : (
-                  `Connected${watching.length ? `, watching ${watching.join(', ')}` : ''}`
+                  watching.length ? t('Connected, watching {names}', { names: watching.join(', ') }) : t('Connected')
                 )}
               </Row>
             );
           })}
-          <Row k="Filters">{autobrr.filters ? `${autobrr.filters} on` : 'None on'}</Row>
+          <Row k={t('Filters')}>{autobrr.filters ? t('{n} on', { n: autobrr.filters }) : t('None on')}</Row>
           {autobrr.feeds > 0 && (
-            <Row k="Feeds">
+            <Row k={t('Feeds')}>
               {autobrr.staleFeeds.length ? (
-                <span className="crit-text">{`Not reading: ${autobrr.staleFeeds.map((f) => `${f.name}${f.lastRun ? `, last read ${agoLong(f.lastRun, now)}` : ''}`).join('; ')}`}</span>
+                <span className="crit-text">{t('Not reading: {names}', { names: autobrr.staleFeeds.map((f) => (f.lastRun ? t('{name}, last read {ago}', { name: f.name, ago: agoLong(f.lastRun, now) }) : f.name)).join('; ') })}</span>
               ) : (
-                `${plural(autobrr.feeds, 'feed')}, all reading`
+                tn(autobrr.feeds, '{n} feed, reading', '{n} feeds, all reading')
               )}
             </Row>
           )}
           {autobrr.recent.length ? (
             autobrr.recent.map((p) => (
-              <Row key={p.id} k={p.at ? agoLong(p.at, now) : 'Grabbed'}>
-                {`${p.name}${p.client ? `, to ${p.client}` : ''}`}
+              <Row key={p.id} k={p.at ? agoLong(p.at, now) : t('Grabbed')}>
+                {p.client ? t('{name}, to {client}', { name: p.name, client: p.client }) : p.name}
               </Row>
             ))
           ) : (
-            <Row k="Grabbed">Nothing yet</Row>
+            <Row k={t('Grabbed')}>{t('Nothing yet')}</Row>
           )}
         </dl>
       </Section>
@@ -862,18 +862,18 @@ function AppPanel({ name }: { name: string }) {
     // A day already past goes on Maintainerr's next run, so it reads as today.
     const when = (on: string) => {
       const d = daysUntil(on);
-      return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`;
+      return d <= 0 ? t('today') : d === 1 ? t('tomorrow') : t('in {n} days', { n: d });
     };
     return (
-      <Section title="In Maintainerr" action={{ label: 'Open Maintainerr', href: `${mt.webUrl}/collections` }}>
+      <Section title={t('In {name}', { name: 'Maintainerr' })} action={{ label: t('Open {name}', { name: 'Maintainerr' }), href: `${mt.webUrl}/collections` }}>
         <dl className="ledger">
           {mt.collections.map((c) => (
             <Row key={c.id} k={c.title}>
-              {c.items ? `${plural(c.items, 'item')}${c.days[0] ? `, the next deletes ${when(c.days[0].on)}` : ''}` : 'Empty'}
+              {c.items ? `${tn(c.items, '{n} item', '{n} items')}${c.days[0] ? `, ${t('the next deletes {when}', { when: when(c.days[0].on) })}` : ''}` : t('Empty')}
             </Row>
           ))}
-          {!mt.collections.length && <Row k="Collections">None active that delete</Row>}
-          {mt.leaving.length > 0 && <Row k="Leaving first">{mt.leaving.map((x) => `${x.title}, deletes ${when(x.on)}`).join('; ')}</Row>}
+          {!mt.collections.length && <Row k={t('Collections')}>{t('None active that delete')}</Row>}
+          {mt.leaving.length > 0 && <Row k={t('Leaving first')}>{mt.leaving.map((x) => t('{name}, deletes {when}', { name: x.title, when: when(x.on) })).join('; ')}</Row>}
         </dl>
       </Section>
     );
@@ -881,12 +881,12 @@ function AppPanel({ name }: { name: string }) {
   if (name === 'linkding' && linkding) {
     const latest = tidyTitles(linkding.latest).slice(0, 5);
     return (
-      <Section title="In Linkding" action={{ label: 'Open Linkding', href: linkding.webUrl }}>
+      <Section title={t('In {name}', { name: 'Linkding' })} action={{ label: t('Open {name}', { name: 'Linkding' }), href: linkding.webUrl }}>
         <dl className="ledger">
-          <Row k="Bookmarks">{linkding.bookmarks.toLocaleString(locale())}</Row>
-          <Row k="Unread">{linkding.unread ? linkding.unread.toLocaleString(locale()) : 'None'}</Row>
+          <Row k={t('Bookmarks')}>{linkding.bookmarks.toLocaleString(locale())}</Row>
+          <Row k={t('Unread')}>{linkding.unread ? linkding.unread.toLocaleString(locale()) : t('None')}</Row>
           {latest.length > 0 && (
-            <Row k="Latest">
+            <Row k={t('Latest')}>
               <span>
                 {latest.map((b, i) => (
                   <Fragment key={b.id}>
@@ -905,20 +905,20 @@ function AppPanel({ name }: { name: string }) {
   }
   if (name === 'tracearr' && tracearr) {
     return (
-      <Section title="In Tracearr" className="tracearr-panel" action={{ label: 'Open Tracearr', href: tracearr.webUrl }}>
+      <Section title={t('In {name}', { name: 'Tracearr' })} className="tracearr-panel" action={{ label: t('Open {name}', { name: 'Tracearr' }), href: tracearr.webUrl }}>
         <dl className="ledger">
           {tracearr.servers.map((s) => (
             <Row key={s.id} k={s.name}>
-              {s.status === 'down' ? <span className="crit-text">Down{s.reason ? `: ${s.reason}` : ''}</span> : s.status === 'up' ? `Up, ${plural(s.streams, 'stream')}` : 'Unknown'}
+              {s.status === 'down' ? <span className="crit-text">{t('Down')}{s.reason ? `: ${s.reason}` : ''}</span> : s.status === 'up' ? tn(s.streams, 'Up, {n} stream', 'Up, {n} streams') : t('Unknown')}
             </Row>
           ))}
-          <Row k="To review">
+          <Row k={t('To review')}>
             {tracearr.violations.length ? (
               <a href={`${tracearr.webUrl}/violations`} target="_blank" rel="noreferrer">
-                {plural(tracearr.violations.length, 'violation')}
+                {tn(tracearr.violations.length, '{n} violation', '{n} violations')}
               </a>
             ) : (
-              'Nothing'
+              t('Nothing')
             )}
           </Row>
         </dl>
@@ -927,9 +927,9 @@ function AppPanel({ name }: { name: string }) {
   }
   if (name === 'miniflux' && feeds) {
     return (
-      <Section title="In Miniflux" action={{ label: 'Read', to: '/reading' }}>
+      <Section title={t('In {name}', { name: 'Miniflux' })} action={{ label: 'Read', to: '/reading' }}>
         <dl className="ledger">
-          <Row k="Unread">{feeds.unread}</Row>
+          <Row k={t('Unread')}>{feeds.unread}</Row>
         </dl>
       </Section>
     );
@@ -941,15 +941,17 @@ function AppPanel({ name }: { name: string }) {
 function SearchMissing({ app }: { app: 'sonarr' | 'radarr' }) {
   const [state, setState] = useState<'idle' | 'busy' | 'sent' | 'failed'>('idle');
   return (
-    <Row k="Missing">
-      <Button kind="word"
-        disabled={state === 'busy' || state === 'sent'}
+    <Row k={t('Missing')}>
+      <Button
+        kind="word"
+        busy={state === 'busy'}
         onClick={async () => {
+          if (state === 'sent') return;
           setState('busy');
           setState((await sendOr(`/api/arr/${app}/search-missing`, { act: true, ms: 30_000 })) ? 'failed' : 'sent');
         }}
       >
-        {state === 'sent' ? `${app === 'sonarr' ? 'Sonarr' : 'Radarr'} is searching` : state === 'failed' ? 'Try again' : 'Search for everything missing'}
+        {state === 'sent' ? t('{name} is searching', { name: app === 'sonarr' ? 'Sonarr' : 'Radarr' }) : state === 'failed' ? t('Try again') : t('Search for everything missing')}
       </Button>
     </Row>
   );
