@@ -227,7 +227,7 @@ reach into the others.
 
 ### Settings
 
-`web/views/Settings.tsx` holds only the tabs, the parts of Connections and
+`web/views/Settings.tsx` holds only the list of sections, sign out and
 which section each shows. Each section is a file in `web/views/settings/`:
 
 | Tab | Sections |

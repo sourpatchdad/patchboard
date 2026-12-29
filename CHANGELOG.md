@@ -15,6 +15,9 @@
 
 ### Better
 
+- **Settings is one list.** It stays beside the page on a wide screen, and on a
+  phone each row opens its own page. Sign out is at the end of it. Every old
+  link still opens the right section.
 - **A stopped container's page says what happened, on one screen.** When it stopped,
   its exit code, its last log lines and when Patchboard noticed, with Start beside it.
   Your runbook comes next, and nothing moves as the page loads.

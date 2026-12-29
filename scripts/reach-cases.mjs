@@ -193,7 +193,7 @@ export async function reachCases(browser, base) {
       say(await more.evaluate((e) => e === document.activeElement), `Escape in More goes to ${await at(page)}, not back to More`);
     }),
     run('Tabs', {}, async (page, say) => {
-      for (const path of ['/settings', '/settings?tab=connections', '/server', '/reading']) {
+      for (const path of ['/server', '/reading']) {
         await page.goto(base + path);
         await page.locator('main h1, main h2').first().waitFor();
         await page.waitForTimeout(400);
