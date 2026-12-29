@@ -2,10 +2,15 @@
 // Checks CHANGELOG.md from the top down to 1.33.0, the last release
 // written the long way: an opening of a few sentences, lines grouped under
 // New, Better, Fixed or Behind the scenes, and each line a bold headline
-// with a sentence or two after it. Run from the repository root.
+// with a sentence or two after it. Community contributions comes last, and
+// each line there links a person's GitHub profile and their pull request.
+// Run from the repository root.
 import { readFileSync } from 'node:fs';
 
-const GROUPS = ['New', 'Better', 'Fixed', 'Behind the scenes'];
+const COMMUNITY = 'Community contributions';
+const GROUPS = ['New', 'Better', 'Fixed', 'Behind the scenes', COMMUNITY];
+const PROFILE = /\[@([\w-]+)\]\(https:\/\/github\.com\/\1\)/;
+const PULL = /\[#(\d+)\]\(https:\/\/github\.com\/sourpatchdad\/patchboard\/pull\/\1\)/;
 const LAST_LONG = '1.33.0';
 const MAX_HEADLINE = 12;
 const MAX_LINE = 40;
@@ -23,7 +28,9 @@ export function checkChangelog(text) {
   const done = () => {
     if (item) {
       const head = /^\*\*(.+?)\*\*/.exec(item.text);
-      if (!head) problems.push(`${section}: a line starts without a bold headline: "${item.text.slice(0, 50)}"`);
+      if (item.group === COMMUNITY) {
+        if (!PROFILE.test(item.text) || !PULL.test(item.text)) problems.push(`${section}: "${item.text.slice(0, 50)}" needs a link to the contributor's GitHub profile and one to their pull request`);
+      } else if (!head) problems.push(`${section}: a line starts without a bold headline: "${item.text.slice(0, 50)}"`);
       else if (words(head[1]) > MAX_HEADLINE) problems.push(`${section}: headline over ${MAX_HEADLINE} words: "${head[1]}"`);
       if (words(item.text) > MAX_LINE) problems.push(`${section}: "${(head?.[1] ?? item.text).slice(0, 50)}" runs ${words(item.text)} words; keep a line to ${MAX_LINE} and link to the docs for the rest`);
       if (!item.group) problems.push(`${section}: "${(head?.[1] ?? item.text).slice(0, 50)}" sits outside a group (${GROUPS.join(', ')})`);
@@ -31,6 +38,7 @@ export function checkChangelog(text) {
     item = null;
   };
   let group = null;
+  let community = false;
   for (const line of lines) {
     if (line.startsWith('## ')) {
       done();
@@ -39,6 +47,7 @@ export function checkChangelog(text) {
       if (section === LAST_LONG) return problems;
       opening = '';
       group = null;
+      community = false;
       continue;
     }
     if (!section) continue;
@@ -46,6 +55,8 @@ export function checkChangelog(text) {
       done();
       group = line.slice(4).trim();
       if (!GROUPS.includes(group)) problems.push(`${section}: "### ${group}" isn't a group; use ${GROUPS.join(', ')}`);
+      else if (community) problems.push(`${section}: ${COMMUNITY} goes last, after ${group}`);
+      community ||= group === COMMUNITY;
       continue;
     }
     if (line.startsWith('- ')) {

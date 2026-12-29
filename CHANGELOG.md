@@ -22,9 +22,20 @@
 - **Security fixes for the web server Patchboard is built on.** If a
   sign-in proxy lets some paths through, check yours against the two rules
   in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
-- **Markets prices XNO as the Nano coin.** `XNO` used to fall through to a
-  stock lookup, which has no such ticker, so the line never showed a price.
-  Thanks to dhyabi2 (#48).
+- **Markets recognizes Nano (XNO).** `XNO` now shows the coin's price. Before,
+  Markets looked for a stock with that ticker and found none. Thanks to
+  [@dhyabi2](https://github.com/dhyabi2) for their first Patchboard
+  contribution in [#48](https://github.com/sourpatchdad/patchboard/pull/48).
+
+### Community contributions
+
+Welcome to our newest contributor.
+
+- [@dhyabi2](https://github.com/dhyabi2) made their first contribution in
+  [#48](https://github.com/sourpatchdad/patchboard/pull/48), fixing the Nano
+  (XNO) price in Markets. Their fix prompted us to add the top 100 coins.
+
+Thanks for helping make Patchboard better.
 
 ## 1.36.0-rc.3 (2026-12-25)
 

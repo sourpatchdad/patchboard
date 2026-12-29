@@ -97,9 +97,39 @@ this, and CI runs it:
   headline, 40 for the line. The headline says the change in plain words
   ("Syncthing devices can sync on their own schedule."), and the sentence
   says what it means for you.
+- **`### Community contributions` comes last**, when the release has work
+  from someone outside the project. See below.
 - **Leave the walkthrough to the docs.** Settings, variable names and edge
   cases go in docs/ or the in-app text; link there instead. Name a variable
   only when you have to set one.
+
+### Crediting contributors
+
+Everyone whose work is in a release is named in its notes, so they are named
+in What's new and on the GitHub Release too.
+
+- **Their commit stays theirs.** Merge a pull request with a merge commit.
+  Never copy the change into a commit of your own, squash it or rebase it.
+  GitHub counts someone as a contributor from the commits on `main`.
+- **The line about their change thanks them**, with links to their GitHub
+  profile and the pull request. Write both links out in full. GitHub turns a
+  bare `@name` or `#48` into a link in some places, and What's new never does.
+- **Community contributions names each person once**, with the same two links
+  and what they did. A first contribution says so, under a line of welcome.
+  Someone who has contributed before is thanked for this one, and is not
+  welcomed again.
+- **Credit people for their own work only.** When their change led to more
+  work here, say who did which.
+- **A bug report or an idea is thanked in the line about the change**, with
+  links to the person and the issue.
+
+To list who has commits in a release, and see whether someone was here before
+it:
+
+```sh
+git shortlog -sne v1.35.0..HEAD
+git shortlog -sne v1.35.0
+```
 
 ## Cutting a release
 
@@ -109,7 +139,8 @@ this, and CI runs it:
    (1.2.0), and a change that breaks a setup bumps the major.
 3. On `dev`, set `version` in `package.json` and rename `## Unreleased` in
    CHANGELOG.md to `## 1.2.0 (date)`. Update the root and package version
-   in `package-lock.json` too.
+   in `package-lock.json` too. Check that everyone `git shortlog` lists since
+   the last release is credited, and open each contributor link.
 4. Run `npm run typecheck`, `npm test`, `npm run docs:check`,
    `npm run build`, and `npm run screenshots` when the change shows on screen.
    Run `npm run test:ui` for Home, Fit or board keyboard changes,
@@ -237,6 +268,7 @@ The checks can't stand in for these. Do them on the `edge` image of the
 commit you mean to tag, or its `dev` image for a pre-release, and write down
 what you saw:
 
+- What's new: the links to contributors and pull requests open the right pages
 - a real TrueNAS: pull it, open it, turn on a password, restart it
 - the installed iPhone app: open it, sign out, sign in
 - VoiceOver on the first-run sheet and the restore preview
