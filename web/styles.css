@@ -23043,7 +23043,7 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
     position: relative;
   }
 
-  :is(.button, .chip, .cell-remove, .seg button, .demo-pill, .mon-host, .mon-mute, .lib-title, .text-button.lib-open, .app-feeds-list a)::after,
+  :is(.button, .chip, .cell-remove, .seg button, .demo-pill, .mon-host, .mon-mute, a.lib-title, .text-button.lib-open, .app-feeds-list a)::after,
   .patchrow.icons-only .jack::before {
     content: '';
     position: absolute;
