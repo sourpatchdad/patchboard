@@ -1,12 +1,12 @@
 name: Site
 
 # Lighthouse against patchboard.run: after a change to the site, and once a
-# week. Cloudflare builds and deploys the site from dev by itself; this only
+# week. Cloudflare builds and deploys the site from main by itself; this only
 # checks what it serves.
 
 on:
   push:
-    branches: [dev]
+    branches: [main]
     paths: ['site/**', 'wrangler.jsonc', 'shared/integrations.ts', 'docs/screenshots/**', 'docs/brand/**']
   schedule:
     - cron: '0 14 * * 1'

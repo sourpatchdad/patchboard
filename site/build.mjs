@@ -18,6 +18,7 @@ import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { INTEGRATIONS, CATEGORIES } from '../shared/integrations.ts';
 import { checkBuild, pagesIn, ORIGIN } from './check.mjs';
+import { newestReleases, releasePage } from './releases.ts';
 const CHECK = process.argv.includes('--check');
 const OUT = CHECK ? mkdtempSync(join(tmpdir(), 'pb-site-')).replace(/\\/g, '/') : (process.argv[2] ?? 'site/dist');
 for (const d of ['', '/img', '/icons', '/fonts']) mkdirSync(OUT + d, { recursive: true });
@@ -92,14 +93,17 @@ const starChip = stars ? `<span class="chip">\u2605 ${stars}</span>` : '';
 // Sources flowing into the mark: one line per category, drawn once.
 const flow = (() => { const names = CATEGORIES.map(([n]) => n), H = 34, h = names.length * H; return `<svg class="flow" viewBox="0 0 420 ${h}" role="group" aria-label="Seven kinds of source feed one page">${names.map((n, i) => { const y = i * H + H / 2; return `<a href="#${catId(n)}"><text x="0" y="${y + 4}">${n}</text></a><path d="M168 ${y}C260 ${y} 250 ${h / 2} 340 ${h / 2}"/>`; }).join('')}<g transform="translate(352 ${h / 2 - 29}) scale(0.175)"><path fill="#3b82f6" d="M0 190.11l76.044 33.413l0 66.539c0 2.688-1.191 4.655-3.572 5.899l-64.983 33.966c-3.629 1.901-7.489 0.231-7.489-4.436l0-135.382Z"/><path class="bowl" d="M12.962 0l171.963 0c63.128 0 115.075 51.946 115.075 115.075c0 63.128-51.946 115.075-115.075 115.075l-108.882 0l-76.044-40.038l0-27.94l184.926 0c25.836 0 47.096-21.26 47.096-47.096c0-25.836-21.26-47.096-47.096-47.096l-171.963 0c-9.678 0-12.962-3.284-12.962-12.962l0-42.055c0-9.678 3.284-12.962 12.962-12.962Z"/></g></svg>`; })();
 const N = INTEGRATIONS.length;
-// The site names the newest published release, not the version dev is on:
-// dev runs ahead of what anyone can install. Without GitHub's answer the
-// site leaves the version out.
-let VERSION = null;
+// The site names the newest published release, not the version this branch is
+// on, which can be ahead of what anyone can install. A release candidate is
+// named only once it is published. Without GitHub's answer the site leaves
+// both out.
+let published = newestReleases(null);
 if (!CHECK) try {
-  const tag = String((await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard/releases/latest', { signal: AbortSignal.timeout(8000) })).json()).tag_name ?? '').replace(/^v/, '');
-  if (/^\d+\.\d+\.\d+$/.test(tag)) VERSION = tag;
+  published = newestReleases(await (await fetch('https://api.github.com/repos/sourpatchdad/patchboard/releases?per_page=100', { signal: AbortSignal.timeout(8000) })).json());
 } catch {}
+const { stable: VERSION, candidate: CANDIDATE } = published;
+// What is out, as the install section and llms.txt say it: name is a version with its release page.
+const outNow = (name) => (VERSION ? `The latest stable release is ${name(VERSION)}.${CANDIDATE ? ` ${name(CANDIDATE)} is a release candidate for testing.` : ''}` : '');
 const heads = [...readFileSync('CHANGELOG.md', 'utf8').matchAll(/^## (\d+\.\d+\.\d+)/gm)].map((m) => m[1]);
 const releases = VERSION && heads.includes(VERSION) ? heads.length - heads.indexOf(VERSION) : heads.length;
 const DESC = `Patchboard is a free, open source homelab dashboard. It finds your Docker apps, watches your home server and puts what needs you at the top, with an alert when something breaks. ${N} integrations, no YAML.`;
@@ -132,7 +136,7 @@ try {
   if (execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim() === 'false') changed = execFileSync('git', ['log', '-1', '--format=%cs', '--', 'site', 'shared/integrations.ts', 'docs/screenshots', 'docs/brand', 'CHANGELOG.md'], { encoding: 'utf8' }).trim();
 } catch {}
 // A plain-text summary for assistants that read llms.txt.
-writeFileSync(`${OUT}/llms.txt`, `# Patchboard\n\n> ${DESC}\n\n${VERSION ? `Version ${VERSION}. ` : ''}License AGPL-3.0. No account, no telemetry, no paid version.\n\n## Install\n\n    mkdir patchboard && cd patchboard\n    curl -fsSL https://raw.githubusercontent.com/sourpatchdad/patchboard/main/examples/docker-compose.yml -o docker-compose.yml\n    docker compose up -d\n\nThen open http://your-server:3200. A demo with sample data runs at https://demo.patchboard.run.\n\n## Questions\n\n${FAQ.map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}\n\n## Integrations (${N})\n\n${CATEGORIES.map(([name, ids]) => `- ${name}: ${ids.map((id) => by.get(id)?.name).filter(Boolean).join(', ')}`).join('\n')}\n\n## Links\n\n- [Source](https://github.com/sourpatchdad/patchboard)\n- [Tour](https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md)\n- [Integrations and how to connect each](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md)\n- [Configuration](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md)\n- [Security](https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md)\n- [Changelog](https://github.com/sourpatchdad/patchboard/blob/main/CHANGELOG.md)\n`);
+writeFileSync(`${OUT}/llms.txt`, `# Patchboard\n\n> ${DESC}\n\nLicense AGPL-3.0. No account, no telemetry, no paid version.\n\n## Install\n\n    mkdir patchboard && cd patchboard\n    curl -fsSL https://raw.githubusercontent.com/sourpatchdad/patchboard/main/examples/docker-compose.yml -o docker-compose.yml\n    docker compose up -d\n\n${VERSION ? `${outNow((v) => `[${v}](${releasePage(v)})`)}\n\n` : ''}Then open http://your-server:3200. A demo with sample data runs at https://demo.patchboard.run.\n\n## Questions\n\n${FAQ.map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}\n\n## Integrations (${N})\n\n${CATEGORIES.map(([name, ids]) => `- ${name}: ${ids.map((id) => by.get(id)?.name).filter(Boolean).join(', ')}`).join('\n')}\n\n## Links\n\n- [Source](https://github.com/sourpatchdad/patchboard)\n- [Tour](https://github.com/sourpatchdad/patchboard/blob/main/docs/TOUR.md)\n- [Integrations and how to connect each](https://github.com/sourpatchdad/patchboard/blob/main/docs/INTEGRATIONS.md)\n- [Configuration](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md)\n- [Security](https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md)\n- [Changelog](https://github.com/sourpatchdad/patchboard/blob/main/CHANGELOG.md)\n`);
 writeFileSync(`${OUT}/404.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found: Patchboard</title><link rel="icon" href="/favicon.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0c0b;color:#e8e7e4;font:17px/1.55 system-ui,sans-serif;text-align:center}h1{font-size:28px;margin:0 0 8px;color:#f8f7f5}a{color:#6ea8fe}</style></head><body><main><h1>This page does not exist.</h1><p><a href="/">Go to patchboard.run</a></p></main></body></html>`);
 // The parts every page shares. Assets sit beside each page, so the paths stay relative.
 // Pages live at more than one depth (/integrations/truenas), so every asset is
@@ -171,7 +175,7 @@ ${slide(3, 'downloads', 'phone-upcoming', 'Media, downloads and the week ahead.'
 <dl class="stats"><div><dt>${releases}</dt><dd>releases</dd></div><div><dt>${tests}</dt><dd>tests on every&nbsp;change</dd></div><div><dt>${languages}</dt><dd>languages</dd></div></dl>
 <p class="cta"><a class="btn" href="https://github.com/sourpatchdad/patchboard">${GH}Patchboard on GitHub${starChip}</a><a class="link" href="https://github.com/sourpatchdad/patchboard/blob/main/.github/CONTRIBUTING.md">Contributing</a><a class="link" href="https://github.com/sourpatchdad/patchboard/blob/main/CHANGELOG.md">Changelog</a></p></section>
 <section id="questions" class="faq"><h2>Questions</h2>${faq}</section>
-<section id="install" class="install"><h2>Install Patchboard</h2><p class="lede">Patchboard runs as one container.</p>${RUNS}<p class="after">Then open <code>http://your-server:3200</code>. It needs Docker with Compose. Patchboard uses the Docker socket to read your containers and to start, stop and update them. <a href="https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md">SECURITY.md</a> lists what it can touch and how to narrow it with a socket proxy.</p><p><a class="btn" href="https://github.com/sourpatchdad/patchboard#install">Read the install guide</a></p></section>
+<section id="install" class="install"><h2>Install Patchboard</h2><p class="lede">Patchboard runs as one container.</p>${RUNS}<p class="after">Then open <code>http://your-server:3200</code>. It needs Docker with Compose. Patchboard uses the Docker socket to read your containers and to start, stop and update them. <a href="https://github.com/sourpatchdad/patchboard/blob/main/SECURITY.md">SECURITY.md</a> lists what it can touch and how to narrow it with a socket proxy.</p>${VERSION ? `<p class="after">${outNow((v) => `<a href="${releasePage(v)}">${v}</a>`)}</p>` : ''}<p><a class="btn" href="https://github.com/sourpatchdad/patchboard#install">Read the install guide</a></p></section>
 <p class="said" role="status"></p></main>
 ${FOOTER}
 <script>

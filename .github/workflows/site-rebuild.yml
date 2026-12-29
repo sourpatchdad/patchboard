@@ -3,7 +3,7 @@ name: Site rebuild
 # Rebuilds patchboard.run once a day so the star count and the latest
 # release, which site/build.mjs reads from GitHub at build time, stay
 # current between pushes. Cloudflare does the build; this only asks for one
-# through a Workers Builds deploy hook for the dev branch, kept in the
+# through a Workers Builds deploy hook for the main branch, kept in the
 # SITE_DEPLOY_HOOK secret. Without the secret it does nothing.
 
 on:
