@@ -581,14 +581,14 @@ export function seedDemoHistory(): void {
   recordEvent('container.started', 'nextcloud', 'Up', t - 12 * D + 2 * H);
   recordEvent('container.unhealthy', 'frigate', 'Up (unhealthy)', t - 6 * D);
   recordEvent('container.recovered', 'frigate', undefined, t - 6 * D + 20 * 60_000);
-  // An hour of crashing, a day and a half switched off, and a night Patchboard itself was off.
+  // An hour of crashing, two days switched off, so one whole day is, whatever the hour, and a night Patchboard itself was off.
   recordEvent('container.stopped', 'frigate', LOOP_DETAIL, t - 13 * D);
   recordEvent('container.started', 'frigate', 'Up', t - 13 * D + H);
   recordEvent('container.action', 'tautulli', 'stop', t - 8 * D - 5000);
   recordEvent('container.stopped', 'tautulli', 'Exited (0)', t - 8 * D);
-  recordEvent('container.action', 'tautulli', 'start', t - 6.5 * D - 5000);
-  recordEvent('container.started', 'tautulli', 'Up', t - 6.5 * D);
-  kvSet('meant-spans', { tautulli: [[t - 8 * D, t - 6.5 * D]] });
+  recordEvent('container.action', 'tautulli', 'start', t - 6 * D - 5000);
+  recordEvent('container.started', 'tautulli', 'Up', t - 6 * D);
+  kvSet('meant-spans', { tautulli: [[t - 8 * D, t - 6 * D]] });
   kvSet('watched', { '': { at: t, gaps: [[t - 20 * D, t - 20 * D + 9 * H]] } });
   // Two minutes of waiting for it to come back, then an alert.
   kvSet(NOTICED, { 'ctr-down-immich-server': { at: t - 2 * H + 2 * 60_000 } });
