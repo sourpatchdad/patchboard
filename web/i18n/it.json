@@ -3310,5 +3310,6 @@
  "started|container": "si è avviato",
  "restarted|container": "si è riavviato",
  "{from} to {to}|sunrise and sunset": "dalle {from} alle {to}",
- "H {high}° L {low}°": "Max {high}° Min {low}°"
+ "H {high}° L {low}°": "Max {high}° Min {low}°",
+ "{n} is the most here. Take out {entries}, or others.": "Qui il massimo è {n}. Togli {entries}, o altri."
 }

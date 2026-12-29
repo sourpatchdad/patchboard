@@ -26,7 +26,22 @@ export interface WidgetField {
   check: (raw: string) => string | null;
   /** The entries `check` would drop, as typed. The form names them, and a widget isn't saved while it has one. */
   unusable?: (raw: string) => string[];
+  /** As many entries as it keeps, where there can be too many. */
+  most?: number;
+  /** What stands between entries: a new line or a comma, unless it says otherwise. */
+  split?: RegExp;
 }
+
+/** Every entry typed, however many there are. */
+export const entriesOf = (raw: string, split = /[\n,]+/): string[] => raw.split(split).map((l) => l.trim()).filter(Boolean);
+
+/** Entries past the most a field keeps. */
+export const pastMost = (f: Pick<WidgetField, 'most' | 'split'>, raw: string): string[] => (f.most ? entriesOf(raw, f.split).slice(f.most) : []);
+
+/** For a field with one value: that value, when it can't be used. */
+const whole = (f: WidgetField, raw: string): string[] => (raw.trim() && f.check(raw) === null ? [raw.trim()] : []);
+/** For a field with a list: each entry that would be dropped. */
+const each = (f: WidgetField, raw: string): string[] => entriesOf(raw, f.split).filter((l) => f.check(l) === null);
 
 const lines = (raw: string, max: number) =>
   raw
@@ -80,6 +95,7 @@ export const tagField: WidgetField = {
     const tag = raw.trim().replace(/^#+/, '');
     return /^[^\s,#!]{1,64}$/.test(tag) ? tag : null;
   },
+  unusable: (raw) => whole(tagField, raw),
 };
 
 /** Feed addresses: http or https, ten at most. */
@@ -93,6 +109,8 @@ export const feedsField: WidgetField = {
     const ok = lines(raw, 10).filter((u) => /^https?:\/\/[^\s]{3,500}$/i.test(u));
     return ok.length ? ok.join('\n') : null;
   },
+  most: 10,
+  unusable: (raw) => each(feedsField, raw),
 };
 
 /** Whether this browser or server can tell the time there. Asking for the time in any other zone throws. */
@@ -132,6 +150,7 @@ export const zonesField: WidgetField = {
     return ok.length ? ok.map((p) => p.line).join('\n') : null;
   },
   unusable: (raw) => clockPlaces(raw).filter((p) => !p.zone).map((p) => p.line),
+  most: 8,
 };
 
 /** GitHub repositories as owner/name, or their web address; twenty at most. */
@@ -147,6 +166,8 @@ export const reposField: WidgetField = {
       .filter((r) => /^[\w.-]{1,39}\/[\w.-]{1,100}$/.test(r));
     return ok.length ? [...new Set(ok)].join('\n') : null;
   },
+  most: 20,
+  unusable: (raw) => each(reposField, raw),
 };
 
 export const ENGINES: Record<string, { name: string; url: string }> = {
@@ -171,6 +192,7 @@ export const searchUrlField: WidgetField = {
   hint: 'For Another site: an https address with %s where your words go.',
   placeholder: 'https://search.example.com/?q=%s',
   check: (raw) => (/^https:\/\/[^\s]{3,300}$/i.test(raw.trim()) && raw.includes('%s') ? raw.trim() : null),
+  unusable: (raw) => whole(searchUrlField, raw),
 };
 
 /** Your own search shortcuts: "yt=https://...%s", one per line. */
@@ -184,6 +206,9 @@ export const bangsField: WidgetField = {
     const ok = parseBangs(raw);
     return ok.length ? ok.map((b) => `${b.key}=${b.url}`).join('\n') : null;
   },
+  most: 20,
+  split: /\n+/,
+  unusable: (raw) => each(bangsField, raw),
 };
 
 /** Where a search goes. */
@@ -219,6 +244,9 @@ export const symbolsField: WidgetField = {
       .filter((l): l is string => !!l);
     return ok.length ? [...new Set(ok)].join('\n') : null;
   },
+  most: 12,
+  split: /\n+/,
+  unusable: (raw) => each(symbolsField, raw),
 };
 
 /** Chores: one per line, a name and how often in days. The name alone just counts the days since. */
@@ -247,6 +275,10 @@ export const choresField: WidgetField = {
     const list = parseChores(raw);
     return list.length ? list.map((c) => (c.every ? `${c.name}=${c.every}` : c.name)).join('\n') : null;
   },
+  most: 20,
+  split: /\n+/,
+  // A name always counts; a number of days nobody could mean would be left off it.
+  unusable: (raw) => entriesOf(raw, choresField.split).filter((l) => /=\s*-?\d+$/.test(l) && !parseChores(l)[0]?.every),
 };
 
 /** Countdowns: Name=2026-12-25 for a day, or Name=12-25 for the same day every year. */
@@ -275,6 +307,9 @@ export const eventsField: WidgetField = {
       .filter((l): l is string => !!l);
     return ok.length ? ok.join('\n') : null;
   },
+  most: 8,
+  split: /\n+/,
+  unusable: (raw) => each(eventsField, raw),
 };
 
 /** A page a Web page widget may show: http or https, with no name and password in it. */
@@ -295,6 +330,7 @@ export const frameUrlField: WidgetField = {
   hint: 'The page to show, starting with https:// or http://. Your own apps usually allow it; many public sites refuse to be shown inside another page.',
   placeholder: 'https://grafana.example.com/d/home?kiosk',
   check: frameUrl,
+  unusable: (raw) => whole(frameUrlField, raw),
 };
 
 export const FRAME_HEIGHTS = ['short', 'medium', 'tall'] as const;

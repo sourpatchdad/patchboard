@@ -172,6 +172,9 @@
 
 ### Fixed
 
+- **Save names an entry it can't use.** A countdown, feed, project, ticker or web
+  address typed wrong used to vanish when the board was saved. Now Save waits
+  while its field says which one and why.
 - **A small upright tablet no longer rearranges the wide layout.** Saving a two-column
   board there also set the column of every card on your computer.
 - **Digits line up.** In a figure such as 113d 3h, some digits sat a hair higher than the ones beside them.

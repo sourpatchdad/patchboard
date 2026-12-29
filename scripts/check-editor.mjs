@@ -416,6 +416,30 @@ const PARTS = {
     await answers(page, 'finger', was);
   },
 
+  // An entry that would be dropped stops Save, and says which it is.
+  async entries(open) {
+    await put({ ...first, widgets: [{ id: 'countdown-1', type: 'countdown', size: 's', config: { events: 'Vacation=2027-03-14' } }, { id: 'frame-1', type: 'frame', size: 's' }, ...first.widgets] });
+    const page = await open(1440, 900);
+    await arrange(page);
+    const before = JSON.stringify((await get()).board);
+    await key(page, '#w-countdown-1 .cell-settings');
+    await editor(page).getByLabel('Days to count to').fill('Vacation=2027-03-14\nTrip=2027-3-5\nMom=June 21');
+    await editor(page).getByRole('button', { name: 'Done' }).click();
+    await page.locator('.board-bar .board-save').click();
+    await quiet(page);
+    is('Save stops', JSON.stringify((await get()).board) === before);
+    const said = await editor(page).textContent({ timeout: 1_500 }).catch(() => '');
+    is('and names each at the field', /"Trip=2027-3-5", "Mom=June 21"/.test(said) && !/"Vacation/.test(said), said.slice(0, 300));
+    is('where the cursor is', /TEXTAREA/.test(await focused(page)), await focused(page));
+    await editor(page).getByLabel('Days to count to').fill('Vacation=2027-03-14', { timeout: 1_500 }).catch(() => {});
+    await editor(page).getByRole('button', { name: 'Done' }).click({ timeout: 1_500 }).catch(() => {});
+    await key(page, '#w-frame-1 .cell-settings');
+    await editor(page).getByLabel('Address').fill('grafana.example.com', { timeout: 1_500 }).catch(() => {});
+    await page.locator('.board-bar .board-save').click({ timeout: 1_500 }).catch(() => {});
+    await quiet(page);
+    is('so does an address that can’t be used', (await page.locator('.is-arranging').count()) && (await editor(page).locator('[aria-invalid]').count()));
+  },
+
   async clocks(open) {
     await put({ ...first, widgets: [{ id: 'clocks-1', type: 'clocks', size: 'm', config: { zones: 'Home=America/Chicago' } }, ...first.widgets] });
     const page = await open(1440, 900);

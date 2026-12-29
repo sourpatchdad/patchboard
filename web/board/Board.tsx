@@ -1124,6 +1124,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     // Saving would drop an entry that can't be used, so its settings open on it instead.
     const wrong = d.widgets.find(unusableIn);
     if (wrong) {
+      // The entry being typed is left alone until the cursor leaves it.
+      (document.activeElement as HTMLElement | null)?.blur();
       setSetting(wrong.id);
       setTimeout(() => document.querySelector<HTMLElement>('.editor [aria-invalid]')?.focus(), 60);
       return setError(t("Something in {name} can't be used yet. Correct it, or take it out.", { name: nameOf(wrong) }));

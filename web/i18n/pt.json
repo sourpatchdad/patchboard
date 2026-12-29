@@ -3310,5 +3310,6 @@
  "started|container": "iniciou",
  "restarted|container": "reiniciou",
  "{from} to {to}|sunrise and sunset": "{from} às {to}",
- "H {high}° L {low}°": "Máx. {high}° Mín. {low}°"
+ "H {high}° L {low}°": "Máx. {high}° Mín. {low}°",
+ "{n} is the most here. Take out {entries}, or others.": "Aqui cabem no máximo {n}. Tire {entries}, ou outros."
 }
