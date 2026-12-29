@@ -11,8 +11,9 @@ import { FORMATS, type FieldFormat, type JsonWidgetConfig, SETUP_BASE } from '..
 import { PRESETS, presetFor, presetRequest, secretName } from '../../shared/presets.ts';
 import type { SetupIntegration } from '../../shared/setup.ts';
 import type { Service } from '../../shared/types.ts';
-import { formatValue } from '../board/JsonWidget.tsx';
+import { formatValue, WAYS } from '../board/JsonWidget.tsx';
 import { integrationOf, isConnected } from '../lib/connect.ts';
+import { t, tx } from '../lib/i18n.ts';
 import { useStore } from '../lib/store.tsx';
 import { Button } from './Button.tsx';
 
@@ -74,8 +75,8 @@ export function liveConfig(appName: string, d: LiveDraft): JsonWidgetConfig | nu
   const secret = secretName(appName);
   const ref = `\${secret:${secret}}`;
   if (d.mode === 'custom') {
-    if (!/^https?:\/\//.test(d.url)) throw new Error('The API address needs to start with http:// or https://');
-    if (!d.path.trim()) throw new Error('Say where the number is in the response, like data.count');
+    if (!/^https?:\/\//.test(d.url)) throw new Error(t('The API address needs to start with http:// or https://'));
+    if (!d.path.trim()) throw new Error(t('Say where the number is in the response, like {path}', { path: 'data.count' }));
     const headers: Record<string, string> = {};
     const i = d.header.indexOf(':');
     if (i > 0) headers[d.header.slice(0, i).trim()] = d.header.slice(i + 1).trim().replace('{key}', ref);
@@ -89,7 +90,7 @@ export function liveConfig(appName: string, d: LiveDraft): JsonWidgetConfig | nu
     const c = d.conn!;
     return { title: p.id, ...presetRequest(p, `\${setup:${c.url}}`, secret, c.key ? `\${setup:${c.key}}` : undefined), interval: 60, fields };
   }
-  if (!/^https?:\/\//.test(d.base)) throw new Error(`Give ${p.name}'s address, like http://192.168.1.10:8096`);
+  if (!/^https?:\/\//.test(d.base)) throw new Error(t('Give the address of {app}, like {url}', { app: p.name, url: 'http://192.168.1.10:8096' }));
   return { title: p.id, ...presetRequest(p, d.base.trim(), secret), interval: 60, fields };
 }
 
@@ -173,49 +174,49 @@ export function LiveNumberFields({ app, d, onChange }: { app: { name: string; hr
     if (body.error) return setTest({ error: body.error, sample: body.sample });
     const value = body.values?.[0]?.value;
     setTest({
-      text: value == null ? 'Connected, but nothing at that path' : `${formatValue(value, cfg.fields[0])} ${cfg.fields[0].label}`.trim(),
+      text: value == null ? t('Connected, but nothing at that path') : `${formatValue(value, cfg.fields[0])} ${cfg.fields[0].label}`.trim(),
       sample: d.mode === 'custom' ? body.sample : undefined,
     });
   };
 
   return (
     <div className="ws-row live-number">
-      <span id="live-number-label">Live number on its tile</span>
+      <span id="live-number-label">{t('Live number on its tile')}</span>
       <select className="field" aria-labelledby="live-number-label" value={d.mode} onChange={(e) => (setTest(null), onChange({ ...d, mode: e.target.value, valueIdx: 0 }))}>
-        <option value="">{own ? `${own}'s own number` : 'Status only: up, and how fast it answers'}</option>
-        {suggested && <option value={suggested.id}>{suggested.name} (suggested)</option>}
+        <option value="">{own ? t('The number {app} shows itself', { app: own }) : t('Status only: up, and how fast it answers')}</option>
+        {suggested && <option value={suggested.id}>{t('{app} (suggested)', { app: suggested.name })}</option>}
         {PRESETS.filter((p) => p.id !== suggested?.id).map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
           </option>
         ))}
-        <option value="custom">Any JSON API</option>
+        <option value="custom">{t('Any JSON API')}</option>
       </select>
 
       {preset && (
         <>
           {linked ? (
             <p className="live-conn">
-              Uses {d.conn!.name}'s connection.{' '}
+              {t('Uses the {app} connection.', { app: d.conn!.name })}{' '}
               <button type="button" className="text-button" onClick={() => (setTest(null), onChange({ ...d, useConn: false }))}>
-                Use another address
+                {t('Use another address')}
               </button>
             </p>
           ) : (
             <>
               <label>
-                <span>{preset.name} address</span>
+                <span>{t('{app} address', { app: preset.name })}</span>
                 <input className="field mono" value={d.base} placeholder="http://192.168.1.10:8096" onChange={(e) => onChange({ ...d, base: e.target.value })} />
               </label>
               {canLink && (
                 <button type="button" className="text-button live-conn-use" onClick={() => (setTest(null), onChange({ ...d, useConn: true }))}>
-                  Use {d.conn!.name}'s connection instead
+                  {t('Use the {app} connection instead', { app: d.conn!.name })}
                 </button>
               )}
             </>
           )}
           <label>
-            <span>Show</span>
+            <span>{t('Show')}</span>
             <select className="field" value={d.valueIdx} onChange={(e) => onChange({ ...d, valueIdx: Number(e.target.value) })}>
               {preset.values.map((v, i) => (
                 <option key={v.path} value={i}>
@@ -230,30 +231,30 @@ export function LiveNumberFields({ app, d, onChange }: { app: { name: string; hr
       {d.mode === 'custom' && (
         <>
           <label>
-            <span>API address that returns JSON. Put {'{key}'} where the key goes, if it goes in the address.</span>
+            <span>{t('API address that returns JSON. Put {key} where the key goes, if it goes in the address.', { key: '{key}' })}</span>
             <input className="field mono" value={d.url} placeholder="http://192.168.1.10/api/stats?token={key}" onChange={(e) => onChange({ ...d, url: e.target.value })} />
           </label>
           <label>
-            <span>Header, if the key goes in one</span>
+            <span>{t('Header, if the key goes in one')}</span>
             <input className="field mono" value={d.header} placeholder="X-Api-Key: {key}" onChange={(e) => onChange({ ...d, header: e.target.value })} />
           </label>
           <div className="live-grid">
             <label>
-              <span>Where the number is</span>
+              <span>{t('Where the number is')}</span>
               <input className="field mono" value={d.path} placeholder="data.count" onChange={(e) => onChange({ ...d, path: e.target.value })} />
             </label>
             <label>
-              <span>Shown as</span>
+              <span>{t('Shown as')}</span>
               <select className="field" value={d.format} onChange={(e) => onChange({ ...d, format: e.target.value as FieldFormat })}>
                 {FORMATS.map((f) => (
                   <option key={f} value={f}>
-                    {f}
+                    {t(WAYS[f])}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              <span>Followed by <em>optional</em></span>
+              <span>{tx('Followed by {optional}', { optional: <em>{t('optional')}</em> })}</span>
               <input className="field" value={d.label} placeholder="users" maxLength={40} onChange={(e) => onChange({ ...d, label: e.target.value })} />
             </label>
           </div>
@@ -263,17 +264,17 @@ export function LiveNumberFields({ app, d, onChange }: { app: { name: string; hr
       {d.mode && needsKey && (
         <label>
           <span>
-            Key{preset?.keyHelp ? `. Where to find it: ${preset.keyHelp}.` : ''}
-            {hasKey && !d.key ? ' One is saved; paste a new one to replace it.' : ''}
+            {preset?.keyHelp ? t('Key. Where to find it: {where}.', { where: preset.keyHelp }) : t('Key')}
+            {hasKey && !d.key ? ` ${t('One is saved; paste a new one to replace it.')}` : ''}
           </span>
-          <input className="field mono" type="password" autoComplete="off" value={d.key} placeholder={hasKey ? '••••••••  saved' : 'Paste it here'} onChange={(e) => onChange({ ...d, key: e.target.value })} />
+          <input className="field mono" type="password" autoComplete="off" value={d.key} placeholder={hasKey ? `••••••••  ${t('saved')}` : t('Paste it here')} onChange={(e) => onChange({ ...d, key: e.target.value })} />
         </label>
       )}
 
       {d.mode && (
         <div className="live-test">
-          <Button kind="quiet" busy={busy} working="Testing..." onClick={() => void run()}>
-            Test
+          <Button kind="quiet" busy={busy} working={t('Testing...')} onClick={() => void run()}>
+            {t('Test')}
           </Button>
           {test?.text && <span className="ok-text">{test.text}</span>}
           {test?.error && <span className="crit-text" role="alert">{test.error}</span>}

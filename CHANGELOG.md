@@ -154,7 +154,7 @@
   name, and words that don't fit go on a line of their own instead of ending
   in dots. Trouble on an app tile does the same.
 - **Widgets speak your language all the way through.** What each one shows,
-  its options, counts, states, buttons and empty lists stayed in English whatever language you picked.
+  its options, counts, states, buttons and a tile's live number stayed in English whatever language you picked.
 - **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
 - **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.
 - **A list of updates no longer breaks when a waiting one starts.** The page showed an error instead of the update's progress. The update itself went on.
