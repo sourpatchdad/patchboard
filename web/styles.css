@@ -4739,8 +4739,13 @@ details[open] > summary::before,
   color: var(--head);
 }
 
-/* No hover on a touch screen: the pencil stays in view. */
+/* No hover on a touch screen: the pencil stays in view, and the arrow that
+   only a pointer brings up takes no room beside it. */
 @media (pointer: coarse) {
+  .tile-more {
+    display: none;
+  }
+
   .tile-edit {
     opacity: 1;
     width: var(--tap);
@@ -4799,7 +4804,7 @@ details[open] > summary::before,
 }
 
 /* The page about apps never cuts one's name or state: a long one takes a second line. */
-.apps-page :is(.tile-name, .tile-stat) {
+.apps-page .tile :is(.tile-name, .tile-stat) {
   display: block;
   overflow: visible;
   white-space: normal;
@@ -9282,8 +9287,20 @@ a.date:hover {
   }
 }
 
-/* The narrowest phones: a long word in a name still fits its tile. */
+/* The narrowest phones: a long word in a name still fits its tile, and four sort choices their row. */
 @media (max-width: 380px) {
+  .apps-page .tile-main {
+    column-gap: var(--s8);
+  }
+
+  .apps-page .tile-name {
+    font-size: var(--t-body);
+  }
+
+  .page-toolbar > .sort-seg > button {
+    padding-inline: var(--s4);
+  }
+
   .font-tile {
     font-size: 10.5px;
     letter-spacing: -0.02em;
@@ -14409,9 +14426,15 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   font-size: var(--act-fs);
 }
 
+@media (max-width: 760px) {
+  .stack-rows li.has-act > .srow {
+    flex-basis: 220px;
+  }
+}
+
 /* On a wide screen every row's action takes the same room, so CPU and
    memory stay in one column whatever the row is doing. */
-@media (min-width: 720px) {
+@media (min-width: 761px) {
   .srow-act {
     width: 236px;
   }
@@ -14419,6 +14442,75 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   /* With an action on every row, the heads and each stack's totals stand over the same columns. */
   .stacks.has-acts :is(.stack-cols, .stack-head) {
     padding-right: calc(236px + var(--s24));
+  }
+}
+
+/* A middling window keeps a narrower name column, so a state is read whole
+   beside it, and under it in a row that also holds an action. */
+@media (min-width: 1024px) and (max-width: 1359px) {
+  .stack-cols,
+  .srow {
+    grid-template-columns: minmax(0, 18rem) 165px minmax(0, 1fr) 72px 88px;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1239px) {
+  .has-act > .srow .srow-status {
+    grid-area: 2 / 1;
+    padding-left: 28px;
+    white-space: normal;
+  }
+
+  .has-act > .srow > :is(.squares, .srow-num) {
+    grid-row: 1 / span 2;
+  }
+}
+
+/* On a tablet every state stands under its name. */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .stack-cols,
+  .srow {
+    grid-template-columns: minmax(0, 1fr) 165px 72px 88px;
+  }
+
+  .stack-cols span:nth-child(3) {
+    display: none;
+  }
+
+  .srow .srow-status {
+    grid-area: 2 / 1;
+    padding-left: 28px;
+    white-space: normal;
+  }
+
+  .srow > .squares {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .srow .srow-num {
+    grid-row: 1 / span 2;
+  }
+
+  /* A stopped container has no numbers, so Start stands in their columns. */
+  .stacks:not(.has-acts) .has-act > .srow:has(.srow-num:empty) {
+    grid-template-columns: minmax(0, 1fr) 165px;
+  }
+
+  .stacks:not(.has-acts) .has-act .srow-num:empty {
+    display: none;
+  }
+
+  .stacks:not(.has-acts) .srow-act {
+    width: 180px;
+  }
+
+  /* The list of updates gives the history's room to the name. */
+  .has-acts :is(.stack-cols, .srow) {
+    grid-template-columns: minmax(0, 1fr) 72px 88px;
+  }
+
+  .has-acts :is(.srow > .squares, .stack-cols span:nth-child(2)) {
+    display: none;
   }
 }
 
@@ -20209,9 +20301,10 @@ html[data-eink] .dlp-loading::after {
   }
 
   /* Ad blocking: what to show on the left, which of it on the right, so two
-     sets of buttons never read as one row with two picked. */
-  .page-toolbar.blk-toolbar > .seg + .seg {
-    margin-left: auto;
+     sets of buttons never read as one row with two picked. With no room for
+     both, the second starts its own row at the left. */
+  .page-toolbar.blk-toolbar > .seg:first-child {
+    margin-right: auto;
   }
 }
 
@@ -22223,10 +22316,7 @@ html[data-eink] .home-header .today {
 
   .sort-seg button,
   .page-toolbar > .sort-seg > button {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 1 0 auto;
   }
 
   /* A page's views fill the row while they fit, and slide once they don't. */
