@@ -218,6 +218,13 @@ export function spanOf(w: Widget, cols: number): number {
   return Math.min(cols, Math.max(1, raw));
 }
 
+/** The widths, in columns, a widget is good at, and the one it has now. */
+export function widthsOf(w: Widget, cols: number): number[] {
+  const good = widgetInfo(w.type).sizes.map((size) => spanOf({ ...w, size, span: undefined }, cols));
+  const [from, to] = [Math.min(...good), Math.max(...good)];
+  return Array.from({ length: cols }, (_, i) => i + 1).filter((n) => (n >= from && n <= to) || n === spanOf(w, cols));
+}
+
 export const SPAN: Record<WidgetSize, number> = { s: 3, m: 4, l: 6, w: 8, xl: 12 };
 
 /**

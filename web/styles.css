@@ -5674,54 +5674,35 @@ a.jw-title:hover {
   color: var(--ink-3);
 }
 
-.jw-editor {
-  width: min(860px, calc(calc(100vw / var(--zoom)) - 24px));
-  max-height: min(calc(88vh / var(--zoom)), 900px);
-  overflow: auto;
+.jw-fields {
+  display: grid;
+  justify-items: start;
+  gap: var(--s12);
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.jw-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s12) var(--s16);
-}
-
-.jw-form label {
-  display: grid;
-  gap: 5px;
+.jw-fields > legend {
+  padding: 0;
+  margin-bottom: var(--s8);
   font-size: var(--t-small);
   color: var(--ink-2);
 }
 
-.jw-form .field,
-.jw-fields .field {
-  width: 100%;
-  margin: 0;
-}
-
-.jw-wide {
-  grid-column: 1 / -1;
-}
-
-.jw-sub {
-  font-size: 16.5px;
-  font-weight: 600;
-  color: var(--head);
-  margin: 18px 0 var(--s8);
-}
-
-.jw-fields {
+.jw-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 110px 80px 80px 32px;
-  gap: var(--s6) var(--s8);
-  align-items: center;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--s8);
+  width: 100%;
+  padding-bottom: var(--s12);
+  border-bottom: 1px solid var(--line-soft);
 }
 
-.jw-fields > span {
-  font: 400 11.5px/1 var(--f-body);
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
+.jw-row > label { grid-column: span 3; }
+.jw-row > :nth-child(n + 3) { grid-column: span 2; }
+.jw-row > .text-button { grid-column: 1 / -1; justify-self: start; }
 
 .jw-actions {
   display: flex;
@@ -5729,13 +5710,6 @@ a.jw-title:hover {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 14px;
-}
-
-.jw-preview {
-  margin-top: var(--s16);
-  padding: 14px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius-lg);
 }
 
 .jw-sample {
@@ -5746,20 +5720,6 @@ a.jw-title:hover {
   background: var(--term-bg);
   border-radius: var(--radius);
   font: 400 var(--t-meta)/1.5 var(--f-mono);
-}
-
-@media (max-width: 760px) {
-  .jw-form {
-    grid-template-columns: 1fr;
-  }
-
-  .jw-fields {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .jw-fields > span {
-    display: none;
-  }
 }
 
 .seg-small {
@@ -5991,11 +5951,105 @@ a.jw-title:hover {
   }
 }
 
-/* ---------- Widget settings drawer ---------- */
+/* ---------- Widget settings ----------
+   Over the page, on the side away from the card, from under the top bar down
+   to the arrange bar. The page never changes width for it. */
 
-.widget-settings {
-  width: min(560px, calc(calc(100vw / var(--zoom)) - 24px));
+.editor {
+  position: fixed;
+  z-index: 40;
+  top: calc(var(--topbar-h) + var(--s16));
+  bottom: calc(var(--floor) + var(--s16));
+  width: 368px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s16) 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  box-shadow: inset 0 1px 0 var(--card-hi), var(--float-shadow);
+  outline: none;
+  animation: editor-in var(--dur-2) var(--ease-out);
 }
+
+.editor.is-right { right: var(--s16); }
+.editor.is-left { left: var(--s16); --from: -12px, 0; }
+.editor:is(.is-foot, .is-sheet) { --from: 0, 12px; }
+
+/* Beside nothing: a card as wide as the page, or a narrow window. Its fields stand side by side. */
+.editor.is-foot {
+  top: auto;
+  left: 50%;
+  width: min(1100px, calc(100vw / var(--zoom) - var(--s32)));
+  max-height: calc(42vh / var(--zoom));
+  translate: -50% 0;
+}
+
+.is-foot .ws-form {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  align-items: start;
+  gap: var(--s16) var(--s32);
+}
+
+.editor.is-sheet {
+  inset: auto 0 var(--floor);
+  width: auto;
+  max-height: calc(56dvh / var(--zoom));
+  border-width: 1px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+@keyframes editor-in {
+  from { opacity: 0; transform: translate(var(--from, 12px, 0)); }
+}
+
+.editor > .drawer-head { padding-inline: var(--s20); }
+.editor > .drawer-head h2 { min-width: 0; overflow-wrap: anywhere; }
+
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--s20) var(--s20);
+}
+
+.editor-body > .ws-form { margin-top: 0; }
+.editor-body > .settings-note { margin: 0 0 var(--s16); }
+
+.editor-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s8) var(--s16);
+  padding: var(--s12) var(--s20);
+  border-top: 1px solid var(--line-soft);
+}
+
+.editor-foot > p { flex: 1 1 160px; margin: 0; }
+
+.is-sheet > .editor-foot { padding-bottom: calc(var(--s12) + env(safe-area-inset-bottom)); }
+.is-sheet > .editor-foot > .button { flex: 1; }
+
+/* Room to bring a low card above the sheet that sets it. */
+.board-wrap.is-setting:has(> .editor:is(.is-foot, .is-sheet)) { padding-bottom: calc(60vh / var(--zoom)); }
+
+/* The card being set. */
+.cell.is-set > .cell-inner > .cell-body { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-lg); }
+
+/* A gallery picture on its way to the board: the gallery steps out of sight and keeps the finger. */
+.is-carrying { opacity: 0; pointer-events: none; }
+.is-carrying .palette-backdrop { backdrop-filter: none; }
+
+.ws-more > summary { cursor: pointer; width: fit-content; color: var(--ink-2); font-size: var(--t-small); }
+.ws-more[open] { display: grid; gap: var(--s16); }
+.ws-more[open] > summary { margin-bottom: var(--s4); }
+
+.stepper { display: grid; grid-template-columns: auto 72px auto; justify-content: start; gap: var(--s6); }
+.stepper > .field { text-align: center; font-variant-numeric: tabular-nums; }
+.stepper > .button { min-width: var(--ctl-h); padding-inline: 0; font-size: var(--t-field); }
+.stepper > [aria-disabled='true'] { opacity: 0.4; cursor: default; }
 
 .ws-form {
   display: grid;
@@ -6048,8 +6102,7 @@ a.jw-title:hover {
    Every widget as a picture of itself, then one large beside its options.
    Previews are drawn at their board width and scaled down to fit. */
 
-.gallery,
-.widget-sheet {
+.gallery {
   width: min(1180px, calc(calc(100vw / var(--zoom)) - 32px));
   max-height: min(calc(88vh / var(--zoom)), 960px);
   margin-top: calc(6vh / var(--zoom));
@@ -6124,8 +6177,6 @@ a.jw-title:hover {
   background: var(--bg);
   box-shadow: inset 0 0 0 1px var(--line-soft);
   transition: box-shadow var(--dur-1) ease;
-  /* A picture of the widget: its foot fades rather than cuts. */
-  mask-image: linear-gradient(to bottom, #000 78%, transparent);
 }
 
 .gallery-card > button:not(:disabled):hover .gallery-thumb,
@@ -6160,25 +6211,6 @@ a.jw-title:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* The sheet: the preview large on the left, its options on the right. */
-.ws-split {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: var(--s24);
-}
-
-.ws-side {
-  min-height: 0;
-  overflow: auto;
-  padding-right: var(--s2);
-}
-
-.ws-side .ws-form {
-  margin-top: 10px;
-}
-
 .ws-needs {
   margin: 10px 0 0;
   font-size: var(--t-small);
@@ -6190,7 +6222,7 @@ a.jw-title:hover {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 18px;
+  padding: var(--s16);
   border-radius: var(--radius-md);
   background: var(--bg);
   box-shadow: inset 0 0 0 1px var(--line-soft);
@@ -6248,19 +6280,8 @@ a.jw-title:hover {
   color: var(--ink-3);
 }
 
-.ws-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 14px;
-  padding-top: var(--s12);
-  border-top: 1px solid var(--line-soft);
-}
-
 @media (max-width: 760px) {
-  .gallery,
-  .widget-sheet {
+  .gallery {
     max-height: calc(92vh / var(--zoom));
     margin-top: calc(4vh / var(--zoom));
   }
@@ -6273,23 +6294,16 @@ a.jw-title:hover {
   .gallery-thumb {
     height: 136px;
   }
+}
 
-  .ws-split {
-    grid-template-columns: minmax(0, 1fr);
-    overflow: auto;
-  }
-
-  .ws-stage {
-    max-height: 46vh;
-  }
-
-  .ws-side {
-    overflow: visible;
-  }
-
-  .ws-foot .button {
-    flex: 1;
-  }
+/* A widget at each size it is good at, as wide beside each other as on the board. */
+.size-grid { display: grid; gap: var(--s16); margin: var(--s4) 0 var(--s16); padding: 0; list-style: none; }
+.size-card { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--s8); min-width: 0; user-select: none; -webkit-touch-callout: none; }
+.size-card > .ws-stage { overflow: hidden; }
+.size-card > .button { justify-self: start; }
+@media (hover: hover) {
+  .size-card:has(> .button:not(:disabled)) > .ws-stage { cursor: grab; }
+  .gallery-card > button:not(:disabled) .gallery-thumb { cursor: grab; }
 }
 
 /* ---------- Arranging: group names, moves between groups ---------- */
@@ -13381,16 +13395,38 @@ html[data-eink] .route-error-text {
   color: var(--ink);
 }
 
-.cell-grab:focus-visible {
+.cell-edit {
+  position: absolute;
+  z-index: 2;
+  top: var(--s4);
+  left: calc(50% + 26px);
+  height: 18px;
+  min-height: 0;
+  padding: 0 var(--s6);
+  border-radius: var(--radius-mark);
+  background: var(--card-bg);
+  font-size: var(--t-small);
+  line-height: 18px;
+  color: var(--ink-2);
+  opacity: 0;
+  transition: opacity var(--dur-1) ease;
+}
+
+.cell-edit:hover {
+  background: color-mix(in srgb, var(--ink) 9%, var(--card-bg));
+  color: var(--ink);
+}
+
+:is(.cell-grab, .cell-edit):focus-visible {
   opacity: 1;
 }
 
 @media (hover: hover) {
-  .cell:hover > .cell-inner > .cell-grab { opacity: 1; }
+  .cell:hover > .cell-inner > :is(.cell-grab, .cell-edit) { opacity: 1; }
 }
 
 @media (hover: none) {
-  .cell-grab { display: none; }
+  .cell-grab, .cell-edit { display: none; }
 }
 
 /* Names in place of cards, for a small phone. */
@@ -14697,7 +14733,7 @@ a.lv:hover .lv-title,
 }
 
 .clock-day {
-  font-size: 12.5px;
+  font-size: var(--t-small);
   color: var(--ink-3);
 }
 
@@ -14705,9 +14741,33 @@ a.lv:hover .lv-title,
   grid-column: 2 / -1;
 }
 
+/* Its settings: cities as they are typed, then the places, each with its time now. */
+.clock-edit { display: grid; gap: var(--s16); }
+.clock-found, .clock-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.clock-found > li { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); min-height: 36px; padding: var(--s6) var(--s8); border-radius: var(--radius); font-size: var(--t-body); color: var(--head); cursor: pointer; }
+.clock-found > li:is(:hover, [aria-selected='true']) { background: var(--surface); }
+.clock-found small { font-size: var(--t-small); color: var(--ink-3); }
+.clock-now { flex: none; color: var(--ink-2); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+.clock-rows > li { background: var(--raised); border-bottom: 1px solid var(--line-soft); }
+.clock-rows > li.is-lifted { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.clock-row { display: flex; align-items: center; gap: var(--s8); min-height: 44px; background: var(--raised); }
+.is-lifted > .clock-row { position: relative; z-index: 5; border-radius: var(--radius); box-shadow: var(--float-shadow); }
+.clock-grip { flex: none; display: grid; place-items: center; width: 28px; align-self: stretch; color: var(--ink-3); cursor: grab; touch-action: none; }
+.clock-what { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s12); }
+.clock-what > strong { font-weight: 500; font-size: var(--t-body); color: var(--head); overflow-wrap: anywhere; }
+.clock-more { display: grid; gap: var(--s12); padding: var(--s4) 0 var(--s12) 36px; }
+.clock-acts { display: flex; align-items: center; gap: var(--s8); }
+.clock-acts > .text-button { margin-left: auto; }
+@media (pointer: coarse) {
+  .clock-found > li, .clock-row { min-height: var(--tap); }
+  .clock-grip { width: var(--tap); margin-left: calc(-1 * var(--s12)); }
+  .clock-row > .text-button { min-width: var(--tap); min-height: var(--tap); }
+}
+
 .rss-failed,
 .ws-hint {
-  font-size: 12.5px;
+  font-size: var(--t-small);
+  line-height: 1.45;
 }
 
 .ws-hint {
@@ -22908,10 +22968,6 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
   .feed-mutes-body .text-button {
     min-width: var(--tap);
     justify-content: center;
-  }
-
-  .jw-fields + .text-button {
-    margin-top: var(--s20);
   }
 
   .app-version {

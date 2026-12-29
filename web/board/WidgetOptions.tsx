@@ -1,10 +1,10 @@
-// A widget's options: its name, width, items, look and what it shows. One
-// form, used where a widget is added (the gallery) and where it's edited
-// (Arrange board), each beside a live preview of the widget it changes.
+// A widget's options: what it shows, how much, its name and its size, in that
+// order. The rest waits under More. Drawn in the editor beside the card, which
+// follows every change.
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { NUMBERS, spanOf, viewsOf, type Widget, widgetInfo } from '../../shared/board.ts';
+import { NUMBERS, spanOf, viewsOf, type Widget, widgetInfo, widthsOf } from '../../shared/board.ts';
 import type { WidgetField } from '../../shared/fields.ts';
 import { HA_WIDGETS } from '../../shared/ha.ts';
 import type { FrigateData } from '../../shared/types.ts';
@@ -15,6 +15,9 @@ import { useStore } from '../lib/store.tsx';
 import { HaPicker } from './HomeWidgets.tsx';
 import { Field } from '../components/Field.tsx';
 import { Segmented } from '../components/Segmented.tsx';
+import { Stepper } from '../components/Stepper.tsx';
+import { ClockList } from './ClockList.tsx';
+import { JsonOptions } from './JsonWidget.tsx';
 
 /** Width on the board, in columns: "1", "2", or "Full" for every column. */
 export const spanLabel = (n: number, cols: number) => (n >= cols ? t('Full width') : String(n));
@@ -52,7 +55,7 @@ const lineAt = (el: HTMLTextAreaElement) => el.value.slice(0, el.selectionStart)
  * left alone until the cursor leaves it; every other one that can't be used
  * is named.
  */
-function EntriesField({ field: f, value, onChange }: { field: WidgetField; value: string; onChange: (v: string) => void }) {
+export function EntriesField({ field: f, value, onChange }: { field: WidgetField; value: string; onChange: (v: string) => void }) {
   const [typing, setTyping] = useState<number | null>(null);
   const settled = value.split('\n').filter((_, i) => i !== typing).join('\n');
   const wrong = f.unusable!(settled);
@@ -76,24 +79,26 @@ function EntriesField({ field: f, value, onChange }: { field: WidgetField; value
   );
 }
 
-export function WidgetOptions({
-  w,
-  columns,
-  fitShows,
-  where = true,
-  onChange,
-  onSpan,
-  onColumn,
-}: {
+/** How wide the card is on this screen, out of how many columns, and what changes it. */
+export interface SizeHere {
+  span: number;
+  of: number;
+  /** This screen's own arrangement: the wide layout has its own width and column. */
+  own?: boolean;
+  onSpan: (n: number) => void;
+}
+
+/** Entries this widget has that saving would drop. */
+export const unusableIn = (w: Widget): boolean => !!widgetInfo(w.type).options.fields?.some((f) => f.unusable?.(w.config?.[f.key] ?? '').length);
+
+export function WidgetOptions({ w, columns, size, phone, fitShows, onChange }: {
   w: Widget;
   columns: number;
+  size: SizeHere;
+  phone: boolean;
   /** Fit the window is showing fewer than the setting right now. */
   fitShows?: number;
-  /** Offer Column: on a board being arranged, not while adding. */
-  where?: boolean;
-  onChange: (cfg: Record<string, string> | undefined) => void;
-  onSpan: (n: number) => void;
-  onColumn?: (n: number | undefined) => void;
+  onChange: (w: Widget) => void;
 }) {
   const { snap } = useStore();
   const info = widgetInfo(w.type);
@@ -102,14 +107,37 @@ export function WidgetOptions({
   // Apps: the look in effect, this widget's own or the Settings default it follows.
   const { homeApps } = useAppearance();
   const appsLook = cfg.style || homeApps;
-  const limitN = Number(cfg.limit);
-  const badLimit = !!o.limit && !!cfg.limit && !(Number.isInteger(limitN) && limitN >= o.limit[1] && limitN <= o.limit[2]);
   const set = (k: string, v: string) => {
     const next = { ...cfg, [k]: v };
     if (!v) delete next[k];
-    onChange(Object.keys(next).length ? next : undefined);
+    onChange({ ...w, config: Object.keys(next).length ? next : undefined });
   };
   const containers = [...containerMap(snap ?? null).values()].sort((a, b) => a.name.localeCompare(b.name));
+  const names = (pick: 'groups' | 'cameras') => (pick === 'groups' ? (snap?.catalog.groups.map((g) => g.name) ?? []) : ((snap?.sources.frigate?.data as FrigateData | null)?.cameras.map((c) => c.name) ?? []));
+  const width = (
+    <div className="ws-row">
+      <span>{t('Width')}</span>
+      <Segmented
+        label={t('Width')}
+        options={widthsOf(w, size.of).map((n) => [n, spanLabel(n, size.of), n === size.of ? t('Full width') : t('{n} of {total} columns wide', { n, total: size.of })] as const)}
+        value={size.span}
+        onChange={size.onSpan}
+      />
+    </div>
+  );
+  const column = !size.own && (
+    <label>
+      <span>{t('Column')}</span>
+      <select className="field" value={w.column ?? ''} onChange={(e) => onChange({ ...w, column: e.target.value ? Number(e.target.value) : undefined })}>
+        <option value="">{t('Automatic')}</option>
+        {Array.from({ length: Math.max(1, columns - spanOf(w, columns) + 1) }, (_, i) => (
+          <option key={i + 1} value={i + 1}>
+            {i + 1}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   return (
     <div className="ws-form">
       {w.type === 'container' && (
@@ -125,47 +153,10 @@ export function WidgetOptions({
           </select>
         </label>
       )}
-      {o.title !== false && (
-        <label>
-          <span>{t('Name')}</span>
-          <input className="field" value={cfg.title ?? ''} maxLength={40} placeholder={info.name} onChange={(e) => set('title', e.target.value)} />
-        </label>
-      )}
-      <div className="ws-row">
-        <span>{t('Width')}</span>
-        <Segmented
-          label={t('Width')}
-          options={Array.from({ length: columns }, (_, k) => k + 1).map((n) => [n, spanLabel(n, columns), n === columns ? t('Full width') : t('{n} of {total} columns wide', { n: String(n), total: String(columns) })] as const)}
-          value={spanOf(w, columns)}
-          onChange={onSpan}
-        />
-      </div>
-      {where && onColumn && (
-        <label>
-          <span>{t('Column')}</span>
-          <select className="field" value={w.column ?? ''} onChange={(e) => onColumn(e.target.value ? Number(e.target.value) : undefined)}>
-            <option value="">{t('Automatic')}</option>
-            {Array.from({ length: Math.max(1, columns - spanOf(w, columns) + 1) }, (_, i) => (
-              <option key={i + 1} value={i + 1}>
-                {i + 1}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <p className="ws-wide-note">{t('Width and Column apply on wide screens.')}</p>
-      {o.limit && (
-        <Field
-          label={t('Items to show, {min} to {max}', { min: String(o.limit[1]), max: String(o.limit[2]) })}
-          hint={fitShows !== undefined && fitShows < Number(cfg.limit || o.limit[0]) && t('Fit the window shows {n} right now, to keep the board on one screen.', { n: String(fitShows) })}
-          error={badLimit && t('Use a whole number from {min} to {max}. Until then it shows {n}.', { min: String(o.limit[1]), max: String(o.limit[2]), n: String(o.limit[0]) })}
-        >
-          {(input) => <input {...input} type="number" min={o.limit![1]} max={o.limit![2]} value={cfg.limit ?? ''} placeholder={String(o.limit![0])} onChange={(e) => set('limit', e.target.value)} />}
-        </Field>
-      )}
+      {w.type === 'json' && <JsonOptions json={cfg.json} onChange={(json) => set('json', json)} />}
       {(o.fields ?? []).map((f) =>
         f.pick ? (
-          <PickField key={f.key} label={f.label} hint={f.hint} names={f.pick === 'groups' ? (snap?.catalog.groups.map((g) => g.name) ?? []) : ((snap?.sources.frigate?.data as FrigateData | null)?.cameras.map((c) => c.name) ?? [])} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
+          <PickField key={f.key} label={f.label} hint={f.hint} names={names(f.pick)} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : f.choices ? (
           <label key={f.key}>
             <span>{f.label}</span>
@@ -177,6 +168,8 @@ export function WidgetOptions({
               ))}
             </select>
           </label>
+        ) : f.key === 'zones' ? (
+          <ClockList key={f.key} value={cfg.zones ?? ''} onChange={(v) => set('zones', v)} />
         ) : f.unusable ? (
           <EntriesField key={f.key} field={f} value={cfg[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         ) : (
@@ -185,12 +178,7 @@ export function WidgetOptions({
           </Field>
         ),
       )}
-      {o.days && (
-        <div className="ws-row">
-          <span>{t('Look ahead')}</span>
-          <Segmented label={t('Look ahead')} options={[['', t('One week')], ['14', t('Two weeks')]]} value={cfg.days === '7' ? '' : (cfg.days ?? '')} onChange={(v) => set('days', v)} />
-        </div>
-      )}
+      {HA_WIDGETS[w.type] && <HaPicker type={w.type} value={cfg.entities} onChange={(v) => set('entities', v)} />}
       {viewsOf(w.type).length > 0 && (
         <div className="ws-row">
           <span>{t('Show as')}</span>
@@ -226,7 +214,38 @@ export function WidgetOptions({
           <Segmented label={t('Names under icons')} options={[['', t('On hover')], ['show', t('Always')]]} value={cfg.names ?? ''} onChange={(v) => set('names', v)} />
         </div>
       )}
-      {HA_WIDGETS[w.type] && <HaPicker type={w.type} value={cfg.entities} onChange={(v) => set('entities', v)} />}
+      {o.days && (
+        <div className="ws-row">
+          <span>{t('Look ahead')}</span>
+          <Segmented label={t('Look ahead')} options={[['', t('One week')], ['14', t('Two weeks')]]} value={cfg.days === '7' ? '' : (cfg.days ?? '')} onChange={(v) => set('days', v)} />
+        </div>
+      )}
+      {o.limit && cfg.view !== 'number' && (
+        <Stepper
+          label={t('Items to show')}
+          value={cfg.limit ?? ''}
+          usual={o.limit[0]}
+          min={o.limit[1]}
+          max={o.limit[2]}
+          hint={fitShows !== undefined && fitShows < Number(cfg.limit || o.limit[0]) && t('Fit the window shows {n} right now, to keep the board on one screen.', { n: String(fitShows) })}
+          onChange={(v) => set('limit', v)}
+        />
+      )}
+      {o.title !== false && (
+        <label>
+          <span>{t('Name')}</span>
+          <input className="field" value={cfg.title ?? ''} maxLength={40} placeholder={t(info.name)} onChange={(e) => set('title', e.target.value)} />
+        </label>
+      )}
+      {!phone && width}
+      {(phone || column) && (
+        <details className="ws-more">
+          <summary>{t('More')}</summary>
+          {phone && width}
+          {column}
+          {phone && <p className="ws-hint">{t('Width and Column apply on wide screens.')}</p>}
+        </details>
+      )}
       {w.type === 'apps' && (
         <p className="settings-note">
           {tx('Change the apps themselves in {link}.', { link: <Link to="/apps?arrange=1">{t('Edit apps')}</Link> })}

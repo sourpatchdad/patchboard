@@ -277,14 +277,15 @@ export function useLift(box: HTMLElement | null, opts: { onStart?: (id: string) 
 
 /**
  * Undo and redo over one value. While `busy`, changes are gathered into the step that ends when it is over.
- * `typing`: two values a keystroke apart, which join the step before them.
+ * `typing`: what is being typed into, when two values are a keystroke apart. Those join the step before them.
  * `from`: the steps a value taken up again already has. They're used once.
  */
-export function useTurns<T>(value: T | null, set: (v: T) => void, busy: boolean, typing: (a: T, b: T) => boolean, from?: { current: { past: T[]; next: T[] } | null }) {
+export function useTurns<T>(value: T | null, set: (v: T) => void, busy: boolean, typing: (a: T, b: T) => string, from?: { current: { past: T[]; next: T[] } | null }) {
   const past = useRef<T[]>([]);
   const next = useRef<T[]>([]);
   const settled = useRef<T | null>(null);
   const lastAt = useRef(0);
+  const lastOf = useRef('');
   const [, bump] = useState(0);
   const same = (a: T | null, b: T | null) => a === b || JSON.stringify(a) === JSON.stringify(b);
   useEffect(() => {
@@ -306,8 +307,9 @@ export function useTurns<T>(value: T | null, set: (v: T) => void, busy: boolean,
     // Letters typed into a name are one change; two cards removed are two.
     const now = performance.now();
     const typed = typing(settled.current, value);
-    if (!typed || now - lastAt.current > 900 || !past.current.length) past.current.push(settled.current);
-    lastAt.current = typed ? now : 0;
+    if (!typed || typed !== lastOf.current || now - lastAt.current > 900 || !past.current.length) past.current.push(settled.current);
+    lastAt.current = now;
+    lastOf.current = typed;
     next.current = [];
     settled.current = value;
     bump((n) => n + 1);

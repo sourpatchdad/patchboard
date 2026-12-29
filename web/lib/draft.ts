@@ -114,17 +114,14 @@ export function dropDraft(board: string, slot: string): void {
   } catch {}
 }
 
-const readable = (b: unknown): b is Draft => {
-  const v = validateBoard(b);
-  return 'board' in v;
-};
+/** A board that can be shown. Its unfinished widgets (no container picked, API numbers half set) wait to be finished: only Save needs them whole. */
+const readable = (b: Draft): boolean => 'board' in validateBoard({ ...b, widgets: b.widgets.filter((w) => w?.type !== 'json' && w?.type !== 'container') });
 
 function read(raw: string | null): Kept | null {
   try {
     const k = JSON.parse(raw ?? 'null') as Kept | null;
     if (!k || typeof k.slot !== 'string' || typeof k.at !== 'number' || !Array.isArray(k.past) || !Array.isArray(k.next)) return null;
-    // An API widget with a key taken out may not check out until the key is typed again.
-    if (!Array.isArray(k.draft?.widgets) || !Array.isArray(k.from?.widgets) || (!k.keys?.length && !readable(k.draft))) return null;
+    if (!Array.isArray(k.draft?.widgets) || !Array.isArray(k.from?.widgets) || !readable(k.draft)) return null;
     return k;
   } catch {
     return null;

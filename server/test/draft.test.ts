@@ -57,6 +57,13 @@ test('a second stretch of arranging keeps its own, and the older one is still th
   assert.equal(keptDraft('home', Date.now(), 'a')!.slot, 'old');
 });
 
+test('a widget still being set up comes back with the rest', () => {
+  const draft = board('A', 'weather', 'container', 'json');
+  draft.widgets[2].config = { json: '{"url":"http://nas' };
+  keepDraft('home', kept({ draft }));
+  assert.equal(keptDraft('home', Date.now(), 'a')?.draft.widgets.length, 3);
+});
+
 test('a key typed into an API widget is never stored, in the draft or in a step', () => {
   const api = (json: object): Draft => ({ ...board('A'), widgets: [{ id: 'api-1', type: 'json', size: 's', config: { json: JSON.stringify(json) } }] });
   const cfg = { title: 'T', url: 'https://me:synthetic-pass@nas.lan/api?apikey=synthetic-query&page=2', headers: { Authorization: 'Bearer synthetic-bearer', Accept: 'application/json', 'X-Api-Key': '${secret:OLD}' }, interval: 60, fields: [{ label: 'n', path: 'n', format: 'number' }] };

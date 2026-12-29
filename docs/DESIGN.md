@@ -111,10 +111,12 @@ one click.
   columns than the board lets cards flow, in order, into the shortest
   column; Arrange holds each on the side it was on, and changes the saved
   column only of a card moved to the other side. A held card follows the pointer and its place waits as an
-  open slot. One drag, one resize, one card's options or one name typed is
+  open slot. One drag, one resize, one option changed or one name typed is
   one step to undo, and Undo names it. A draft is kept on the device as it
   changes and offered back once the board is there again; it never replaces a
-  board saved since. On touch the controls stand above each card, and lists
+  board saved since. A card's settings sit beside it and the card is the
+  preview: one panel for a new widget, an existing one and a quick edit,
+  and it never holds the keyboard. On touch the controls stand above each card, and lists
   keep the length they had.
 - **Surfaces and corners.** A card on a board is a surface one tonal step
   above the page, with no outline and no rule under its title. On a wall,
