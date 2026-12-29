@@ -3311,5 +3311,6 @@
  "restarted|container": "is herstart",
  "{from} to {to}|sunrise and sunset": "{from} tot {to}",
  "H {high}° L {low}°": "H {high}° L {low}°",
- "{n} is the most here. Take out {entries}, or others.": "Meer dan {n} kan hier niet. Haal {entries} weg, of andere."
+ "{n} is the most here. Take out {entries}, or others.": "Meer dan {n} kan hier niet. Haal {entries} weg, of andere.",
+ "Saved, without what you changed since. Save again to keep that too.": "Opgeslagen, zonder wat je daarna hebt veranderd. Sla nog eens op om dat ook te bewaren."
 }

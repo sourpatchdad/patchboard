@@ -212,7 +212,7 @@ function useBoard(id: string) {
     setBoard(now.board);
     setCustom(now.custom);
   };
-  return { board, custom, missing, failed, unreadable, retry: () => ask.current(), save, rev, show };
+  return { board, custom, missing, failed, unreadable, retry: () => ask.current(), save, rev, latest: () => boardCache.get(id)?.board, show };
 }
 
 /**
@@ -999,7 +999,7 @@ export type OpenBoard = (what: 'arrange' | 'add') => void;
 export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { id?: string; now: number; onWidgets?: (types: string[]) => void; onTight?: (tight: number) => void; onEditable?: (open: OpenBoard | null) => void }) {
   const { snap } = useStore();
   const navigate = useNavigate();
-  const { board, custom, missing, failed, unreadable, retry, save, rev, show } = useBoard(id);
+  const { board, custom, missing, failed, unreadable, retry, save, rev, latest, show } = useBoard(id);
   /** Nothing on a board can be changed while the last load of it failed. */
   const canEdit = !!board && !failed && !snap?.readOnly;
   const { homeApps, homeStatusSize } = useShown();
@@ -1136,8 +1136,26 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     if (pick) return (setSetting(pick.id), setError(t('Pick a container first.')));
     const err = await saveDraft({ ...d, widgets: pinColumns(d.widgets), name: d.name?.trim() || undefined });
     if (err) return setError(err);
+    const now = draftRef.current;
+    // Discarded, or taken off this page, while it was on its way.
+    if (!now) return;
+    if (now !== d && JSON.stringify(plain(now)) !== JSON.stringify(plain(d))) {
+      // Changed since it was sent. What was sent is the board now, and the rest goes on from there.
+      const kept = latest();
+      began.current = rev();
+      if (kept) {
+        from.current = kept;
+        // A card left alone since is the saved one: its place is set, and a key typed into it is put away.
+        const next = { ...now, widgets: now.widgets.map((w) => (d.widgets.includes(w) ? (kept.widgets.find((x) => x.id === w.id) ?? w) : w)) };
+        // That isn't a step to undo.
+        if (hist.settled.current === now) hist.settled.current = next;
+        setDraft(next);
+      }
+      return setNotice(t('Saved, without what you changed since. Save again to keep that too.'));
+    }
     setSetting(null);
     setFresh('');
+    setNotice('');
     if (!quick) return doneArranging();
     setQuick(false);
     setDraft(null);
@@ -1146,7 +1164,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
   const closeSettings = () => {
     setSetting(null);
     setFresh('');
-    if (quick) (setQuick(false), setDraft(null), setError(''));
+    if (quick) (setQuick(false), setDraft(null), setError(''), setNotice(''));
   };
   /** Reset or delete: someone else's newer version takes a second hold. */
   const remove = async (): Promise<string | null> => {
@@ -2024,6 +2042,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
           fitShows={trim[setting]}
           changed={dirty}
           error={error}
+          note={notice}
           busy={saving}
           onWidget={(next) => update((ws) => ws.map((x) => (x.id === setting ? next : x)))}
           onClose={closeSettings}

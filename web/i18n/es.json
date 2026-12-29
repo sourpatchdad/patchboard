@@ -3311,5 +3311,6 @@
  "restarted|container": "se reinició",
  "{from} to {to}|sunrise and sunset": "{from} a {to}",
  "H {high}° L {low}°": "Máx. {high}° Mín. {low}°",
- "{n} is the most here. Take out {entries}, or others.": "Aquí caben {n} como máximo. Quita {entries}, u otros."
+ "{n} is the most here. Take out {entries}, or others.": "Aquí caben {n} como máximo. Quita {entries}, u otros.",
+ "Saved, without what you changed since. Save again to keep that too.": "Guardado, sin lo que has cambiado desde entonces. Guarda otra vez para conservarlo también."
 }
