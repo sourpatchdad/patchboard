@@ -561,6 +561,35 @@ const PARTS = {
     is('and leaves no address behind', !/arrange|add=/.test(page.url()), page.url());
   },
 
+  // Two of three columns: a card's column without dragging, kept for this width only.
+  async column(open) {
+    const page = await open(820, 1180, true);
+    const before = (await get()).board;
+    await arrange(page, true);
+    await page.locator('#w-feeds .cell-settings').tap();
+    await editor(page).waitFor();
+    await editor(page).locator('summary').filter({ hasText: 'More' }).tap({ timeout: 1_500 }).catch(() => {});
+    const pickCol = editor(page).getByRole('combobox', { name: /^Column/ });
+    is('Column is there', await pickCol.isVisible());
+    const x = () => page.locator('#w-feeds').evaluate((c) => c.offsetLeft);
+    const at = await x();
+    const old = await pickCol.inputValue({ timeout: 1_500 }).catch(() => '');
+    is('and says where the card is', old === (at > 100 ? '2' : '1'), `${old} at ${at}`);
+    await pickCol.selectOption(old === '2' ? '1' : '2', { timeout: 1_500 }).catch(() => {});
+    await quiet(page);
+    const now = await x();
+    is('picking the other moves it', Math.abs(now - at) > 100, `${at} ${now}`);
+    await editor(page).getByRole('button', { name: 'Save', exact: true }).or(page.locator('.board-bar .board-save')).first().tap();
+    await atRest(page);
+    const after = (await get()).board;
+    is('the wide layout is as it was', JSON.stringify(after.widgets) === JSON.stringify(before.widgets));
+    is('this width has its own', after.narrow?.[2]?.find((s) => s.id === 'feeds')?.column === (old === '2' ? 1 : 2), JSON.stringify(after.narrow));
+    await page.reload();
+    await page.locator('.board > .cell').first().waitFor();
+    await page.waitForTimeout(900);
+    is('and keeps it', Math.abs((await x()) - now) < 2, `${now} ${await x()}`);
+  },
+
   async clocks(open) {
     await put({ ...first, widgets: [{ id: 'clocks-1', type: 'clocks', size: 'm', config: { zones: 'Home=America/Chicago' } }, ...first.widgets] });
     const page = await open(1440, 900);

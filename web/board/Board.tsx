@@ -1626,6 +1626,8 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
     narrow
       ? setDraft((d) => (d ? withSpots(d, spots(d).map((x) => (x.id === wid ? { ...x, span: n, ...(x.column ? { column: Math.min(x.column, cols - n + 1) } : {}) } : x))) : d))
       : update((ws) => ws.map((x) => (x.id === wid ? { ...x, span: n } : x)));
+  /** A card's column with fewer columns than the board has: this screen's own arrangement, as a drag there writes it. */
+  const seatIn = (wid: string, column: number) => setDraft((d) => (d ? withSpots(d, spots(d).map((x) => (x.id === wid ? { ...x, column } : x))) : d));
   /** A card added on a phone that has its own order goes last there too. */
   const withNew = (d: BoardData, w: Widget): BoardData => ({ ...d, widgets: [...d.widgets, w], ...(footPhone && d.phone ? { phone: [...d.phone, w.id] } : {}), ...(narrow && d.narrow?.[cols] ? { narrow: { ...d.narrow, [cols]: [...d.narrow[cols], { id: w.id, column: 1 }] } } : {}) });
   const visibleWidgets = (footPhone ? phoneOrder(shown) : narrow ? narrowOrder(shown, cols) : shown.widgets).filter((w) => w.type !== 'attention' || w.config?.style === 'card' || homeStatusSize === 'hidden');
@@ -2072,7 +2074,7 @@ export function Board({ id = HOME_ID, now, onWidgets, onTight, onEditable }: { i
           size={(() => {
             const w = draft.widgets.find((x) => x.id === setting)!;
             // A phone has one column: the width it sets is the wide layout's.
-            return { span: narrow ? spanHere(w) : spanOf(w, chosen), of: narrow ? cols : chosen, own: narrow, onSpan: (n: number) => resize(w.id, n) };
+            return { span: narrow ? spanHere(w) : spanOf(w, chosen), of: narrow ? cols : chosen, own: narrow, onSpan: (n: number) => resize(w.id, n), column: narrow && cols > 1 ? (sideOf(w) ?? null) : undefined, onColumn: (n: number) => seatIn(w.id, n) };
           })()}
           fitShows={trim[setting]}
           changed={dirty}
