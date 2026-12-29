@@ -21758,6 +21758,8 @@ html:not([data-eink]) .home-header > .masthead-status.tone-crit { box-shadow: in
 html:not([data-eink]) .home-header > .masthead-status.tone-warn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 34%, transparent); }
 /* Start is something to press, so it wears the accent. */
 .home-header .head-alert .alert-start { color: var(--accent); }
+/* The ring and Starting fill the button's whole width: they keep off the time and Ignore. */
+.home-header .head-alert .busy-swap { margin-inline: var(--s4); }
 /* On touch each problem is a row to press, and so are its Start and Ignore. */
 @media (pointer: coarse) {
   .home-header .head-alert { display: flex; align-items: center; gap: 0 var(--s8); }
