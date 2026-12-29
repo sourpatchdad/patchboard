@@ -136,9 +136,9 @@ Good to know:
 - **Tags:** `latest` for releases (about weekly), `2.0.0` to stay on one
   release, `2` to stay on 2.x, `1` to stay on 1.x, `edge`
   for the beta, `dev` for work in progress. `latest-slim` is about 90 MB
-  smaller and can't update containers. Either idles at about 50 MB of
-  memory. Releases are on Docker Hub too, as `sourpatchdad/patchboard`;
-  `edge` and `dev` are on GHCR only. [RELEASING.md](docs/RELEASING.md)
+  smaller and can't update containers. A fresh install uses about 50 MB of
+  memory, and more as you connect apps. Releases are on Docker Hub too, as
+  `sourpatchdad/patchboard`; `edge` and `dev` are on GHCR only. [RELEASING.md](docs/RELEASING.md)
 - **An API and an MCP endpoint** for scripts, Home Assistant and AI
   assistants. [API.md](docs/API.md)
 
