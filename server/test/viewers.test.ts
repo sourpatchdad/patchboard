@@ -165,9 +165,10 @@ test("the owner's API still reads the numbers a household device never gets", { 
   const own = mkdtempSync(join(tmpdir(), 'pb-owner-api-'));
   const s = await startServer({ dir: own, only: cleanVars(), vars: { DEMO: '1' } });
   try {
-    const boards = (await (await fetch(`${s.base}/api/v1/boards`)).json()) as { id: string; widgets: { id: string; type: string }[] }[];
-    const at = boards.flatMap((b) => b.widgets.map((w) => ({ ...w, board: b.id }))).find((w) => w.type === 'inbox')!;
-    const read = await (await fetch(`${s.base}/api/v1/boards/${at.board}/widgets/${at.id}`)).json() as { value?: string; error?: string };
+    const board = { version: 1, name: 'Mine', columns: 3, widgets: [{ id: 'mail', type: 'inbox', size: 'm' }] };
+    const put = await fetch(`${s.base}/api/boards/home`, { method: 'PUT', headers: { 'X-Patchboard': 'action', 'Content-Type': 'application/json' }, body: JSON.stringify(board) });
+    assert.equal(put.status, 200);
+    const read = (await (await fetch(`${s.base}/api/v1/boards/home/widgets/mail`)).json()) as { value?: string };
     assert.match(String(read.value), /\d/, JSON.stringify(read));
   } finally {
     await s.stop();
