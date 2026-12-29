@@ -1,7 +1,9 @@
 // Changing a board without moving its cards: unsaved changes that survive a
 // reload, saved versions to look at and go back to, a widget's settings beside
 // its card, Clocks by city, a board's own look, and widgets dragged out of Add
-// widget. Counts what the everyday change takes. On the demo.
+// widget. A board deleted elsewhere, a change made during a slow save, and an
+// entry that can't be used each keep what was typed. Counts what the everyday
+// change takes. On the demo.
 //
 //   npm run build && node scripts/check-editor.mjs
 //   --only=draft,clocks        some of the parts
@@ -440,6 +442,36 @@ const PARTS = {
     await answers(page, 'finger', was);
   },
 
+  // The board is deleted on another device while it is being arranged: the changes are offered there and then.
+  async deleted(open) {
+    const made = await (await fetch(`${server.base}/api/boards`, { method: 'POST', headers: send, body: JSON.stringify({ ...first, name: 'Cabin' }) })).json();
+    if (!made.id) throw new Error(`No board: ${JSON.stringify(made).slice(0, 120)}`);
+    const page = await open(1440, 900);
+    await page.goto(`${server.base}/b/${made.id}`);
+    await page.locator('.board > .cell').first().waitFor();
+    await page.waitForTimeout(900);
+    await arrange(page);
+    await key(page, '#w-upcoming .cell-remove');
+    await quiet(page);
+    await key(page, '#w-now .cell-settings');
+    await editor(page).getByLabel('Name', { exact: true }).fill('Playing');
+    await fetch(`${server.base}/api/boards/${made.id}`, { method: 'DELETE', headers: send });
+    await page.getByText('That board was deleted.').waitFor();
+    await quiet(page);
+    const waiting = page.locator('.board-waiting');
+    is('what was changed is offered at once', /Removed/.test(await waiting.textContent({ timeout: 1_500 }).catch(() => '')));
+    await page.locator('.topbar').getByRole('link', { name: 'Server', exact: true }).click();
+    const asks = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    is('leaving asks first', await asks.waitFor({ timeout: 2_000 }).then(() => true, () => false));
+    await asks.getByRole('button', { name: 'Keep editing' }).click({ timeout: 2_000 });
+    await waiting.getByRole('button', { name: 'Keep them as a new board' }).click();
+    await page.locator('.board > .cell').first().waitFor();
+    await quiet(page);
+    is('kept as a new board', !(await ids(page)).includes('upcoming') && /Playing/.test(await page.locator('#w-now').textContent()), await ids(page));
+    is('and nothing is left waiting', !(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('pb-draft:')).join())));
+    await fetch(`${server.base}/api/boards/${page.url().split('/b/')[1]}`, { method: 'DELETE', headers: send });
+  },
+
   // Changed while the save was on its way: the save counts, and so does the change.
   async slow(open) {
     const page = await open(1440, 900);
@@ -607,13 +639,13 @@ const PARTS = {
     await tray.getByRole('group', { name: 'The header starts with' }).getByRole('button', { name: 'The day' }).click();
     await quiet(page);
     const now = await html();
-    is('each shows at once', now.theme !== was.theme && now.density === 'compact' && now.play !== was.play && now.face !== was.face && /today/.test(now.first), JSON.stringify([was, now]));
+    is('each shows at once', now.theme !== was.theme && now.density === 'compact' && now.play !== was.play && now.face !== was.face && /\bhs-day\b/.test(now.first), JSON.stringify([was, now]));
     await tray.getByRole('button', { name: 'Done' }).click();
     await page.waitForTimeout(150);
     is('focus goes back to More', /BUTTON More/.test(await focused(page)), await focused(page));
     await undo(page).click();
     await quiet(page);
-    is('one undo, one choice', !/today/.test((await html()).first) && (await html()).density === 'compact');
+    is('one undo, one choice', !/\bhs-day\b/.test((await html()).first) && (await html()).density === 'compact');
     await page.locator('.board-turn button').nth(1).click();
     await page.locator('.board-bar .board-save').click();
     await atRest(page);
@@ -621,7 +653,7 @@ const PARTS = {
     is('it is saved with the board', kept.density === 'compact' && kept.lead === 'day' && kept.heading === 'system', JSON.stringify(kept));
     await page.reload();
     await page.locator('.board > .cell').first().waitFor();
-    is('and there at the next visit', (await html()).density === 'compact' && /today/.test((await html()).first));
+    is('and there at the next visit', (await html()).density === 'compact' && /\bhs-day\b/.test((await html()).first));
     is("this browser's own is untouched", await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('pb-appearance') ?? localStorage.getItem('patchboard.appearance') ?? '{}'); return !a.density || a.density === 'comfortable'; }));
     await page.goto(`${server.base}/server`);
     await page.waitForTimeout(600);
