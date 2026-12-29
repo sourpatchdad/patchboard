@@ -2138,7 +2138,7 @@ input[type='checkbox'] {
   margin: 0 0 1.15em;
 }
 
-/* Commands and settings to paste, with Copy beside them. One line wraps; a file keeps its lines and scrolls. */
+/* Commands and settings to paste, with Copy beside them. One line wraps between words, never inside one; a file keeps its lines. What is still too wide scrolls. */
 .code-block {
   position: relative;
   margin: var(--s8) 0 var(--s12);
@@ -2149,8 +2149,11 @@ input[type='checkbox'] {
 }
 
 .code-block.is-line pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.code-block.is-line code {
+  overflow-wrap: normal;
 }
 
 .code-block .copy {
