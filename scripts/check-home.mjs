@@ -132,12 +132,16 @@ try {
   await page.mouse.move(grid.x + grid.width * 0.84, Math.max(140, grip.y - 100), { steps: 12 });
   await page.mouse.up();
   assert.equal(await page.locator('#w-feeds').evaluate((el) => getComputedStyle(el).gridColumnStart), '3', 'dragging places Reading in the selected column');
+  // Fit takes a step at a time after a card moves: measured once the board has come to rest.
+  const settled = () => page.waitForFunction(() => document.querySelector('.board[data-settled]'));
   await page.waitForTimeout(400);
+  await settled();
   const arranged = await positions();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: /^Arrange board/ }).waitFor();
   assert.equal((await board()).board.widgets.find((w) => w.id === 'feeds').column, 3, 'the selected column is saved');
   await page.waitForTimeout(250);
+  await settled();
   const afterSave = await positions();
   for (const id of Object.keys(arranged)) for (const axis of ['x', 'y', 'width', 'height']) {
     assert(Math.abs(arranged[id][axis] - afterSave[id][axis]) < 4, `${id} matches its arranged preview after Save: ${axis}`);
