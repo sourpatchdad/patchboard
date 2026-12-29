@@ -12348,6 +12348,11 @@ p.update-notes {
     column-gap: 14px;
   }
 
+  /* "1 h" is narrower than a finger: its room is on the free side. */
+  .dlp-pause .text-button {
+    min-width: var(--tap);
+  }
+
   /* Stacked alert links share the gap between them instead of overlapping. */
   .head-alert a::after {
     inset: -5px -8px;
@@ -14206,6 +14211,8 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
   position: absolute;
   top: 6px;
   right: 0;
+  /* Its reach past the row answers before the next row does. */
+  z-index: 1;
 }
 
 /* With a poster the title spans the row, so Search takes the empty spot
@@ -14213,11 +14220,6 @@ html[data-eink] .upcoming-brief .agenda-compact .agenda-day:not(:first-child) :i
 .rel.is-missing.with-art .rel-search {
   top: auto;
   bottom: 8px;
-}
-
-@media (pointer: coarse) {
-  /* Its reach lies over the rows above and below, which would take the tap. */
-  button.rel-search { z-index: 1; }
 }
 
 /* Bookmarks: icon and name, as many to a row as fit. */
@@ -21792,7 +21794,7 @@ html:not([data-scheme='light']):not([data-eink]) .icon-img[data-ink='dim'] {
     position: relative;
   }
 
-  :is(.button, .chip, .cell-remove, .seg button, .demo-pill, .mon-host, .mon-mute, .lib-title, .text-button.lib-open, .app-feeds-list a)::after,
+  :is(.button, .chip, .cell-remove, .seg button, .demo-pill, .mon-host, .mon-mute, a.lib-title, .text-button.lib-open, .app-feeds-list a)::after,
   .patchrow.icons-only .jack::before {
     content: '';
     position: absolute;
