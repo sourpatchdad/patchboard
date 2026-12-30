@@ -12234,7 +12234,12 @@ p.update-notes {
   color: var(--ink-3);
 }
 
-/* The address filled in from the app running here. */
+/* The address filled in from the app running here. A note on localhost sits under any address field. */
+.localhost-note {
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+
 .setup-found {
   grid-column: 2;
   font-size: var(--t-small);

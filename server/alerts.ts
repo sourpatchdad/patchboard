@@ -1,7 +1,7 @@
 // "Needs attention" rules. Home lists only what needs a person, so these
 // rules decide what earns space on the page. Keep them few and specific.
 
-import { isMeant, purposes, standing } from '../shared/stopped.ts';
+import { HOLD_MS, isMeant, purposes, standing } from '../shared/stopped.ts';
 import { ignoredNow } from './meant.ts';
 import { HOME_ID, type WidgetType } from '../shared/board.ts';
 import { getBoard, savedBoards } from './boards.ts';
@@ -48,8 +48,8 @@ import type {
 import { config } from './config.ts';
 import { daysUntil, driveLimits, NAS_SOURCES } from '../shared/types.ts';
 import { INTEGRATIONS } from '../shared/integrations.ts';
-import { kvGet, kvSet, lastEventAt } from './db.ts';
-import { looping, settling, sickening, type Track } from './transitions.ts';
+import { kvGet, kvSet, lastAction, lastEventAt } from './db.ts';
+import { looping, settling, sickening, STOP_GRACE_MS, type Track } from './transitions.ts';
 import { hookTurnedAway, openToInternetAt } from './security.ts';
 import { currentPosture } from './posture.ts';
 
@@ -247,6 +247,15 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   const foldedAway = new Set([...folded.values()].flat());
 
   const loops = (c: { name: string; state: string }) => c.state === 'restarting' || meantFor.looping.has(c.name);
+  /** Stopped moments ago, and may be on its way back. Not one started from here that stopped again: that is the answer to the press. */
+  const passing = (name: string): boolean => {
+    if (!track || !settling(track, name, now)) return false;
+    const asked = lastAction(name);
+    if (asked?.action !== 'start') return true;
+    const stopped = track.pending[name].at;
+    // Down since before the press: Docker gets a moment to start it.
+    return stopped >= asked.at ? stopped - asked.at >= STOP_GRACE_MS : now - asked.at < HOLD_MS || now - asked.at >= STOP_GRACE_MS;
+  };
   // A container stopped moments ago is probably being updated or restarted.
   for (const c of containers) {
     const logs = `/c/${c.name}`;
@@ -260,13 +269,13 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
     if (foldedAway.has(c.name)) {
       // What it depends on may be on its way back, with no alert of its own to speak for this one yet.
       const root = containers.find((x) => x.name === rootOf(c.name))!;
-      (track && !meantFor.looping.has(root.name) && settling(track, root.name, now) ? unread : retire)(down, sick);
+      (!meantFor.looping.has(root.name) && passing(root.name) ? unread : retire)(down, sick);
       continue;
     }
     const how = standing(c, meantFor);
     const deliberate = how === 'parked';
     // A stop from Patchboard is known at once; only an unexplained stop waits out the grace.
-    if (!deliberate && !meantFor.looping.has(c.name) && track && settling(track, c.name, now)) {
+    if (!deliberate && !meantFor.looping.has(c.name) && passing(c.name)) {
       unread(down, sick);
       continue;
     }

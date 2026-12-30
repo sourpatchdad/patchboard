@@ -3313,5 +3313,8 @@
  "Couldn't load the albums": "De albums konden niet worden geladen",
  "Add at full width": "Toevoegen op volle breedte",
  "Save board": "Bord opslaan",
- "No apps yet.": "Nog geen apps."
+ "No apps yet.": "Nog geen apps.",
+ "{host} opens only on the computer you're using, and Patchboard can't check it. Use your server's address instead.": "{host} opent alleen op de computer die je nu gebruikt, en Patchboard kan het niet controleren. Gebruik het adres van je server.",
+ "From Patchboard's container, {host} is Patchboard itself. Use your server's address instead.": "Vanuit de container van Patchboard is {host} Patchboard zelf. Gebruik het adres van je server.",
+ "You opened Patchboard at {host}. These apps will open only on this computer, and Patchboard can't check them. Open it at your server's address first, such as {address}.": "Je hebt Patchboard geopend op {host}. Deze apps openen dan alleen op deze computer, en Patchboard kan ze niet controleren. Open het eerst op het adres van je server, bijvoorbeeld {address}."
 }

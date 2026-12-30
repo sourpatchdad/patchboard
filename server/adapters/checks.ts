@@ -6,7 +6,8 @@
 //
 // Which links get checked: hrefs on private or tailnet addresses, and hrefs
 // on CHECK_DOMAINS. Public sites (GitHub, the Cloudflare dashboard) are left
-// alone. A service can opt out with `check: false` or point elsewhere with
+// alone. So is localhost when Patchboard has a network of its own: from inside
+// its container that is Patchboard, not the app. A service can opt out with `check: false` or point elsewhere with
 // `check: http://...`.
 //
 // On a private or tailnet address, a self-signed certificate is trusted the
@@ -24,6 +25,7 @@ import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import type { ChecksData, Service, ServiceCheck } from '../../shared/types.ts';
+import { loopbackHost } from '../../shared/loopback.ts';
 import { getCatalog } from '../catalog.ts';
 import { config } from '../config.ts';
 import { kvGet, kvSet } from '../db.ts';
@@ -44,6 +46,12 @@ export function trustsAnyCertificate(host: string): boolean {
   return !host.includes('.') || isPrivateHost(host);
 }
 
+let ownNetwork = false;
+/** Patchboard runs in a container with its own network, so localhost is only itself (server/updater.ts). */
+export function setOwnNetwork(own: boolean): void {
+  ownNetwork = own;
+}
+
 /** The URL to check for a service, or null if it shouldn't be checked. */
 export function checkUrl(s: Service): URL | null {
   if (s.check === false) return null;
@@ -56,6 +64,7 @@ export function checkUrl(s: Service): URL | null {
     return null;
   }
   if (s.check === true || typeof s.check === 'string') return url;
+  if (ownNetwork && loopbackHost(url.href)) return null;
   const host = url.hostname.toLowerCase();
   if (isPrivateHost(host)) return url;
   if (config.checkDomains.some((d) => host === d || host.endsWith(`.${d}`))) return url;

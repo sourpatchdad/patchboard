@@ -24,7 +24,7 @@ import { FEED_MUTES } from '../hub.ts';
 import { meantSpans } from '../meant.ts';
 import { containerHistory } from '../uptime.ts';
 import { unwatched } from '../watched.ts';
-import { purposes } from '../../shared/stopped.ts';
+import { HOLD_MS, purposes } from '../../shared/stopped.ts';
 import { IGNORABLE_ALERT, IGNORED_ALERTS } from '../alerts.ts';
 
 export function registerContainers(app: Hono, { hub }: RouteDeps): void {
@@ -248,6 +248,8 @@ export function registerContainers(app: Hono, { hub }: RouteDeps): void {
       }
     }
     void hub.pollNow('docker');
+    // Looked at again once it has had time to fall over: other hosts and some socket proxies tell nothing by themselves.
+    if (action !== 'stop') setTimeout(() => void hub.pollNow('docker'), HOLD_MS + 500).unref();
     hub.refreshChanges();
     return c.json({ ok: true });
   });

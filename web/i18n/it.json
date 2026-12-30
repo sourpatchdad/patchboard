@@ -3313,5 +3313,8 @@
  "Couldn't load the albums": "Impossibile caricare gli album",
  "Add at full width": "Aggiungi a tutta larghezza",
  "Save board": "Salva bacheca",
- "No apps yet.": "Ancora nessuna app."
+ "No apps yet.": "Ancora nessuna app.",
+ "{host} opens only on the computer you're using, and Patchboard can't check it. Use your server's address instead.": "{host} si apre solo sul computer che stai usando e Patchboard non può controllarlo. Usa invece l'indirizzo del tuo server.",
+ "From Patchboard's container, {host} is Patchboard itself. Use your server's address instead.": "Dal container di Patchboard, {host} è Patchboard stesso. Usa invece l'indirizzo del tuo server.",
+ "You opened Patchboard at {host}. These apps will open only on this computer, and Patchboard can't check them. Open it at your server's address first, such as {address}.": "Hai aperto Patchboard su {host}. Queste app si apriranno solo su questo computer e Patchboard non può controllarle. Aprilo prima all'indirizzo del tuo server, per esempio {address}."
 }

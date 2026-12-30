@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LOOP_TITLE } from '../../shared/stopped.ts';
 import type { Alert } from '../../shared/types.ts';
+import { containerMap } from '../lib/services.ts';
+import { begin, type Came, cameTo, look, type Try } from '../lib/started.ts';
 import { useStore } from '../lib/store.tsx';
 import { Button } from './Button.tsx';
 import { HoldButton } from './Hold.tsx';
@@ -58,23 +60,53 @@ export function ContainerActions({ name, running, self, onSent, locked, lead, se
   );
 }
 
+/** Starts pressed here, by container, each followed until it has come to something. */
+export function useStarts(): { press: (name: string) => Try; sent: (name: string, t: Try) => void; drop: (name: string) => void; came: (name: string) => Came | undefined } {
+  const { snap } = useStore();
+  const docker = snap?.sources.docker;
+  const [tries, setTries] = useState<Record<string, Try>>({});
+  // The answer to a press can come in while it is still being sent.
+  const latest = useRef({ all: containerMap(snap), at: docker?.updatedAt ?? 0 });
+  latest.current = { all: containerMap(snap), at: docker?.updatedAt ?? 0 };
+  const seen = (name: string, t: Try) => look(t, latest.current.all.get(name), latest.current.at);
+  useEffect(() => setTries((all) => (Object.keys(all).length ? Object.fromEntries(Object.entries(all).map(([n, t]) => [n, seen(n, t)])) : all)), [docker]);
+  return {
+    press: (name) => begin(latest.current.all.get(name), latest.current.at),
+    sent: (name, t) => setTries((all) => ({ ...all, [name]: seen(name, t) })),
+    drop: (name) => setTries(({ [name]: _, ...rest }) => rest),
+    came: (name) => (tries[name] ? cameTo(tries[name]) : undefined),
+  };
+}
+
+type Starts = ReturnType<typeof useStarts>;
+
 /** Start, beside a stopped container's line in Needs attention: one click, as on its page. */
-function StartButton({ name, onStarted, solid }: { name: string; onStarted?: () => void; solid?: boolean }) {
+function StartButton({ name, starts, onStarted, solid }: { name: string; starts: Starts; onStarted?: () => void; solid?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = async () => {
     setBusy(true);
     setError(null);
+    const pressed = starts.press(name);
+    // What the last press came to is not the answer to this one.
+    starts.drop(name);
     try {
       await sendOrThrow(`/api/containers/${encodeURIComponent(name)}/action`, { body: { action: 'start' }, act: true, ms: SLOW_MS });
-      // Stays busy: the line says so when the container is up.
+      // Stays busy: the line says what it came to.
+      starts.sent(name, pressed);
       onStarted?.();
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
   };
-  // Still listed long after: it came up and fell over, or never came up.
+  const fell = starts.came(name) === 'stopped';
+  useEffect(() => {
+    if (!fell) return;
+    setBusy(false);
+    setError(t('It stopped again.'));
+  }, [fell]);
+  // Still listed long after: it never came up.
   useEffect(() => {
     if (!busy) return;
     const late = setTimeout(() => {
@@ -95,9 +127,10 @@ function StartButton({ name, onStarted, solid }: { name: string; onStarted?: () 
 
 /** Start for a container down in a list or over its log. It stays when the container is up, to say so where it was pressed. */
 export function StartHere({ name, up, solid }: { name: string; up: boolean; solid?: boolean }) {
-  const [sent, setSent] = useState(false);
-  if (!up) return <StartButton name={name} solid={solid} onStarted={() => setSent(true)} />;
-  return sent ? <span className="row-update-note" role="status">{t('Started.')}</span> : null;
+  const starts = useStarts();
+  if (!up) return <StartButton name={name} solid={solid} starts={starts} />;
+  const came = starts.came(name);
+  return came ? <span className="row-update-note" role="status">{came === 'running' ? t('Started.') : `${t(VERB.start[1])}...`}</span> : null;
 }
 
 /** Stop, beside one that keeps restarting: held, as on its page. */
@@ -120,7 +153,7 @@ export function StopButton({ name }: { name: string }) {
 }
 
 /** What can be done about an alert, beside it: the fix first, then the way to be told no more. */
-export function AlertActions({ alert: a, onStarted }: { alert: Alert; onStarted: (a: Alert) => void }) {
+export function AlertActions({ alert: a, starts, onStarted }: { alert: Alert; starts: Starts; onStarted: (a: Alert) => void }) {
   const readOnly = !!useStore().snap?.readOnly;
   const name = a.subject;
   if (!name) return null;
@@ -128,7 +161,7 @@ export function AlertActions({ alert: a, onStarted }: { alert: Alert; onStarted:
     <>
       {!readOnly && a.source === 'unifi' && <IgnoreDevice name={name} id={a.id} ignored={false} />}
       {/* A stopped container's fix is Start, so it sits in the sentence. One that keeps restarting needs its logs instead. */}
-      {!readOnly && a.id === `ctr-down-${name}` && a.say?.key === '{name} is not running' && <StartButton name={name} onStarted={() => onStarted(a)} />}
+      {!readOnly && a.id === `ctr-down-${name}` && a.say?.key === '{name} is not running' && <StartButton name={name} starts={starts} onStarted={() => onStarted(a)} />}
       {a.say?.key === LOOP_TITLE && (
         <>
           {!readOnly && <StopButton name={name} />}
@@ -140,26 +173,36 @@ export function AlertActions({ alert: a, onStarted }: { alert: Alert; onStarted:
   );
 }
 
-/** How long a line that was fixed stays to say so. */
+/** How long a line that was fixed stays to say so, and how long one waits for a container that never shows up. */
 const SAID_MS = 12_000;
+// Stopped again is said on its own line in the list. Ignored there, it goes too.
+const FELL_MS = 3000;
+const LOST_MS = 45_000;
 
-/** The list with the ones started from it kept in their place for a moment, so a press is answered where it was made. */
-export function useStarted(list: Alert[]): { rows: Alert[]; started: (a: Alert) => void; up: (a: Alert) => boolean } {
+/** The list with the ones started from it kept in their place until they came to something, so a press is answered where it was made. */
+export function useStarted(list: Alert[]): { rows: Alert[]; starts: Starts; started: (a: Alert) => void; said: (a: Alert) => string | null } {
+  const starts = useStarts();
   const [sent, setSent] = useState<{ alert: Alert; at: number }[]>([]);
   const listed = new Set(list.map((a) => a.id));
   const left = sent.filter((s) => !listed.has(s.alert.id));
-  const key = left.map((s) => s.alert.id).join();
+  const came = (a: Alert) => (listed.has(a.id) ? undefined : starts.came(a.subject!));
+  const key = left.map((s) => `${came(s.alert)} ${s.alert.id}`).join('\n');
   useEffect(() => {
     if (!key) return;
-    const read = setTimeout(() => setSent((all) => all.filter((s) => !key.split(',').includes(s.alert.id))), SAID_MS);
-    return () => clearTimeout(read);
+    const timers = key.split('\n').map((k) => {
+      const [state, id] = [k.slice(0, k.indexOf(' ')), k.slice(k.indexOf(' ') + 1)];
+      return setTimeout(() => setSent((all) => all.filter((s) => s.alert.id !== id)), state === 'starting' ? LOST_MS : state === 'stopped' ? FELL_MS : SAID_MS);
+    });
+    return () => timers.forEach(clearTimeout);
   }, [key]);
   const rows = [...list];
   for (const s of left) rows.splice(s.at, 0, s.alert);
   return {
     rows,
+    starts,
     started: (a) => setSent((all) => [...all.filter((s) => s.alert.id !== a.id), { alert: a, at: Math.max(0, list.findIndex((x) => x.id === a.id)) }]),
-    up: (a) => !listed.has(a.id),
+    // One that stopped again keeps its own line, with Start and why.
+    said: (a) => (came(a) === 'running' ? t('{name} is running again.', { name: a.subject! }) : came(a) === 'starting' ? t('Starting {name}.', { name: a.subject! }) : null),
   };
 }
 

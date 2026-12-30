@@ -16,6 +16,7 @@ import type { Snapshot } from '../../shared/types.ts';
 import { integrationOf } from '../lib/connect.ts';
 import { useStore } from '../lib/store.tsx';
 import { Button } from './Button.tsx';
+import { LocalhostNote } from './LocalhostNote.tsx';
 
 /**
  * Where this service already runs, from the app on Apps that stands for it:
@@ -277,6 +278,7 @@ export function IntegrationForm({
           {/* The variable behind it, for whoever sets it in the environment: read out, not a label under every field. */}
           <code className="setup-name sr-only" id={`${setup.id}-${f.name}-env`}>{f.name}</code>
           {found && f.name === urlField && values[f.name] === found.url && <small className="setup-found">{tr('Found {name} running here.', { name: found.name })}</small>}
+          {f.kind === 'url' && !f.locked && <LocalhostNote address={values[f.name]} beside />}
         </label>
       ))}
       {/* Right under the fields it's about; a problem is announced at once. */}

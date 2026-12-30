@@ -20,6 +20,7 @@ import { moved, useDragSort } from '../lib/dragsort.ts';
 import { useUnsaved } from '../lib/leave.ts';
 import { Icon, Arrow } from './ui.tsx';
 import { Button } from './Button.tsx';
+import { LocalhostNote } from './LocalhostNote.tsx';
 import { msg, t, tc, tx } from '../lib/i18n.ts';
 
 export interface EditGroup {
@@ -685,6 +686,7 @@ export function AppForm({
             <label>
               <span>{t('Link, opened when you click it')}</span>
               <input className="field mono" value={v.href ?? ''} placeholder="https://jellyfin.example.com" onChange={(e) => setV({ ...v, href: e.target.value })} />
+              <LocalhostNote address={v.href} link />
             </label>
             <label>
               <span>{t('Container, for its status, logs and actions')}</span>

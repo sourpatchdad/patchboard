@@ -118,7 +118,7 @@ export function pruneSamples(keyPrefix: string, olderThanMs: number): void {
 
 const insertEvent = db.prepare('insert into events (at, kind, subject, detail) values (?, ?, ?, ?)');
 const recentEvents = db.prepare('select id, at, kind, subject, detail from events where at >= ? order by at desc limit ?');
-const lastEventFor = db.prepare('select at from events where subject = ? and kind = ? order by at desc limit 1');
+const lastEventFor = db.prepare('select at, detail from events where subject = ? and kind = ? order by at desc limit 1');
 const STATE_KINDS = "('container.stopped', 'container.started', 'container.unhealthy', 'container.recovered')";
 // Ties at the same moment keep the order they were recorded in.
 const stateChangesFrom = db.prepare(`select at, kind, subject, detail from events where at >= ? and kind in ${STATE_KINDS} order by at, id`);
@@ -176,6 +176,12 @@ export function changesFor(subject: string, at: number): { from: StateChange[]; 
 export function lastEventAt(subject: string, kind: ChangeEvent['kind']): number | undefined {
   const row = lastEventFor.get(subject, kind);
   return row ? Number(row.at) : undefined;
+}
+
+/** What was last asked of a container from here, and when. */
+export function lastAction(name: string): { at: number; action: string } | undefined {
+  const row = lastEventFor.get(name, 'container.action');
+  return row ? { at: Number(row.at), action: String(row.detail ?? '') } : undefined;
 }
 
 export function firstEventAt(): number | undefined {

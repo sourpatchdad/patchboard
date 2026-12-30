@@ -41,7 +41,7 @@ import { type Container as DockerContainer, daysUntil } from '../../shared/types
 import { codeIn, Days30, troubleIn, WhatHappened } from '../components/Story.tsx';
 import { msg, t, tn } from '../lib/i18n.ts';
 import { addCopyButtons } from '../lib/copy-buttons.ts';
-import { type Action, ContainerActions, IgnoreAlert, IgnoreButtons, VERB } from '../components/Actions.tsx';
+import { type Action, ContainerActions, IgnoreAlert, IgnoreButtons, useStarts, VERB } from '../components/Actions.tsx';
 import { LoadFailed } from '../components/LoadFailed.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
 import { active, UpdateButton, UpdateNotice, UpdatePanel, UpdateUndo, useUpdateJob } from '../components/Updater.tsx';
@@ -51,6 +51,7 @@ import { useHistory, useJson } from '../lib/api.ts';
 import { ago, agoLong, count, forLong, pct, shortDate, size, speed } from '../lib/format.ts';
 import { lineClass, logTime, useLogStream } from '../lib/logs.ts';
 import { checkFor, containerMap, ctrState, isExternal, serviceFor, stackKey, keepsRestarting, standingOf } from '../lib/services.ts';
+import { begin } from '../lib/started.ts';
 import { useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
 import { purify } from '../lib/purify.ts';
@@ -69,29 +70,41 @@ export function ContainerPage() {
   const detail = useJson<ContainerDetail>(url, 30_000, again);
   const story = useJson<ContainerHistory>(`${url}/history`, 60_000, again);
   // Start, stop or restart sent: the state line says so until Docker reports it done.
-  const [pending, setPending] = useState<{ action: Action; status: string; stuck: boolean } | null>(null);
+  const [sending, setPending] = useState<{ name: string; action: Action; status: string; stuck: boolean } | null>(null);
+  // A link to another container keeps this page, and what was sent to the last one stays with it.
+  const pending = sending?.name === name ? sending : null;
+  // A start is followed further: running counts once it has lasted a moment.
+  const starts = useStarts();
   // Sent from Jump to: pick it up here and follow it the same way.
   const [params, setParams] = useSearchParams();
   useEffect(() => {
     const sent = params.get('sent') as Action | null;
     if (!sent || !ctr || !(sent in VERB)) return;
-    setPending({ action: sent, status: ctr.status, stuck: false });
+    setPending({ name, action: sent, status: ctr.status, stuck: false });
+    if (sent === 'start') starts.sent(name, starts.press(name));
+    else starts.drop(name);
     params.delete('sent');
     setParams(params, { replace: true });
   }, [params.get('sent'), !!ctr]);
   // What it came to, said beside the button and left there until the next press.
   const [done, setDone] = useState<{ name: string; ok: boolean; text: string } | null>(null);
   useEffect(() => {
-    if (!pending || !ctr || ctr.status === pending.status) return;
+    if (!pending || pending.action === 'start' || !ctr || ctr.status === pending.status) return;
     const up = ctr.state === 'running';
-    setDone({ name, ok: up === (pending.action !== 'stop'), text: pending.action === 'stop' ? (up ? t('It is still running.') : t('Stopped.')) : up ? (pending.action === 'start' ? t('Started.') : t('Restarted.')) : t('It stopped again.') });
+    setDone({ name, ok: up === (pending.action !== 'stop'), text: pending.action === 'stop' ? (up ? t('It is still running.') : t('Stopped.')) : up ? t('Restarted.') : t('It stopped again.') });
     setPending(null);
-  }, [ctr?.status]);
+  }, [ctr?.status, name]);
+  const came = starts.came(name);
+  useEffect(() => {
+    if (came !== 'running' && came !== 'stopped') return;
+    setDone({ name, ok: came === 'running', text: came === 'running' ? t('Started.') : t('It stopped again.') });
+    if (pending?.action === 'start') setPending(null);
+  }, [came, name, pending?.action]);
   useEffect(() => {
     if (!pending || pending.stuck) return;
     const late = setTimeout(() => setPending((p) => (p ? { ...p, stuck: true } : p)), 30_000);
     return () => clearTimeout(late);
-  }, [pending?.action, pending?.stuck]);
+  }, [name, pending?.action, pending?.stuck]);
   const runbook = useJson<{ available: boolean; sections: RunbookSection[] }>(`/api/runbook/${encodeURIComponent(name)}`);
   const { data: stats } = useSource<StatsData>('stats');
   const nums = useAppNumbers();
@@ -212,7 +225,10 @@ export function ContainerPage() {
           <div className="ctr-actions-wrap">
             {running && !wrong && update}
             <ContainerActions name={name} running={running} lead={problem} self={name === (snap.self?.container ?? 'patchboard')} sent={sent} onSent={(action) => {
-                setPending({ action, status: ctr.status, stuck: false });
+                setPending({ name, action, status: ctr.status, stuck: false });
+                // As it was at the press: it may have stopped again before the answer came.
+                if (action === 'start') starts.sent(name, begin(ctr, snap.sources.docker?.updatedAt ?? 0));
+                else starts.drop(name);
                 // The button you pressed is about to be swapped for another: hold focus on the state line.
                 document.getElementById('ctr-state')?.focus();
               }} locked={jobRunning || !!sent} />

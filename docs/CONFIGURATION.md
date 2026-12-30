@@ -106,7 +106,7 @@ show there as locked.
 | `SYNC_DEVICE_DAYS` | empty | Exceptions for single devices: name and days, comma-separated, such as `Laptop=7, Cold backup=30`. A device matches by its name or its device ID. `0` turns its warning off. |
 | `TIRE_LOW_PSI` | `38` | A tire under this pressure warns. `0` turns it off. |
 | `TIRE_SPREAD_PSI` | `3` | A tire this far under the fullest one warns. `0` turns it off. |
-| `CHECK_DOMAINS` | empty | Your own domains, comma-separated. Patchboard checks app links on them, as well as private and Tailscale addresses. |
+| `CHECK_DOMAINS` | empty | Your own domains, comma-separated. Patchboard checks app links on them, as well as private and Tailscale addresses. A `localhost` link isn't checked from a container ([why](INSTALL.md#localhost)). |
 | `UPCOMING_DAYS` | `14` | How far ahead the calendar looks. |
 
 ## Mounts

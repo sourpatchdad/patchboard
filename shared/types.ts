@@ -2030,7 +2030,7 @@ export interface Snapshot {
   /** The menu's order, and the pages it leaves out. */
   menu?: import('./menu.ts').Menu;
   /** This Patchboard: its version, and its own container's name when it runs in Docker. */
-  self?: { version: string; container: string | null; check?: SelfCheck };
+  self?: { version: string; container: string | null; check?: SelfCheck; /** Its container has a network of its own: localhost, asked from there, is Patchboard itself. */ ownNetwork?: boolean };
   /** The name in the header and the tab. */
   brand?: Brand;
   /** The boards, Home first, for the tabs over the board. */

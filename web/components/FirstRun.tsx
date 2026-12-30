@@ -14,6 +14,7 @@ import { locale, REGIONS } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
 import { setupFinisher } from '../lib/finish-setup.ts';
 import { uploadAppIcon } from './AppIcon.tsx';
+import { loopbackHost } from '../../shared/loopback.ts';
 import { Icon } from './ui.tsx';
 import { Button } from './Button.tsx';
 import { Segmented } from './Segmented.tsx';
@@ -116,6 +117,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
 
   const found = audit?.discovered ?? [];
   const chosen = found.filter((d) => !skip.has(d.container));
+  // Opened through localhost: the found apps' links work on this computer alone, and Patchboard can't reach them there.
+  const here = snap?.self?.ownNetwork && chosen.some((d) => loopbackHost(d.href)) ? loopbackHost(location.host) : null;
   const dockerOk = !!snap?.sources.docker?.ok;
   const askPassword = auth?.mode === 'none' && !auth.locked && !snap?.demo;
   const own = snap?.brand?.icon;
@@ -328,6 +331,11 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
                 </li>
               ))}
             </ul>
+          )}
+          {here && (
+            <p className="fr-muted" role="status">
+              {tr("You opened Patchboard at {host}. These apps will open only on this computer, and Patchboard can't check them. Open it at your server's address first, such as {address}.", { host: here, address: 'http://192.168.1.10:3200' })}
+            </p>
           )}
           {note('apps')}
 

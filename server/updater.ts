@@ -52,6 +52,7 @@ interface Inspect {
   Config: { Image: string; Labels?: Record<string, string>; Env?: string[] };
   State: { Status: string; Health?: { Status: string } };
   Mounts?: Mount[];
+  HostConfig?: { NetworkMode?: string };
 }
 
 function dockerJson<T>(path: string): Promise<T> {
@@ -92,6 +93,27 @@ export async function whoAmI(): Promise<string | null> {
     selfName = null;
   }
   return selfName;
+}
+
+/**
+ * Whether Patchboard's container has a network of its own. Not with the
+ * host's network, another container's, or outside Docker: localhost reaches
+ * other apps there. Unknown counts as no.
+ */
+export async function hasOwnNetwork(): Promise<boolean> {
+  const me = await whoAmI();
+  if (!me) return false;
+  try {
+    const { Id, HostConfig } = await inspect(me);
+    const mode = HostConfig?.NetworkMode;
+    if (!mode || mode === 'host' || mode.startsWith('container:')) return false;
+    // A container that joins another's network takes its hostname as well, so
+    // the one found by that name may be the other one. Shared either way.
+    const all = await dockerJson<{ HostConfig?: { NetworkMode?: string } }[]>('/containers/json?all=1');
+    return !all.some((c) => [`container:${Id}`, `container:${me}`].includes(c.HostConfig?.NetworkMode ?? ''));
+  } catch {
+    return false;
+  }
 }
 
 let lastCheck: SelfCheck | undefined;

@@ -39,3 +39,6 @@ export function tally(list: Container[], p: Purposes): { running: number; of: nu
   const meant = all.filter(isMeant).length;
   return { running: all.filter((s) => s === 'running').length, of: list.length - meant, meant };
 }
+
+/** How long a container started here has to stay up before Patchboard says it runs. */
+export const HOLD_MS = 5000;

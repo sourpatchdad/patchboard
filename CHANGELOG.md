@@ -2,11 +2,11 @@
 
 ## 2.0.0-rc.2 (2026-12-30)
 
-A pre-release of 2.0.0, for testing. Most installs should stay on 1.36.0. To
-try it, set the image to `ghcr.io/sourpatchdad/patchboard:2.0.0-rc.2`.
+For testing. Most installs should stay on 1.36.0. To try it, set the image to
+`ghcr.io/sourpatchdad/patchboard:2.0.0-rc.2`.
 
-New since rc.1: everything in 1.36.0, and a card held near the bottom of a
-board no longer scrolls the page away.
+New since rc.1: Start says when a container stopped again, `localhost` apps
+don't count as broken, and arranging near a board's end no longer jumps.
 
 **First, stop Patchboard and copy its data folder.**
 [Upgrading to 2.0](https://github.com/sourpatchdad/patchboard/blob/main/docs/UPGRADING.md)
@@ -34,6 +34,9 @@ has the steps, and the way back.
 
 ### Better
 
+- **The install guide covers what newcomers got stuck on.** Update buttons, disk
+  space, the hardened setup's order, `localhost`, a forgotten password, updating
+  and removing Patchboard. The example files have the optional lines ready to uncomment.
 - **Release notes are easier to read.** Text is full strength with more room around it. Versions and image tags read like the words around them, and a command to run has its own line with Copy.
 - **All of a Markets widget's coins arrive in one request.** CoinGecko limits how
   often a home may ask, so a list of coins could run into it. A coin it
@@ -191,6 +194,12 @@ has the steps, and the way back.
 
 ### Fixed
 
+- **Start says when a container stopped again.** It reads Starting until the
+  container has stayed up for five seconds. One that exits again says so where you
+  pressed, and Home lists it within seconds instead of two minutes later.
+- **Apps with a localhost address no longer count as broken.** From Patchboard's
+  container, that address is Patchboard itself, so it isn't checked. First run,
+  Edit apps and connections say so and ask for your server's address.
 - **Home no longer redraws all the time while something plays.** Playback bars laid the
   page out 60 times a second. They move once a second now, which saves a phone's battery.
 - **A container's page opens when Patchboard can't read its last update.** One failed

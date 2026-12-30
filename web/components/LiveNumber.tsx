@@ -16,6 +16,7 @@ import { integrationOf, isConnected } from '../lib/connect.ts';
 import { t, tx } from '../lib/i18n.ts';
 import { useStore } from '../lib/store.tsx';
 import { Button } from './Button.tsx';
+import { LocalhostNote } from './LocalhostNote.tsx';
 
 export interface LiveDraft {
   mode: string;
@@ -207,6 +208,7 @@ export function LiveNumberFields({ app, d, onChange }: { app: { name: string; hr
               <label>
                 <span>{t('{app} address', { app: preset.name })}</span>
                 <input className="field mono" value={d.base} placeholder="http://192.168.1.10:8096" onChange={(e) => onChange({ ...d, base: e.target.value })} />
+                <LocalhostNote address={d.base} />
               </label>
               {canLink && (
                 <button type="button" className="text-button live-conn-use" onClick={() => (setTest(null), onChange({ ...d, useConn: true }))}>
@@ -233,6 +235,7 @@ export function LiveNumberFields({ app, d, onChange }: { app: { name: string; hr
           <label>
             <span>{t('API address that returns JSON. Put {key} where the key goes, if it goes in the address.', { key: '{key}' })}</span>
             <input className="field mono" value={d.url} placeholder="http://192.168.1.10/api/stats?token={key}" onChange={(e) => onChange({ ...d, url: e.target.value })} />
+            <LocalhostNote address={d.url} />
           </label>
           <label>
             <span>{t('Header, if the key goes in one')}</span>

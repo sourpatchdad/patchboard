@@ -74,8 +74,8 @@ socket, a read-only filesystem, and a fresh start every 30 minutes.
 
 ## Install
 
-**Standard**, for a home server only you can reach. Restart and update
-buttons work, and sign-in is off until you set a password.
+**Standard**, for a home server only you can reach. Start, stop and restart
+work at once, and sign-in is off until you set a password.
 
 ```sh
 mkdir patchboard && cd patchboard
@@ -84,24 +84,43 @@ curl -fsSL $base/examples/docker-compose.yml -o docker-compose.yml
 docker compose up -d
 ```
 
-**Hardened**, for a server other people can reach. It only looks: Docker
-through a proxy that allows reads, no changes from the UI, and sign-in by
-your reverse proxy. Set `ALLOWED_HOSTS` in the file to your domain first,
-and leave `READ_ONLY=1` out until you've set up your boards and apps.
+Two features need a folder from your server. Each has a line in the file to
+uncomment, now or later:
+
+- **Update buttons:** the folder that holds your Compose files.
+- **Disk space:** a folder on the disk or pool to show. With TrueNAS, Unraid,
+  Synology or QNAP, connect it in Settings instead.
+
+**Hardened**, for a server other people can reach. It needs a reverse proxy
+with sign-in, such as Authelia or Authentik, already running. It only looks:
+Docker through a proxy that allows reads, no changes from the UI, and sign-in
+by your reverse proxy. Fetch the file:
 
 ```sh
 mkdir patchboard && cd patchboard
 base=https://raw.githubusercontent.com/sourpatchdad/patchboard/main
 curl -fsSL $base/examples/hardened.yml -o docker-compose.yml
+```
+
+Before you start it, open `docker-compose.yml`. Set `ALLOWED_HOSTS` to your
+domain, and put a `#` in front of `- READ_ONLY=1` while you set up your boards
+and apps. Then:
+
+```sh
 docker compose up -d
 ```
+
+Open it at your domain, through the proxy. When you're done setting up, take
+the `#` out and run `docker compose up -d` again.
 
 [INSTALL.md](docs/INSTALL.md) compares the two line by line, says what
 access to the Docker socket gives, and covers the time zone, pinning a
 version and moving from one to the other.
 
-Open `http://your-server:3200`. One sheet asks for a name, your town and
-a password, with the apps it found already ticked. Set the password, or
+For the standard setup, open `http://your-server:3200`, with your server's own address, such as
+`192.168.1.10`. The apps it finds get links with the address you used, and
+`localhost` ones [work on that computer only](docs/INSTALL.md#localhost).
+One sheet asks for a name, your town and a password, with the apps it found already ticked. Set the password, or
 tick **Use it without a password** if only you can reach the server, then
 press **Open Patchboard**.
 
@@ -138,6 +157,17 @@ Good to know:
   asks for a password. If others can reach the port before you open it,
   set `PATCHBOARD_PASSWORD` first.
   [Before anyone else can reach it](docs/INSTALL.md#sign-in-before-anyone-else-can-reach-it)
+- **Update it** from the folder with the Compose file. [Back up](docs/BACKUP.md)
+  first:
+  ```sh
+  docker compose pull && docker compose up -d
+  ```
+- **Forgot the password?** Under `environment` in the Compose file, add
+  `- PATCHBOARD_PASSWORD=` with a new one, then `docker compose up -d`.
+  [Back in after a forgotten password](docs/INSTALL.md#a-forgotten-password)
+- **Remove it:** `docker compose down` takes Patchboard away and leaves your apps
+  alone. [Removing Patchboard](docs/INSTALL.md#removing-patchboard) covers its
+  data.
 - **No config files needed.** Environment variables and `services.yaml`
   still work if you keep config in git. [CONFIGURATION.md](docs/CONFIGURATION.md)
 - **Tags:** `latest` for releases (about weekly), `2.0.0` to stay on one

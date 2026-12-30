@@ -17,7 +17,8 @@ import { carKey, type MinerData, minerKey, TIRES } from '../shared/types.ts';
 import { type Held, IGNORED_ALERTS, judge } from './alerts.ts';
 import { notice, type Notice } from './noticed.ts';
 import { dockerCli } from './cli.ts';
-import { checkSelfImage, composeMounted, selfCheckStatus, whoAmI } from './updater.ts';
+import { checkSelfImage, composeMounted, hasOwnNetwork, selfCheckStatus, whoAmI } from './updater.ts';
+import { setOwnNetwork } from './adapters/checks.ts';
 import { anyNotifier, dropSent, notifyAlerts, send, sentIds } from './notify.ts';
 import { dockerBlind } from './blind.ts';
 import { composeDigest, digestDue, digestSettings, gatherDigest } from './digest.ts';
@@ -79,7 +80,12 @@ export function buildSuffix(build: string | undefined): string {
   return m ? `+${m[1]}.${m[2].slice(0, 7)}` : '';
 }
 let selfContainer: string | null = null;
-void whoAmI().then((n) => (selfContainer = n));
+let ownNetwork = false;
+void whoAmI().then(async (n) => {
+  selfContainer = n;
+  ownNetwork = await hasOwnNetwork();
+  setOwnNetwork(ownNetwork);
+});
 
 /** The longest an unchanged source goes without being sent again. */
 const QUIET_MS = 60_000;
@@ -509,7 +515,7 @@ export class Hub {
       ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [],
       feedMutes: kvGet<FeedMute[]>(FEED_MUTES) ?? [],
       poolHistory: kvGet<string>(POOL_HISTORY) ?? null,
-      self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
+      self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(ownNetwork && !config.demo ? { ownNetwork } : {}), ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
       limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi, syncQuietDays: config.syncQuietDays, syncDeviceDays: config.syncDeviceDays },
       pages: kvGet('pages') ?? {},
       menu: kvGet('menu') ?? {},

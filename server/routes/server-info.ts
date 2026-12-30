@@ -30,7 +30,7 @@ export function registerServerInfo(app: Hono, { hub }: RouteDeps): void {
     const catalog = { ...full, groups: [...full.groups, { name: 'Hidden', services: (full.hiddenApps ?? []).map((h) => h.service) }] };
     const hrefHost = catalog.groups
       .flatMap((g) => g.services)
-      .map((s) => (s.href ? /^https?:\/\/(\d+\.\d+\.\d+\.\d+)/.exec(s.href)?.[1] : undefined))
+      .map((s) => (s.href ? /^https?:\/\/(?!127\.|0\.)(\d+\.\d+\.\d+\.\d+)/.exec(s.href)?.[1] : undefined))
       .find(Boolean);
     // With no app addresses yet, the address this browser used to reach
     // Patchboard is the server's: links built from it work from a phone too.

@@ -1,6 +1,9 @@
 # Look, don't touch: read-only Docker access, no changes from the UI, and
 # sign-in by a reverse proxy in front of it. docs/INSTALL.md compares it with
 # the standard file; SECURITY.md explains each line.
+#
+# Before the first start, set ALLOWED_HOSTS below, and put a # in front of the
+# READ_ONLY line while you set up your boards and apps. Take the # out after.
 
 services:
   patchboard:
@@ -12,7 +15,7 @@ services:
     environment:
       - TZ=America/New_York # where you are, as a tz database name
       - DOCKER_HOST=tcp://socket-proxy:2375
-      - READ_ONLY=1
+      - READ_ONLY=1 # refuses every change from the UI, setting up included
       - AUTH=forward
       - TRUSTED_USER_HEADER=Remote-User
       - ALLOWED_HOSTS=dash.example.com # the name your proxy serves it on

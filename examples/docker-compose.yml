@@ -1,7 +1,7 @@
 services:
   patchboard:
     # latest follows releases. To choose when you update, pin one, such as
-    # :1.35.0 (docs/INSTALL.md, Which version).
+    # :2.0.0 (docs/INSTALL.md, Which version).
     image: ghcr.io/sourpatchdad/patchboard:latest
     container_name: patchboard
     restart: unless-stopped
@@ -19,3 +19,9 @@ services:
       # runs it as a plain user through a socket proxy instead.
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./data:/data
+      # Update buttons: the folder with your Compose files, the same path on
+      # both sides. Without it, Patchboard shows updates and can't run them.
+      # - /opt/stacks:/opt/stacks:ro
+      # Disk space: a folder on the disk to show. Not needed with TrueNAS,
+      # Unraid, Synology or QNAP, which you connect in Settings.
+      # - /mnt/tank:/pool:ro

@@ -345,7 +345,7 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
   const opener = useRef<HTMLButtonElement>(null);
   // Problems first, worst first; then quiet notes, like an app Patchboard
   // can't reach, in gray.
-  const { rows: list, started, up } = useStarted(byUrgency(alerts));
+  const { rows: list, starts, started, said } = useStarted(byUrgency(alerts));
   // Three, or every critical one when there are more: the worst is never behind the link.
   // A wall too tall for its screen names only the critical ones, or the worst one, and counts the rest.
   const SHOWN = Math.max(fewer ? 1 : 3, list.filter((a) => a.level === 'critical').length);
@@ -414,7 +414,8 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
   const problems = hidden.length - notes;
   const more = [problems && t('{n} more', { n: problems }), notes && tn(notes, '{n} note', '{n} notes')].filter(Boolean).join(', ');
   const row = (a: Alert) => {
-    if (up(a)) return <li key={a.id} className="head-alert is-up"><span role="status">{t('{name} is running again.', { name: a.subject! })}</span></li>;
+    const answer = said(a);
+    if (answer) return <li key={a.id} className="head-alert is-up"><span role="status">{answer}</span></li>;
     const body = (
       <>
         <Led state={alertLed[a.level]} />
@@ -445,7 +446,7 @@ function HeaderAlerts({ alerts, now, fewer }: { alerts: Alert[]; now: number; fe
         ) : (
           <span tabIndex={-1}>{body}</span>
         )}
-        <AlertActions alert={a} onStarted={started} />
+        <AlertActions alert={a} starts={starts} onStarted={started} />
       </li>
     );
   };
@@ -534,7 +535,7 @@ function IgnoredDevices() {
 }
 
 export function Attention({ alerts, now, ofApp }: { alerts: Alert[]; now: number; /** On an app's own page: only what's wrong, never that all is well. */ ofApp?: boolean }) {
-  const { rows, started, up } = useStarted(alerts);
+  const { rows, starts, started, said } = useStarted(alerts);
   const { snap } = useStore();
   const blind = snap ? blindSpot(snap) : null;
   const serious = needsYou(alerts).length;
@@ -563,7 +564,8 @@ export function Attention({ alerts, now, ofApp }: { alerts: Alert[]; now: number
       {clear}
       <ul className="alerts">
         {rows.map((a) => {
-          if (up(a)) return <li key={a.id} className="alert is-up"><div role="status">{t('{name} is running again.', { name: a.subject! })}</div></li>;
+          const answer = said(a);
+          if (answer) return <li key={a.id} className="alert is-up"><div role="status">{answer}</div></li>;
           const body = (
             <>
               <Led state={alertLed[a.level]} />
@@ -585,7 +587,7 @@ export function Attention({ alerts, now, ofApp }: { alerts: Alert[]; now: number
               ) : (
                 <div>{body}</div>
               )}
-              <AlertActions alert={a} onStarted={started} />
+              <AlertActions alert={a} starts={starts} onStarted={started} />
             </li>
           );
         })}

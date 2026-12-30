@@ -7,7 +7,7 @@ can move from one to the other later without losing anything.
 |---|---|---|
 | Sees containers, stats, logs and stacks | Yes | Yes |
 | Start, stop and restart buttons | Yes | No, until you allow them in the proxy and take out `READ_ONLY=1` |
-| Updates containers from the UI | Yes | No (slim image, no Docker CLI) |
+| Updates containers from the UI | Yes, once [your Compose folder is mounted](#update-buttons-and-disk-space) | No (slim image, no Docker CLI) |
 | Changes from the UI (boards, settings, actions) | Yes | No (`READ_ONLY=1`) |
 | Sign-in | Off until you set a password | Your reverse proxy (`AUTH=forward`) |
 | Reaches Docker through | The Docker socket, mounted into the container | A socket proxy that allows reads only |
@@ -23,13 +23,56 @@ things you can't afford to lose to a bug in a dashboard, or anyone who
 wants a dashboard that only looks. It needs a reverse proxy with sign-in
 (Authelia, Authentik, Cloudflare Access, oauth2-proxy) in front of it.
 Because `READ_ONLY=1` refuses changes, boards, apps and connections
-can't be set up from the UI there. Set them up first without that line,
-then add it, or take it out for a while when you want to change something.
+can't be set up from the UI there. So before the first start, set
+`ALLOWED_HOSTS` and put a `#` in front of `- READ_ONLY=1`. Set everything up,
+take the `#` out, and run `docker compose up -d` again. Do the same when you
+want to change something later.
 
 The two ends aren't the only choices. Each line in the hardened file
 stands alone: you can keep the standard file and add only the socket proxy,
 or only `READ_ONLY=1`, or only a password. [SECURITY.md](../SECURITY.md)
 explains each.
+
+## Update buttons and disk space
+
+The Docker socket shows Patchboard your containers. Two things need a folder
+from your server as well, and the standard file has a line for each to
+uncomment:
+
+```yaml
+    volumes:
+      - /opt/stacks:/opt/stacks:ro   # the folder with your Compose files
+      - /mnt/tank:/pool:ro           # a folder on the disk to show
+```
+
+**Update buttons** need the folder your Compose files are in, at the same path
+on both sides, read-only. Patchboard runs an app's own Compose file to update
+it, so it has to find that file where Docker says it is. Without the mount,
+an app's page says an update is there and names the folder to mount.
+
+**Disk space** comes from TrueNAS, Unraid, Synology or QNAP once you connect
+one in Settings. On any other server, mount a folder on the disk you want to
+see at `/pool`. Patchboard shows how full that filesystem is, and warns before
+it fills. It shows one this way. Glances or Beszel show more disks and machines.
+
+Run `docker compose up -d` after a change. [CONFIGURATION.md](CONFIGURATION.md#mounts)
+has every mount.
+
+## localhost
+
+Open Patchboard at your server's address, such as `http://192.168.1.10:3200`,
+even on the server itself. The apps it finds get links with the address you
+used.
+
+With `http://localhost:3200`, those links open on that computer only. Inside
+Patchboard's container, `localhost` is Patchboard and not your server, so it
+can't check whether an app at a `localhost` address answers. It doesn't try,
+and doesn't call the app broken. The container's own state still shows. A
+connection to an app needs the server's address for the same reason.
+
+If you set it up through `localhost`, change each link under Apps, Edit apps.
+
+With `network_mode: host`, `localhost` is the server, and none of this applies.
 
 ## What Docker access means
 
@@ -99,6 +142,24 @@ it heard from to `X-Forwarded-For`;
 A password set in the environment can't be changed in Settings; change it
 there and restart. [SECURITY.md](../SECURITY.md) covers OIDC as well.
 
+## A forgotten password
+
+Add a new one to the Compose file, under `environment`, and run
+`docker compose up -d`:
+
+```yaml
+environment:
+  - PATCHBOARD_PASSWORD=a new long passphrase
+```
+
+Write a `$` in it as `$$`, or leave it out: Compose reads one as the start of a
+variable. It wins over the one set in Settings, which stays saved. Keep the line, and it
+is your password from now on. Take it out again and the old one is back.
+Nothing else changes: boards, apps and keys stay as they are.
+
+This is for a password. With `AUTH=forward` or OIDC, your proxy or provider
+resets it.
+
 ## Time zone
 
 Set `TZ` to where you are, as a name from the
@@ -136,10 +197,23 @@ older version isn't tested against what a newer one saved, so the way back
 is the backup, not the old number. [RELEASING.md](RELEASING.md) lists every
 tag.
 
+## Updating
+
+With `latest`, or a tag such as `2`, from the folder with the Compose file:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+With an exact version, change the number in the file first, then
+`docker compose up -d`. From 1.x, read [UPGRADING.md](UPGRADING.md).
+
 ## Updating from 1.35.0 or earlier
 
-The release after 1.35.0 changes how sign-in and keys are kept. It needs
-nothing entered again, and these few minutes:
+1.36.0 changed how sign-in and keys are kept, and 2.0 keeps them the same
+way. Coming from an older one needs nothing entered again, and these few
+minutes:
 
 1. **Back up first**, with Patchboard stopped, as [BACKUP.md](BACKUP.md)
    describes. That copy is the way back: 1.35.0 can't read a Trakt sign-in
@@ -216,3 +290,27 @@ else you change.
 If a change goes wrong, put the old Compose file back and run
 `docker compose up -d`. If the data folder was changed too, restore the
 copy from step 1.
+
+## Removing Patchboard
+
+From the folder with the Compose file:
+
+```sh
+docker compose down
+```
+
+That removes Patchboard's container and leaves every other app alone. Your
+boards, apps and keys are still there, so `docker compose up -d` brings it all
+back.
+
+If you put Patchboard in a Compose file with other apps, `down` removes those
+too. Use `docker compose rm -sf patchboard` instead, and never `down -v`.
+
+To remove its data too, for good:
+
+- **Standard:** delete the folder you made for it, with `data` inside.
+- **Hardened**, in a file of its own: `docker compose down -v` also deletes the `patchboard-data`
+  volume. Then delete the folder.
+
+A phone or tablet with Patchboard on its home screen keeps the icon until you
+remove it there. On TrueNAS and Unraid, remove the app from its own page.

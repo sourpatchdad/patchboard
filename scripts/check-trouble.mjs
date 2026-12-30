@@ -3,18 +3,20 @@
 // with Start in reach, on the first screen of a phone and a desktop. One
 // button leads. Nothing moves while a slow server answers. Its 30 days never
 // call a day nobody watched a good one. Start from Home takes one press and
-// is answered where it was pressed. Sign-in stands alone.
+// is answered where it was pressed: running only once it has lasted, and
+// stopped again as soon as it has. Sign-in stands alone.
 //
 //   npm run build && node scripts/check-trouble.mjs
 //   SHOTS=<folder> keeps a picture of each step.
-//   --only=page,states,start,home,update,signin
+//   --only=page,states,start,home,fails,update,signin
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { knownFlags, pick } from './pick.ts';
-import { startServer } from './start-server.ts';
+import { fakeDocker } from './fake-docker.ts';
+import { cleanVars, startServer } from './start-server.ts';
 
 const args = process.argv.slice(2);
 knownFlags(args, [], ['--only']);
@@ -205,6 +207,86 @@ const PARTS = {
           await own.stop();
         }
       });
+  },
+
+  // One that runs for three seconds and one that stays: every word on the way is read, so nothing untrue is said even for a moment.
+  async fails() {
+    const WAYS = [['phone', '/'], ['desktop', '/'], ['desktop', '/c/job'], ['desktop', '/stacks'], ['desktop', '/logs/job'], ['desktop', '/', false], ['desktop', '/c/job', false]];
+    // Without events, as on another host: nothing tells Patchboard that it stopped, so it has to look.
+    for (const [screen, path, events = true] of WAYS) {
+        const label = path === '/c/job' ? 'Start' : 'Start job';
+        await step(`${screen}: Start on ${path}, and it stops again${events ? '' : ', without events'}`, async () => {
+          const docker = await fakeDocker({ job: 3000, web: 0 }, { events });
+          const own = await startServer({ only: cleanVars(), vars: { DOCKER_HOST: `tcp://127.0.0.1:${docker.port}` } });
+          await fetch(`${own.base}/api/first-run/done`, { method: 'POST', headers: { 'x-patchboard': 'action', 'content-type': 'application/json' }, body: '{"open":true}' });
+          const { page, context } = await open(screen, path, { base: own.base });
+          try {
+            const start = page.getByRole('button', { name: label, exact: true }).first();
+            await start.waitFor();
+            await page.evaluate(() => {
+              window.said = [];
+              const read = () => {
+                const now = document.querySelector('main')?.innerText ?? '';
+                for (const w of ['Starting', 'is running again', 'Started.', 'It stopped again.', 'Running again.']) if (now.includes(w) && !window.said.includes(w)) window.said.push(w);
+              };
+              new MutationObserver(read).observe(document.body, { subtree: true, childList: true, characterData: true });
+            });
+            const from = Date.now();
+            await start.click();
+            await page.getByText('Starting').first().waitFor({ timeout: 3000 });
+            await shot(page, `fails-starting-${path.replaceAll('/', '')}-${screen}`);
+            await page.getByText('It stopped again.').first().waitFor({ timeout: 9000 });
+            const took = Date.now() - from;
+            assert(took < (events ? 6000 : 8000), `said it stopped again after ${took} ms; it stopped after 3000`);
+            await shot(page, `fails-${path.replaceAll('/', '')}-${screen}`);
+            await start.waitFor();
+            const said = await page.evaluate(() => window.said);
+            assert(!said.includes('is running again') && !said.includes('Started.'), `said on the way: ${said.join(', ')}`);
+          } finally {
+            await context.close();
+            await own.stop();
+            docker.close();
+          }
+        });
+    }
+    await step("desktop: a start stays with its own container's page", async () => {
+      const docker = await fakeDocker({ job: 0, web: 0 });
+      const own = await startServer({ only: cleanVars(), vars: { DOCKER_HOST: `tcp://127.0.0.1:${docker.port}` } });
+      await fetch(`${own.base}/api/first-run/done`, { method: 'POST', headers: { 'x-patchboard': 'action', 'content-type': 'application/json' }, body: '{"open":true}' });
+      const { page, context } = await open('desktop', '/c/job', { base: own.base });
+      try {
+        const start = page.getByRole('button', { name: 'Start', exact: true });
+        await start.click();
+        await page.locator('#ctr-state').getByText('Starting').waitFor();
+        // As a link does it: the page stays, the container changes.
+        const go = (to) => page.evaluate((path) => { history.pushState({}, '', path); dispatchEvent(new PopStateEvent('popstate')); }, to);
+        await go('/c/web');
+        await page.getByRole('heading', { name: 'web', exact: true }).first().waitFor();
+        assert(!(await page.locator('#ctr-state').innerText()).includes('Starting'), 'the other page says Starting');
+        assert(await start.isEnabled(), 'its Start is locked');
+        await go('/c/job');
+        await page.getByText('Started.', { exact: true }).waitFor();
+      } finally {
+        await context.close();
+        await own.stop();
+        docker.close();
+      }
+    });
+    await step('desktop: Start on /, and it keeps running', async () => {
+      const docker = await fakeDocker({ web: 0 });
+      const own = await startServer({ only: cleanVars(), vars: { DOCKER_HOST: `tcp://127.0.0.1:${docker.port}` } });
+      await fetch(`${own.base}/api/first-run/done`, { method: 'POST', headers: { 'x-patchboard': 'action', 'content-type': 'application/json' }, body: '{"open":true}' });
+      const { page, context } = await open('desktop', '/', { base: own.base });
+      try {
+        await page.getByRole('button', { name: 'Start web', exact: true }).first().click();
+        await page.getByText('Starting web.').first().waitFor({ timeout: 4000 });
+        await page.getByText('web is running again.').first().waitFor({ timeout: 9000 });
+      } finally {
+        await context.close();
+        await own.stop();
+        docker.close();
+      }
+    });
   },
 
   // Updated from the list of updates: the row stays where it was and says it finished.
