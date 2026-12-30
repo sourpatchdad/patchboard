@@ -16,6 +16,12 @@ export const iconDir = join(config.dataDir, 'icons');
 /** Browsers shrink big photos first; this is for SVGs and animated GIFs, which they send as they are. */
 export const ICON_MAX = 10 * 1024 * 1024;
 
+/** Whether a file holds a picture of a kind above, whatever its name says. Browsers name them by extension, so the two can differ. */
+export function isPicture(b: Buffer): boolean {
+  const at = (n: number, s: string) => b.toString('latin1', n, n + s.length) === s;
+  return at(0, '\x89PNG\r\n') || at(0, '\xff\xd8\xff') || at(0, 'GIF8') || (at(0, 'RIFF') && at(8, 'WEBP')) || at(4, 'ftyp') || at(0, '\0\0\x01\0') || /<svg[\s>]/i.test(b.toString('utf8', 0, 64 * 1024));
+}
+
 // A name the set doesn't draw is looked up in both sets' indexes
 // (server/icon-index.ts): an alias, the name without "-ce" or "-server", or
 // an icon only selfh.st has.

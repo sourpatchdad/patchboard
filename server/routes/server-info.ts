@@ -2,6 +2,9 @@
 // runbook sections, daily health, another host's numbers from Beszel, and
 // chart history.
 
+import { purposes } from '../../shared/stopped.ts';
+import { meantSpans } from '../meant.ts';
+import { unwatched } from '../watched.ts';
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
 import { getCatalog, getYamlCatalog } from '../catalog.ts';
@@ -79,8 +82,7 @@ export function registerServerInfo(app: Hono, { hub }: RouteDeps): void {
   app.get('/api/uptime', (c) => {
     const days = Math.min(Math.max(Number(c.req.query('days') ?? 30) || 30, 1), 30);
     const snap = hub.snapshot();
-    const expect = new Set(snap.catalog.groups.flatMap((g) => g.services.filter((s) => s.expectStopped && s.container).map((s) => s.container!)));
-    return c.json(uptimeDays(hub.containers(), days, expect));
+    return c.json(uptimeDays(hub.containers(), days, purposes(snap.catalog).scheduled, Date.now(), meantSpans(), unwatched));
   });
 
   // Another Docker host's CPU by hour, busiest containers and disks, from Beszel (Server page, ?host=).

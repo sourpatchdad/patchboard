@@ -9,11 +9,12 @@ import { Spark } from '../components/Spark.tsx';
 import { hashrate } from '../../shared/reading.ts';
 import { useAppearance } from '../lib/appearance.ts';
 import { useHistory } from '../lib/api.ts';
+import { Figure, Figures, More, Note, Row, Rows, Unread } from '../components/Rows.tsx';
 import { Empty, Section } from '../components/ui.tsx';
-import { agoLong, deg, size, uptime } from '../lib/format.ts';
+import { agoLong, dec, deg, size, uptime } from '../lib/format.ts';
+import { msg, t, tn } from '../lib/i18n.ts';
 import { locale } from '../lib/region.ts';
 import { useSource, useStore } from '../lib/store.tsx';
-import { Link } from 'react-router-dom';
 import { useWidget } from './widget-context.ts';
 
 const n = (v: number) => v.toLocaleString(locale());
@@ -24,40 +25,38 @@ const PAGE: Record<string, string> = { prowlarr: '/library?view=indexers', bazar
 export function ManagersWidget() {
   const { snap } = useStore();
   const apps = [
-    { id: 'lidarr', name: 'Lidarr', what: 'in the queue', s: useSource<ArrData>('lidarr') },
-    { id: 'readarr', name: 'Readarr', what: 'in the queue', s: useSource<ArrData>('readarr') },
+    { id: 'lidarr', name: 'Lidarr', what: msg('{n} in the queue'), s: useSource<ArrData>('lidarr') },
+    { id: 'readarr', name: 'Readarr', what: msg('{n} in the queue'), s: useSource<ArrData>('readarr') },
     { id: 'prowlarr', name: 'Prowlarr', what: '', s: useSource<ArrData>('prowlarr') },
-    { id: 'bazarr', name: 'Bazarr', what: 'missing subtitles', s: useSource<ArrData>('bazarr') },
+    { id: 'bazarr', name: 'Bazarr', what: msg('{n} missing subtitles'), s: useSource<ArrData>('bazarr') },
   ].filter((a) => a.s.state);
   if (!apps.length) return null;
   const household = !!snap?.household;
-  const trouble = apps.filter((a) => !a.s.state?.ok || (a.s.data?.health.length ?? 0) > 0 || (a.s.data?.problems.length ?? 0) > 0).length;
+  const rows = apps.map(({ id, name, what, s }) => {
+    const d = s.data;
+    const health = d?.health.find((h) => h.level !== 'notice') ?? d?.health[0];
+    const stuck = d?.problems.length ?? 0;
+    // Waiting for its first answer isn't trouble yet.
+    const down = !s.state!.ok && !!s.state!.error;
+    return { id, name, down, health, stuck, bad: down || !!health || stuck > 0, sub: d && what ? t(what, { n: n(d.queueTotal) }) : '', waiting: !d && !down };
+  });
+  const trouble = rows.filter((r) => r.bad).length;
   return (
-    <Section title="Media managers" className="managers" count={trouble ? `${trouble} ${trouble === 1 ? 'needs' : 'need'} you` : 'all well'}>
-      <ul className="app-rows">
-        {apps.map(({ id, name, what, s }) => {
-          const d = s.data;
-          const down = !s.state?.ok;
-          const warn = d?.health.find((h) => h.level !== 'notice') ?? d?.health[0];
-          const stuck = d?.problems.length ?? 0;
-          return (
-            <li key={id} className={down || warn || stuck ? 'is-trouble' : undefined}>
-              {/* Prowlarr and Bazarr have their own view on the Library page. */}
-              {PAGE[id] && !household ? (
-                <Link className="app-row-name" to={PAGE[id]}>
-                  {name}
-                </Link>
-              ) : (
-                <span className="app-row-name">{name}</span>
-              )}
-              <span className={`app-row-state ${down ? 'crit-text' : warn || stuck ? 'warn-text' : ''}`} title={warn?.message}>
-                {down ? "Can't reach it" : warn ? warn.message : stuck ? `${stuck} stuck` : 'Healthy'}
-              </span>
-              <span className="app-row-num num">{d && what ? `${n(d.queueTotal)} ${what}` : ''}</span>
-            </li>
-          );
-        })}
-      </ul>
+    <Section title="Media managers" count={trouble ? tn(trouble, '{n} needs you', '{n} need you') : t('all well')}>
+      <Rows>
+        {rows.map((r) => (
+          <Row
+            key={r.id}
+            name={r.name}
+            // Prowlarr and Bazarr have their own view on the Library page.
+            to={household ? undefined : PAGE[r.id]}
+            sub={r.sub}
+            value={r.down ? t('Not answering') : r.health ? t('Needs a look') : r.stuck ? t('{n} stuck', { n: r.stuck }) : r.waiting ? '' : t('Healthy')}
+            tone={r.down ? 'crit' : r.bad ? 'warn' : undefined}
+            why={r.down ? undefined : r.health?.message}
+          />
+        ))}
+      </Rows>
     </Section>
   );
 }
@@ -65,20 +64,15 @@ export function ManagersWidget() {
 /** Paperless-ngx: documents waiting in the inbox, and how many there are in all. */
 export function DocumentsWidget() {
   const { state, data } = useSource<PaperlessData>('paperless');
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Documents" source={state} />;
   return (
-    <Section title="Documents" source={state} className="documents" action={{ label: 'Open Paperless', href: data.inbox ? `${data.webUrl}/documents?is_in_inbox=1` : data.webUrl }}>
-      <div className="speed-nums">
-        <p>
-          <span className="speed-big">{n(data.inbox)}</span>
-          <span className="speed-unit">in the inbox</span>
-        </p>
-        <p>
-          <span className="speed-mid">{n(data.total)}</span>
-          <span className="speed-unit">documents</span>
-        </p>
-      </div>
-      <p className="speed-seen">{data.inbox ? 'Waiting to be tagged and filed.' : 'Everything is filed.'}</p>
+    <Section title="Documents" source={state} action={{ label: 'Open Paperless', href: data.inbox ? `${data.webUrl}/documents?is_in_inbox=1` : data.webUrl }}>
+      <Figures>
+        <Figure lead value={n(data.inbox)} unit={t('in the inbox')} />
+        <Figure value={n(data.total)} unit={data.total === 1 ? t('document') : t('documents')} />
+      </Figures>
+      {!data.inbox && <Note>{t('Everything is filed.')}</Note>}
     </Section>
   );
 }
@@ -86,35 +80,23 @@ export function DocumentsWidget() {
 /** Nextcloud: files and people, free space, and app updates waiting. */
 export function NextcloudWidget() {
   const { state, data } = useSource<NextcloudData>('nextcloud');
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Nextcloud" source={state} />;
+  const people = data.users === 1 ? t('person') : t('people');
   return (
-    <Section title="Nextcloud" source={state} className="nextcloud" action={{ label: 'Open Nextcloud', href: data.webUrl }}>
-      <div className="speed-nums">
-        <p>
-          <span className="speed-big">{n(data.files)}</span>
-          <span className="speed-unit">files</span>
-        </p>
-        <p>
-          <span className="speed-mid">{data.activeToday ?? data.users}</span>
-          <span className="speed-unit">{data.activeToday != null ? `of ${data.users} ${data.users === 1 ? 'person' : 'people'} on today` : data.users === 1 ? 'person' : 'people'}</span>
-        </p>
-        {data.freeBytes != null && (
-          <p>
-            <span className="speed-mid">{size(data.freeBytes)}</span>
-            <span className="speed-unit">free</span>
-          </p>
-        )}
-      </div>
-      <p className="speed-seen">
-        {data.appUpdates ? (
-          <a className="warn-text" href={`${data.webUrl}/settings/apps/updates`} target="_blank" rel="noreferrer">
-            {data.appUpdates} app {data.appUpdates === 1 ? 'update' : 'updates'} waiting
-          </a>
-        ) : (
-          'Apps up to date'
-        )}
-        {data.version ? `. Nextcloud ${data.version}` : ''}
-      </p>
+    <Section title="Nextcloud" source={state} action={{ label: 'Open Nextcloud', href: data.webUrl }}>
+      <Figures>
+        <Figure lead value={n(data.files)} unit={data.files === 1 ? t('file') : t('files')} />
+        <Figure value={data.activeToday ?? data.users} unit={data.activeToday != null ? tn(data.users, 'of {n} person on today', 'of {n} people on today') : people} />
+        {data.freeBytes != null && <Figure value={size(data.freeBytes)} unit={t('free')} />}
+      </Figures>
+      {data.appUpdates ? (
+        <Rows>
+          <Row name={tn(data.appUpdates, '{n} app update waiting', '{n} app updates waiting')} sub={data.version ? `Nextcloud ${data.version}` : undefined} href={`${data.webUrl}/settings/apps/updates`} />
+        </Rows>
+      ) : (
+        <Note>{t('Apps up to date')}{data.version ? `. Nextcloud ${data.version}` : ''}</Note>
+      )}
     </Section>
   );
 }
@@ -122,19 +104,14 @@ export function NextcloudWidget() {
 /** Gitea or Forgejo: notifications waiting, and the repositories it holds. */
 export function GitWidget() {
   const { state, data } = useSource<GiteaData>('gitea');
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Git" source={state} />;
   return (
-    <Section title="Git" source={state} className="git" action={data.unread ? { label: 'Notifications', href: `${data.webUrl}/notifications` } : { label: 'Repositories', href: data.webUrl }}>
-      <div className="speed-nums">
-        <p>
-          <span className="speed-big">{n(data.unread)}</span>
-          <span className="speed-unit">{data.unread === 1 ? 'notification' : 'notifications'}</span>
-        </p>
-        <p>
-          <span className="speed-mid">{n(data.repos)}</span>
-          <span className="speed-unit">{data.repos === 1 ? 'repository' : 'repositories'}</span>
-        </p>
-      </div>
+    <Section title="Git" source={state} action={data.unread ? { label: 'Notifications', href: `${data.webUrl}/notifications` } : { label: 'Repositories', href: data.webUrl }}>
+      <Figures>
+        <Figure lead value={n(data.unread)} unit={data.unread === 1 ? t('notification') : t('notifications')} />
+        <Figure value={n(data.repos)} unit={data.repos === 1 ? t('repository') : t('repositories')} />
+      </Figures>
     </Section>
   );
 }
@@ -149,24 +126,29 @@ export function MonitoringWidget({ now }: { now: number }) {
   if (!sources.length) return null;
   const all: (MonitorAlert & { href: string })[] = sources.flatMap((s) => (s.data?.alerts ?? []).map((a) => ({ ...a, href: s.data!.webUrl })));
   all.sort((a, b) => (a.severity === b.severity ? (b.since ?? 0) - (a.since ?? 0) : a.severity === 'critical' ? -1 : 1));
-  const names = [nd.state && 'Netdata', pr.state && 'Prometheus', gf.state && 'Grafana'].filter(Boolean).join(', ');
+  // One that isn't answering has nothing firing that we know of: it has the header, and isn't named as quiet.
+  const broken = sources.find((s) => !s.state!.ok && s.state!.error)?.state;
+  const heard = [nd.data && 'Netdata', pr.data && 'Prometheus', gf.data && 'Grafana'].filter(Boolean).join(', ');
+  if (!heard) return <Unread title="Monitoring alerts" source={broken ?? sources[0].state!} />;
   return (
-    <Section title="Monitoring alerts" source={sources[0].state} className="monitoring" count={all.length ? `${all.length} firing` : undefined}>
+    <Section title="Monitoring alerts" source={broken ?? sources[0].state} count={all.length ? t('{n} firing', { n: all.length }) : undefined}>
       {all.length === 0 ? (
-        <Empty>Nothing firing in {names}.</Empty>
+        <Empty>{t('Nothing firing in {names}.', { names: heard })}</Empty>
       ) : (
-        <ul className="app-rows">
+        <Rows>
           {all.slice(0, limit).map((a) => (
-            <li key={a.id} className="is-trouble">
-              <a className="app-row-name" href={a.href} target="_blank" rel="noreferrer">
-                {a.name}
-              </a>
-              <span className={`app-row-state ${a.severity === 'critical' ? 'crit-text' : 'warn-text'}`} title={a.detail}>{[a.instance, a.detail].filter(Boolean).join(', ') || (a.severity === 'critical' ? 'Critical' : 'Warning')}</span>
-              <span className="app-row-num num">{a.since ? agoLong(a.since, now) : ''}</span>
-            </li>
+            <Row
+              key={a.id}
+              name={a.name}
+              href={a.href}
+              value={a.severity === 'critical' ? t('Critical') : t('Warning')}
+              tone={a.severity === 'critical' ? 'crit' : 'warn'}
+              why={[a.instance, a.detail, a.since ? agoLong(a.since, now) : ''].filter(Boolean).join(', ')}
+            />
           ))}
-        </ul>
+        </Rows>
       )}
+      <More n={all.length - limit} />
     </Section>
   );
 }
@@ -184,64 +166,59 @@ export function MinersWidget() {
     24,
     96,
   );
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Miners" source={state} />;
   const total = miners.reduce((n, m) => n + (m.ok ? m.hashGh : 0), 0);
   const watts = miners.reduce((n, m) => n + (m.ok ? (m.powerW ?? 0) : 0), 0);
   return (
-    <Section title="Miners" source={state} className="miners" count={miners.length > 1 ? `${hashrate(total)}, ${Math.round(watts)} W` : undefined}>
-      <ul className="miner-list">
+    <Section title="Miners" source={state} count={miners.length > 1 ? `${hashrate(total, dec)}, ${Math.round(watts)} W` : undefined}>
+      {!miners.length && <Empty>{t('No miners yet.')}</Empty>}
+      <Rows>
         {miners.map((m) => {
-          const tone = !m.ok ? 'crit' : m.tempC != null && m.tempC >= MINER_HOT_C ? 'crit' : m.tempC != null && m.tempC >= MINER_WARM_C ? 'warn' : '';
+          const tone = m.tempC != null && m.tempC >= MINER_HOT_C ? 'crit' : m.tempC != null && m.tempC >= MINER_WARM_C ? 'warn' : undefined;
           // Joules per terahash: power over hashrate, the number miners compare.
-          const jth = m.ok && m.powerW && m.hashGh ? (m.powerW / (m.hashGh / 1000)).toFixed(1) : null;
+          const jth = m.ok && m.powerW && m.hashGh ? dec(m.powerW / (m.hashGh / 1000), 1) : null;
+          const line = day[minerKey(m.name)];
           return (
-            <li key={m.url}>
-              <div className="miner-head">
-                <a className="miner-name" href={m.url} target="_blank" rel="noreferrer">
-                  {m.name}
-                </a>
-                <span className="miner-model">{[m.model, m.version].filter(Boolean).join(', ')}</span>
-              </div>
-              {m.ok ? (
+            <Row
+              key={m.url}
+              name={m.name}
+              href={m.url}
+              sub={[m.model, m.version].filter(Boolean).join(', ')}
+              value={m.ok ? undefined : t('Not answering')}
+              tone={m.ok ? undefined : 'crit'}
+              why={m.ok ? undefined : m.error}
+            >
+              {m.ok && (
                 <>
-                  <div className="miner-nums">
-                    <p>
-                      <span className="speed-big">{hashrate(m.hashGh)}</span>
-                    </p>
-                    <p>
-                      <span className={`speed-mid ${tone ? `${tone}-text` : ''}`}>{m.tempC != null ? `${deg(m.tempC, unit)}°` : '–'}</span>
-                      <span className="speed-unit">ASIC</span>
-                    </p>
-                    {m.powerW != null && (
-                      <p>
-                        <span className="speed-mid">{Math.round(m.powerW)} W</span>
-                        {jth && <span className="speed-unit">{jth} J/TH</span>}
-                      </p>
-                    )}
-                  </div>
+                  <Figures>
+                    <Figure lead value={hashrate(m.hashGh, dec)} />
+                    {m.tempC != null && <Figure value={`${deg(m.tempC, unit)}°`} unit="ASIC" tone={tone} />}
+                    {m.powerW != null && <Figure value={`${Math.round(m.powerW)} W`} unit={jth ? `${jth} J/TH` : undefined} />}
+                  </Figures>
                   {/* On the miner's own scale, so a dip shows. */}
                   <Spark
-                    data={day[minerKey(m.name)]}
-                    min={Math.max(0, Math.min(...(day[minerKey(m.name)] ?? [[0, 0]]).map((p) => p[1])) * 0.95)}
-                    max={Math.max(...(day[minerKey(m.name)] ?? [[0, 1]]).map((p) => p[1])) * 1.02}
+                    data={line}
+                    min={Math.max(0, Math.min(...(line ?? [[0, 0]]).map((p) => p[1])) * 0.95)}
+                    max={Math.max(...(line ?? [[0, 1]]).map((p) => p[1])) * 1.02}
                     height={26}
                     format={hashrate}
-                    label={`${m.name} hashrate, last 24 hours`}
+                    label={t('{name} hashrate, last 24 hours', { name: m.name })}
                   />
-                  <p className="speed-seen">
-                    {m.bestDiff ? `Best ${m.bestDiff}. ` : ''}
-                    {m.accepted.toLocaleString(locale())} shares{m.rejected ? `, ${m.rejected.toLocaleString(locale())} rejected` : ''}
-                    {m.fanPct != null ? `. Fan ${Math.round(m.fanPct)}%` : ''}
-                    {m.uptimeSec != null ? `. Up ${uptime(m.uptimeSec)}` : ''}.
-                  </p>
+                  <Note>
+                    {[
+                      m.bestDiff ? t('Best {n}', { n: m.bestDiff }) : '',
+                      [t('{n} shares', { n: n(m.accepted) }), m.rejected ? t('{n} rejected', { n: n(m.rejected) }) : ''].filter(Boolean).join(', '),
+                      m.fanPct != null ? t('Fan {n}%', { n: Math.round(m.fanPct) }) : '',
+                      m.uptimeSec != null ? t('Up {time}', { time: uptime(m.uptimeSec) }) : '',
+                    ].filter(Boolean).join('. ')}
+                  </Note>
                 </>
-              ) : (
-                <p className="crit-text miner-down">Not answering. {m.error}</p>
               )}
-            </li>
+            </Row>
           );
         })}
-      </ul>
+      </Rows>
     </Section>
   );
 }

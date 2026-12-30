@@ -4,20 +4,25 @@
 // Opening an entry marks it read. Keyboard: j/k next/previous, o open
 // original, u back to the edition.
 
+import { Button } from '../components/Button.tsx';
+import { sendOrThrow } from '../lib/send.ts';
 import { getAppearance } from '../lib/appearance.ts';
 import { HoldButton } from '../components/Hold.tsx';
-import DOMPurify from 'dompurify';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { FeedEntry, FeedsResponse } from '../../shared/types.ts';
+import { Back, Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
 import { CustomizePage } from '../components/PageCustomize.tsx';
 import { Ago, Empty } from '../components/ui.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { t, tx } from '../lib/i18n.ts';
 import { count } from '../lib/format.ts';
 import { usePhone } from '../lib/phone.ts';
 import { useNow, useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { useEdgeFade } from '../lib/edge-fade.ts';
 import { locale } from '../lib/region.ts';
+import { purify } from '../lib/purify.ts';
 
 type FeedSort = 'newest' | 'oldest' | 'quick';
 
@@ -35,14 +40,6 @@ function excerpt(html: string | undefined, max = 220): string {
   return text.length > max ? `${text.slice(0, max).replace(/\s\S*$/, '')}...` : text;
 }
 
-// Links inside articles always leave the dashboard in a new tab.
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A') {
-    node.setAttribute('target', '_blank');
-    node.setAttribute('rel', 'noopener noreferrer');
-  }
-});
-
 /** A card's picture; hides itself if the publisher's image fails. */
 function Thumb({ src, className }: { src?: string; className: string }) {
   const [broken, setBroken] = useState(false);
@@ -50,14 +47,7 @@ function Thumb({ src, className }: { src?: string; className: string }) {
   return <img className={className} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
 }
 
-async function post(url: string, body: unknown, action = false): Promise<void> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(action ? { 'X-Patchboard': 'action' } : {}) },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-}
+const post = (url: string, body: unknown): Promise<unknown> => sendOrThrow(url, { body });
 
 export function Feeds() {
   const { snap } = useStore();
@@ -71,6 +61,8 @@ export function Feeds() {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState<FeedsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Why marking read or unread failed. */
+  const [unsaved, setUnsaved] = useState('');
   const [read, setRead] = useState<Set<number>>(new Set());
   /** Articles put back with Keep unread: opening them doesn't mark them read again. */
   const [kept, setKept] = useState<Set<number>>(new Set());
@@ -81,7 +73,7 @@ export function Feeds() {
       n.delete(id);
       return n;
     });
-    void post('/api/feeds/read', { ids: [id], unread: true }, true);
+    post('/api/feeds/read', { ids: [id], unread: true }).then(() => setUnsaved(''), (e: Error) => setUnsaved(e.message));
   };
   const [sort, setSort] = useUrlChoice<FeedSort>('sort', ['newest', 'oldest', 'quick'], 'newest');
   const category = params.get('cat') ?? 'All';
@@ -179,7 +171,7 @@ export function Feeds() {
     if (!ids.length) return;
     setRead((prev) => new Set([...prev, ...ids]));
     // A household device keeps what it read to itself; the unread count is the owner's.
-    if (!household.current) void post('/api/feeds/read', { ids }, true);
+    if (!household.current) post('/api/feeds/read', { ids }).catch(() => {/* It stays unread in Miniflux, and says so on the next load. */});
   }, []);
 
   async function markAll() {
@@ -189,10 +181,11 @@ export function Feeds() {
       return;
     }
     try {
-      await post('/api/feeds/read-all', { category: catId }, true);
+      await post('/api/feeds/read-all', { category: catId });
+      setUnsaved('');
       await load(catId);
     } catch (err) {
-      setError((err as Error).message);
+      setUnsaved((err as Error).message);
     }
   }
 
@@ -257,18 +250,15 @@ export function Feeds() {
   }, [visible, selectedId, selected, select, back]);
 
   const html = useMemo(
-    () => (selected?.content ? DOMPurify.sanitize(selected.content, { ADD_ATTR: ['target'], FORBID_TAGS: ['style', 'form'] }) : ''),
+    () => (selected?.content ? purify.sanitize(selected.content, { ADD_ATTR: ['target'], FORBID_TAGS: ['style', 'form'] }) : ''),
     [selected],
   );
 
   if (snap && !snap.sources.miniflux && !snap.demo) {
     return (
-      <div className="page">
-        <h1 className="page-title">Reading</h1>
-        <Empty>
-          Reading comes from Miniflux. <Link to="/settings?tab=connections&setup=miniflux">Connect Miniflux</Link> to turn it on.
-        </Empty>
-      </div>
+      <NotSetUp className="reading-page" title={t('Reading')} sources={['miniflux']}>
+        {t('Miniflux is not set up.')}
+      </NotSetUp>
     );
   }
 
@@ -283,27 +273,26 @@ export function Feeds() {
 
   return (
     <div className={`reader-layout ${selected ? 'has-selection' : 'is-edition'}`}>
-      <aside className="reader-list" aria-label={selected ? 'Unread articles' : 'Reading'}>
-        <header className="feeds-head">
-          <h1 className="page-title">Reading</h1>
-          <span className="section-count">{total != null ? `${count(total)} unread${category !== 'All' ? ` in ${category}` : ''}` : ''}</span>
+      <aside className="reader-list" aria-label={selected ? t('Unread articles') : t('Reading')}>
+        <PageHead title={t('Reading')} about={total == null ? '' : category !== 'All' ? t('{n} unread in {name}', { n: count(total), name: category }) : t('{n} unread', { n: count(total) })}>
           <CustomizePage
             page="feeds"
             title="Reading"
             lists={[
-              { key: 'hideCategories', title: 'Categories', note: 'Tap a category to hide it, here and on Home.', items: allCats },
-              { key: 'hideFeeds', title: 'Feeds', note: 'Tap a feed to hide it. Feeds show here once they have unread articles.', items: allFeeds },
+              { key: 'hideCategories', title: t('Categories'), note: t('Tap a category to hide it, here and on Home.'), items: allCats },
+              { key: 'hideFeeds', title: t('Feeds'), note: t('Tap a feed to hide it. Feeds show here once they have unread articles.'), items: allFeeds },
             ]}
           />
-        </header>
+        </PageHead>
+        <Behind sources={['miniflux']} />
 
         {cats.length > 1 && (
-          <div ref={catsRef} className="feeds-cats" role="tablist" aria-label="Categories">
-            <button type="button" role="tab" aria-selected={category === 'All'} className="chip" onClick={() => setCategory('All')}>
-              All
+          <div ref={catsRef} className="feeds-cats" role="group" aria-label={t('Categories')}>
+            <button type="button" aria-pressed={category === 'All'} className="chip" onClick={() => setCategory('All')}>
+              {t('All')}
             </button>
             {cats.map((c) => (
-              <button key={c.id} type="button" role="tab" aria-selected={c.title === category} className="chip" onClick={() => setCategory(c.title)} disabled={!unreadIn(c) && c.title !== category}>
+              <button key={c.id} type="button" aria-pressed={c.title === category} className="chip" onClick={() => setCategory(c.title)} disabled={!unreadIn(c) && c.title !== category}>
                 {c.title} <span className="chip-count">{count(unreadIn(c))}</span>
               </button>
             ))}
@@ -313,25 +302,25 @@ export function Feeds() {
         {/* One block of tools. Wide: search, menus, then sort beside Mark all read.
             Phone: Filter and sort beside Mark all read; the rest opens under them. */}
         <div className={`feeds-tools ${filtersOpen ? 'is-open' : ''}`}>
-          <button type="button" className="button button-quiet feeds-filter-toggle" aria-expanded={filtersOpen} aria-controls="feeds-filters" onClick={() => setFiltersOpen((o) => !o)}>
-            {filtersOpen ? 'Hide filters' : 'Filter and sort'}
+          <Button className="feeds-filter-toggle" aria-expanded={filtersOpen} aria-controls="feeds-filters" onClick={() => setFiltersOpen((o) => !o)}>
+            {filtersOpen ? t('Hide filters') : t('Filter and sort')}
             {!filtersOpen && (filtered || sort !== 'newest') && <span className="chip-count">{[feedId, since, query, sort !== 'newest'].filter(Boolean).length}</span>}
-          </button>
+          </Button>
           <div className="feeds-filters" id="feeds-filters">
             <input
               className="field field-small feeds-search"
               type="search"
-              placeholder="Search titles"
-              aria-label="Search titles"
+              placeholder={t('Search titles')}
+              aria-label={t('Search titles')}
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
             />
             <div className="feeds-selects">
               {(data?.feeds?.length ?? 0) > 1 && (
                 <label>
-                  <span className="sr-only">Feed</span>
+                  <span className="sr-only">{t('Feed')}</span>
                   <select className="field field-small" value={feedId ?? ''} onChange={(e) => setFilter('feed', e.target.value)}>
-                    <option value="">All feeds</option>
+                    <option value="">{t('All feeds')}</option>
                     {data!.feeds!.map((f) => (
                       <option key={f.id} value={f.id}>
                         {f.title} ({count(f.unread)})
@@ -341,44 +330,33 @@ export function Feeds() {
                 </label>
               )}
               <label>
-                <span className="sr-only">Published</span>
+                <span className="sr-only">{t('Published')}</span>
                 <select className="field field-small" value={since} onChange={(e) => setFilter('since', e.target.value)}>
-                  <option value="">Any time</option>
-                  <option value="day">Last 24 hours</option>
-                  <option value="week">Last 7 days</option>
+                  <option value="">{t('Any time')}</option>
+                  <option value="day">{t('Last 24 hours')}</option>
+                  <option value="week">{t('Last 7 days')}</option>
                 </select>
               </label>
             </div>
             {/* The same sort control as Logs and Stacks. */}
-            <div className="seg seg-small feeds-sort" role="group" aria-label="Sort articles">
-              {(
-                [
-                  ['newest', 'Newest'],
-                  ['oldest', 'Oldest'],
-                  ['quick', 'Quick reads'],
-                ] as [FeedSort, string][]
-              ).map(([v, label]) => (
-                <button key={v} type="button" aria-pressed={sort === v} onClick={() => setSort(v)}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented<FeedSort> className="seg-small feeds-sort" label={t('Sort articles')} options={[['newest', t('Newest')], ['oldest', t('Oldest')], ['quick', t('Quick reads')]]} value={sort} onChange={setSort} />
             {filtered && (
-              <button type="button" className="text-button feeds-clear" onClick={clearFilters}>
-                Clear filters
-              </button>
+              <Button kind="word" className="feeds-clear" onClick={clearFilters}>
+                {t('Clear filters')}
+              </Button>
             )}
           </div>
           {/* A hold, like every other change that can't be taken back in one tap. */}
           {!snap?.readOnly && (total ?? 0) > 0 && (
-            <HoldButton className="button button-quiet feeds-mark" hint={`Hold to mark ${count((filtered ? unreadShown.length : total) ?? 0)} read`} onConfirm={() => void markAll()}>
-              Mark all read
+            <HoldButton className="button button-quiet feeds-mark" hint={t('Hold to mark {n} read', { n: count((filtered ? unreadShown.length : total) ?? 0) })} onConfirm={() => void markAll()}>
+              {t('Mark all read')}
             </HoldButton>
           )}
         </div>
 
-        {error && <Empty>Couldn't load feeds: {error}</Empty>}
-        {!data && !error && <Empty>Loading feeds.</Empty>}
+        {error && <Empty>{t("Couldn't load the articles: {error}", { error })}</Empty>}
+        {unsaved && <p className="crit-text" role="alert">{unsaved}</p>}
+        {!data && !error && <Empty>{t('Loading')}</Empty>}
         {/* The full list only beside an open article; with none open, the edition is the list. */}
         {selected && (
         <ul className="entries">
@@ -389,7 +367,7 @@ export function Feeds() {
                 <span className="feed-meta">
                   <span>{e.feed}</span>
                   <Ago at={e.publishedAt} now={now} />
-                  {e.readingTime > 0 && <span>{e.readingTime} min</span>}
+                  {e.readingTime > 0 && <span>{t('{n} min', { n: e.readingTime })}</span>}
                 </span>
                 <Thumb src={e.image} className="entry-thumb" />
               </button>
@@ -402,47 +380,45 @@ export function Feeds() {
       <article className="reader" ref={readerRef}>
         {selected ? (
           <>
-            <button type="button" className="text-button reader-back" onClick={back}>
-              Back to the edition
-            </button>
+            <Back onClick={back}>{t('Reading')}</Back>
             <header className="reader-head">
               <p className="reader-feed">
                 {selected.feed}, {new Date(selected.publishedAt).toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}
-                {selected.readingTime > 0 && `, ${selected.readingTime} min read`}
+                {selected.readingTime > 0 && `, ${t('{n} min read', { n: selected.readingTime })}`}
               </p>
               <h1 id="reader-title" tabIndex={-1}>{selected.title}</h1>
               <span className="reader-actions">
                 <a className="text-button" href={selected.url} target="_blank" rel="noreferrer">
-                  Open original
+                  {t('Open original')}
                 </a>
                 {!snap?.readOnly &&
                   (kept.has(selected.id) ? (
-                    <span className="reader-kept">Kept unread</span>
+                    <span className="reader-kept">{t('Kept unread')}</span>
                   ) : (
-                    <button type="button" className="text-button" onClick={() => keepUnread(selected.id)}>
-                      Keep unread
-                    </button>
+                    <Button kind="word" onClick={() => keepUnread(selected.id)}>
+                      {t('Keep unread')}
+                    </Button>
                   ))}
               </span>
             </header>
             <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
             {/* The keys j and k, as buttons: the next article without going back to the list. */}
-            <nav className="reader-steps" aria-label="More articles">
+            <nav className="reader-steps" aria-label={t('More articles')}>
               {(() => {
                 const at = visible.findIndex((x) => x.id === selected.id);
                 const prev = at > 0 ? visible[at - 1] : null;
                 const next = at >= 0 && at < visible.length - 1 ? visible[at + 1] : null;
                 return (
                   <>
-                    <button type="button" className="button button-quiet" disabled={!prev} onClick={() => prev && select(prev.id)}>
-                      Previous
-                    </button>
-                    <button type="button" className="text-button" onClick={back}>
-                      Back to the edition
-                    </button>
-                    <button type="button" className="button button-quiet" disabled={!next} onClick={() => next && select(next.id)}>
-                      Next
-                    </button>
+                    <Button disabled={!prev} onClick={() => prev && select(prev.id)}>
+                      {t('Previous')}
+                    </Button>
+                    <Button kind="word" onClick={back}>
+                      {t('Back to the edition')}
+                    </Button>
+                    <Button disabled={!next} onClick={() => next && select(next.id)}>
+                      {t('Next')}
+                    </Button>
                   </>
                 );
               })()}
@@ -452,7 +428,7 @@ export function Feeds() {
           data && (
             <>
               <Edition entries={unreadShown} total={total} now={now} onPick={select} onCategory={setCategory} single={category !== 'All'} filtered={filtered} />
-              {data.total > data.entries.length && <p className="feeds-more">Showing the newest {count(data.entries.length)}. Mark some read to see the rest.</p>}
+              {data.total > data.entries.length && <p className="feeds-more">{t('Showing the newest {n}. Mark some read to see the rest.', { n: count(data.entries.length) })}</p>}
             </>
           )
         )}
@@ -478,7 +454,7 @@ function Edition(props: {
   if (!entries.length)
     return (
       <p className="reader-hint">
-        {filtered ? 'Nothing unread matches. Clear the filters to see everything.' : "You're caught up. New articles show here as Miniflux fetches them."}
+        {filtered ? t('Nothing unread matches. Clear the filters to see everything.') : t("You're caught up. New articles show here as Miniflux fetches them.")}
       </p>
     );
   const lead = entries.find((e) => e.image) ?? entries[0];
@@ -497,7 +473,7 @@ function Edition(props: {
     <div className="edition">
       <p className="edition-date">
         {new Date(now).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}
-        <span className="keys-only">. Press <kbd>j</kbd> to read from the top.</span>
+        <span className="keys-only">. {tx('Press {key} to read from the top.', { key: <kbd>j</kbd> })}</span>
       </p>
       <button type="button" className="edition-lead" data-entry={lead.id} onClick={() => onPick(lead.id)}>
         <Thumb src={lead.image} className="edition-lead-img" />
@@ -508,7 +484,7 @@ function Edition(props: {
           </span>
           <span className="edition-lead-title">{lead.title}</span>
           <span className="feed-card-text">{excerpt(lead.content, 280)}</span>
-          {lead.readingTime > 0 && <span className="feed-card-time">{lead.readingTime} min read</span>}
+          {lead.readingTime > 0 && <span className="feed-card-time">{t('{n} min read', { n: lead.readingTime })}</span>}
         </span>
       </button>
       {sections.map(([cat, list, all]) => (
@@ -517,9 +493,9 @@ function Edition(props: {
             <header className="edition-cat-head">
               <h2 className="edition-cat">{cat}</h2>
               {all > list.length && (
-                <button type="button" className="text-button" onClick={() => onCategory(cat)}>
-                  All {count(all)} in {cat}
-                </button>
+                <Button kind="word" onClick={() => onCategory(cat)}>
+                  {t('All {n} in {name}', { n: count(all), name: cat })}
+                </Button>
               )}
             </header>
           )}
@@ -542,7 +518,7 @@ function Edition(props: {
       ))}
       {more.length > 0 && (
         <section className="edition-section">
-          <h2 className="edition-cat">{count(more.length)} more</h2>
+          <h2 className="edition-cat">{t('{n} more', { n: count(more.length) })}</h2>
           <ul className="edition-rest">
             {more.map((e) => (
               <li key={e.id}>
@@ -551,7 +527,7 @@ function Edition(props: {
                   <span className="feed-meta">
                     <span>{e.feed}</span>
                     <Ago at={e.publishedAt} now={now} />
-                    {e.readingTime > 0 && <span>{e.readingTime} min</span>}
+                    {e.readingTime > 0 && <span>{t('{n} min', { n: e.readingTime })}</span>}
                   </span>
                 </button>
               </li>

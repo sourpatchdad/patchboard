@@ -50,7 +50,8 @@ jobs:
       - id: version
         run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
       # A release comes from main, where it ran as edge. A pre-release may
-      # come from dev.
+      # come from dev. A fix to a release main has moved on from (v1.36.1)
+      # may come from that release's own branch (release/1.36), and no other.
       - name: CI passed on this commit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,8 +59,13 @@ jobs:
           case "$TAG" in
             *-*) node scripts/ci-passed.ts "$GITHUB_SHA" main dev ;;
             *)
-              git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$TAG is not on main."; exit 1; }
-              node scripts/ci-passed.ts "$GITHUB_SHA" main
+              line=${TAG#v}
+              fix=${line##*.}
+              line="release/${line%.*}"
+              if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then node scripts/ci-passed.ts "$GITHUB_SHA" main
+              elif [ "$fix" != 0 ] && git merge-base --is-ancestor "$GITHUB_SHA" "origin/$line"; then node scripts/ci-passed.ts "$GITHUB_SHA" "$line"
+              else echo "$TAG is not on main, nor a fix on $line."; exit 1
+              fi
               ;;
           esac
       - name: What an earlier run published

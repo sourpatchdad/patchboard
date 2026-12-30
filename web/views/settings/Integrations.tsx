@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sendOrThrow } from '../../lib/send.ts';
 import { useLocation } from 'react-router-dom';
 import { CATEGORIES, INTEGRATIONS, type Integration } from '../../../shared/integrations.ts';
 import { WIDGET_INFO } from '../../../shared/board.ts';
@@ -7,15 +8,20 @@ import type { RegistryCheckSummary } from '../../../shared/types.ts';
 import { type SetupIntegration } from '../../../shared/setup.ts';
 import { usePhone } from '../../lib/phone.ts';
 import { land } from '../../lib/landing.ts';
+import { ask } from '../../lib/ask.ts';
+import { useLeaveGuard } from '../../lib/leave.ts';
 import { useStore } from '../../lib/store.tsx';
 import { agoLong } from '../../lib/format.ts';
 import { useJson } from '../../lib/api.ts';
+import { getJson } from '../../lib/get-json.ts';
 import { msg, t as tr, tn, tx } from '../../lib/i18n.ts';
 import { runningHere } from '../../components/ConnectOne.tsx';
 import { PAGE_NAMES } from '../../components/AppSheet.tsx';
 import { opening, Section } from '../../components/ui.tsx';
 import { IntegrationForm, type SetupResult } from '../../components/IntegrationSetup.tsx';
-import { Busy } from '../../components/Busy.tsx';
+import { Button } from '../../components/Button.tsx';
+import { LoadFailed } from '../../components/LoadFailed.tsx';
+import { Segmented } from '../../components/Segmented.tsx';
 
 /**
  * The sentence a search found, when it isn't the one a description starts
@@ -107,24 +113,40 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
   /** Running here and not connected: shown first, once, when there are any. */
   const ledWithHere = useRef(false);
   // A link from elsewhere (an empty page, a storage note) opens one integration.
-  const wanted = new URLSearchParams(useLocation().search).get('setup');
+  const { search, key } = useLocation();
+  const wanted = new URLSearchParams(search).get('setup');
   const [open, setOpen] = useState<string | null>(wanted);
   const [results, setResults] = useState<Record<string, SetupResult | null>>({});
+  /** Typed into the open form and not saved. Asked about before anything takes it away. */
+  const [typed, setTyped] = useState(false);
+  const lost = tr("What you typed for this connection isn't saved.");
+  useLeaveGuard(typed, lost, false, true);
+  const openRow = async (id: string | null) => {
+    if (typed && !(await ask({ title: tr('Leave without saving?'), about: lost, no: tr('Keep editing'), yes: tr('Leave without saving') }))) return false;
+    setOpen(id);
+    return true;
+  };
   // Saved this visit: its row stays in view while its first reading comes in,
   // instead of folding back into "more to add" as the form closes.
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   // What a save that connected said. It stays under the row after the form folds, until you leave the page.
   const [found, setFound] = useState<Readonly<Record<string, string>>>({});
   const held = (id: string) => open === id || saved.has(id);
+  const [loadErr, setLoadErr] = useState('');
+  const load = () =>
+    getJson<{ integrations?: SetupIntegration[]; demo: boolean }>('/api/setup/integrations').then((r) => {
+      if (!('data' in r) || !Array.isArray(r.data.integrations)) return setLoadErr(('error' in r && r.error) || tr("Can't reach Patchboard."));
+      setLoadErr('');
+      setSetup({ integrations: r.data.integrations, demo: r.data.demo });
+    });
+  useEffect(() => void load(), []);
+  // Also when the link is pressed with this page already open.
   useEffect(() => {
-    fetch('/api/setup/integrations')
-      .then((r) => r.json())
-      .then((b) => setSetup(b as { integrations: SetupIntegration[]; demo: boolean }))
-      .catch(() => setSetup({ integrations: [], demo: false }));
-  }, []);
-  useEffect(() => {
-    if (setup && wanted) land(`int-${wanted}`);
-  }, [!!setup]);
+    if (!setup || !wanted) return;
+    setOpen(wanted);
+    const shown = requestAnimationFrame(() => land(`int-${wanted}`));
+    return () => cancelAnimationFrame(shown);
+  }, [!!setup, wanted, key]);
   if (!snap) return null;
   const status = (i: Integration): { on: boolean; text: string; tone: 'ok' | 'warn' | 'off'; why?: string } => {
     if (i.id === 'updates' && snap.features?.includes('no-docker-cli'))
@@ -161,9 +183,11 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
           // Escape closes an open setup panel, as it closes every other panel.
           if (e.key === 'Escape' && open === i.id) {
             e.stopPropagation();
-            setOpen(null);
-            setResults((prev) => ({ ...prev, [i.id]: null }));
-            document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus();
+            void openRow(null).then((gone) => {
+              if (!gone) return;
+              setResults((prev) => ({ ...prev, [i.id]: null }));
+              document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus();
+            });
           }
         }}
       >
@@ -182,7 +206,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
             {locked && st.on && <small>{' '}{tr('From the environment')}</small>}
           </span>
           {su ? (
-            <button type="button" className={`text-button${st.on ? ' is-quiet' : ''}`} aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => setOpen(open === i.id ? null : i.id)}>
+            <button type="button" className={`text-button${st.on ? ' is-quiet' : ''}`} aria-expanded={open === i.id} aria-label={st.on ? tr('Settings for {name}', { name: i.name }) : tr('Set up {name}', { name: i.name })} onClick={() => void openRow(open === i.id ? null : i.id)}>
               {/* The form below has Cancel; this stays its name and only shows it's open. */}
               {st.on ? <span className="integration-word">{tr('Edit')}</span> : tr('Set up')}
               <svg className="integration-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
@@ -215,6 +239,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
                 setResults((prev) => ({ ...prev, [i.id]: null }));
                 if (focus) requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#int-${i.id} .integration-end .text-button`)?.focus());
               }}
+              onTyped={setTyped}
               result={results[i.id] ?? null}
               setResult={(r) => {
                 setResults((prev) => ({ ...prev, [i.id]: r }));
@@ -236,9 +261,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
     setAdopting(true);
     setMoveErr('');
     try {
-      const res = await fetch('/api/setup/adopt-env', { method: 'POST', headers: { 'x-patchboard': 'action' } });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      const body = await sendOrThrow<{ integrations: NonNullable<typeof setup>['integrations'] }>('/api/setup/adopt-env', { ms: 30_000 });
       setSetup({ ...setup!, integrations: body.integrations });
     } catch (e) {
       setMoveErr((e as Error).message);
@@ -247,7 +270,7 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
     }
   };
   return (
-    <Section title={which === 'notify' ? msg('Where alerts go') : msg('Connections')} count={tr('{on} of {all} on', { on: on.length, all: rows.length })} className="span-all" id={which === 'notify' ? 'notifications' : 'integrations'}>
+    <Section title={which === 'notify' ? msg('Where alerts go') : msg('Connections')} named={which !== 'notify'} count={tr('{on} of {all} on', { on: on.length, all: rows.length })} className="span-all" id={which === 'notify' ? 'notifications' : 'integrations'}>
       {which === 'services' && (
         <p className="settings-note">
           {tr('Keys stay encrypted on this server and never reach a browser. A variable in your environment wins over this page and shows here as locked.')}
@@ -259,9 +282,9 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
             <strong>{tn(envOnly.length, '{n} setting comes from your .env.', '{n} settings come from your .env.')}</strong>{' '}
             {tr('Save them in Patchboard, encrypted, and you can remove those lines. Nothing changes until you do; the .env keeps winning while it has them.')}
           </p>
-          <button type="button" className="button" disabled={adopting} onClick={() => void adopt()}>
-            <Busy on={!!(adopting)} word={tr('Saving...')}>{tr('Save them in Patchboard')}</Busy>
-          </button>
+          <Button kind="plain" busy={adopting} working={tr('Saving...')} onClick={() => void adopt()}>
+            {tr('Save them in Patchboard')}
+          </Button>
           {moveErr && <p className="crit-text" role="alert">{moveErr}</p>}
         </div>
       )}
@@ -273,22 +296,20 @@ export function Integrations({ which = 'services' }: { which?: 'services' | 'not
           })}
         </p>
       )}
+      {loadErr && <LoadFailed text={loadErr} retry={load} />}
       {which === 'services' && <div className="int-tools">
         <input className="field" type="search" value={find} placeholder={tr('Find a connection')} aria-label={tr('Find a connection')} onChange={(e) => setFind(e.target.value)} />
-        <span className="seg" role="group" aria-label={tr('Show')}>
-          {(
-            [
-              ...(waiting.length ? [['here', tr('Running here {n}', { n: waiting.length })] as const] : []),
-              ['all', tr('All {n}', { n: rows.length })],
-              ['on', tr('On {n}', { n: on.length })],
-              ['off', tr('Not set up {n}', { n: off.length })],
-            ] as const
-          ).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={show === k} onClick={() => setShow(k)}>
-              {label}
-            </button>
-          ))}
-        </span>
+        <Segmented
+          label={tr('Show')}
+          options={[
+            ...(waiting.length ? [['here', tr('Running here {n}', { n: waiting.length })] as const] : []),
+            ['all', tr('All {n}', { n: rows.length })],
+            ['on', tr('On {n}', { n: on.length })],
+            ['off', tr('Not set up {n}', { n: off.length })],
+          ]}
+          value={show}
+          onChange={setShow}
+        />
       </div>}
       {/* Categories in a set order, A to Z inside, in two columns that stand on
           their own: opening a form grows only its column, so nothing beside it moves. */}

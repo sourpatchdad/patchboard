@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { attentionInHeader, DEFAULT_BOARD, phoneOrder, STARTERS, validateBoard } from '../../shared/board.ts';
+import { attentionInHeader, DEFAULT_BOARD, narrowOrder, phoneOrder, STARTERS, validateBoard } from '../../shared/board.ts';
 
 test("a phone's own order is kept apart from the board's, and survives cards coming and going", () => {
   const widgets = ['attention', 'vitals', 'upcoming', 'notes'].map((id) => ({ id, type: id, size: 'm' }));
@@ -25,6 +25,27 @@ test("a phone's own order is kept apart from the board's, and survives cards com
   const fewer = validateBoard({ widgets: widgets.filter((w) => w.id !== 'vitals'), phone: v.board.phone });
   assert.ok('board' in fewer);
   assert.deepEqual(fewer.board.phone, ['notes', 'attention', 'upcoming']);
+});
+
+test("a tablet's arrangement is kept apart from the board's, by how many columns fit", () => {
+  const widgets = ['attention', 'vitals', 'upcoming', 'notes'].map((id, i) => ({ id, type: id, size: 'm', column: (i % 3) + 1 }));
+  const narrow = { 2: [{ id: 'notes', column: 2, span: 1 }, { id: 'gone', column: 1 }, { id: 'vitals', column: 3, span: 9 }, { id: 'notes', column: 1 }, 7, null, { id: 'upcoming', column: 1, span: 2 }], 9: [{ id: 'notes' }], 1: 'no' };
+  const v = validateBoard({ widgets, narrow });
+  assert.ok('board' in v);
+  // The board's own places are untouched. Unknown and repeated cards, and places that don't exist, are dropped.
+  assert.deepEqual(v.board.widgets.map((w) => [w.id, w.column]), [['attention', 1], ['vitals', 2], ['upcoming', 3], ['notes', 1]]);
+  assert.deepEqual(v.board.narrow, { 2: [{ id: 'notes', column: 2, span: 1 }, { id: 'vitals' }, { id: 'upcoming', column: 1, span: 2 }] });
+  assert.deepEqual(narrowOrder(v.board, 2).map((w) => w.id), ['attention', 'notes', 'vitals', 'upcoming']);
+  // Another number of columns has none of its own, so it follows the board.
+  assert.deepEqual(narrowOrder(v.board, 3).map((w) => w.id), ['attention', 'vitals', 'upcoming', 'notes']);
+  // Saved again it is the same, and a board that has none says nothing.
+  const again = validateBoard(v.board);
+  assert.ok('board' in again);
+  assert.deepEqual(again.board, v.board);
+  for (const none of [undefined, null, [], 'x', {}, { 2: [] }]) {
+    const w = validateBoard({ widgets, narrow: none });
+    assert.ok('board' in w && !('narrow' in w.board));
+  }
 });
 
 test('every starter layout is a board the server accepts as it is', () => {
@@ -78,7 +99,33 @@ test('a board keeps its own colors, and nothing unsafe in them', () => {
   const ok = validateBoard({ widgets: [], look: { theme: 'forest', scheme: 'light', accent: '#AABBCC' } });
   assert.ok('board' in ok);
   assert.deepEqual(ok.board.look, { theme: 'forest', scheme: 'light', accent: '#aabbcc' });
+  const whole = { heading: 'dm', density: 'compact', play: 'gray', lead: 'day', header: { status: 'large', server: 'hidden', clock: 'medium', weather: 'hourly' } };
+  const all = validateBoard({ widgets: [], look: whole });
+  assert.ok('board' in all);
+  assert.deepEqual(all.board.look, whole);
+  const junk = validateBoard({ widgets: [], look: { heading: 'x;}', density: 'huge', play: 1, lead: 'me', header: { status: '<b>', clock: null } } });
+  assert.ok('board' in junk);
+  assert.equal(junk.board.look, undefined);
+  // From a newer version: kept for whoever edits the board, and not sent to a household device.
+  const newer = { header: { status: 'small', tide: 'k' } };
+  const kept = validateBoard({ widgets: [], look: newer });
+  assert.ok('board' in kept);
+  assert.deepEqual(kept.board.look, newer);
+  const plain = validateBoard({ widgets: [], look: newer }, false);
+  assert.ok('board' in plain);
+  assert.deepEqual(plain.board.look, { header: { status: 'small' } });
   const bad = validateBoard({ widgets: [], look: { theme: 'x;}body{', scheme: 'sepia', accent: 'url(x)' } });
   assert.ok('board' in bad);
   assert.equal(bad.board.look, undefined);
+});
+
+test('what a newer version saved has a limit, said in words, and can be left out', () => {
+  const at = (n: number) => ({ widgets: [{ id: 'x', type: 'fromthefuture', size: 'm', config: { blob: 'x'.repeat(n) } }] });
+  assert.ok('board' in validateBoard(at(200_000)));
+  const over = validateBoard(at(300_000));
+  assert.ok('error' in over);
+  assert.match(over.error, /256 KB/);
+  const plain = validateBoard({ secretish: 'k', look: { grain: 'k' }, widgets: [{ id: 'x', type: 'fromthefuture', size: 'm', more: 'k', config: { key: 'k' } }, { id: 'storage', type: 'storage', size: 'm', config: { title: 'Disks', glow: 'k' } }] }, false);
+  assert.deepEqual(plain, { board: { version: 1, widgets: [{ id: 'x', type: 'fromthefuture', size: 'm' }, { id: 'storage', type: 'storage', size: 'm', config: { title: 'Disks' } }] } });
+  for (const type of ['constructor', '__proto__', 'toString', '', 'a b', 7]) assert.ok('error' in validateBoard({ widgets: [{ id: 'x', type, size: 'm' }] }), String(type));
 });

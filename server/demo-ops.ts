@@ -89,11 +89,11 @@ export function demoTruenas(): TruenasData {
   const size = 43.6 * TiB;
   const used = 0.872 * size;
   return {
-    hostname: 'sourpatchnas',
+    hostname: 'cedarhouse',
     version: 'TrueNAS-25.10.5',
     pools: [
       {
-        name: 'sourpatchnas',
+        name: 'tank',
         status: 'ONLINE',
         healthy: true,
         sizeBytes: size,
@@ -108,22 +108,22 @@ export function demoTruenas(): TruenasData {
     disks: [
       ...disks.map((name, i) => ({
         name,
-        model: 'WDC WD80EFZZ-68BTXN0',
+        model: 'WDC WD80EFPX-00DEMO0',
         sizeBytes: 8e12,
         type: 'HDD',
         solid: false,
-        pool: 'sourpatchnas',
+        pool: 'tank',
         tempC: [35, 36, 38, 37, 41, 36][i],
       })),
       { name: 'nvme0n1', model: 'Samsung SSD 980 500GB', sizeBytes: 500e9, type: 'SSD', solid: true, pool: null, tempC: 54 },
     ],
     datasets: [
-      { name: 'sourpatchnas/media', usedBytes: 24.8 * TiB },
-      { name: 'sourpatchnas/photos', usedBytes: 6.1 * TiB },
-      { name: 'sourpatchnas/backups', usedBytes: 3.9 * TiB },
-      { name: 'sourpatchnas/cameras', usedBytes: 1.6 * TiB },
-      { name: 'sourpatchnas/apps', usedBytes: 0.9 * TiB },
-      { name: 'sourpatchnas/documents', usedBytes: 0.3 * TiB },
+      { name: 'tank/media', usedBytes: 24.8 * TiB },
+      { name: 'tank/photos', usedBytes: 6.1 * TiB },
+      { name: 'tank/backups', usedBytes: 3.9 * TiB },
+      { name: 'tank/cameras', usedBytes: 1.6 * TiB },
+      { name: 'tank/apps', usedBytes: 0.9 * TiB },
+      { name: 'tank/documents', usedBytes: 0.3 * TiB },
     ],
     snapshots: 412,
     alerts: [{ id: 'demo-upd', level: 'NOTICE', text: 'TrueNAS 25.10.6 is available for download.', at: Date.now() - 2 * D }],
@@ -169,11 +169,11 @@ export function demoInspect(name: string, all: Container[]): ContainerDetail | n
     healthLog: c.health ? [{ at: Date.now() - 20_000, exitCode: 0, output: '' }] : [],
     project: c.project,
     service: c.service,
-    workingDir: c.project ? `/mnt/sourpatchnas/compose/${c.project}` : undefined,
+    workingDir: c.project ? `/mnt/tank/compose/${c.project}` : undefined,
     ports: port ? [{ container: port, host: port.split('/')[0] }] : [],
     mounts: [
-      { source: `/mnt/sourpatchnas/apps/${name}`, target: '/config', rw: true, type: 'bind' },
-      ...(media ? [{ source: '/mnt/sourpatchnas/media', target: '/media', rw: true, type: 'bind' }] : []),
+      { source: `/mnt/tank/apps/${name}`, target: '/config', rw: true, type: 'bind' },
+      ...(media ? [{ source: '/mnt/tank/media', target: '/media', rw: true, type: 'bind' }] : []),
       ...(name === 'patchboard' ? [{ source: '/var/run/docker.sock', target: '/var/run/docker.sock', rw: false, type: 'bind' }] : []),
     ],
     networks: [`${c.project ?? 'bridge'}_default`],
@@ -208,7 +208,7 @@ const RUNBOOK: RunbookSection[] = [
       'Immich depends on its Postgres and Redis containers. Restart from the bottom up.',
       '',
       '```bash',
-      'cd /mnt/sourpatchnas/compose/immich',
+      'cd /mnt/tank/compose/immich',
       'sudo docker compose restart immich-postgres',
       '# Wait for healthy status, then:',
       'sudo docker compose restart immich-server',
@@ -261,8 +261,8 @@ export function demoSampleHistory(containers: Container[], record: (at: number, 
   // Two miners: a day of hashrate, wobbling as shares come in.
   for (let t = now - D; t < now; t += 5 * 60_000) {
     record(t, [
-      ['miner.hash:bitaxe-gamma', 1210 + (Math.random() - 0.5) * 90],
-      ['miner.hash:nerdqaxe', 4720 + (Math.random() - 0.5) * 260 - (new Date(t).getHours() >= 13 && new Date(t).getHours() < 16 ? 400 : 0)],
+      ['miner.hash:miner-1', 1210 + (Math.random() - 0.5) * 90],
+      ['miner.hash:miner-2', 4720 + (Math.random() - 0.5) * 260 - (new Date(t).getHours() >= 13 && new Date(t).getHours() < 16 ? 400 : 0)],
     ]);
   }
   // The car: a week of charging up overnight and draining through the day,

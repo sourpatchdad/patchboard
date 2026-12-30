@@ -88,7 +88,9 @@ test('the Monitor feed lets its subscription go when a client leaves during the 
 test('the live view lets its subscription go when a client leaves', async () => {
   const app = new Hono();
   registerLive(app, { hub } as never);
+  // The server listens for itself too, once, for as long as it runs.
+  const before = live;
   await leaveEarly(app, '/api/events');
   await tick(200);
-  assert.equal(live, 0);
+  assert.equal(live, before);
 });

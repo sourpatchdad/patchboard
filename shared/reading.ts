@@ -3,13 +3,17 @@
 // Everything that differs between the two, the words, the number formats
 // and the history behind a line, comes in through the context.
 
+import { hoursMinutes } from './duration.ts';
 import { daysUntil, nextDay } from './almanac.ts';
+import { backupJobs, inTrouble } from './backups.ts';
 import { NUMBERS, type Widget } from './board.ts';
 import { softTires } from './car.ts';
 import { parseEntities } from './ha.ts';
+import { houseTitle } from './house.ts';
 import {
   type Alert,
   type ArrData,
+  type BackupsData,
   type CarData,
   type DnsData,
   type FastmailData,
@@ -37,6 +41,7 @@ import {
   type SystemData,
   type TruenasData,
   type UnifiData,
+  type UptimeKumaData,
   type WeatherData,
 } from './types.ts';
 
@@ -70,13 +75,21 @@ export interface ReadingContext {
   /** The series behind a line, by the keys historyFor asked for. */
   history: Record<string, Series>;
   f: ReadingFormat;
+  /** A household device's own setting: which problems it shows. */
+  trouble?: 'here' | 'none';
 }
 
 /** Gigahashes as people say them: 1.21 TH/s, 980 GH/s. */
-export const hashrate = (gh: number): string => (gh >= 1000 ? `${(gh / 1000).toFixed(gh >= 10_000 ? 1 : 2)} TH/s` : `${Math.round(gh)} GH/s`);
+export const hashrate = (gh: number, dec = (v: number, digits: number) => v.toFixed(digits)): string => (gh >= 1000 ? `${dec(gh / 1000, gh >= 10_000 ? 1 : 2)} TH/s` : `${Math.round(gh)} GH/s`);
 
 /** Which number this widget shows: its own choice, or the first it offers. */
 export const numberOf = (w: Widget): string | undefined => w.config?.number ?? NUMBERS[w.type]?.[0][0];
+
+/** How long a UPS lasts: "1 h 20 m", "23 min". */
+function left(sec: number): string {
+  const { h, m } = hoursMinutes(sec / 60);
+  return h ? `${h} h ${m} m` : `${m} min`;
+}
 
 /** The history a widget's line needs, as keys and hours: the server's own CPU, memory and pool, or one miner. */
 export function historyFor(w: Widget, sources: Snapshot['sources']): { keys: string[]; hours: number } {
@@ -103,8 +116,10 @@ export function readingOf(w: Widget, ctx: ReadingContext): Reading | null | unde
   };
   switch (w.type) {
     case 'attention': {
+      // A screen that leaves problems out never says all is well.
+      if (ctx.trouble === 'none') return { value: '-', sub: f.t("Problems aren't shown here.") };
       const open = ctx.alerts.filter((a) => a.level !== 'info');
-      return { value: f.count(open.length), sub: open.length ? open[0].title : f.t('All quiet'), tone: open.some((a) => a.level === 'critical') ? 'crit' : open.length ? 'warn' : 'ok' };
+      return { value: f.count(open.length), sub: open.length ? (open[0].house ? houseTitle(open[0], f.t) : open[0].title) : f.t('All quiet'), tone: open.some((a) => a.level === 'critical') ? 'crit' : open.length ? 'warn' : 'ok' };
     }
     case 'vitals': {
       const sys = data<SystemData>('system');
@@ -189,7 +204,7 @@ export function readingOf(w: Widget, ctx: ReadingContext): Reading | null | unde
       const u = data<NutData>('nut')?.ups[0];
       if (!u) return u;
       const tone: Tone = u.lowBattery ? 'crit' : u.onBattery ? 'warn' : undefined;
-      if (which === 'runtime') return u.runtimeSec == null ? null : { value: u.runtimeSec >= 3600 ? `${Math.floor(u.runtimeSec / 3600)} h ${Math.round((u.runtimeSec % 3600) / 60)} m` : `${Math.round(u.runtimeSec / 60)} min`, sub: u.onBattery ? f.t('left, on battery') : f.t('on battery, if the power goes'), tone };
+      if (which === 'runtime') return u.runtimeSec == null ? null : { value: left(u.runtimeSec), sub: u.onBattery ? f.t('left, on battery') : f.t('on battery, if the power goes'), tone };
       if (which === 'load') return u.loadPct == null ? null : { value: `${Math.round(u.loadPct)}%`, sub: f.t('UPS load') };
       return u.charge == null ? null : { value: `${Math.round(u.charge)}%`, sub: u.onBattery ? f.t('On battery') : f.t('On mains'), tone };
     }
@@ -296,6 +311,14 @@ export function readingOf(w: Widget, ctx: ReadingContext): Reading | null | unde
       }
       if (which === 'power') return { value: `${Math.round(up.reduce((n, m) => n + (m.powerW ?? 0), 0))} W`, sub: up.length === 1 ? up[0].name : f.t('{n} miners', { n: up.length }) };
       return { value: hashrate(up.reduce((n, m) => n + m.hashGh, 0)), sub: up.length === 1 ? up[0].name : f.t('{n} miners', { n: up.length }), line: up.length === 1 && minerPast ? { data: minerPast, label: f.t('Hashrate, last 24 hours'), min: 0 } : undefined };
+    }
+    case 'backups': {
+      const has = { backups: data<BackupsData>('backups'), backrest: data<UptimeKumaData>('backrest'), healthchecks: data<UptimeKumaData>('healthchecks') };
+      if (!has.backups && !has.backrest && !has.healthchecks) return Object.values(has).some((d) => d === null) ? null : undefined;
+      const jobs = backupJobs(has, ctx.now, w.config?.checks === 'all');
+      const bad = jobs.filter(inTrouble);
+      const named = (j: (typeof jobs)[number]) => (j.set === 'databases' ? f.t('Databases') : j.set === 'files' ? f.t('Files') : j.name);
+      return { value: f.count(bad.length), sub: bad.length ? bad.map(named).join(', ') : jobs.length ? f.t('Every backup is fine') : f.t('No backups yet'), tone: bad.length ? 'warn' : undefined };
     }
     case 'monitoring': {
       const lists = [data<MonitorData>('netdata'), data<MonitorData>('prometheus'), data<MonitorData>('grafana')].filter((x) => x !== undefined);

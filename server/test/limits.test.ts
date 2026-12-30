@@ -188,3 +188,12 @@ test('a request to a server that is not there is an error, never an early refusa
   await server.stop();
   await assert.rejects(streamPost(server.port, '/api/icons', {}, MB), /ECONNREFUSED/);
 });
+
+test('only a backup being uploaded is let past, to be counted on the disk', async () => {
+  const app = new Hono();
+  app.use('*', limitBodies());
+  app.post('*', async (c) => c.json({ size: (await c.req.arrayBuffer()).byteLength }));
+  const post = (path: string) => app.request(path, { method: 'POST', body: chunked(DEFAULT_BODY_MAX + MB), duplex: 'half' } as RequestInit);
+  assert.equal((await post('/api/backup/upload')).status, 200);
+  for (const path of ['/api/backup/uploads', '/api/backup/upload/x', '/api/backup', '/api/backup/restore']) assert.equal((await post(path)).status, 413, path);
+});

@@ -231,6 +231,7 @@ interface RawInspect {
     StartedAt?: string;
     FinishedAt?: string;
     ExitCode?: number;
+    OOMKilled?: boolean;
     Health?: { Status: string; Log?: { Start: string; ExitCode: number; Output: string }[] };
   };
   HostConfig?: { RestartPolicy?: { Name?: string } };
@@ -280,6 +281,7 @@ export async function inspectContainer(name: string, all: Container[]): Promise<
     startedAt: running ? time(r.State.StartedAt) : null,
     finishedAt: running ? null : time(r.State.FinishedAt),
     exitCode: running ? null : (r.State.ExitCode ?? null),
+    ...(!running && r.State.OOMKilled ? { oomKilled: true } : {}),
     restartCount: r.RestartCount ?? 0,
     restartPolicy: r.HostConfig?.RestartPolicy?.Name || 'no',
     state: r.State.Status,
@@ -334,14 +336,16 @@ export function containerAction(name: string, action: ContainerAction): Promise<
 /**
  * Docker's event stream, filtered to container lifecycle events. Calls onEvent
  * for each and reconnects with backoff if the stream drops, so the hub can
- * refresh within a second of a crash instead of on its next poll.
+ * refresh within a second of a crash instead of on its next poll. onLine says
+ * whether events are coming: a socket proxy can refuse them.
  */
-export function watchContainerEvents(onEvent: (e: { action: string; name: string }) => void): void {
+export function watchContainerEvents(onEvent: (e: { action: string; name: string; exitCode?: string; signal?: string }) => void, onLine: (open: boolean) => void = () => {}): void {
   const filters = encodeURIComponent(JSON.stringify({ type: ['container'], event: ['start', 'stop', 'die', 'kill', 'restart', 'health_status', 'destroy', 'create', 'pause', 'unpause', 'oom'] }));
   let delay = 2000;
   const connect = () => {
     const req = http.get({ ...dockerTarget(), path: `/events?filters=${filters}` }, (res) => {
       delay = 2000;
+      onLine(res.statusCode === 200);
       let buf = '';
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => {
@@ -352,8 +356,8 @@ export function watchContainerEvents(onEvent: (e: { action: string; name: string
           buf = buf.slice(i + 1);
           if (!line) continue;
           try {
-            const e = JSON.parse(line) as { Action?: string; Actor?: { Attributes?: { name?: string } } };
-            onEvent({ action: e.Action ?? '', name: e.Actor?.Attributes?.name ?? '' });
+            const e = JSON.parse(line) as { Action?: string; Actor?: { Attributes?: { name?: string; exitCode?: string; signal?: string } } };
+            onEvent({ action: e.Action ?? '', name: e.Actor?.Attributes?.name ?? '', exitCode: e.Actor?.Attributes?.exitCode, signal: e.Actor?.Attributes?.signal });
           } catch {
             // Partial or unexpected line; the next poll catches anything missed.
           }
@@ -365,6 +369,7 @@ export function watchContainerEvents(onEvent: (e: { action: string; name: string
     req.on('error', retry);
   };
   const retry = () => {
+    onLine(false);
     setTimeout(connect, delay).unref();
     delay = Math.min(delay * 2, 60_000);
   };

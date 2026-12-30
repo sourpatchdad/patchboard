@@ -23,7 +23,7 @@ const ENGINES: [RegExp, string][] = [
   [/^(mongo|mongodb)$/, 'mongodb'],
 ];
 
-/** The name an icon is asked for by: "Cogc Print" and "cogc_print" are "cogc-print". */
+/** The name an icon is asked for by: "Photo Frame" and "photo_frame" are "photo-frame". */
 export const iconSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 /** An image's own name: "ghcr.io/immich-app/postgres:15@sha256:…" is "postgres". */

@@ -7,6 +7,8 @@
 import { Activity, lazy, Suspense, useEffect, useState } from 'react';
 import { Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { useStore } from '../lib/store.tsx';
+import { t } from '../lib/i18n.ts';
+import { Guard } from './Guard.tsx';
 import { Shell } from './Shell.tsx';
 import { Home } from '../views/Home.tsx';
 import { warmBoard } from '../board/Board.tsx';
@@ -62,7 +64,9 @@ export function Root() {
     <>
       {deck.filter((p) => p === pathname || warm === key).map((p) => (
         <Activity key={p} mode={p === pathname ? 'visible' : 'hidden'}>
-          <Page path={p} />
+          <Guard on={p} auto text={t('This page hit an error.')} instead={(body) => <div className="page">{body}</div>}>
+            <Page path={p} />
+          </Guard>
         </Activity>
       ))}
     </>

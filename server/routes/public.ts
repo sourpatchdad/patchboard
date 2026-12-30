@@ -1,21 +1,27 @@
 // What answers without signing in: the health check, opening a household
 // link, and the picture for an e-paper panel, which carries its own token.
 
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
 import type { RouteDeps } from './deps.ts';
 import type { Hub } from '../hub.ts';
-import { type Widget, NUMBERS, WIDGET_INFO } from '../../shared/board.ts';
+import { type Widget, NUMBERS, widgetInfo, widgetTitle } from '../../shared/board.ts';
 import { type Reading, historyFor, readingOf } from '../../shared/reading.ts';
 import { config } from '../config.ts';
 import { demoQuotes, quotes } from '../markets.ts';
 import { series } from '../db.ts';
 import { PANEL_FORMAT, png, bmp, drawNumberPanel, drawPanel } from '../panel.ts';
 import { hasSession, logout } from '../security.ts';
-import { joinHousehold, deviceByPanelToken } from '../household.ts';
+import { householdSnapshot, type Told } from '../viewers.ts';
+import { sentIds } from '../notify.ts';
+import { householdNames, isJoinToken, joinHousehold, deviceByPanelToken } from '../household.ts';
 import { getBoard } from '../boards.ts';
 
-/** A widget's number for a panel: shared/reading.ts with English words, or the first price for Markets. */
-export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c'): Promise<Reading | null | undefined> {
+/**
+ * A widget's number for a panel: shared/reading.ts with English words, or the first price for Markets.
+ * As a household device may see it, unless `told` is null: then it is for whoever runs the server.
+ */
+export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c', told: Told | null = {}): Promise<Reading | null | undefined> {
   if (w.type === 'markets') {
     const line = (w.config?.symbols ?? '').split('\n').filter(Boolean)[0];
     if (!line) return null;
@@ -25,10 +31,10 @@ export async function panelReading(hub: Hub, w: Widget, unit: 'f' | 'c'): Promis
     const price = q.currency ? new Intl.NumberFormat('en-US', { style: 'currency', currency: q.currency, maximumFractionDigits: q.price >= 1000 ? 0 : 2 }).format(q.price) : String(q.price);
     return { value: price, sub: q.change === undefined ? name : `${name} ${q.change >= 0 ? '▲' : '▼'} ${q.change.toFixed(2)}%`, line: q.line && q.line.length > 1 ? { data: q.line.map((v, i) => [i, v] as [number, number]), label: name } : undefined };
   }
-  const snap = hub.snapshot();
+  const snap = told ? householdSnapshot(hub.snapshot(), told) : hub.snapshot();
   const need = historyFor(w, snap.sources);
   const history = Object.fromEntries(need.keys.map((k) => [k, series(k, need.hours * 3_600_000, 96)]));
-  return readingOf(w, { sources: snap.sources, alerts: snap.alerts, limits: snap.limits, unit, now: Date.now(), history, f: PANEL_FORMAT });
+  return readingOf(w, { sources: snap.sources, alerts: snap.alerts, limits: snap.limits, unit, now: Date.now(), history, f: PANEL_FORMAT, trouble: told?.trouble });
 }
 
 export function registerPublic(app: Hono, { hub }: RouteDeps): void {
@@ -39,10 +45,25 @@ export function registerPublic(app: Hono, { hub }: RouteDeps): void {
   // anyone holding a link could send it to you and turn your browser into a
   // household device, signed out. The answer comes back as a POST from this
   // page only.
-  const joinPage = (body: string) =>
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Patchboard</title><body style="font:16px system-ui;margin:2rem;max-width:32rem">${body}</body>`;
+  const joinPage = (body: string, head = '') =>
+    `<!doctype html><meta charset="utf-8">${head}<meta name="viewport" content="width=device-width"><title>Patchboard</title><body style="font:16px system-ui;margin:2rem;max-width:32rem">${body}</body>`;
+  // A browser holds the sign-in back when the link was followed from another
+  // site, so a signed-in one would look like a fresh tablet and join unasked.
+  // Unless the browser says the link was typed, scanned or followed here, a
+  // small page asks for it again from Patchboard itself, and that request
+  // carries the sign-in. The mark it leaves is Strict too, so another site
+  // can't pass its own link off as the second read.
+  const ASKED = 'pb_join';
+  const fromHere = (c: Context) => ['none', 'same-origin'].includes(c.req.header('sec-fetch-site') ?? '') || !!getCookie(c, ASKED);
   app.get('/join/:token', (c) => {
     c.header('Cache-Control', 'no-store');
+    if (isJoinToken(c.req.param('token')) && !hasSession(c) && !fromHere(c)) {
+      const link = `/join/${c.req.param('token').replace(/[^\w-]/g, '')}`;
+      // Asked again and still no mark: this browser keeps no cookies, and a household device needs one.
+      if (c.req.query('again')) return c.html(joinPage(`<h1 style="font-size:1.4rem">This link needs cookies</h1><p>Patchboard remembers a household device with a cookie, and this browser didn't keep one. Allow cookies for this address, then <a href="${link}">open the link again</a>.</p>`));
+      setCookie(c, ASKED, '1', { httpOnly: true, sameSite: 'Strict', secure: c.req.url.startsWith('https:') || c.req.header('x-forwarded-proto') === 'https', path: '/join', maxAge: 60 });
+      return c.html(joinPage(`<p><a href="${link}?again=1">Open Patchboard</a></p>`, `<meta http-equiv="refresh" content="0;url=${link}?again=1">`));
+    }
     if (hasSession(c)) {
       // Under no-referrer a browser sends this page's own form with "Origin:
       // null", which the check below refuses as it should. Another site still
@@ -103,7 +124,8 @@ export function registerPublic(app: Hono, { hub }: RouteDeps): void {
     const pick = /^([\w-]+)\/([\w-]+)$/.exec(c.req.query('widget') ?? '');
     const widget = pick ? getBoard(pick[1])?.board.widgets.find((x) => x.id === pick[2] && (NUMBERS[x.type] || x.type === 'markets')) : undefined;
     if (pick && !widget) return c.text('No such widget with a number on that board', 404);
-    const pic = widget ? drawNumberPanel(await panelReading(hub, widget, o.f ? 'f' : 'c'), widget.config?.title || WIDGET_INFO[widget.type].name, o) : drawPanel(hub.snapshot(), o);
+    const told: Told = { names: householdNames(), trouble: device.trouble, sent: sentIds };
+    const pic = widget ? drawNumberPanel(await panelReading(hub, widget, o.f ? 'f' : 'c', told), widgetTitle(widget) || widgetInfo(widget.type).name, o) : drawPanel(householdSnapshot(hub.snapshot(), told), { ...o, trouble: device.trouble });
     const body = m[2] === 'png' ? png(pic) : bmp(pic);
     return c.body(new Uint8Array(body), 200, { 'Content-Type': m[2] === 'png' ? 'image/png' : 'image/bmp' });
   });

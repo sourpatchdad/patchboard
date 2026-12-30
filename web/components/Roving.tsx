@@ -37,7 +37,9 @@ export function Roving({ as = 'div', className, children }: { as?: 'div' | 'ul';
     const list = items();
     if (current.current >= list.length) current.current = 0;
     list.forEach((el, i) => {
-      el.tabIndex = i === current.current ? 0 : -1;
+      const want = i === current.current ? 0 : -1;
+      // Written again on every live update, each one was a change to the page.
+      if (el.getAttribute('tabindex') !== String(want)) el.tabIndex = want;
     });
   };
   // Every render: live updates can add, drop or reorder links.

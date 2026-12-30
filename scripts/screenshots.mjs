@@ -60,8 +60,9 @@ async function shoot(page, name, opts = {}) {
 }
 
 /** One element instead of the page. */
-async function shootEl(locator, name) {
-  await save(await locator.screenshot(), name);
+async function shootEl(locator, name, room = 0) {
+  const b = room && (await locator.boundingBox());
+  await save(b ? await locator.page().screenshot({ clip: { x: Math.max(0, b.x - room), y: Math.max(0, b.y - room), width: b.width + 2 * room, height: b.height + 2 * room } }) : await locator.screenshot(), name);
 }
 
 /**
@@ -298,7 +299,7 @@ try {
       { id: 'list', type: 'halist', size: 's', config: { entities: 'todo.shopping_list' } },
       { id: 'thermo', type: 'climate', size: 's', config: { entities: 'climate.thermostat' } },
       { id: 'shades', type: 'shades', size: 's', config: { entities: 'cover.living_room_blinds,cover.office_shade,cover.garage_door' } },
-      { id: 'people', type: 'people', size: 's', config: { entities: 'person.sam,person.alex,person.jo,person.riley' } },
+      { id: 'people', type: 'people', size: 's', config: { entities: 'person.sam,person.kit,person.jo,person.riley' } },
       { id: 'chores', type: 'chores', size: 's', config: { chores: ['Water the plants=7', 'Change the furnace filter=90', 'Clean the gutters'].join(String.fromCharCode(10)) } },
     ] };
     const id = await page.evaluate(async (body) => (await (await fetch('/api/boards', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) })).json()).id, board);
@@ -465,11 +466,12 @@ try {
   await page.evaluate(() => scrollTo(0, 0));
   await settle(page, 600);
   await shoot(page, 'customize');
-  await page.getByRole('button', { name: 'Edit Reading' }).focus();
+  // A card's controls show under the pointer.
+  await page.locator('#w-feeds').hover();
   await page.getByRole('button', { name: 'Edit Reading' }).click();
-  await settle(page, 400);
+  await settle(page, 600);
   await shoot(page, 'widget-settings');
-  await page.getByRole('dialog', { name: 'Edit Reading' }).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Edit Reading' }).getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Add widget', exact: true }).first().click();
   await page.getByRole('dialog', { name: 'Add widget' }).waitFor();
   await settle(page, 1500);
@@ -559,9 +561,9 @@ try {
   const cardPage = await cardContext.newPage();
   await cardPage.goto(demo.base + '/');
   await settle(cardPage);
-  await shootEl(cardPage.locator('.masthead'), 'home-header-server');
+  await shootEl(cardPage.locator('.masthead'), 'home-header-server', 16);
   await cardPage.emulateMedia({ forcedColors: 'active' });
-  await shootEl(cardPage.locator('.masthead'), 'home-header-contrast');
+  await shootEl(cardPage.locator('.masthead'), 'home-header-contrast', 16);
   await cardContext.close();
 
   console.log('First run');

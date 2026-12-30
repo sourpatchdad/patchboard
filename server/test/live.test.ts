@@ -18,7 +18,7 @@ const session = (paused: boolean, ticks = 9_000_000_000) => ({
 const http = createServer((req, res) => {
   const json = (v: unknown) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(v));
   const path = new URL(req.url!, 'http://x').pathname;
-  if (path === '/Users') return json([{ Id: 'u1', Name: 'Nathan', Policy: { IsAdministrator: true } }]);
+  if (path === '/Users') return json([{ Id: 'u1', Name: 'Sam', Policy: { IsAdministrator: true } }]);
   if (path === '/Sessions') return json([]);
   if (path === '/Items') return json({ Items: [] });
   if (path === '/Shows/NextUp') return json({ Items: [] });

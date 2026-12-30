@@ -1,6 +1,8 @@
 // "Needs attention" rules. Home lists only what needs a person, so these
 // rules decide what earns space on the page. Keep them few and specific.
 
+import { isMeant, purposes, standing } from '../shared/stopped.ts';
+import { ignoredNow } from './meant.ts';
 import { HOME_ID, type WidgetType } from '../shared/board.ts';
 import { getBoard, savedBoards } from './boards.ts';
 import { PSI, softTires } from '../shared/car.ts';
@@ -47,8 +49,9 @@ import { config } from './config.ts';
 import { daysUntil, driveLimits, NAS_SOURCES } from '../shared/types.ts';
 import { INTEGRATIONS } from '../shared/integrations.ts';
 import { kvGet, kvSet, lastEventAt } from './db.ts';
-import { settling, sickening, type Track } from './transitions.ts';
+import { looping, settling, sickening, type Track } from './transitions.ts';
 import { hookTurnedAway, openToInternetAt } from './security.ts';
+import { currentPosture } from './posture.ts';
 
 type Sources = Partial<Record<SourceId, SourceState>>;
 
@@ -122,9 +125,19 @@ function boardWith(type: WidgetType): string | undefined {
  * A title in English, with its template and values, so a browser can say it
  * in its own language. Notifications and the API keep the English.
  */
-function say(key: string, vars?: Record<string, string | number>): { title: string; say: { key: string; vars?: Record<string, string | number> } } {
+export function say(key: string, vars?: Record<string, string | number>): { title: string; say: { key: string; vars?: Record<string, string | number> } } {
   const title = vars ? key.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : key;
   return { title, say: vars ? { key, vars } : { key } };
+}
+
+/** How long after a stop from Patchboard a container may still be seen running. */
+const PARKED_MS = 5 * 60_000;
+
+/** Take names off a kept list, and write it only when that changed something. */
+function drop(key: 'ignored' | 'ignored-in-loop' | 'parked', gone: (name: string) => boolean): void {
+  const list = kvGet<string[]>(key) ?? [];
+  const kept = list.filter((n) => !gone(n));
+  if (kept.length !== list.length) kvSet(key, kept);
 }
 
 /** Where the ids of alerts ignored by hand are kept. Only offline UniFi devices can be, so far. */
@@ -180,37 +193,39 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
       alerts.push({ ...h.alert, stale: h.at });
     }
   };
-  const expectStopped = new Set(
-    catalog.groups.flatMap((g) => g.services.filter((s) => s.expectStopped && s.container).map((s) => s.container!)),
-  );
-  /** Stopped on purpose from Patchboard, and not started since. */
-  const parked = new Set(kvGet<string[]>('parked') ?? []);
 
   const docker = data<DockerData>(sources, 'docker');
   const containers = docker?.containers ?? [];
-  // Ignored by hand (switched off for good, say): no alert while it is stopped.
-  // Once it runs again the ignore ends, so a later crash is reported.
-  const ignored = kvGet<string[]>('ignored') ?? [];
   if (docker) {
-    const kept = ignored.filter((n) => containers.find((x) => x.name === n)?.state !== 'running');
-    if (kept.length !== ignored.length) kvSet('ignored', kept);
-    for (const n of kept) expectStopped.add(n);
-  } else {
-    // Docker can't be asked, but someone here can still say a stop was meant.
-    for (const n of ignored) expectStopped.add(n);
-    for (const { alert: a } of was) if (a.source === 'docker' && a.subject && (expectStopped.has(a.subject) || parked.has(a.subject))) retire(a.id);
+    const stateOf = (n: string) => containers.find((x) => x.name === n)?.state;
+    const runs = (n: string) => stateOf(n) === 'running';
+    const tries = (n: string) => stateOf(n) === 'restarting';
+    // Once it runs again a plain ignore ends, so a later crash is reported. "Always" stays.
+    // Ignored while it kept crashing, that lasts until the crashing is over: it runs now and then all along.
+    const crashing = new Set(looping(kvGet<Track>('container-track')));
+    const inLoop = new Set(kvGet<string[]>('ignored-in-loop') ?? []);
+    drop('ignored', (n) => (runs(n) || tries(n)) && !(inLoop.has(n) && (crashing.has(n) || tries(n))));
+    drop('ignored-in-loop', (n) => !crashing.has(n) && !tries(n));
+    // So does a stop from Patchboard, however it was started. Not right after the press: it may still be stopping.
+    drop('parked', (n) => runs(n) && now - (lastEventAt(n, 'container.action') ?? 0) > PARKED_MS);
   }
+  /** Who is stopped on purpose, and why (shared/stopped.ts). */
+  const track = kvGet<Track>('container-track');
+  const meantFor = purposes(catalog, ignoredNow(), kvGet<string[]>('parked') ?? [], looping(track));
+  const named = (name: string) => meantFor.ignored.has(name) || meantFor.scheduled.has(name) || meantFor.parked.has(name);
+  // Docker can't be asked, but someone here can still say a stop was meant.
+  if (!docker) for (const { alert: a } of was) if (a.source === 'docker' && a.subject && named(a.subject)) retire(a.id);
   // Another Docker host that stopped answering: its containers are unknown, not down.
   for (const h of docker?.hosts ?? []) {
     if (!h.ok) alerts.push({ id: `dockerhost-${h.name}`, level: 'critical', subject: h.name, ...say('Docker host {name} is down', { name: h.name }), detail: h.error, href: '/settings?tab=connections&setup=dockerhosts', source: 'docker' });
     else fine(`dockerhost-${h.name}`);
-    if (!h.ok) for (const { alert: a } of was) if (a.source === 'docker' && a.subject?.endsWith(`@${h.name}`)) (expectStopped.has(a.subject) || parked.has(a.subject) ? retire : unread)(a.id);
+    if (!h.ok) for (const { alert: a } of was) if (a.source === 'docker' && a.subject?.endsWith(`@${h.name}`)) (named(a.subject) ? retire : unread)(a.id);
   }
   // Stopped on purpose (scheduled, or from Patchboard) is not down: it never
   // absorbs a dependent's alert, so a real crash beside it still shows.
   const isDown = (name: string) => {
     const c = containers.find((x) => x.name === name);
-    return !!c && c.state !== 'running' && c.state !== 'created' && !expectStopped.has(c.name) && !parked.has(c.name);
+    return !!c && standing(c, meantFor) === 'down';
   };
   // Root-cause folding: a container whose dependency is also down isn't its
   // own alert; it's listed under the dependency, which is what to fix first.
@@ -231,8 +246,8 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   }
   const foldedAway = new Set([...folded.values()].flat());
 
+  const loops = (c: { name: string; state: string }) => c.state === 'restarting' || meantFor.looping.has(c.name);
   // A container stopped moments ago is probably being updated or restarted.
-  const track = kvGet<Track>('container-track');
   for (const c of containers) {
     const logs = `/c/${c.name}`;
     const down = `ctr-down-${c.name}`;
@@ -245,18 +260,21 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
     if (foldedAway.has(c.name)) {
       // What it depends on may be on its way back, with no alert of its own to speak for this one yet.
       const root = containers.find((x) => x.name === rootOf(c.name))!;
-      (track && root.state !== 'restarting' && settling(track, root.name, now) ? unread : retire)(down, sick);
+      (track && !meantFor.looping.has(root.name) && settling(track, root.name, now) ? unread : retire)(down, sick);
       continue;
     }
-    const deliberate = c.state !== 'running' && c.state !== 'created' && !expectStopped.has(c.name) && parked.has(c.name);
+    const how = standing(c, meantFor);
+    const deliberate = how === 'parked';
     // A stop from Patchboard is known at once; only an unexplained stop waits out the grace.
-    if (!deliberate && c.state !== 'restarting' && track && settling(track, c.name, now)) {
+    if (!deliberate && !meantFor.looping.has(c.name) && track && settling(track, c.name, now)) {
       unread(down, sick);
       continue;
     }
-    if (c.state === 'running') fine(down);
+    // Ignored between two crashes, it runs for now: that's no recovery.
+    if (how === 'running' && meantFor.looping.has(c.name)) retire(down);
+    else if (how === 'running') fine(down);
     else retire(down, sick);
-    if (c.state === 'running') (c.health === 'unhealthy' || c.health === 'starting' ? unread : fine)(sick);
+    if (how === 'running') (c.health === 'unhealthy' || c.health === 'starting' ? unread : fine)(sick);
     if (deliberate) {
       alerts.push({
         id: `ctr-parked-${c.name}`,
@@ -268,17 +286,18 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
         href: logs,
         source: 'docker',
       });
-    } else if (c.state !== 'running' && c.state !== 'created' && !expectStopped.has(c.name)) {
+    } else if (how === 'down') {
       const dependents = folded.get(c.name);
+      const what = loops(c) ? loopDetail(track?.loops?.[c.name]?.crashes ?? [], c.image, now) : stoppedDetail(c.status, c.image);
       alerts.push({
         id: `ctr-down-${c.name}`,
         subject: c.name,
         level: 'critical',
-        ...(c.state === 'restarting' ? say('{name} is restart-looping', { name: c.name }) : say('{name} is not running', { name: c.name })),
+        ...(loops(c) ? say('{name} keeps restarting', { name: c.name }) : say('{name} is not running', { name: c.name })),
         detail: dependents
-          ? `${stoppedDetail(c.status, c.image)} Also down because of it: ${dependents.join(', ')}.`
-          : stoppedDetail(c.status, c.image),
-        since: track?.pending[c.name]?.at ?? lastEventAt(c.name, 'container.stopped'),
+          ? `${what} Also down because of it: ${dependents.join(', ')}.`
+          : what,
+        since: track?.loops?.[c.name]?.open ?? track?.pending[c.name]?.at ?? lastEventAt(c.name, 'container.stopped'),
         href: logs,
         source: 'docker',
       });
@@ -363,11 +382,22 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
 
   /** Meant to be stopped, as far as anyone knows while Docker can't be asked: not seen running since, give or take the minute a stop can take. */
   const meant = (name: string) => {
-    if (docker || !(parked.has(name) || expectStopped.has(name))) return false;
+    if (docker || !named(name)) return false;
     const last = sources.docker as SourceState<DockerData> | undefined;
     const running = last?.data?.containers.find((c) => c.name === name)?.state === 'running';
-    return !running || (parked.has(name) && (last!.updatedAt ?? 0) < (lastEventAt(name, 'container.action') ?? 0) + 60_000);
+    return !running || (meantFor.parked.has(name) && (last!.updatedAt ?? 0) < (lastEventAt(name, 'container.action') ?? 0) + 60_000);
   };
+
+  // Off on purpose, by container and by app name, so a monitor watching it stays quiet too.
+  // Not a scheduled job: its monitor is what says the job didn't run.
+  const off = new Set(
+    [...new Set([...meantFor.ignored, ...meantFor.parked])]
+      .filter((n) => (docker ? containers.some((c) => c.name === n && ['ignored', 'parked'].includes(standing(c, meantFor))) : meant(n)))
+      .flatMap((n) => [n, ...catalog.groups.flatMap((g) => g.services.filter((s) => s.container === n).map((s) => s.name))])
+      .map((n) => n.toLowerCase()),
+  );
+  // An app on another host can share its name with a container that should be running here.
+  for (const c of containers) if (!isMeant(standing(c, meantFor))) off.delete(c.name.toLowerCase());
 
   // Monitors (Uptime Kuma, Gatus, Healthchecks.io): one that is down right
   // now. Pending (a retry window, a job running late) waits for the monitor
@@ -382,7 +412,7 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
       }
       // A stopped container with the same name already says why; one alert is enough.
       // So does stopping it from Patchboard, also while Docker can't be asked.
-      if (alerts.some((a) => a.subject?.toLowerCase() === m.name.toLowerCase()) || [...parked].some((n) => n.toLowerCase() === m.name.toLowerCase() && meant(n))) {
+      if (alerts.some((a) => a.subject?.toLowerCase() === m.name.toLowerCase()) || off.has(m.name.toLowerCase())) {
         retire(id);
         continue;
       }
@@ -653,6 +683,8 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   for (const v of tr?.violations ?? []) {
     alerts.push({
       id: `tracearr-${v.id}`,
+      // It names a person.
+      admin: true,
       level: v.severity === 'high' ? 'warn' : 'info',
       subject: v.user,
       title: `${v.rule}: ${v.user}`,
@@ -896,6 +928,7 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   if (config.auth.mode === 'none' && !config.demo && open && now - open < 24 * 3_600_000) {
     alerts.push({
       id: 'open-to-internet',
+      admin: true,
       level: 'critical',
       ...say('Patchboard is open to the internet with no sign-in'),
       detail: 'Someone reached it from a public address. Turn on a password in Settings, Connections, Sign-in and keys, or put it behind your proxy\'s sign-in.',
@@ -910,6 +943,7 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   if (turned && config.auth.mode !== 'none' && now - turned.at < 7 * 24 * 3_600_000) {
     alerts.push({
       id: 'hook-turned-away',
+      admin: true,
       level: 'warn',
       ...say('Patchboard turned away a webhook from {name}', { name: turned.hook === 'diun' ? 'Diun' : turned.hook }),
       detail: turned.token === 'missing' ? 'It came without a token. Copy the address in Settings, Connections, Sign-in and keys into its webhook settings.' : 'Its token is wrong. Copy the address in Settings, Connections, Sign-in and keys into its webhook settings again.',
@@ -923,9 +957,35 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
   if (config.auth.mode === 'oidc' && !config.auth.oidc.allowed.length && !config.auth.oidc.allowAnyone) {
     alerts.push({
       id: 'oidc-open',
+      admin: true,
       level: 'warn',
       ...say('Anyone your sign-in provider knows can open Patchboard'),
       detail: 'Set OIDC_ALLOWED to the people or groups who may, or OIDC_ALLOW_ANYONE=1 if your provider already decides.',
+      href: '/settings?tab=connections&part=access',
+      source: 'patchboard',
+    });
+  }
+
+  // Two that Settings, Security also says. Quiet lines: nothing is broken, so no message goes out.
+  const p = currentPosture(!!sources.docker?.ok);
+  if (p.proxyUnnamed) {
+    alerts.push({
+      id: 'proxy-unnamed',
+      admin: true,
+      level: 'info',
+      ...say("Patchboard doesn't know the proxy in front of it"),
+      detail: "Failed sign-ins count against everyone who comes through it. Set TRUSTED_PROXIES to the proxy's address.",
+      href: '/settings?tab=connections&part=access',
+      source: 'patchboard',
+    });
+  }
+  if (p.keyNotUsed) {
+    alerts.push({
+      id: 'key-not-used',
+      admin: true,
+      level: 'info',
+      ...say("PATCHBOARD_SECRET_KEY isn't in use"),
+      detail: "It doesn't open your saved secrets, so Patchboard still uses secret.key. Check it for a typo, or set CHANGE_SECRET_KEY=1 for one start.",
       href: '/settings?tab=connections&part=access',
       source: 'patchboard',
     });
@@ -962,6 +1022,12 @@ export function judge(sources: Sources, catalog: Catalog, updates: Record<string
  * "Exited (1) 2 hours ago" becomes "Exited with code 1. golift/unpackerr";
  * the alert already shows how long ago, so the status's own time is dropped.
  */
+/** "11 times in 5 minutes." Whole minutes, so the words change slowly. */
+function loopDetail(crashes: number[], image: string, now: number): string {
+  const min = Math.max(1, Math.ceil((now - (crashes[0] ?? now)) / 60_000));
+  return `${crashes.length > 1 ? `${crashes.length} times in ${min} ${min === 1 ? 'minute' : 'minutes'}` : 'It stops soon after each start'}. ${image}`;
+}
+
 export function stoppedDetail(status: string, image: string): string {
   const code = /Exited \((\d+)\)/.exec(status)?.[1];
   const what =

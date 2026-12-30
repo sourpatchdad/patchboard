@@ -4,10 +4,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from '../components/Sheet.tsx';
 import type { FrigateData, FrigateEvent } from '../../shared/types.ts';
-import { Empty, Section } from '../components/ui.tsx';
-import { agoLong } from '../lib/format.ts';
+import { Note, Row, Rows, RowsHead, Unread } from '../components/Rows.tsx';
+import { Ago, Empty, Section } from '../components/ui.tsx';
+import { t } from '../lib/i18n.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
 import { useWidget } from './widget-context.ts';
@@ -109,7 +110,6 @@ function LiveFrame({ name }: { name: string }) {
  * and Patchboard holds no frames, so watching costs bandwidth, not memory.
  */
 function CameraLive({ name, web, onClose, onStep }: { name: string; web?: string; onClose: () => void; onStep?: (by: 1 | -1) => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
   const { snap } = useStore();
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [name]);
@@ -134,46 +134,41 @@ function CameraLive({ name, web, onClose, onStep }: { name: string; web?: string
     document.addEventListener('visibilitychange', away);
     return () => document.removeEventListener('visibilitychange', away);
   }, [onClose]);
+  const actions = (
+    <span className="cam-live-actions">
+      {onStep && (
+        <>
+          <button type="button" className="text-button cam-step" aria-label={t('Previous camera')} onClick={() => onStep(-1)}>
+            ‹
+          </button>
+          <button type="button" className="text-button cam-step" aria-label={t('Next camera')} onClick={() => onStep(1)}>
+            ›
+          </button>
+        </>
+      )}
+      {web && (
+        <a className="text-button" href={`${web}/#${encodeURIComponent(name)}`} target="_blank" rel="noreferrer">
+          {t('Open in Frigate')}
+        </a>
+      )}
+      <button type="button" className="text-button" onClick={onClose}>
+        {t('Close')}
+      </button>
+    </span>
+  );
   return createPortal(
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer cam-live" ref={modal} role="dialog" aria-label={`${cameraName(name)}, live`} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>
-            {cameraName(name)} <span className="cam-live-tag">{snap?.demo ? 'Still' : 'Live'}</span>
-          </h2>
-          <span className="cam-live-actions">
-            {onStep && (
-              <>
-                <button type="button" className="text-button cam-step" aria-label="Previous camera" onClick={() => onStep(-1)}>
-                  ‹
-                </button>
-                <button type="button" className="text-button cam-step" aria-label="Next camera" onClick={() => onStep(1)}>
-                  ›
-                </button>
-              </>
-            )}
-            {web && (
-              <a className="text-button" href={`${web}/#${encodeURIComponent(name)}`} target="_blank" rel="noreferrer">
-                Open in Frigate
-              </a>
-            )}
-            <button type="button" className="text-button" onClick={onClose}>
-              Close
-            </button>
-          </span>
-        </header>
-        {snap?.demo ? (
-          <>
-            <LiveFrame name={name} />
-            <p className="settings-note">The demo has no cameras to stream, so this is a still. With Frigate connected, the camera plays live.</p>
-          </>
-        ) : failed ? (
-          <p className="settings-note">Couldn't start the live view. Three can be open at once; close one elsewhere, or try again.</p>
-        ) : (
-          <img key={name} className="cam-live-feed" src={`/api/live/frigate?camera=${encodeURIComponent(name)}`} alt={`${cameraName(name)}, live`} onError={() => setFailed(true)} onClick={onClose} />
-        )}
-      </div>
-    </div>,
+    <Sheet title={<>{cameraName(name)} <span className="cam-live-tag">{snap?.demo ? t('Still') : t('Live')}</span></>} name={t('{name}, live', { name: cameraName(name) })} action={actions} onClose={onClose} className="cam-live">
+      {snap?.demo ? (
+        <>
+          <LiveFrame name={name} />
+          <p className="settings-note">{t('The demo has no cameras to stream, so this is a still. With Frigate connected, the camera plays live.')}</p>
+        </>
+      ) : failed ? (
+        <p className="settings-note">{t("Couldn't start the live view. Three can be open at once; close one elsewhere, or try again.")}</p>
+      ) : (
+        <img key={name} className="cam-live-feed" src={`/api/live/frigate?camera=${encodeURIComponent(name)}`} alt={t('{name}, live', { name: cameraName(name) })} onError={() => setFailed(true)} onClick={onClose} />
+      )}
+    </Sheet>,
     document.body,
   );
 }
@@ -375,7 +370,8 @@ export function CamerasWidget({ config, now }: { config?: Record<string, string>
   const pick = (config?.cameras ?? '').split('\n').filter(Boolean);
   const cams = !data ? [] : pick.length ? pick.map((n) => data.cameras.find((c) => c.name === n)).filter((c) => !!c) : data.cameras;
   useFillGrid(grid, cams.length);
-  if (!state || !data) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="Cameras" source={state} className="cameras" />;
   const names = new Set(cams.map((c) => c.name));
   const events = (data.events ?? []).filter((e) => names.has(e.camera)).slice(0, limit);
   const detecting = cams.some((c) => c.detect);
@@ -390,14 +386,14 @@ export function CamerasWidget({ config, now }: { config?: Record<string, string>
     <Section title="Cameras" source={state} className={`cameras${big ? ' cameras-big' : ''}`} action={web ? { label: 'Open Frigate', href: web } : undefined}>
       {cams.length === 0 ? (
         <Empty>
-          Frigate has none of the cameras this widget names. <SetupLink>Change cameras</SetupLink>
+          {t('Frigate has none of the cameras this widget names.')} <SetupLink>{t('Change cameras')}</SetupLink>
         </Empty>
       ) : (
         <ul className="cam-grid" ref={grid}>
           {cams.map((c) => {
             const body = (
               <>
-                {c.online ? <LiveFrame name={c.name} /> : <span className="cam-off">Offline</span>}
+                {c.online ? <LiveFrame name={c.name} /> : <span className="cam-off">{t('Offline')}</span>}
                 <span className="cam-name">{cameraName(c.name)}</span>
               </>
             );
@@ -405,7 +401,7 @@ export function CamerasWidget({ config, now }: { config?: Record<string, string>
               <li key={c.name} className={c.online ? undefined : 'is-off'}>
                 {/* A camera that's up opens live, here; an offline one has nothing to show. */}
                 {c.online ? (
-                  <button type="button" className="cam" aria-label={`${cameraName(c.name)}, watch live`} onClick={() => watch(c.name)}>
+                  <button type="button" className="cam" aria-label={t('{name}, watch live', { name: cameraName(c.name) })} onClick={() => watch(c.name)}>
                     {body}
                   </button>
                 ) : (
@@ -418,35 +414,23 @@ export function CamerasWidget({ config, now }: { config?: Record<string, string>
       )}
       {detecting && !big && (
         <>
-          <h3 className="cam-head">Today</h3>
+          <RowsHead>{t('Today')}</RowsHead>
           {events.length === 0 ? (
-            <p className="cam-quiet">Nothing seen in the last day.</p>
+            <Note>{t('Nothing seen in the last day.')}</Note>
           ) : (
-            <ul className="cam-events">
-              {events.map((e) => {
-                const body = (
-                  <>
-                    <img src={`/api/img/frigate?event=${encodeURIComponent(e.id)}`} alt="" loading="lazy" decoding="async" width={44} height={44} />
-                    <span className="cam-ev-main">
-                      <span className="cam-ev-what">{seen(e)}</span>
-                      <span className="cam-ev-where">{cameraName(e.camera)}</span>
-                    </span>
-                    <span className="cam-ev-when">{agoLong(e.at, now)}</span>
-                  </>
-                );
-                return (
-                  <li key={e.id}>
-                    {web ? (
-                      <a href={`${web}/explore?event_id=${encodeURIComponent(e.id)}`} target="_blank" rel="noreferrer" className="cam-ev">
-                        {body}
-                      </a>
-                    ) : (
-                      <span className="cam-ev">{body}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <Rows className="cam-events">
+              {events.map((e) => (
+                <Row
+                  key={e.id}
+                  lead={<img src={`/api/img/frigate?event=${encodeURIComponent(e.id)}`} alt="" loading="lazy" decoding="async" width={44} height={44} />}
+                  name={seen(e)}
+                  sub={cameraName(e.camera)}
+                  stacked
+                  href={web && `${web}/explore?event_id=${encodeURIComponent(e.id)}`}
+                  value={<Ago at={e.at} now={now} />}
+                />
+              ))}
+            </Rows>
           )}
         </>
       )}

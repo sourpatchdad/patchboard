@@ -4,6 +4,7 @@
 // last. Each app is one row: Enter opens it, the right arrow reaches its
 // details and logs.
 
+import { sendOr, SLOW_MS } from '../lib/send.ts';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { tidyTitles } from '../../shared/bookmarks.ts';
 import { WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
@@ -16,9 +17,12 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { FastmailData, LinkdingBookmark, MinifluxData } from '../../shared/types.ts';
 import { setAppearance, THEMES } from '../lib/appearance.ts';
+import { ask } from '../lib/ask.ts';
+import { msg, t, tc } from '../lib/i18n.ts';
+import { locale } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
 import { alertAge, alertTitle, needsYou } from '../lib/attention.ts';
-import { containerMap, isExternal } from '../lib/services.ts';
+import { containerMap, isExternal, standingOf, stateWord } from '../lib/services.ts';
 import { Icon, Led } from './ui.tsx';
 
 interface Item {
@@ -27,16 +31,18 @@ interface Item {
   hint: string;
   icon?: string;
   run: () => unknown;
-  /** Takes something down: Enter once arms it, Enter again runs it. */
+  /** Takes something down: Enter once arms it and says this, Enter again runs it. */
   confirm?: string;
   /** Sorts ahead of its peers, such as an action on a container that's down. */
   boost?: number;
-  /** An action's verb ("start"). It ranks below pages until you type it. */
-  verb?: string;
+  /** An action's verb, in English and as shown ("start"). It ranks below pages until you type it. */
+  verb?: string[];
+  /** The container an action is for. */
+  on?: string;
   /** More words it answers to, such as an app's container name. */
   terms?: string;
   /** The same thing's other pages, at the end of its row: Details, Logs. */
-  subs?: { label: string; run: () => unknown }[];
+  subs?: { label: string; logs?: boolean; run: () => unknown }[];
   /** With nothing typed: the heading it sits under. */
   group?: string;
   /** A status light in the icon's place, for what needs attention. */
@@ -59,7 +65,14 @@ const remember = (id: string) => {
   }
 };
 /** Asking for logs ("sonarr logs") lands on the row's Logs. */
-const wantsLogs = (q: string) => /\blogs?\b/i.test(q);
+const wantsLogs = (q: string) => /\blogs?\b/i.test(q) || q.toLowerCase().split(/\s+/).includes(t('Logs').toLowerCase());
+
+/** What starting, stopping and restarting say, before and after. */
+const ACTS = {
+  start: { label: msg('Start {name}'), failed: msg('Start {name} failed') },
+  stop: { label: msg('Stop {name}'), failed: msg('Stop {name} failed'), tap: msg('Tap again to stop {name}'), enter: msg('Press Enter or click again to stop {name}') },
+  restart: { label: msg('Restart {name}'), failed: msg('Restart {name} failed'), tap: msg('Tap again to restart {name}'), enter: msg('Press Enter or click again to restart {name}') },
+};
 
 /** Subsequence match with a bonus for word starts and contiguous runs. */
 function score(query: string, text: string): number {
@@ -117,31 +130,44 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
     if (!snap) return [];
     const openUrl = (href: string) => () => window.open(href, '_blank', 'noopener');
     const go = (to: string) => () => navigate(to);
+    /** The English beside it, so "logs" finds the page whatever language it is shown in. */
+    const also = (english: string, more = '') => [t(english) === english ? '' : english, more].filter(Boolean).join(' ') || undefined;
+    const view = (id: string, name: string, to: string, more?: string, hint = t('View')): Item => ({ id, label: t(name), hint, terms: also(name, more), run: go(to) });
+    const part = (id: string, name: string, to: string, more?: string): Item => ({ id, label: t('Settings: {part}', { part: t(name) }), hint: t('Settings'), terms: also(msg('Settings'), also(name, more)), run: go(to) });
+    const look = (id: string, name: string, change: Parameters<typeof setAppearance>[0]): Item => ({ id, label: t(name), hint: t('Appearance'), terms: also(name), run: () => setAppearance(change) });
     const out: Item[] = [
-      { id: 'v-home', label: 'Home', hint: 'View', run: go('/') },
-      { id: 'v-server', label: 'Server', hint: 'View', run: go('/server') },
-      { id: 'v-stacks', label: 'Stacks', hint: 'View', run: go('/stacks') },
-      { id: 'v-feeds', label: 'Reading', hint: 'View', run: go('/reading') },
-      { id: 'v-up', label: 'Upcoming', hint: 'View', run: go('/upcoming') },
-      { id: 'v-weather', label: 'Weather', hint: 'View', run: go('/weather') },
-      { id: 'v-monitor', label: 'Monitor', hint: 'View, full screen', terms: 'wall tablet terminal kiosk', run: go('/monitor') },
-      { id: 'v-logs', label: 'Logs', hint: 'View', run: go('/logs') },
-      { id: 'v-apps', label: 'Apps', hint: 'View', run: go('/apps') },
-      ...(['qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget'].some((id) => snap.sources[id as 'qbit']) ? [{ id: 'v-downloads', label: 'Downloads', hint: 'View', terms: 'torrents qbittorrent sabnzbd transmission deluge nzbget magnet', run: go('/downloads') }] : []),
-      ...(snap.sources.tautulli || snap.sources.jellyfin || snap.sources.emby ? [{ id: 'v-media', label: 'Media', hint: 'View', terms: 'plex jellyfin emby watching streams stop scan libraries', run: go('/media') }] : []),
-      ...(snap.sources.pihole || snap.sources.adguard ? [{ id: 'v-blocking', label: 'Ad blocking', hint: 'View', terms: 'pi-hole pihole adguard dns query log allow block domain pause', run: go('/blocking') }] : []),
-      ...(snap.sources.overseerr ? [{ id: 'v-requests', label: 'Requests', hint: 'View', terms: 'overseerr jellyseerr seerr approve decline ask request film movie show', run: go('/requests') }] : []),
-      ...(snap.sources.sonarr || snap.sources.radarr ? [{ id: 'v-library', label: 'Library', hint: 'View', terms: 'sonarr radarr shows films movies tv series add missing wanted queue bazarr subtitles prowlarr indexers', run: go('/library') }] : []),
-      { id: 'v-settings', label: 'Settings', hint: 'Appearance', run: go('/settings') },
-      ...([['look', 'Look'], ['home', 'Home'], ['devices', 'Devices'], ['alerts', 'Alerts'], ['connections', 'Connections'], ['activity', 'Activity']] as const).map(([t, label]) => ({ id: `set-${t}`, label: `Settings: ${label}`, hint: 'Settings', terms: t === 'devices' ? 'wall tablet e-ink panel phone kiosk' : t === 'alerts' ? 'threshold warn alarm storage full temperature notifications' : undefined, run: go(`/settings?tab=${t}`) })),
+      view('v-home', msg('Home'), '/'),
+      view('v-server', msg('Server'), '/server'),
+      view('v-stacks', msg('Stacks'), '/stacks'),
+      view('v-feeds', msg('Reading'), '/reading'),
+      view('v-up', msg('Upcoming'), '/upcoming'),
+      view('v-weather', msg('Weather'), '/weather'),
+      { id: 'v-monitor', label: tc('Monitor', 'page'), hint: t('View, full screen'), terms: 'monitor wall tablet terminal kiosk', run: go('/monitor') },
+      view('v-logs', msg('Logs'), '/logs'),
+      view('v-apps', msg('Apps'), '/apps'),
+      ...(['qbit', 'transmission', 'deluge', 'sabnzbd', 'nzbget'].some((id) => snap.sources[id as 'qbit']) ? [view('v-downloads', msg('Downloads'), '/downloads', 'torrents qbittorrent sabnzbd transmission deluge nzbget magnet')] : []),
+      ...(snap.sources.tautulli || snap.sources.jellyfin || snap.sources.emby ? [view('v-media', msg('Media'), '/media', 'plex jellyfin emby watching streams stop scan libraries')] : []),
+      ...(snap.sources.pihole || snap.sources.adguard ? [view('v-blocking', msg('Ad blocking'), '/blocking', 'pi-hole pihole adguard dns query log allow block domain pause')] : []),
+      ...(snap.sources.overseerr ? [view('v-requests', msg('Requests'), '/requests', 'overseerr jellyseerr seerr approve decline ask request film movie show')] : []),
+      ...(snap.sources.sonarr || snap.sources.radarr ? [view('v-library', msg('Library'), '/library', 'sonarr radarr shows films movies tv series add missing wanted queue bazarr subtitles prowlarr indexers')] : []),
+      view('v-settings', msg('Settings'), '/settings', undefined, t('Appearance')),
+      part('set-look', msg('Look'), '/settings?tab=look'),
+      part('set-home', msg('Home'), '/settings?tab=home'),
+      part('set-devices', msg('Devices'), '/settings?tab=devices', 'wall tablet e-ink panel phone kiosk'),
+      part('set-alerts', msg('Alerts'), '/settings?tab=alerts', 'threshold warn alarm storage full temperature notifications'),
+      part('set-connections', msg('Connections'), '/settings?tab=connections'),
+      part('set-activity', msg('Activity'), '/settings?tab=activity'),
+      part('set-access', msg('Sign-in and keys'), '/settings?tab=connections&part=access', 'password sign out api key'),
+      part('set-apps', msg('App catalog'), '/settings?tab=connections&part=apps', 'homepage import'),
+      part('set-backup', msg('Backup'), '/settings?tab=connections&part=backup', 'restore setup file'),
       // Every board, wall boards too, which stay off Home's tabs.
-      ...(snap.boards ?? []).filter((b) => b.id !== 'home').map((b) => ({ id: `brd-${b.id}`, label: b.name, hint: b.wall ? 'Wall board' : 'Board', terms: 'board dashboard page', run: go(`/b/${b.id}`), subs: snap.readOnly || snap.household ? undefined : [{ label: 'Arrange', run: go(`/b/${b.id}?arrange=1`) }] })),
-      { id: 'h-tour', label: 'Help: a tour of every page', hint: 'Help', run: openUrl(HELP.tour) },
-      { id: 'h-integrations', label: 'Help: connecting your apps', hint: 'Help', run: openUrl(HELP.integrations) },
-      ...(onKeys ? [{ id: 'h-keys', label: 'Keyboard shortcuts', hint: 'Help', run: onKeys }] : []),
-      { id: 'a-dark', label: 'Dark mode', hint: 'Appearance', run: () => setAppearance({ scheme: 'dark' }) },
-      { id: 'a-light', label: 'Light mode', hint: 'Appearance', run: () => setAppearance({ scheme: 'light' }) },
-      ...THEMES.map((t) => ({ id: `a-${t.id}`, label: `${t.name} theme`, hint: 'Appearance', run: () => setAppearance({ theme: t.id }) })),
+      ...(snap.boards ?? []).filter((b) => b.id !== 'home').map((b) => ({ id: `brd-${b.id}`, label: b.name, hint: b.wall ? t('Wall board') : t('Board'), terms: 'board dashboard page', run: go(`/b/${b.id}`), subs: snap.readOnly || snap.household ? undefined : [{ label: t('Arrange'), run: go(`/b/${b.id}?arrange=1`) }] })),
+      { id: 'h-tour', label: t('Help: a tour of every page'), hint: t('Help'), terms: also(msg('Help')), run: openUrl(HELP.tour) },
+      { id: 'h-integrations', label: t('Help: connecting your apps'), hint: t('Help'), terms: also(msg('Help')), run: openUrl(HELP.integrations) },
+      ...(onKeys ? [{ id: 'h-keys', label: t('Keyboard shortcuts'), hint: t('Help'), terms: also(msg('Keyboard shortcuts')), run: onKeys }] : []),
+      look('a-dark', msg('Dark mode'), { scheme: 'dark' }),
+      look('a-light', msg('Light mode'), { scheme: 'light' }),
+      ...THEMES.map((x) => ({ id: `a-${x.id}`, label: t('{name} theme', { name: x.name }), hint: t('Appearance'), terms: 'theme', run: () => setAppearance({ theme: x.id }) })),
     ];
     // A household device sees no admin pages, container pages or logs.
     const household = !!snap.household;
@@ -153,17 +179,17 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
     if (!household && !snap.readOnly) {
       for (const i of INTEGRATIONS.filter(appLike)) {
         const on = isConnected(snap, i);
-        out.push({ id: `int-${i.id}`, label: on ? `${i.name} connection` : `Connect ${i.name}`, hint: on ? 'Connection' : 'Set up', terms: i.adds, run: go(`/settings?tab=connections&setup=${i.id}`) });
+        out.push({ id: `int-${i.id}`, label: on ? t('{name} connection', { name: i.name }) : t('Connect {name}', { name: i.name }), hint: on ? t('Connection') : t('Set up'), terms: `connect ${i.adds}`, run: go(`/settings?tab=connections&setup=${i.id}`) });
       }
       for (const w of Object.keys(WIDGET_INFO) as WidgetType[]) {
         if (w === 'attention') continue;
-        out.push({ id: `w-${w}`, label: `Add widget: ${WIDGET_INFO[w].name}`, hint: 'Widget', terms: `${WIDGET_INFO[w].about} ${needsTerms(w)}`, run: go(`/?arrange=1&add=${w}`) });
+        out.push({ id: `w-${w}`, label: t('Add widget: {name}', { name: t(WIDGET_INFO[w].name) }), hint: t('Widget'), terms: `${WIDGET_INFO[w].name} ${t(WIDGET_INFO[w].about)} ${WIDGET_INFO[w].about} ${needsTerms(w)}`, run: go(`/?arrange=1&add=${w}`) });
       }
     }
     const ctrs = containerMap(snap);
     const pages = (name: string, withDetails: boolean) => [
-      ...(withDetails ? [{ label: 'Details', run: go(`/c/${encodeURIComponent(name)}`) }] : []),
-      { label: 'Logs', run: go(`/logs/${encodeURIComponent(name)}`) },
+      ...(withDetails ? [{ label: t('Details'), run: go(`/c/${encodeURIComponent(name)}`) }] : []),
+      { label: t('Logs'), logs: true, run: go(`/logs/${encodeURIComponent(name)}`) },
     ];
     // An app and its container are one row; a container no app claims gets its own.
     const claimed = new Set<string>();
@@ -178,7 +204,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
         out.push({
           id: `s-${s.name}`,
           label: s.name,
-          hint: c && c.state !== 'running' ? `${g.name}, ${c.state}` : g.name,
+          hint: c && c.state !== 'running' ? `${g.name}, ${stateWord(c)}` : g.name,
           icon: s.icon,
           terms: c ? `${c.name} container logs details` : undefined,
           run: external || (household && s.href) ? openUrl(s.href!) : go(c ? `/c/${encodeURIComponent(c.name)}` : '/apps'),
@@ -187,32 +213,29 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       }
     }
     for (const b of snap.catalog.dock) {
-      out.push({ id: `b-${b.name}`, label: b.name, hint: 'Bookmark', icon: b.icon, run: openUrl(b.href) });
+      out.push({ id: `b-${b.name}`, label: b.name, hint: t('Bookmark'), icon: b.icon, run: openUrl(b.href) });
     }
     for (const c of ctrs.values()) {
-      const hint = c.state === 'running' ? `Container${c.project ? ` in ${c.project}` : ''}` : `Container, ${c.state}`;
+      const hint = c.state !== 'running' ? t('Container, {state}', { state: stateWord(c) }) : c.project ? t('Container in {project}', { project: c.project }) : t('Container');
       if (!claimed.has(c.name) && !household) out.push({ id: `c-${c.name}`, label: c.name, hint, terms: 'container logs details', run: go(`/c/${encodeURIComponent(c.name)}`), subs: pages(c.name, false) });
       // Actions by name: "restart sonarr". Stop and restart ask first, as the
       // hold buttons do; the container page then follows it through.
       if (!snap.readOnly && c.name !== (snap.self?.container ?? 'patchboard')) {
-        const trouble = c.state !== 'running' || c.health === 'unhealthy';
+        const trouble = standingOf(c) === 'down' || c.health === 'unhealthy';
         for (const a of c.state === 'running' ? (['restart', 'stop'] as const) : (['start'] as const)) {
-          const verb = a.charAt(0).toUpperCase() + a.slice(1);
+          const act = ACTS[a];
           out.push({
             id: `a-${a}-${c.name}`,
-            label: `${verb} ${c.name}`,
-            hint: 'Action',
-            verb: a,
-            ...(a !== 'start' ? { confirm: `${a} ${c.name}` } : {}),
+            label: t(act.label, { name: c.name }),
+            hint: t('Action'),
+            verb: [a, ...t(act.label, { name: '' }).toLowerCase().split(/\s+/).filter(Boolean)],
+            on: c.name,
+            ...('tap' in act ? { confirm: t(coarse ? act.tap : act.enter, { name: c.name }) } : {}),
             // Among actions, a container in trouble comes first.
             boost: trouble ? 200 : 0,
             run: async () => {
-              const res = await fetch(`/api/containers/${encodeURIComponent(c.name)}/action`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-                body: JSON.stringify({ action: a }),
-              });
-              if (!res.ok) return window.alert(`${verb} failed: ${((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`}`);
+              const failed = await sendOr(`/api/containers/${encodeURIComponent(c.name)}/action`, { body: { action: a }, act: true, ms: SLOW_MS });
+              if (failed) return void ask({ title: t(act.failed, { name: c.name }), about: failed, no: t('Close') });
               navigate(`/c/${encodeURIComponent(c.name)}?sent=${a}`);
             },
           });
@@ -225,7 +248,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
     }
     const mail = snap.sources.fastmail?.data as FastmailData | null;
     for (const m of mail?.messages ?? []) {
-      out.push({ id: `m-${m.id}`, label: m.subject, hint: `Mail from ${m.from}`, run: openUrl(mail!.webUrl) });
+      out.push({ id: `m-${m.id}`, label: m.subject, hint: t('Mail from {name}', { name: m.from }), run: openUrl(mail!.webUrl) });
     }
     return out;
   }, [snap, navigate]);
@@ -236,14 +259,14 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
     const words = q.trim();
     if (!open || !searchMarks || words.length < 2) return setMarks({ q: '', list: [] });
     const ask = new AbortController();
-    const t = setTimeout(() => {
+    const wait = setTimeout(() => {
       fetch(`/api/linkding/search?q=${encodeURIComponent(words)}`, { signal: ask.signal })
         .then((r) => (r.ok ? (r.json() as Promise<{ bookmarks: LinkdingBookmark[] }>) : Promise.reject()))
         .then((d) => setMarks({ q: words, list: d.bookmarks }))
         .catch(() => undefined);
     }, 180);
     return () => {
-      clearTimeout(t);
+      clearTimeout(wait);
       ask.abort();
     };
   }, [q, open, searchMarks]);
@@ -261,8 +284,8 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
           return {
             id: `al-${a.id}`,
             label: alertTitle(a),
-            hint: a.stale ? alertAge(a, Date.now()) : a.level === 'critical' ? 'Down' : 'Warning',
-            group: 'Needs attention',
+            hint: a.stale ? alertAge(a, Date.now()) : a.level === 'critical' ? t('Down') : t('Warning'),
+            group: t('Needs attention'),
             led: a.level === 'critical' ? 'crit' : 'warn',
             run: () => (isExternal(to) ? window.open(to, '_blank', 'noopener') : navigate(to)),
           };
@@ -270,9 +293,9 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       if (trouble.length > 4)
         attention.push({
           id: 'al-more',
-          label: `All ${trouble.length} that need you`,
-          hint: 'Home',
-          group: 'Needs attention',
+          label: t('All {n} that need you', { n: trouble.length }),
+          hint: t('Home'),
+          group: t('Needs attention'),
           // Home opens its full list on arrival, past the first three.
           run: () => navigate('/', { state: { attention: true } }),
         });
@@ -281,9 +304,9 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
         .map((id) => byId.get(id))
         .filter((it): it is Item => !!it)
         .slice(0, 5)
-        .map((it) => ({ ...it, group: 'Recent' }));
+        .map((it) => ({ ...it, group: t('Recent') }));
       const seen = new Set(recent.map((it) => it.id));
-      const views = items.filter((it) => it.id.startsWith('v-') && !seen.has(it.id)).map((it) => ({ ...it, group: 'Pages' }));
+      const views = items.filter((it) => it.id.startsWith('v-') && !seen.has(it.id)).map((it) => ({ ...it, group: t('Pages') }));
       return [...attention, ...recent, ...views].slice(0, Math.max(9, attention.length + recent.length + 3));
     }
     const ranked = items
@@ -291,13 +314,13 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
         // Articles and mail match where the words appear, never by scattered letters.
         const loose = it.id.startsWith('f-') || it.id.startsWith('m-');
         const words = q.trim().toLowerCase().split(/\s+/);
-        const saysVerb = !!it.verb && words.some((w) => w.length >= 3 && it.verb!.startsWith(w));
+        const saysVerb = !!it.verb && words.some((w) => w.length >= 3 && it.verb!.some((v) => v.startsWith(w)));
         // An action matches on its container's name; its verb counts only
         // when typed, so "son" finds Sonarr's actions and not "Stop nextcloud".
-        const rest = it.verb ? words.filter((w) => !(w.length >= 3 && it.verb!.startsWith(w))).join(' ') : '';
+        const rest = it.verb ? words.filter((w) => !(w.length >= 3 && it.verb!.some((v) => v.startsWith(w)))).join(' ') : '';
         const s = it.verb
           ? rest
-            ? score(rest, it.label.slice(it.verb.length + 1))
+            ? score(rest, it.on ?? it.label)
             : saysVerb
               ? 500
               : -1
@@ -324,10 +347,10 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
       }
     }
     if (q.trim()) {
-      if (!ranked.length) ranked.push({ id: 'none', label: `Nothing here matches "${q.trim()}"`, hint: '', run: () => undefined });
+      if (!ranked.length) ranked.push({ id: 'none', label: t('Nothing here matches "{words}"', { words: q.trim() }), hint: '', run: () => undefined });
       ranked.push({
         id: 'web',
-        label: `Search the web for "${q.trim()}"`,
+        label: t('Search the web for "{words}"', { words: q.trim() }),
         hint: 'Google',
         run: () => window.open(`https://www.google.com/search?q=${encodeURIComponent(q.trim())}`, '_blank', 'noopener'),
       });
@@ -344,7 +367,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
   const selId = results[sel]?.id;
   useEffect(() => {
     const it = results[sel];
-    const logs = it?.subs?.findIndex((x) => x.label === 'Logs') ?? -1;
+    const logs = it?.subs?.findIndex((x) => x.logs) ?? -1;
     setPart(wantsLogs(q) && logs >= 0 ? logs + 1 : 0);
     if (it) document.getElementById(`pal-${it.id}`)?.scrollIntoView({ block: 'nearest' });
   }, [selId, q]);
@@ -364,12 +387,12 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
 
   return (
     <div className="palette-backdrop" onMouseDown={onClose}>
-      <div className="palette" ref={modal} role="dialog" aria-modal="true" aria-label="Jump to" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="palette" ref={modal} role="dialog" aria-modal="true" aria-label={t('Jump to')} onMouseDown={(e) => e.stopPropagation()}>
         <input
           ref={inputRef}
           autoFocus
           className="palette-input"
-          placeholder="Jump to an app, view, container or article"
+          placeholder={t('Jump to an app, view, container or article')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => {
@@ -393,7 +416,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
             }
           }}
           role="combobox"
-          aria-label="Jump to"
+          aria-label={t('Jump to')}
           aria-expanded="true"
           aria-autocomplete="list"
           aria-controls="palette-results"
@@ -401,7 +424,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
         />
         {/* No Escape key on a phone: a way out you can tap. */}
         <button type="button" className="text-button palette-cancel" onClick={onClose}>
-          Cancel
+          {t('Cancel')}
         </button>
         <ul className="palette-results" id="palette-results" role="listbox" ref={listRef}>
           {results.map((it, i) => it.id === 'none' ? (
@@ -419,13 +442,13 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
                 id={`pal-${it.id}`}
                 role="option"
                 aria-selected={i === sel}
-                aria-label={`${it.label}, ${it.hint}${i === sel && it.subs?.[part - 1] ? `: ${it.subs[part - 1].label}` : it.subs ? `. Right arrow for ${it.subs.map((x) => x.label.toLowerCase()).join(' and ')}` : ''}`}
+                aria-label={`${it.label}, ${it.hint}${i === sel && it.subs?.[part - 1] ? `: ${it.subs[part - 1].label}` : it.subs ? `. ${t('Right arrow for {pages}', { pages: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(it.subs.map((x) => x.label)) })}` : ''}`}
                 className={`palette-item ${i === sel && it.subs?.[part - 1] ? 'is-sub' : ''}`}
                 onMouseMove={() => (i !== sel ? (setSel(i), setArmed(null)) : undefined)}
                 onClick={() => choose(it, 0)}
               >
                 <span className="palette-icon">{it.led ? <Led state={it.led} /> : it.icon ? <Icon name={it.label} icon={it.icon} size={18} /> : null}</span>
-                <span className={`palette-label ${armed === it.id ? 'is-armed' : ''}`}>{armed === it.id ? `${coarse ? 'Tap' : 'Press Enter or click'} again to ${it.confirm}` : it.label}</span>
+                <span className={`palette-label ${armed === it.id ? 'is-armed' : ''}`}>{armed === it.id ? it.confirm : it.label}</span>
                 <span className="palette-hint">{it.hint}</span>
                 {it.subs && (
                   <span className="palette-subs" aria-hidden>
@@ -446,7 +469,7 @@ export function Palette({ open, onClose, onKeys }: { open: boolean; onClose: () 
               </li>
             </Fragment>
           ))}
-          {results.length === 0 && <li className="palette-none">Type to search apps, containers, articles and mail.</li>}
+          {results.length === 0 && <li className="palette-none">{t('Type to search apps, containers, articles and mail.')}</li>}
         </ul>
       </div>
     </div>

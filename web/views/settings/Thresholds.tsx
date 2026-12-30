@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { sendOrThrow } from '../../lib/send.ts';
 import { getJson } from '../../lib/get-json.ts';
 import { THRESHOLDS, type ThresholdState } from '../../../shared/setup.ts';
 import { useStore } from '../../lib/store.tsx';
 import { useAppearance } from '../../lib/appearance.ts';
 import { t as tr } from '../../lib/i18n.ts';
 import { Section } from '../../components/ui.tsx';
-import { Busy } from '../../components/Busy.tsx';
+import { Button } from '../../components/Button.tsx';
 import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 // Numbers typed but not saved, kept while you look at another tab.
@@ -66,9 +67,7 @@ export function Thresholds() {
     setMsg(null);
     try {
       const body = Object.fromEntries(state.filter((t) => !t.locked).map((t) => [t.name, values[t.name] ?? '']));
-      const res = await fetch('/api/setup/thresholds', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-patchboard': 'action' }, body: JSON.stringify(body) });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error ?? `HTTP ${res.status}`);
+      const j = await sendOrThrow<{ thresholds: Parameters<typeof take>[0] }>('/api/setup/thresholds', { method: 'PUT', body });
       take(j.thresholds);
       setMsg({ ok: true, text: tr('Saved. Needs attention uses the new numbers now.') });
     } catch (e) {
@@ -132,9 +131,9 @@ export function Thresholds() {
       ))}
       {!readOnly && (
         <div className={`thresholds-save${changed ? ' is-changed' : ''}`}>
-          <button type="button" className="button" disabled={!changed || invalid} aria-disabled={busy || undefined} onClick={() => !busy && void save()}>
-            <Busy on={!!(busy)} word={tr('Saving...')}>{tr('Save')}</Busy>
-          </button>
+          <Button kind="plain" disabled={!changed || invalid} busy={busy} working={tr('Saving...')} onClick={() => void save()}>
+            {tr('Save')}
+          </Button>
           {changed && (
             <button type="button" className="text-button" onClick={() => take(state)}>
               {tr('Undo changes')}

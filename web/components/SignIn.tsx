@@ -1,6 +1,8 @@
 // Settings, Connections, Sign-in: off or one password, set here. A reverse
 // proxy or OIDC is set in the environment and shows here as locked.
 
+import { signOut } from '../lib/signout.ts';
+import { send, sendOr } from '../lib/send.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../lib/store.tsx';
 import { Section } from './ui.tsx';
@@ -48,28 +50,18 @@ export function SignIn() {
     if (mode === 'password' && next !== again) return setErr(tr("The two passwords don't match."));
     setBusy(true);
     setErr('');
-    const res = await fetch('/api/auth/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-      body: JSON.stringify({ mode, password: next, current }),
-    });
-    const body = await res.json().catch(() => ({}));
+    const failed = await sendOr('/api/auth/settings', { method: 'PUT', body: { mode, password: next, current } });
     setBusy(false);
-    if (!res.ok) return setErr(body.error ?? `HTTP ${res.status}`);
+    if (failed) return setErr(failed);
     // The session state lives in the shell; a reload picks up the new mode.
     location.reload();
   };
 
   const saveHosts = async () => {
     setHostsMsg(null);
-    const res = await fetch('/api/auth/hosts', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-      body: JSON.stringify({ hosts: hosts ?? '' }),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) return setHostsMsg({ text: body.error ?? `HTTP ${res.status}`, bad: true });
-    setS({ ...s, hosts: body.hosts });
+    const sent = await send<{ hosts: typeof s.hosts }>('/api/auth/hosts', { method: 'PUT', body: { hosts: hosts ?? '' } });
+    if (!sent.ok) return setHostsMsg({ text: sent.error, bad: true });
+    setS({ ...s, hosts: sent.data.hosts });
     setHosts(null);
     setHostsMsg({ text: tr('Saved.') });
   };
@@ -114,12 +106,13 @@ export function SignIn() {
             type="button"
             className="text-button"
             onClick={async () => {
-              await fetch('/api/logout', { method: 'POST', headers: { 'X-Patchboard': 'action' } });
-              location.assign('/');
+              const failed = await signOut();
+              if (failed) setErr(failed);
             }}
           >
             {tr('Sign out of this browser')}
           </button>
+          {err && <span className="crit-text" role="alert">{err}</span>}
         </div>
       )}
 
@@ -141,7 +134,7 @@ export function SignIn() {
             <button type="button" className="text-button" onClick={reset}>
               {tr('Cancel')}
             </button>
-            {err && <span className="crit-text">{err}</span>}
+            {err && <span className="crit-text" role="alert">{err}</span>}
           </div>
           {editing !== 'off' && <p className="settings-note">{tr('Every other device signs out. Locked out later? Set AUTH=none in the environment and restart.')}</p>}
         </form>
@@ -165,7 +158,7 @@ export function SignIn() {
         )}
         {hostsMsg && <span className={hostsMsg.bad ? 'crit-text' : 'signin-saved'}>{hostsMsg.text}</span>}
       </div>
-      <p className="settings-note">{tr('IP addresses and home names like nas.local always work.')}{s.hostsLocked && ' Set in the environment, so it changes there.'}</p>
+      <p className="settings-note">{tr('IP addresses and home names like nas.local always work.')}{s.hostsLocked && ` ${tr('Set in the environment, so it changes there.')}`}</p>
 
       {hook && (
         <div className="signin-hook">

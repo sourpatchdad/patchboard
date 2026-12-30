@@ -5,10 +5,11 @@ they match the current code.
 
 ## Home
 
-Status beside full server graphs, then the time and date over the weather
-in a centered card. Desktop status fits one line.
+What needs you, then the server, then the time beside the weather, on one
+line across the top. Only trouble gets a box. Server and the weather open
+their pages.
 
-- **Edit header**, at Home's foot, opens below the header so changes show
+- **Edit header**, in the menu beside Arrange, opens below the header so changes show
   live: four checkboxes, plus Sizes and forecast details. Per device.
 - **Arrange board** edits the shared layout; saved boards stay put.
 - **The version**, bottom left, reads "Update to v1.2.0" when a release is
@@ -54,9 +55,10 @@ a monitor that is no longer there.
 
 **Ignore** sits beside a container you stopped on purpose, and on its page.
 The container stays out of Needs attention until it runs again, so a later
-crash shows. An offline UniFi device has Ignore too: it stays quiet until it
+crash shows. **Always** keeps it out every time it stops. Settings, Alerts
+lists every container you ignored, with **Stop ignoring**. An offline UniFi device has Ignore too: it stays quiet until it
 is online again. A line under the list names what you ignored, with
-**Report again**.
+**Stop ignoring**.
 
 ## Pages
 
@@ -83,6 +85,13 @@ it, or open `/monitor`.
   device that opens the Monitor. Change that, its color, night dimming
   hours, theme, density, units or language, and it follows within a
   second. A tap lifts dimming for two minutes.
+- **Problems shown,** for each device: all of them, only apps the house uses, or
+  none. For the house, "Photos aren't working" stands in for a container's
+  name, and a good day says what works now. After a notification has gone out, it also
+  says that whoever runs the server has been told. An app's own name in your app
+  list wins: call Immich "Family photos" and that is what it says.
+- **Names stay off:** a household device shows what is playing and asked for,
+  not by whom. A switch under the list of devices shows names on all of them.
 - **More pages:** add wall boards, Server or Weather. Swipe or use a TV
   remote's left and right; dots show your place. It can rotate every 30
   seconds to 10 minutes, pausing three minutes after a touch.
@@ -133,9 +142,15 @@ shows the server as a picture.
 
 ![Server](screenshots/server.webp)
 
-**A container:** the problem and your runbook's fix, live logs, and start,
+**A container:** what it is doing in one sentence, live logs, and start,
 restart, update and roll back.
 
+- When it stops, **What happened** gives the time, the exit code, its last
+  log lines and when Patchboard noticed, with Start beside the sentence. Your
+  runbook comes next. It lists facts and never guesses at a cause.
+- **Last 30 days** marks each day: down, failing its health check, stopped on
+  purpose, or not watched because Patchboard was off. Under it, each event and
+  how long it lasted.
 - **What's new** lists releases since the running version, from the
   image's GitHub source, flagging security fixes and breaking changes.
 - An update not healthy within two minutes rolls back on its own.
@@ -147,6 +162,7 @@ restart, update and roll back.
 **Stacks:** containers by compose project, sorted by problems, CPU or
 memory.
 
+- A container that is down has Start in its row.
 - Hide folds a stack; Hide all and Show all do every one. Phones start with
   healthy stacks folded.
 - Other Docker hosts show as their own stacks ("dns on pi"), named like
@@ -258,6 +274,7 @@ Alerts thresholds.
 | Proxmox | Nodes and guests |
 | Docker hosts | Portainer environments |
 | Network | UniFi devices, Tailscale machines |
+| Backups | The last run of each backup: your scripts' logs, Backrest plans and Healthchecks jobs, failed or late first |
 
 **Home Assistant, for the family,** all usable from a fridge tablet:
 
@@ -303,9 +320,17 @@ Audiobookshelf and Navidrome.
 - **RSS feeds:** any RSS or Atom feed. **Releases:** new versions of GitHub
   projects you name.
 - **Markets:** coins, stocks, funds, indexes and currencies with the day's
-  line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`.
+  line, no key: `BTC`, `AAPL`, `^GSPC`, `EUR/USD`. The top 100 coins on
+  CoinGecko work by ticker. When a stock or fund has the same one, the ticker
+  is the stock, and `-COIN` gets the coin: `CAKE` is Cheesecake Factory,
+  `CAKE-COIN` is PancakeSwap. Two coins go by CoinGecko's name instead,
+  `figure-heloc` and `bianrensheng`.
 - **Sun and moon:** sunrise, sunset, day length trend, tonight's moon.
   **Countdown:** days to your dates.
+- **Pictures:** your own or Immich's, one at a time: your favorites there, an
+  album, this day in other years, or anything. Press one for the next, or pick
+  how long each stays. Add your own in the widget or in Settings, Home. The
+  browser makes them smaller first, and where they were taken is left out.
 - **Web page:** any page in a frame, such as a Grafana panel or an app with
   no integration. The site has to allow being framed; one that doesn't says
   so in the widget, with a link to open it instead.
@@ -371,7 +396,8 @@ size and monitoring. Filter, toggle monitoring, search missing.
 ![Ad blocking](screenshots/blocking.webp)
 
 **Logs:** live from Docker, stamped in your time zone, whatever the
-container's.
+container's. **Problems only** keeps the warnings and errors, and a stopped
+container has Start beside its name.
 
 ![Logs](screenshots/logs.webp)
 
@@ -399,24 +425,42 @@ message or board, wall boards too.
 **Arrange the board.** Drag widgets, drag edges to resize, pick columns, or
 start from a layout.
 
-- Drop above or below a neighbor; the layout updates as you drag. Hover or
-  focus a card for controls, or set its Column.
-- A phone keeps its own order. Hold a card there to arrange: the order you
+- **Arrange** is beside the board tabs. With a mouse you can also take a
+  card by the handle at its top edge.
+- The card follows your hand, an open slot shows where it lands, and the
+  others move aside. Escape puts it back. Hover or focus a card for
+  controls, or set its Column.
+- Undo and Redo are in the bar, or Ctrl+Z and Ctrl+Shift+Z. Each says what
+  it takes back.
+- Changes you haven't saved stay on that device through a reload or a
+  closed tab, and the board offers them back. Keys typed into an API numbers
+  widget are left out, so type those again.
+- **Saved versions,** in the menu beside Arrange, lists the last 20 times the board was
+  saved and what changed. Pick one to see it on the board, then use it
+  and save. Household devices can't open them.
+- A phone keeps its own order. Hold a card there to pick it up: the order you
   save is the phone's, and wider screens keep theirs. Match the wide
-  layout, under More, drops it.
+  layout, under More, drops it. List arranges names instead of cards, and
+  a very small phone starts there.
+- So does a screen with room for fewer columns than the board has, such as an
+  upright tablet: its order, sides and widths are its own.
 - Cards keep full previews and fitted counts. The floating arrange bar
-  holds Add widget, Cancel and Save; Columns, Fit, colors, layouts and
-  Reset sit under More, grouped as layout, colors and starting over.
-- Removing a card shows Undo in the bar. Escape leaves Arrange when
-  nothing has changed.
-- **Colors** gives a board its own theme, mode and accent everywhere, so
-  the kitchen board stays light. E-ink keeps its ink.
+  holds Add widget, Cancel and Save; Columns, Fit, Look, layouts and
+  Reset sit under More, grouped as layout, look and starting over.
+- Escape leaves Arrange when nothing has changed.
+- **Look,** under More, gives a board its own theme, mode, accent, headings,
+  density, playback bars and header on every screen, so the kitchen board
+  stays light. Its header can start with the day instead of the server.
+  What you leave alone follows each screen's own setting. Phones, and any
+  screen set to Large, keep their density. E-ink keeps its ink.
 - **Fit the window** trims lists to end the board at the screen's bottom.
   Recently added keeps posters in one row; Right now drops its download
   rows first and folds to a line per service last. If that fails, lists stay full, the page scrolls, and
   Arrange board says by how much. Fit reruns on width or header changes.
-- **New board**, at any board's foot, starts empty or from a layout; tabs
-  switch boards.
+  An upright tablet closes up empty space first, keeps three rows in each
+  list and every playback bar, and scrolls by what's left.
+- **New board**, the plus beside the tabs, starts empty or from a layout.
+  With one board, and on a phone, it is in the menu beside Arrange.
 - Six wall layouts: clock and weather, markets, house, cameras, media, and
   the car with tires, battery, range, charging and locks.
 - **For a wall screen** boards show one status line, no header or tabs,
@@ -424,18 +468,27 @@ start from a layout.
 
 ![Arrange board with clear card gutters](screenshots/customize.webp)
 
-**Add widget,** at any board's foot or in the arrange bar.
+**Add widget,** above any board or in the arrange bar.
 
 - Every widget, live, in Everyday, Media, Server, Files and work, and House
   and network.
 - Unconnected ones show sample data marked Sample, and what they need.
-- Pick one: set width and options against a large preview, then Add to
-  Home. A widget that needs an app puts Connect first.
+- Pick one to see each size it comes in, and add the one you want. Or drag
+  it out onto the board: a space opens where it will land.
+- One that has to be told what to show opens its settings as it lands.
 
 ![Add widget: every widget as a live preview](screenshots/widget-gallery.webp)
 
-**Widget settings** work the same: a large preview beside name, width,
-column and items. Cancel undoes it all.
+**Widget settings** open beside the card, and the card follows every change
+with your own data. On a phone they are a sheet under it.
+
+- Point at a card, or Tab to it, and press **Edit**. Save keeps the change;
+  Cancel drops it. While arranging, the settings button does the same and
+  Undo takes each change back.
+- What it shows comes first, then how much, its name and its width. Column
+  is under More details.
+- **Clocks** finds places by city, with no request to anyone. Name them,
+  drag them into order or remove them. Edit as text takes one zone a line.
 
 ![Widget settings](screenshots/widget-settings.webp)
 
@@ -463,6 +516,8 @@ their connection; others ask for a key once.
 
 - The Home header lives under Home.
 - New browsers and home-screen apps start from your last saved look.
+- **Menu,** under Look: drag its pages into your order, or hide the ones you
+  don't open. It changes on every device. Jump to still finds a hidden page.
 - **Language and region**, under Look: German, Spanish, French, Italian,
   Dutch or Portuguese, with local dates, times, numbers, prices and
   temperatures: "jeudi 12 novembre, 14:30, 1 234,50 €" in France.
@@ -483,7 +538,7 @@ household link.
 
 ![Settings, Devices: a kitchen tablet's pages, screen and look](screenshots/settings-devices.webp)
 
-**Connections** holds sign-in, your app catalog and the setup file.
+**Connections** holds sign-in, your app catalog and backups.
 
 - **All connections:** every service, one line each, set up in place:
   address, key, test, Save.
@@ -492,10 +547,13 @@ household link.
 - Keys are encrypted and never shown again. Environment values show locked.
 - **Sign-in and keys** opens with Security: sign-in, whether changes are
   allowed, how Patchboard reaches Docker and what the environment sets.
-- **Backup** downloads the setup file and restores one. Before Replace, a
-  preview counts the boards, widgets, apps, notes and thresholds in the
-  file and says what stays. The setup file isn't a full backup;
-  [BACKUP.md](BACKUP.md) covers that.
+- **Backup** makes a full backup: everything Patchboard keeps, keys
+  included, in one file locked with a passphrase. Restoring one checks the
+  whole file and says what it holds before anything changes, and what was
+  there before stays, so you can go back.
+- Under it, the **setup file** carries only boards, apps, page settings, notes
+  and thresholds. Before Replace, a preview counts what is in the file and
+  says what stays. [BACKUP.md](BACKUP.md) compares the two.
 
 **Settings, Alerts:**
 
@@ -531,8 +589,8 @@ three colors.
 - Every target fits a fingertip.
 - Installed, pull down to reload.
 - Tap a linkless alert to read why.
-- No pinch or double-tap zoom; Density in Settings, Look enlarges
-  everything.
+- Pinch to zoom anywhere; Density in Settings, Look makes everything larger
+  for good.
 
 **One widget as its own app.** Open one widget (Settings, Devices, or
 /w/home/<widget>) and Add to Home Screen. It installs under its own name
@@ -547,8 +605,8 @@ still guards it.
 
 One prefilled sheet: name and icon, your town, this browser's language,
 clock, units and region, and running containers that look like apps,
-grouped by stack. Open Patchboard accepts it; Restore a setup file brings
-another server's boards and apps. A password typed on the sheet is set
+grouped by stack. Open Patchboard accepts it; Restore a backup or setup
+file brings another server's, all of it or its boards and apps. A password typed on the sheet is set
 either way. All of it lives in Settings later.
 
 With sign-in off, the sheet recommends a password. Going on without one
@@ -562,17 +620,29 @@ with a note to update first.
 
 ![First run](screenshots/first-run.webp)
 
-**Coming from Homepage?** Paste its `services.yaml` in Settings,
-Connections for its apps, groups, icons and links. Widget keys stay behind;
-Patchboard suggests connections instead.
+**Coming from Homepage?** Settings, Connections, App catalog, Import from
+Homepage takes `services.yaml`, and `bookmarks.yaml`, `settings.yaml` and
+`widgets.yaml` if you have them.
+
+- Apps, groups, icons, descriptions, containers and links come over, in the
+  order of the layout in `settings.yaml`.
+- Each tab becomes a board with its groups as tiles, and its columns as the
+  most apps in a row. Home stays as it is.
+- Before anything is saved, the sheet names what comes over, what comes a
+  little differently, what is here already and what stays behind.
+- Nothing you have is replaced. An app, link or board of the same name stays
+  yours. Two apps with one name both come, the second with its group's name.
+- Keys and passwords stay behind, and are never shown. Patchboard names the
+  integrations to connect instead.
 
 ![Import from Homepage](screenshots/import-homepage.webp)
 
 ### Server details in the header
 
-On by default: CPU history, memory, storage, uptime and Details. With NUT,
-the UPS joins: its charge, and "On battery, 23 min left" in an outage. Edit
+On by default: CPU with its recent line, memory, storage and uptime. Press
+Server for its page. With NUT, the UPS joins: its charge, and "On battery,
+23 min left" in an outage. Edit
 header turns parts off per device. If a saved board still has a Server
 card, Arrange board can remove it.
 
-![Server graphs with status and time above weather](screenshots/home-header-server.webp)
+![Home's header: how things are, the server, the time and the weather](screenshots/home-header-server.webp)

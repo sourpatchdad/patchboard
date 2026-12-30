@@ -6,19 +6,23 @@
 // Lists come straight from the app while the page is open; the queue
 // refreshes every few seconds while it's in view.
 
+import { Button } from '../components/Button.tsx';
 import { useEffect, useState } from 'react';
-import { ConnectOne } from '../components/ConnectOne.tsx';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import type { ArrApp, ArrOptions, ArrQueueItem, EpisodeInfo, FoundItem, HistoryEvent, HistoryItem, Indexer, IndexerList, IndexerTest, LibraryItem, SubtitleItem, SubtitleKind, ShowDetail, SubtitleLang, SubtitleList, WantedList } from '../../shared/types.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Empty, Meter, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong, breakable, clock, size } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
-import { ACTION, call, useList } from '../lib/live-list.ts';
+import { LoadFailed } from '../components/LoadFailed.tsx';
+import { ask, call, useList } from '../lib/live-list.ts';
 import { locale } from '../lib/region.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { Result, SaidHere, type Said } from '../components/Result.tsx';
 
 const QUEUE_EVERY_MS = 5000;
 const PAGE = 60;
@@ -52,26 +56,17 @@ export function Library() {
   const apps = APPS.filter(([a]) => snap?.sources[a]).map(([a]) => a);
   const [app, setApp] = useUrlChoice<ArrApp>('app', APPS.map((a) => a[0]), apps[0] ?? 'sonarr');
   const [view, setView] = useUrlChoice<View>('view', VIEWS.map((v) => v[0]), 'items');
-  const [said, setSaid] = useState('');
-  const [err, setErr] = useState('');
+  const [said, setSaid] = useState<Said | null>(null);
   const on = apps.includes(app) ? app : apps[0];
 
-  useEffect(() => {
-    setSaid('');
-    setErr('');
-  }, [on, view]);
+  useEffect(() => setSaid(null), [on, view]);
 
   if (!snap) return <PageSkeleton className="library-page" title={tr('Library')} />;
   if (!on)
     return (
-      <div className="page library-page">
-        <div className="page-head">
-          <h1 className="page-title">{tr('Library')}</h1>
-        </div>
-        <Empty>
-          {tr('Sonarr and Radarr are not set up.')} <ConnectOne sources={PAGE_SOURCES['/library']} />
-        </Empty>
-      </div>
+      <NotSetUp className="library-page" title={tr('Library')} sources={PAGE_SOURCES['/library']}>
+        {tr('Sonarr and Radarr are not set up.')}
+      </NotSetUp>
     );
 
   const queueCount = (snap.sources[on]?.data as { queueTotal?: number } | null)?.queueTotal ?? 0;
@@ -79,68 +74,52 @@ export function Library() {
 
   /** POST an action, then say so or show why not. */
   async function act(path: string, done: string, body?: object, after?: () => void) {
-    setErr('');
-    setSaid('');
+    setSaid(null);
     try {
-      await call(`/api/library/${on}/${path}`, { method: 'POST', headers: ACTION, body: JSON.stringify(body ?? {}) });
-      setSaid(done);
+      await ask(`/api/library/${on}/${path}`, body ?? {});
+      setSaid({ at: rowOf(path), done });
       after?.();
     } catch (e) {
-      setErr((e as Error).message);
+      setSaid({ at: rowOf(path), failed: (e as Error).message });
     }
   }
 
   return (
     <div className="page library-page">
-      <div className="page-head">
-        <h1 className="page-title">{tr('Library')}</h1>
-      </div>
+      <PageHead title={tr('Library')} />
+      <Behind sources={[on, 'bazarr', 'prowlarr']} />
 
       <div className="page-toolbar">
-        <div className="seg lib-views" role="group" aria-label={tr('Show')}>
-          {VIEWS.filter(([v]) => !(ro && v === 'add') && (v !== 'subtitles' || snap.sources.bazarr) && (v !== 'indexers' || snap.sources.prowlarr)).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-              {tr(label)}
-              {v === 'queue' && queueCount > 0 && <span className="dlp-count">{queueCount}</span>}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="lib-views"
+          label={tr('Show')}
+          options={VIEWS.filter(([v]) => !(ro && v === 'add') && (v !== 'subtitles' || snap.sources.bazarr) && (v !== 'indexers' || snap.sources.prowlarr)).map(([v, words]) => [v, <>{tr(words)}{v === 'queue' && queueCount > 0 && <span className="dlp-count">{queueCount}</span>}</>] as const)}
+          value={view}
+          onChange={setView}
+        />
         {apps.length > 1 && view !== 'indexers' && (
-          <div className="seg" role="group" aria-label={tr('Shows or films')}>
-            {APPS.map(([a, label]) => (
-              <button key={a} type="button" aria-pressed={on === a} onClick={() => setApp(a)}>
-                {tr(label)}
-              </button>
-            ))}
-          </div>
+          <Segmented label={tr('Shows or films')} options={APPS.map(([a, words]) => [a, tr(words)] as const)} value={on} onChange={setApp} />
         )}
       </div>
 
-      {said && (
-        <p className="req-done" role="status">
-          {said}
-        </p>
-      )}
-      {err && (
-        <p className="crit-text" role="alert">
-          {err}
-        </p>
-      )}
+      <Result done={said?.done} failed={said?.failed} />
 
-      {view === 'items' && <Items app={on} shows={shows} ro={ro} act={act} />}
-      {view === 'wanted' && <Wanted app={on} shows={shows} ro={ro} act={act} />}
-      {view === 'queue' && <Queue app={on} ro={ro} act={act} />}
+      {view === 'items' && <Items app={on} shows={shows} ro={ro} act={act} said={said} />}
+      {view === 'wanted' && <Wanted app={on} shows={shows} ro={ro} act={act} said={said} />}
+      {view === 'queue' && <Queue app={on} ro={ro} act={act} said={said} />}
       {view === 'history' && <History app={on} />}
-      {view === 'subtitles' && snap.sources.bazarr && <Subtitles kind={shows ? 'episodes' : 'movies'} ro={ro} onSaid={setSaid} onErr={setErr} />}
-      {view === 'indexers' && snap.sources.prowlarr && <Indexers ro={ro} onSaid={setSaid} onErr={setErr} />}
-      {view === 'add' && !ro && <Add app={on} shows={shows} onAdded={(title) => setSaid(tr('Added {title}.', { title }))} />}
+      {view === 'subtitles' && snap.sources.bazarr && <Subtitles kind={shows ? 'episodes' : 'movies'} ro={ro} said={said} onSaid={setSaid} />}
+      {view === 'indexers' && snap.sources.prowlarr && <Indexers ro={ro} said={said} onSaid={setSaid} />}
+      {view === 'add' && !ro && <Add app={on} shows={shows} onAdded={(title) => setSaid({ at: '', done: tr('Added {title}.', { title }) })} />}
     </div>
   );
 }
 
 type Act = (path: string, done: string, body?: object, after?: () => void) => Promise<void>;
+/** The row an action was pressed in: its path without the last word. */
+const rowOf = (path: string) => path.replace(/\/[^/]+$/, '');
 
-function Items({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boolean; act: Act }) {
+function Items({ app, shows, ro, act, said }: { app: ArrApp; shows: boolean; ro: boolean; act: Act; said: Said | null }) {
   const { data, err, reload } = useList<LibraryItem[]>(`/api/library/${app}/items`);
   const [opened, setOpened] = useState<number | null>(null);
   const [q, setQ] = useState('');
@@ -166,14 +145,14 @@ function Items({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boole
         <input className="field" type="search" placeholder={shows ? tr('Filter shows') : tr('Filter films')} aria-label={shows ? tr('Filter shows') : tr('Filter films')} value={q} onChange={(e) => (setQ(e.target.value), setMore(PAGE))} />
         {data && <span className="lib-total">{shows ? tr('{n} shows', { n: all.length }) : tr('{n} films', { n: all.length })}</span>}
       </div>
-      {err && <p className="crit-text">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : shown.length === 0 ? (
         <Empty>{needle ? tr('Nothing matches.') : shows ? tr('No shows yet.') : tr('No films yet.')}</Empty>
       ) : (
         <>
-          <ul className="lib-list lib-collection">
+          <ul className="lib-list lib-two lib-collection">
             {shown.slice(0, more).map((i) => {
               const short = i.have < i.total && i.status !== 'upcoming';
               return (
@@ -181,16 +160,16 @@ function Items({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boole
                   key={i.id}
                   art={i.art}
                   title={i.title}
-                  below={shows && opened === i.id && <ShowPanel app={app} id={i.id} title={i.title} ro={ro} act={act} />}
+                  below={shows && opened === i.id && <ShowPanel app={app} id={i.id} title={i.title} ro={ro} act={act} said={said} />}
                   actions={
                     !ro && (
                       <>
-                        <button type="button" className="button button-quiet" aria-pressed={i.monitored} onClick={() => void act(`items/${i.id}/monitor`, i.monitored ? tr('Stopped watching for {title}.', { title: i.title }) : tr('Watching for {title}.', { title: i.title }), { on: !i.monitored }, reload)}>
+                        <Button aria-pressed={i.monitored} onClick={() => void act(`items/${i.id}/monitor`, i.monitored ? tr('Stopped watching for {title}.', { title: i.title }) : tr('Watching for {title}.', { title: i.title }), { on: !i.monitored }, reload)}>
                           {i.monitored ? tr('Monitored') : tr('Not monitored')}
-                        </button>
-                        <button type="button" className="button button-quiet" onClick={() => void act(`items/${i.id}/search`, tr('Searching for {title}.', { title: i.title }))}>
+                        </Button>
+                        <Button onClick={() => void act(`items/${i.id}/search`, tr('Searching for {title}.', { title: i.title }))}>
                           {tr('Search')}
-                        </button>
+                        </Button>
                       </>
                     )
                   }
@@ -209,18 +188,19 @@ function Items({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boole
                     {i.by && <span>{i.by}</span>}
                   </div>
                   {shows && (
-                    <button type="button" className="text-button lib-open" aria-expanded={opened === i.id} onClick={() => setOpened(opened === i.id ? null : i.id)}>
+                    <Button kind="word" className="lib-open" aria-expanded={opened === i.id} onClick={() => setOpened(opened === i.id ? null : i.id)}>
                       {opened === i.id ? tr('Hide seasons') : tr('Seasons')}
-                    </button>
+                    </Button>
                   )}
+                  <SaidHere said={said} at={`items/${i.id}`} />
                 </Row>
               );
             })}
           </ul>
           {shown.length > more && (
-            <button type="button" className="button button-quiet lib-more" onClick={() => setMore((m) => m + PAGE)}>
+            <Button className="lib-more" onClick={() => setMore((m) => m + PAGE)}>
               {tr('Show {n} more', { n: Math.min(PAGE, shown.length - more) })}
-            </button>
+            </Button>
           )}
         </>
       )}
@@ -228,8 +208,8 @@ function Items({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boole
   );
 }
 
-function Wanted({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: boolean; act: Act }) {
-  const { data, err } = useList<WantedList>(`/api/library/${app}/wanted`);
+function Wanted({ app, shows, ro, act, said }: { app: ArrApp; shows: boolean; ro: boolean; act: Act; said: Said | null }) {
+  const { data, err, reload } = useList<WantedList>(`/api/library/${app}/wanted`);
   return (
     <>
       {data && data.total > 0 && (
@@ -239,19 +219,19 @@ function Wanted({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: bool
             {data.total > data.items.length ? `, ${tr('newest {n} here', { n: data.items.length })}` : ''}
           </span>
           {!ro && (
-            <button type="button" className="button" onClick={() => void act('search-all', shows ? tr('Searching for every missing episode.') : tr('Searching for every missing film.'))}>
+            <Button kind="plain" onClick={() => void act('search-all', shows ? tr('Searching for every missing episode.') : tr('Searching for every missing film.'))}>
               {tr('Search for all')}
-            </button>
+            </Button>
           )}
         </div>
       )}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
         <Empty>{shows ? tr('Every monitored episode is on disk.') : tr('Every monitored film is on disk.')}</Empty>
       ) : (
-        <ul className="lib-list">
+        <ul className="lib-list lib-two">
           {data.items.map((w) => (
             <Row
               key={w.id}
@@ -259,9 +239,9 @@ function Wanted({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: bool
               title={w.title}
               actions={
                 !ro && (
-                  <button type="button" className="button button-quiet" onClick={() => void act(`wanted/${w.id}/search`, tr('Searching for {title}.', { title: `${w.title} ${w.subtitle ?? ''}`.trim() }))}>
+                  <Button onClick={() => void act(`wanted/${w.id}/search`, tr('Searching for {title}.', { title: `${w.title} ${w.subtitle ?? ''}`.trim() }))}>
                     {tr('Search')}
-                  </button>
+                  </Button>
                 )
               }
             >
@@ -270,6 +250,7 @@ function Wanted({ app, shows, ro, act }: { app: ArrApp; shows: boolean; ro: bool
                 {w.subtitle && <span className="lib-year"> {w.subtitle}</span>}
               </span>
               {w.when && <div className="dlp-meta">{shows ? tr('aired {when}', { when: agoLong(w.when) }) : tr('out {when}', { when: agoLong(w.when) })}</div>}
+              <SaidHere said={said} at={`wanted/${w.id}`} />
             </Row>
           ))}
         </ul>
@@ -282,11 +263,11 @@ const code = (s: number, e: number) => `S${String(s).padStart(2, '0')}E${String(
 const day = (t: number) => new Date(t).toLocaleDateString(locale(), { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 
 /** A show opened up: each season with Monitor and Search, and its episodes a tap away. */
-function ShowPanel({ app, id, title, ro, act }: { app: ArrApp; id: number; title: string; ro: boolean; act: Act }) {
+function ShowPanel({ app, id, title, ro, act, said }: { app: ArrApp; id: number; title: string; ro: boolean; act: Act; said: Said | null }) {
   const { data, err, reload } = useList<ShowDetail>(`/api/library/${app}/items/${id}/show`);
   const [season, setSeason] = useState<number | null>(null);
   const now = Date.now();
-  if (err) return <p className="crit-text lib-panel">{err}</p>;
+  if (err) return <div className="lib-panel"><LoadFailed text={err} retry={reload} /></div>;
   if (!data) return <div className="lib-panel dlp-loading" aria-busy="true" />;
   // The newest season with episodes on the way or missing opens first.
   const shown = season ?? data.seasons.find((s) => s.number > 0)?.number ?? null;
@@ -300,28 +281,29 @@ function ShowPanel({ app, id, title, ro, act }: { app: ArrApp; id: number; title
           return (
             <li key={s.number}>
               <div className="lib-season">
-                <button type="button" className="text-button lib-season-name" aria-expanded={shown === s.number} onClick={() => setSeason(shown === s.number ? -1 : s.number)}>
+                <Button kind="word" className="lib-season-name" aria-expanded={shown === s.number} onClick={() => setSeason(shown === s.number ? -1 : s.number)}>
                   {name}
-                </button>
+                </Button>
                 <span className={`lib-total ${short ? 'warn-text' : ''}`}>{s.aired ? tr('{have} of {total} episodes', { have: s.have, total: s.aired }) : tr('No episodes yet')}</span>
                 {s.size > 0 && <span className="lib-total">{size(s.size)}</span>}
                 {!ro && (
                   <span className="lib-season-actions">
-                    <button type="button" className="button button-quiet" aria-pressed={s.monitored} onClick={() => void act(`items/${id}/season/${s.number}/monitor`, s.monitored ? tr('Stopped watching for {title}.', { title: `${title}, ${name}` }) : tr('Watching for {title}.', { title: `${title}, ${name}` }), { on: !s.monitored }, reload)}>
+                    <Button aria-pressed={s.monitored} onClick={() => void act(`items/${id}/season/${s.number}/monitor`, s.monitored ? tr('Stopped watching for {title}.', { title: `${title}, ${name}` }) : tr('Watching for {title}.', { title: `${title}, ${name}` }), { on: !s.monitored }, reload)}>
                       {s.monitored ? tr('Monitored') : tr('Not monitored')}
-                    </button>
+                    </Button>
                     {s.have < s.aired && (
-                      <button type="button" className="button button-quiet" onClick={() => void act(`items/${id}/season/${s.number}/search`, tr('Searching for {title}.', { title: `${title}, ${name}` }))}>
+                      <Button onClick={() => void act(`items/${id}/season/${s.number}/search`, tr('Searching for {title}.', { title: `${title}, ${name}` }))}>
                         {tr('Search')}
-                      </button>
+                      </Button>
                     )}
                   </span>
                 )}
               </div>
+              <SaidHere said={said} at={`items/${id}/season/${s.number}`} />
               {shown === s.number && (
                 <ul className="lib-episodes">
                   {eps.map((e) => (
-                    <EpisodeRow key={e.id} e={e} now={now} show={title} ro={ro} act={act} />
+                    <EpisodeRow key={e.id} e={e} now={now} show={title} ro={ro} act={act} said={said} />
                   ))}
                 </ul>
               )}
@@ -333,7 +315,7 @@ function ShowPanel({ app, id, title, ro, act }: { app: ArrApp; id: number; title
   );
 }
 
-function EpisodeRow({ e, now, show, ro, act }: { e: EpisodeInfo; now: number; show: string; ro: boolean; act: Act }) {
+function EpisodeRow({ e, now, show, ro, act, said }: { e: EpisodeInfo; now: number; show: string; ro: boolean; act: Act; said: Said | null }) {
   const aired = e.airs !== undefined && e.airs <= now;
   const missing = aired && !e.hasFile;
   return (
@@ -343,10 +325,11 @@ function EpisodeRow({ e, now, show, ro, act }: { e: EpisodeInfo; now: number; sh
       <span className="lib-total lib-ep-date">{e.airs ? (aired ? day(e.airs) : tr('airs {when}', { when: day(e.airs) })) : tr('No date yet')}</span>
       <span className={`lib-total lib-ep-state ${missing && e.monitored ? 'warn-text' : ''}`}>{e.hasFile ? tr('On disk') : aired ? tr('Missing') : ''}</span>
       {!ro && missing && (
-        <button type="button" className="text-button lib-ep-act" onClick={() => void act(`episodes/${e.id}/search`, tr('Searching for {title}.', { title: `${show} ${code(e.season, e.number)}` }))}>
+        <Button kind="word" className="lib-ep-act" onClick={() => void act(`episodes/${e.id}/search`, tr('Searching for {title}.', { title: `${show} ${code(e.season, e.number)}` }))}>
           {tr('Search')}
-        </button>
+        </Button>
       )}
+      <SaidHere said={said} at={`episodes/${e.id}`} />
     </li>
   );
 }
@@ -362,8 +345,8 @@ const EVENT: Record<HistoryEvent, string> = {
 };
 
 function History({ app }: { app: ArrApp }) {
-  const { data, err } = useList<HistoryItem[]>(`/api/library/${app}/history`);
-  if (err) return <p className="crit-text">{err}</p>;
+  const { data, err, reload } = useList<HistoryItem[]>(`/api/library/${app}/history`);
+  if (err) return <LoadFailed text={err} retry={reload} />;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   if (!data.length) return <Empty>{tr('Nothing has happened yet.')}</Empty>;
   return (
@@ -390,39 +373,38 @@ function History({ app }: { app: ArrApp }) {
   );
 }
 
-type Say = { ro: boolean; onSaid: (s: string) => void; onErr: (s: string) => void };
+type Say = { ro: boolean; said: Said | null; onSaid: (s: Said | null) => void };
 
 const langName = (l: SubtitleLang) => (l.forced ? tr('{lang}, forced', { lang: l.name }) : l.hi ? tr('{lang}, hard of hearing', { lang: l.name }) : l.name);
 
-function Subtitles({ kind, ro, onSaid, onErr }: { kind: SubtitleKind } & Say) {
+function Subtitles({ kind, ro, said, onSaid }: { kind: SubtitleKind } & Say) {
   const { data, err, reload } = useList<SubtitleList>(`/api/subtitles/${kind}`);
   const [busy, setBusy] = useState('');
   const shows = kind === 'episodes';
 
   async function search(item: SubtitleItem) {
     const name = [item.title, item.subtitle].filter(Boolean).join(' ');
+    const at = `subtitles/${item.id}`;
     setBusy(item.id);
-    onSaid('');
-    onErr('');
+    onSaid(null);
     try {
-      const r = await call<{ waiting?: boolean }>(`/api/subtitles/${kind}/${encodeURIComponent(item.id)}/search`, { method: 'POST', headers: ACTION });
-      onSaid(r.waiting ? tr('Bazarr is still looking for {title}.', { title: name }) : tr('Searched for {title}.', { title: name }));
+      const r = await ask<{ waiting?: boolean }>(`/api/subtitles/${kind}/${encodeURIComponent(item.id)}/search`);
+      onSaid({ at, done: r.waiting ? tr('Bazarr is still looking for {title}.', { title: name }) : tr('Searched for {title}.', { title: name }) });
       reload();
     } catch (e) {
-      onErr((e as Error).message);
+      onSaid({ at, failed: (e as Error).message });
     } finally {
       setBusy('');
     }
   }
 
   async function searchAll() {
-    onSaid('');
-    onErr('');
+    onSaid(null);
     try {
-      await call(`/api/subtitles/${kind}/search-all`, { method: 'POST', headers: ACTION });
-      onSaid(shows ? tr('Bazarr is searching for every episode’s subtitles.') : tr('Bazarr is searching for every film’s subtitles.'));
+      await ask(`/api/subtitles/${kind}/search-all`);
+      onSaid({ at: '', done: shows ? tr('Bazarr is searching for every episode’s subtitles.') : tr('Bazarr is searching for every film’s subtitles.') });
     } catch (e) {
-      onErr((e as Error).message);
+      onSaid({ at: '', failed: (e as Error).message });
     }
   }
 
@@ -435,13 +417,13 @@ function Subtitles({ kind, ro, onSaid, onErr }: { kind: SubtitleKind } & Say) {
             {data.total > data.items.length ? `, ${tr('newest {n} here', { n: data.items.length })}` : ''}
           </span>
           {!ro && (
-            <button type="button" className="button" onClick={() => void searchAll()}>
+            <Button kind="plain" onClick={() => void searchAll()}>
               {tr('Search for all')}
-            </button>
+            </Button>
           )}
         </div>
       )}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
@@ -460,12 +442,13 @@ function Subtitles({ kind, ro, onSaid, onErr }: { kind: SubtitleKind } & Say) {
                     <span key={`${l.code}${l.forced ? 'f' : ''}${l.hi ? 'h' : ''}`}>{langName(l)}</span>
                   ))}
                 </div>
+                <SaidHere said={said} at={`subtitles/${s.id}`} />
               </div>
               {!ro && (
                 <div className="lib-actions">
-                  <button type="button" className="button button-quiet" disabled={busy === s.id} onClick={() => void search(s)}>
+                  <Button busy={busy === s.id} onClick={() => void search(s)}>
                     {busy === s.id ? tr('Searching') : tr('Search')}
-                  </button>
+                  </Button>
                 </div>
               )}
             </li>
@@ -476,45 +459,44 @@ function Subtitles({ kind, ro, onSaid, onErr }: { kind: SubtitleKind } & Say) {
   );
 }
 
-function Indexers({ ro, onSaid, onErr }: Say) {
+function Indexers({ ro, said, onSaid }: Say) {
   const { data, err, reload } = useList<IndexerList>('/api/indexers');
   const [busy, setBusy] = useState<number | 'all' | null>(null);
   const [tests, setTests] = useState(new Map<number, IndexerTest>());
 
   async function run(i: Indexer | null, action: 'test' | 'enable' | 'disable') {
     setBusy(i?.id ?? 'all');
-    onSaid('');
-    onErr('');
+    onSaid(null);
     try {
       if (!i) {
-        const { results } = await call<{ results: IndexerTest[] }>('/api/indexers/test-all', { method: 'POST', headers: ACTION });
+        const { results } = await ask<{ results: IndexerTest[] }>('/api/indexers/test-all');
         setTests(new Map(results.map((r) => [r.id, r])));
-        onSaid(tr('{ok} of {n} passed.', { ok: results.filter((r) => r.ok).length, n: results.length }));
+        onSaid({ at: '', done: tr('{ok} of {n} passed.', { ok: results.filter((r) => r.ok).length, n: results.length }) });
       } else if (action === 'test') {
         try {
-          await call(`/api/indexers/${i.id}/test`, { method: 'POST', headers: ACTION });
+          await ask(`/api/indexers/${i.id}/test`);
           setTests((m) => new Map(m).set(i.id, { id: i.id, name: i.name, ok: true }));
         } catch (e) {
           setTests((m) => new Map(m).set(i.id, { id: i.id, name: i.name, ok: false, error: (e as Error).message }));
         }
       } else {
-        await call(`/api/indexers/${i.id}/${action}`, { method: 'POST', headers: ACTION });
+        await ask(`/api/indexers/${i.id}/${action}`);
         setTests((m) => {
           const next = new Map(m);
           next.delete(i.id);
           return next;
         });
-        onSaid(action === 'enable' ? tr('Turned on {name}.', { name: i.name }) : tr('Turned off {name}.', { name: i.name }));
+        onSaid({ at: `indexers/${i.id}`, done: action === 'enable' ? tr('Turned on {name}.', { name: i.name }) : tr('Turned off {name}.', { name: i.name }) });
         reload();
       }
     } catch (e) {
-      onErr((e as Error).message);
+      onSaid({ at: i ? `indexers/${i.id}` : '', failed: (e as Error).message });
     } finally {
       setBusy(null);
     }
   }
 
-  if (err) return <p className="crit-text">{err}</p>;
+  if (err) return <LoadFailed text={err} retry={reload} />;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   const failing = data.indexers.filter((i) => i.enabled && i.failingUntil).length;
   return (
@@ -525,9 +507,9 @@ function Indexers({ ro, onSaid, onErr }: Say) {
           {failing > 0 && <span className="warn-text">, {tr('{n} failing', { n: failing })}</span>}
         </span>
         {!ro && data.indexers.some((i) => i.enabled) && (
-          <button type="button" className="button" disabled={busy !== null} onClick={() => void run(null, 'test')}>
+          <Button kind="plain" busy={busy !== null} onClick={() => void run(null, 'test')}>
             {busy === 'all' ? tr('Testing') : tr('Test all')}
-          </button>
+          </Button>
         )}
       </div>
       {data.indexers.length === 0 ? (
@@ -552,17 +534,18 @@ function Indexers({ ro, onSaid, onErr }: Say) {
                     {i.responseMs != null && i.queries ? <span>{tr('{n} ms', { n: Math.round(i.responseMs) })}</span> : null}
                   </div>
                   {test && (test.ok ? <p className="req-done lib-test">{tr('Test passed')}</p> : <p className="crit-text lib-test">{test.error ?? tr('Test failed')}</p>)}
+                  <SaidHere said={said} at={`indexers/${i.id}`} />
                 </div>
                 {!ro && (
                   <div className="lib-actions">
                     {i.enabled && (
-                      <button type="button" className="button button-quiet" disabled={busy !== null} onClick={() => void run(i, 'test')}>
+                      <Button busy={busy !== null} onClick={() => void run(i, 'test')}>
                         {busy === i.id ? tr('Testing') : tr('Test')}
-                      </button>
+                      </Button>
                     )}
-                    <button type="button" className="text-button" disabled={busy !== null} onClick={() => void run(i, i.enabled ? 'disable' : 'enable')}>
+                    <Button kind="word" busy={busy !== null} onClick={() => void run(i, i.enabled ? 'disable' : 'enable')}>
                       {i.enabled ? tr('Turn off') : tr('Turn on')}
-                    </button>
+                    </Button>
                   </div>
                 )}
               </li>
@@ -574,11 +557,11 @@ function Indexers({ ro, onSaid, onErr }: Say) {
   );
 }
 
-function Queue({ app, ro, act }: { app: ArrApp; ro: boolean; act: Act }) {
+function Queue({ app, ro, act, said }: { app: ArrApp; ro: boolean; act: Act; said: Said | null }) {
   const { data, err, reload } = useList<ArrQueueItem[]>(`/api/library/${app}/queue`, QUEUE_EVERY_MS);
   return (
     <>
-      {err && <p className="crit-text">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.length === 0 ? (
@@ -597,7 +580,7 @@ function Queue({ app, ro, act }: { app: ArrApp; ro: boolean; act: Act }) {
                 </div>
                 {q.progress < 1 && <Meter value={q.progress * 100} level={q.state === 'failed' ? 'crit' : q.state === 'warning' ? 'warn' : 'ok'} label={tr('{name}, {pct}%', { name: q.title, pct: Math.round(q.progress * 100) })} />}
                 <div className="dlp-foot">
-                  <div className="dlp-info">{q.message && <p className={`dlp-error ${stuck ? 'warn-text' : ''}`}>{q.message}</p>}</div>
+                  <div className="dlp-info">{q.message && <p className={`dlp-error ${stuck ? 'warn-text' : ''}`}>{q.message}</p>}<SaidHere said={said} at={`queue/${q.id}`} /></div>
                   {!ro && (
                     <div className="dlp-actions">
                       <HoldButton className="text-button" label={tr('Try another release of {name}', { name: q.title })} hint={tr('Hold to blocklist this release and search for another.')} onConfirm={() => void act(`queue/${q.id}/retry`, tr('Looking for another release of {name}.', { name: q.title }), undefined, reload)}>
@@ -650,11 +633,11 @@ function Add({ app, shows, onAdded }: { app: ArrApp; shows: boolean; onAdded: (t
     <>
       <form className="dlp-add lib-find" onSubmit={(e) => void find(e)}>
         <input className="field" type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={shows ? tr('Find a show by name') : tr('Find a film by name')} aria-label={shows ? tr('Show name') : tr('Film name')} autoComplete="off" />
-        <button type="submit" className="button" disabled={busy || !term.trim()}>
+        <Button kind="plain" type="submit" busy={busy} disabled={!term.trim()}>
           {busy ? tr('Finding') : tr('Find')}
-        </button>
+        </Button>
       </form>
-      {(err || optionsErr) && <p className="crit-text">{err || optionsErr}</p>}
+      {(err || optionsErr) && <p className="crit-text" role="alert">{err || optionsErr}</p>}
       {found &&
         (found.length === 0 ? (
           <Empty>{tr('Nothing by that name.')}</Empty>
@@ -669,9 +652,9 @@ function Add({ app, shows, onAdded }: { app: ArrApp; shows: boolean; onAdded: (t
                   f.have ? (
                     <span className="lib-have">{tr('In your library')}</span>
                   ) : open !== f.key ? (
-                    <button type="button" className="button button-quiet" onClick={() => setOpen(f.key)}>
+                    <Button onClick={() => setOpen(f.key)}>
                       {tr('Add')}
-                    </button>
+                    </Button>
                   ) : null
                 }
               >
@@ -719,7 +702,7 @@ function AddForm({ app, item, options, onCancel, onAdded }: { app: ArrApp; item:
     setBusy(true);
     setErr('');
     try {
-      await call(`/api/library/${app}/add`, { method: 'POST', headers: ACTION, body: JSON.stringify({ key: item.key, profile, folder, search }) });
+      await ask(`/api/library/${app}/add`, { key: item.key, profile, folder, search });
       onAdded();
     } catch (e) {
       setErr((e as Error).message);
@@ -754,12 +737,12 @@ function AddForm({ app, item, options, onCancel, onAdded }: { app: ArrApp; item:
         <span>{tr('Search for it now')}</span>
       </label>
       <div className="lib-add-go">
-        <button type="submit" className="button" disabled={busy}>
+        <Button kind="plain" type="submit" busy={busy}>
           {busy ? tr('Adding') : tr('Add {title}', { title: item.title })}
-        </button>
-        <button type="button" className="text-button" onClick={onCancel}>
+        </Button>
+        <Button kind="word" onClick={onCancel}>
           {tr('Cancel')}
-        </button>
+        </Button>
       </div>
       {err && (
         <p className="crit-text" role="alert">

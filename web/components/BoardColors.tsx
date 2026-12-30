@@ -2,6 +2,7 @@
 // Arrange board's More and from a device's pages in Settings, Devices. An
 // e-ink screen has no colors to set, so there it shows nothing.
 
+import { changeBoard } from '../lib/boards.ts';
 import type { BoardLook } from '../../shared/board.ts';
 import { ACCENTS, THEMES } from '../lib/appearance.ts';
 import { useEink } from '../lib/eink.ts';
@@ -52,14 +53,6 @@ export function BoardColors({ look, onChange, label = true }: { look: BoardLook 
 
 /** Save only a board's colors, leaving the rest as it is saved now. */
 export async function saveBoardLook(id: string, look: BoardLook | undefined): Promise<string | null> {
-  const got = await fetch(`/api/boards/${encodeURIComponent(id)}`).catch(() => null);
-  if (!got?.ok) return tr("Couldn't load that board.");
-  const { board } = (await got.json()) as { board: Record<string, unknown> };
-  const res = await fetch(`/api/boards/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-    body: JSON.stringify({ ...board, look }),
-  });
-  if (res.ok) return null;
-  return ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`;
+  const r = await changeBoard(id, (now) => ({ ...now, look }));
+  return 'error' in r ? r.error : null;
 }

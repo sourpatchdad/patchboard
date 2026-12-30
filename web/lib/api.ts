@@ -1,21 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Series } from '../../shared/types.ts';
 
 /**
  * GET a JSON endpoint, optionally refreshing on an interval. Keeps the last
- * good data through a failed refresh, the same way the hub does.
+ * good data through a failed refresh, the same way the hub does. When `again`
+ * changes it asks once more, with what it has still on the page.
  */
-export function useJson<T>(url: string | null, refreshMs?: number): { data: T | null; error: string | null; loading: boolean } {
+export function useJson<T>(url: string | null, refreshMs?: number, again?: string): { data: T | null; error: string | null; loading: boolean } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(!!url);
+  const had = useRef(url);
 
   useEffect(() => {
     if (!url) return;
     let cancelled = false;
-    setData(null);
-    setError(null);
-    setLoading(true);
+    if (had.current !== url) {
+      setData(null);
+      setError(null);
+      setLoading(true);
+    }
+    had.current = url;
     const load = async () => {
       try {
         const res = await fetch(url);
@@ -36,7 +41,7 @@ export function useJson<T>(url: string | null, refreshMs?: number): { data: T | 
       cancelled = true;
       if (t) clearInterval(t);
     };
-  }, [url, refreshMs]);
+  }, [url, refreshMs, again]);
 
   return { data, error, loading };
 }

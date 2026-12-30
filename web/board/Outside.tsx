@@ -8,7 +8,8 @@ import { Link } from 'react-router-dom';
 import type { FeedItem, ReleaseInfo } from '../../shared/types.ts';
 import { clockPlaces, searchUrl } from '../../shared/fields.ts';
 import { appBangs, type Bang, BUILT_IN, parseBangs, routeSearch } from '../../shared/bangs.ts';
-import { Empty, Icon, Section } from '../components/ui.tsx';
+import { Note, Row, Rows } from '../components/Rows.tsx';
+import { Ago, Empty, Icon, Section } from '../components/ui.tsx';
 import { agoLong } from '../lib/format.ts';
 import { useStore } from '../lib/store.tsx';
 import { SetupLink } from './SetupLink.tsx';
@@ -17,7 +18,7 @@ import { useWidgetData } from './widget-data.ts';
 import { BigClock } from './Kiosk.tsx';
 import { useAppearance } from '../lib/appearance.ts';
 import { locale } from '../lib/region.ts';
-import { t } from '../lib/i18n.ts';
+import { t, tx } from '../lib/i18n.ts';
 
 /** What Links looks like in the gallery before you've added any. */
 const SAMPLE_LINKS = [
@@ -38,7 +39,7 @@ export function BookmarksWidget() {
     <Section title="Links" action={snap?.readOnly ? undefined : { label: 'Edit', to: '/apps?arrange=1' }} className="bookmarks">
       {dock.length === 0 ? (
         <Empty>
-          No bookmarks yet. <Link to="/apps?arrange=1">Edit apps</Link> adds them, or brings them over from Homepage.
+          {tx('No links yet. {link} adds them, or brings them over from Homepage.', { link: <Link to="/apps?arrange=1">{t('Edit apps')}</Link> })}
         </Empty>
       ) : (
         <ul className="bm-list">
@@ -120,9 +121,9 @@ export function SearchWidget({ config }: { config?: Record<string, string> }) {
 }
 
 export function ClocksWidget({ config, now }: { config?: Record<string, string>; now: number }) {
-  const { style, preview } = useWidget();
-  // The preview draws what is typed as it is typed, so a zone that isn't one yet stays out until it is.
-  const places = clockPlaces(config?.zones ?? '').filter((p) => p.zone || !preview);
+  const { style, preview, setting } = useWidget();
+  // The card follows what is typed, so a zone that isn't one yet stays out until it is. The settings name a wrong one.
+  const places = clockPlaces(config?.zones ?? '').filter((p) => p.zone || !(preview || setting));
   if (style === 'big') {
     return (
       <Section title="Clocks" className="clocks clocks-big">
@@ -173,34 +174,26 @@ function ClockPlaces({ places, now }: { places: ReturnType<typeof clockPlaces>; 
 export function RssWidget({ board, id, config, now }: { board: string; id: string; config?: Record<string, string>; now: number }) {
   const { limit = 8 } = useWidget();
   const feeds = (config?.feeds ?? '').split('\n').filter(Boolean);
-  const { data } = useWidgetData<{ items: FeedItem[]; failed: string[]; unsaved?: boolean }>(`/api/rss/${encodeURIComponent(board)}/${encodeURIComponent(id)}`, 5 * 60_000, config?.feeds);
+  const { data, failed } = useWidgetData<{ items: FeedItem[]; failed: string[]; unsaved?: boolean }>(`/api/rss/${encodeURIComponent(board)}/${encodeURIComponent(id)}`, 5 * 60_000, config?.feeds);
   return (
-    <Section title="Feeds" className="rss">
+    <Section title="Feeds">
       {feeds.length === 0 ? (
         <Empty>
-          No feeds yet. <SetupLink>Add feed addresses</SetupLink>
+          {t('No feeds yet.')} <SetupLink>{t('Add feed addresses')}</SetupLink>
         </Empty>
-      ) : !data ? null : data.unsaved ? (
-        <Empty>Save the board to load these feeds.</Empty>
+      ) : !data ? (
+        <Empty>{failed ? t("These feeds didn't load. Patchboard tries again in five minutes.") : t('Loading')}</Empty>
+      ) : data.unsaved ? (
+        <Empty>{t('Save the board to load these feeds.')}</Empty>
       ) : (
         <>
-          {data.items.length === 0 && <Empty>Nothing new in these feeds.</Empty>}
-          <ul className="play-list">
+          {data.items.length === 0 && data.failed.length < feeds.length && <Empty>{t('Nothing new in these feeds.')}</Empty>}
+          <Rows className="is-clamped">
             {data.items.slice(0, limit).map((i) => (
-              <li key={`${i.source}:${i.title}:${i.at}`}>
-                <a href={i.link} target="_blank" rel="noreferrer" className="play">
-                  <span className="play-main">
-                    <span className="play-title">{i.title}</span>
-                  </span>
-                  <span className="play-meta">
-                    {feeds.length > 1 ? `${i.source}, ` : ''}
-                    {i.at ? agoLong(i.at, now) : ''}
-                  </span>
-                </a>
-              </li>
+              <Row key={`${i.source}:${i.title}:${i.at}`} name={i.title} href={i.link} sub={feeds.length > 1 ? i.source : undefined} stacked value={i.at ? <Ago at={i.at} now={now} /> : undefined} />
             ))}
-          </ul>
-          {data.failed.length > 0 && <p className="warn-text rss-failed">Couldn't read {data.failed.join(', ')}.</p>}
+          </Rows>
+          {data.failed.length > 0 && <Note tone="warn">{t("Couldn't read {names}", { names: data.failed.join(', ') })}</Note>}
         </>
       )}
     </Section>
@@ -210,30 +203,30 @@ export function RssWidget({ board, id, config, now }: { board: string; id: strin
 export function ReleasesWidget({ board, id, config, now }: { board: string; id: string; config?: Record<string, string>; now: number }) {
   const { limit = 8 } = useWidget();
   const repos = (config?.repos ?? '').split('\n').filter(Boolean);
-  const { data } = useWidgetData<{ releases: ReleaseInfo[]; unsaved?: boolean }>(`/api/releases/${encodeURIComponent(board)}/${encodeURIComponent(id)}`, 30 * 60_000, config?.repos);
+  const { data, failed } = useWidgetData<{ releases: ReleaseInfo[]; unsaved?: boolean }>(`/api/releases/${encodeURIComponent(board)}/${encodeURIComponent(id)}`, 30 * 60_000, config?.repos);
   return (
-    <Section title="Releases" className="releases">
+    <Section title="Releases">
       {repos.length === 0 ? (
         <Empty>
-          No projects yet. <SetupLink>Add GitHub projects</SetupLink>
+          {t('No projects yet.')} <SetupLink>{t('Add GitHub projects')}</SetupLink>
         </Empty>
-      ) : !data ? null : data.unsaved ? (
-        <Empty>Save the board to load these releases.</Empty>
+      ) : !data ? (
+        <Empty>{failed ? t("GitHub's releases didn't load. Patchboard tries again in half an hour.") : t('Loading')}</Empty>
+      ) : data.unsaved ? (
+        <Empty>{t('Save the board to load these releases.')}</Empty>
       ) : (
-        <ul className="play-list">
+        <Rows>
           {data.releases.slice(0, limit).map((r) => (
-            <li key={r.repo}>
-              <a href={r.url} target="_blank" rel="noreferrer" className="play">
-                <span className="play-main">
-                  <span className="play-title">{r.repo.split('/')[1]}</span>
-                  <span className="play-sub mono">{r.none ? 'No releases' : r.version}</span>
-                  {r.prerelease && <span className="play-sub">pre-release</span>}
-                </span>
-                <span className="play-meta">{r.at ? agoLong(r.at, now) : ''}</span>
-              </a>
-            </li>
+            <Row
+              key={r.repo}
+              name={r.repo.split('/')[1]}
+              href={r.url}
+              sub={r.none ? t('No releases') : [r.version, r.prerelease ? t('pre-release') : ''].filter(Boolean).join(', ')}
+              value={r.at ? <Ago at={r.at} now={now} /> : undefined}
+              muted={r.none}
+            />
           ))}
-        </ul>
+        </Rows>
       )}
     </Section>
   );

@@ -1,9 +1,75 @@
 # Backing up and recovering Patchboard
 
-Everything Patchboard keeps lives in one folder: `./data` next to the
-standard Compose file, or the `patchboard-data` volume in the hardened
-one. A copy of that folder, taken the right way, brings back everything.
-The setup file in Settings is something else, and smaller.
+There are two ways to back up everything. A **full backup** is one file you
+make in Settings while Patchboard runs, and restore there on this server or a
+new one. A **copy of the data folder** is for people who already back up
+folders, and for getting back when Patchboard won't start. The setup file in
+Settings is something else, and smaller.
+
+## A full backup from Settings
+
+Settings, Connections, Backup, **Make a backup**. Sign-in has to be on, and
+with a password Patchboard asks for it once more. Choose a passphrase of 10
+characters or more. The file comes down as
+`patchboard-backup-2026-12-28-2114.patchboard`.
+
+**What the file holds.** Boards and tablet and phone layouts, apps, notes,
+connections with their keys, saved secrets, sign-in and its password's hash,
+where alerts go, household devices, API keys, uploaded icons, the server's own
+icon, your pictures for the Pictures widget, and all history. The key that opens the saved keys goes along, so the
+file works on any server. That is also why it is dangerous: whoever has the
+file and its passphrase can use your apps as you do.
+
+**The passphrase.** The file is encrypted with it (AES-256-GCM, with a key
+made by scrypt). Patchboard doesn't keep it. If you lose it, nobody can open
+the backup, and there is no way around that. Keep it in a password manager,
+apart from the file.
+
+**What isn't in it:**
+
+- Anything set in the environment. The page names those integrations. Keep
+  the Compose file, and any env file it reads, with the backup.
+- `services.yaml`, if you mount one.
+- Who is signed in. Everyone signs in again after a restore.
+- The folder of downloaded icons. Patchboard downloads them again.
+
+### Restoring one
+
+Settings, Connections, Backup, **Restore a backup**. On a new install, the
+first sheet takes the file too.
+
+1. Choose the file and type its passphrase. Patchboard unpacks it beside the
+   live data and checks all of it. Nothing has changed yet.
+2. Read what it brings: boards, apps, connections and history, which password
+   will be asked for, and which household devices and API keys work again that
+   don't now.
+3. Hold **Restore this backup**. Patchboard puts it in place, restarts and
+   opens again. That takes the restart policy the example Compose files
+   have (`restart: unless-stopped`). With `restart: no`, start the container
+   yourself and the restore finishes then.
+
+A file that is damaged, cut short, from a newer Patchboard or not a backup is
+refused, and nothing changes. Patchboard checks the files again as it
+restarts, before it moves any. If they were damaged in between, it leaves
+everything as it is. If it doesn't start on what was restored, the next start
+puts back everything that was there. The page says so each time.
+
+What was there before stays in the data folder, as `before-restore-` and a
+code. Settings, Connections, Backup can go back to it or delete it. If sign-in was off
+then, going back turns it off, and the page says so first. It holds keys like
+the rest of the folder does. Only the newest one is kept.
+
+- **Sign-in.** The backup's own password is asked for afterward. If the
+  backup has none and this server does, this server's stays. A sign-in set in
+  the environment wins, as always.
+- **`PATCHBOARD_SECRET_KEY`.** If this server uses it, the restored keys are
+  encrypted with it. Its value is never put in a backup.
+- **A reverse proxy** can refuse a large file. Open Patchboard by its own
+  address and restore from there.
+- **Restore only your own.** Whoever made a backup chose everything in it,
+  the password included.
+
+A backup restores on the version that made it, or a newer one.
 
 ## The setup file is not a backup
 
@@ -11,17 +77,18 @@ Settings, Connections, Backup downloads a setup file: a portable copy of
 how Patchboard is arranged, for moving that arrangement to another server
 or keeping a copy of it. It is not a way back from a lost disk.
 
-| | Setup file | Data folder |
+| | Setup file | Full backup, or the data folder |
 |---|---|---|
-| Boards and their widgets | Yes | Yes |
+| Boards and their widgets, with their phone and tablet layouts | Yes | Yes |
 | Apps: groups, order, hidden apps, icons by name, live numbers | Yes | Yes |
-| What each page shows | Yes | Yes |
+| What each page shows, and the menu's order | Yes | Yes |
 | Notes widgets' text | Yes | Yes |
 | Alert thresholds set in Settings | Yes | Yes, encrypted |
 | The server's name | Yes | Yes |
 | Connections: addresses and keys for each app | No | Yes, encrypted |
 | Saved secrets, and keys typed into API numbers widgets | No, only `${secret:NAME}` references | Yes, encrypted |
 | Uploaded app icons and the server's own icon | No, only references | Yes |
+| Your pictures | No, only which ones a widget shows | Yes |
 | Sign-in set in Settings, its password and webhook token | No | Yes, encrypted |
 | Where alerts go: Discord, email, ntfy and the rest | No | Yes, encrypted |
 | Trakt's sign-in | No | Yes, encrypted |
@@ -32,13 +99,17 @@ or keeping a copy of it. It is not a way back from a lost disk.
 
 Restoring a setup file shows what it brings before anything changes, and
 names what this server lacks: saved secrets its widgets use and icons
-uploaded to the other server. Anything set in the environment (the
+uploaded to the other server. It also counts widgets and boards from a newer
+Patchboard, which are kept, and names any part of the file this version
+doesn't know, which is left out. Anything set in the environment (the
 Compose file, an env file) is in neither; it stays wherever you keep the
 Compose file.
 
-## What a full recovery needs
+## What a copy of the data folder needs
 
-Inside the data folder:
+Everything Patchboard keeps lives in one folder: `./data` next to the
+standard Compose file, or the `patchboard-data` volume in the hardened
+one. Inside it:
 
 | File | What it is | If it's missing |
 |---|---|---|
@@ -46,7 +117,11 @@ Inside the data folder:
 | `secret.key` | The key that encrypts connections, secrets, sign-in and Trakt's sign-in | See [Without the key](#without-the-key) |
 | `icons/` | App icons you uploaded | Those apps show a letter |
 | `app-icon/` | The server's own icon | The Patchboard icon shows |
+| `pictures/` | The pictures you added for the Pictures widget | The widget says there are none |
+| `boards-before-2.0.json` | Your boards, apps and notes as they were before 2.0 | Nothing; it is there in case you go back |
 | `icon-cache/` | Icons downloaded from the icon sites | Nothing; Patchboard downloads them again |
+| `restore/` | Work in progress and the result of the last restore | Nothing |
+| `before-restore-…/` | What the last restore replaced | You can't go back to it |
 
 Outside it, keep with your backup:
 
@@ -78,7 +153,7 @@ So treat the files as one:
 - **Restore into an empty folder.** A `patchboard.db-wal` left from another
   copy damages the database it is put beside.
 
-## Taking a backup
+## Copying the data folder
 
 **Stopped, the safe way.** With Patchboard stopped, nothing is half
 written, so a copy of the whole data folder is complete. Copy every file in
@@ -122,7 +197,7 @@ file, so there is no `patchboard.db-wal` to keep with it.
 Either way, keep more than one, somewhere other than the server's own
 disk.
 
-## Restoring
+## Restoring a copy of the folder
 
 **On the same server:**
 
@@ -308,6 +383,18 @@ still shows Trakt as connected, but nothing loads from Trakt. Go back with
 the backup taken before the update, or connect Trakt again there. Updating
 again also brings it back, since the newer version can still read it.
 
+1.36.0 and earlier don't know that a tablet can have an arrangement of its own.
+Opening your boards there changes nothing, and the arrangement is back when you
+update. Saving one there drops it: saving Home drops Home's, and saving any other
+board drops it from every board but Home. The wide and phone layouts stay.
+
+2.0 keeps the last 20 saves of each board in a table of its own, which older
+versions ignore. Deleting a board deletes its saves. Before it changes a board
+for the first time, it also copies your boards, apps, pages, notes and
+thresholds to `boards-before-2.0.json` in the data folder. That is a setup
+file: any version can restore it in Settings, Connections, Backup.
+[UPGRADING.md](UPGRADING.md) has the way to 2.0 and back.
+
 ### Going back a version
 
 `docker compose start` would run the new version on the restored copy and
@@ -315,7 +402,7 @@ convert it again, so the image changes first:
 
 1. `docker compose stop patchboard`
 2. Put the backup from before the update in place, as in
-   [Restoring](#restoring), without the last command.
+   [Restoring a copy of the folder](#restoring-a-copy-of-the-folder), without the last command.
 3. In the Compose file, name the old version: `1.35.0`, or `1.35.0-slim` for
    the slim image, in place of `latest`.
 4. `docker compose up -d`
@@ -332,7 +419,9 @@ note to update first. 1.35.0 and earlier don't check.
 
 ## Keeping backups safe
 
-A backup with `secret.key` in it opens every key Patchboard holds, and the
+A full backup is only as safe as its passphrase, so keep the two apart.
+
+A copy of the folder with `secret.key` in it opens every key Patchboard holds, and the
 database holds everything else about your server, from its addresses to
 your password's hash.
 Treat it like the server itself: keep it where only you can read it, and

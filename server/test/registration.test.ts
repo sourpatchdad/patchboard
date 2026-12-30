@@ -25,11 +25,10 @@ const ELSEWHERE: Record<string, string> = {
   weather: 'the Weather page and widget, which ask for a town first',
   autobrr: 'Home, its app tile and its container page',
   tracearr: 'its app tile and its container page',
-  backups: 'Home, Monitor and the Server page',
 };
 
 /** Widgets that work with no app connected. Wake asks for machines, which are no source. */
-const NEED_NO_APP = ['attention', 'apps', 'weather', 'vitals', 'changes', 'notes', 'bookmarks', 'search', 'clocks', 'markets', 'sky', 'chores', 'countdown', 'frame', 'rss', 'releases', 'wake', 'container', 'json'];
+const NEED_NO_APP = ['attention', 'apps', 'weather', 'vitals', 'changes', 'notes', 'bookmarks', 'search', 'clocks', 'markets', 'sky', 'chores', 'countdown', 'frame', 'rss', 'releases', 'wake', 'container', 'json', 'pictures'];
 
 const real: Lists = {
   integrations: INTEGRATIONS,

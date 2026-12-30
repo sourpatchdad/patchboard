@@ -45,7 +45,7 @@ export interface HouseholdDevice extends DeviceView {
 }
 
 /** A device's view, field by field, so nothing else stored on it leaks out. */
-const viewOf = (d: DeviceView): DeviceView => ({ opens: d.opens, pages: d.pages, rotate: d.rotate, tint: d.tint, dim: d.dim, screen: d.screen, look: d.look, rev: d.rev });
+const viewOf = (d: DeviceView): DeviceView => ({ opens: d.opens, pages: d.pages, rotate: d.rotate, tint: d.tint, dim: d.dim, screen: d.screen, trouble: d.trouble, look: d.look, rev: d.rev });
 
 const one = <T extends string>(v: unknown, allowed: readonly T[]): T | undefined => (allowed.includes(v as T) ? (v as T) : undefined);
 
@@ -77,6 +77,13 @@ export function householdDevices(): HouseholdDevice[] {
     .sort((a, b) => b.created - a.created);
 }
 
+/** Whether household devices are shown who watches, listens and asks, and whose device is whose. Off until someone turns it on. */
+export const householdNames = (): boolean => kvGet<boolean>('household-names') === true;
+export const setHouseholdNames = (on: boolean): void => kvSet('household-names', on);
+
+/** Which problems a device shows, as set now. */
+export const troubleOf = (id: string): DeviceView['trouble'] => devices()[id]?.trouble;
+
 /** A new panel token for a device, replacing the last one. It comes back once. */
 export function newPanelToken(id: string): string | null {
   const all = devices();
@@ -107,13 +114,13 @@ export function addHouseholdDevice(name: string): { id: string; token: string } 
   if (Object.keys(all).length >= 20) return { error: 'Twenty household devices is the limit. Remove one first.' };
   const id = randomUUID();
   const token = randomBytes(32).toString('base64url');
-  all[id] = { name: clean, hash: sha(token), created: Date.now() };
+  all[id] = { name: clean, hash: sha(token), created: Date.now(), trouble: 'here' };
   kvSet('household', all);
   return { id, token };
 }
 
 /** Set what a device shows. `opens` and `pages` are checked by the caller, which knows the boards. */
-export function setHouseholdView(id: string, view: { name?: string; opens?: string | null; pages?: string[] | null; rotate?: number | null; tint?: string | null; dim?: string | null; screen?: string | null; look?: DeviceLook | null }): DeviceView | null {
+export function setHouseholdView(id: string, view: { name?: string; opens?: string | null; pages?: string[] | null; rotate?: number | null; tint?: string | null; dim?: string | null; screen?: string | null; trouble?: string | null; look?: DeviceLook | null }): DeviceView | null {
   const all = devices();
   const d = all[id];
   if (!d) return null;
@@ -125,6 +132,7 @@ export function setHouseholdView(id: string, view: { name?: string; opens?: stri
   if (view.tint !== undefined) d.tint = view.tint === 'blue' || view.tint === 'color' ? view.tint : undefined;
   if (view.dim !== undefined) d.dim = (DIM_HOURS as readonly string[]).includes(view.dim ?? '') ? view.dim! : undefined;
   if (view.screen !== undefined) d.screen = view.screen === 'eink' || view.screen === 'eink-color' ? view.screen : undefined;
+  if (view.trouble !== undefined) d.trouble = view.trouble === 'here' || view.trouble === 'none' ? view.trouble : undefined;
   d.rev = Date.now();
   kvSet('household', all);
   return viewOf(d);
@@ -172,13 +180,12 @@ export function householdOf(c: Context): ({ id: string; name: string } & DeviceV
   return hit;
 }
 
-/** Opening a household link: the browser keeps the token as an HttpOnly cookie. */
 /**
  * The device a panel token belongs to. A panel's address ends up in other
  * services and in proxy logs, so it has a token of its own that opens the
  * picture and can't join as a household device.
  */
-export function deviceByPanelToken(token: string): { id: string; name: string } | null {
+export function deviceByPanelToken(token: string): { id: string; name: string; trouble?: DeviceView['trouble'] } | null {
   const hash = sha(token);
   const entry = Object.entries(devices()).find(([, d]) => d.panelHash === hash);
   if (!entry) return null;
@@ -188,9 +195,16 @@ export function deviceByPanelToken(token: string): { id: string; name: string } 
     all[id].seen = Date.now();
     kvSet('household', all);
   }
-  return { id, name: d.name };
+  return { id, name: d.name, trouble: d.trouble };
 }
 
+/** Whether a link's token belongs to a device now. */
+export const isJoinToken = (token: string): boolean => {
+  const hash = sha(token);
+  return Object.values(devices()).some((d) => d.hash === hash);
+};
+
+/** Opening a household link: the browser keeps the token as an HttpOnly cookie. */
 export function joinHousehold(c: Context, token: string): string | null {
   const hash = sha(token);
   const entry = Object.entries(devices()).find(([, d]) => d.hash === hash);
@@ -210,7 +224,7 @@ export function joinHousehold(c: Context, token: string): string | null {
 // What a household device may read: the live picture, boards and what's on
 // them, pictures, and the reading and calendar pages. Anything not listed is
 // refused, so a route added later stays closed until it's added here.
-const READS = new Set([
+export const READS = new Set([
   '/api/session',
   '/api/snapshot',
   '/api/events',
@@ -229,7 +243,7 @@ const READS = new Set([
   // Warning and error lines only, masked: the Monitor page's feed.
   '/api/monitor/feed',
 ]);
-const READ_PREFIXES = ['/api/manifest/', '/api/rss/', '/api/releases/', '/api/bookmarks/', '/api/markets/', '/api/widgets/', '/api/feed-img/', '/api/boards/', '/api/art/', '/api/icons/', '/api/icon/', '/api/car-art/', '/api/img/', '/api/live/'];
+const READ_PREFIXES = ['/api/manifest/', '/api/rss/', '/api/releases/', '/api/bookmarks/', '/api/markets/', '/api/widgets/', '/api/feed-img/', '/api/boards/', '/api/art/', '/api/icons/', '/api/icon/', '/api/car-art/', '/api/img/', '/api/live/', '/api/pictures/of/'];
 // The changes it may make, all to what's pinned on a board: switching a
 // light or scene, setting a thermostat, moving a shade, a list's items, and
 // marking a chore done.

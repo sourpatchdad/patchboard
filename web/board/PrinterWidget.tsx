@@ -4,7 +4,8 @@
 
 import type { HomeAssistantData, Printer, PrinterTemp } from '../../shared/types.ts';
 import { useState } from 'react';
-import { Meter, Section } from '../components/ui.tsx';
+import { Unread } from '../components/Rows.tsx';
+import { Empty, Meter, Section } from '../components/ui.tsx';
 import { agoLong, clock } from '../lib/format.ts';
 import { t } from '../lib/i18n.ts';
 import { useSource, useStore } from '../lib/store.tsx';
@@ -114,11 +115,13 @@ export function PrinterWidget({ now }: { now: number }) {
   const { state, data } = useSource<HomeAssistantData>('homeassistant');
   const snap = useStore().snap;
   const printers = data?.printers ?? [];
-  if (!state || !printers.length) return null;
+  if (!state) return null;
+  if (!data) return <Unread title="3D printer" source={state} className="printer" />;
   const ha = snap?.catalog.groups.flatMap((g) => g.services).find((s) => s.name.toLowerCase() === 'home assistant')?.href;
   const haHref = ha && ha !== '#' ? ha : undefined;
   return (
     <Section title="3D printer" source={state} className="printer">
+      {!printers.length && <Empty>{t('Home Assistant has no 3D printer yet.')}</Empty>}
       {printers.map((p) => (
         <OnePrinter key={p.id} p={p} many={printers.length > 1} haHref={haHref} now={now} />
       ))}

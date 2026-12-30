@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { validateBoard } from '../../shared/board.ts';
-import { clockPlaces, engineField, feedsField, reposField, searchUrl, searchUrlField, zonesField } from '../../shared/fields.ts';
+import { bangsField, choresField, clockPlaces, engineField, eventsField, feedsField, frameUrlField, pastMost, reposField, searchUrl, searchUrlField, symbolsField, tagField, type WidgetField, zonesField } from '../../shared/fields.ts';
 import { latestReleases, parseFeed, readFeeds } from '../outside.ts';
 
 const RSS = `<?xml version="1.0"?><rss><channel><title>Small Servers</title>
@@ -77,11 +77,40 @@ test('places: every step of typing one is safe, and names what is not a time zon
   assert.deepEqual(zonesField.unusable!('A=B=Europe/London\n=Europe/London'), ['A=B=Europe/London']);
 });
 
-test('a saved board keeps a widget’s cleaned text settings and drops junk', () => {
-  const v = validateBoard({ widgets: [{ id: 'rss-1', type: 'rss', size: 'm', config: { feeds: 'https://a.example/feed\njunk', limit: '6', evil: 'x' } }, { id: 'clocks-1', type: 'clocks', size: 's', config: { zones: 'Nowhere/Land' } }] });
+test('every text setting names what saving would drop, and nothing it would keep', () => {
+  const cases: [WidgetField, string, string[]][] = [
+    [eventsField, 'Vacation=2027-03-14\nTrip=2027-3-5\nMom=June 21\nBirthday=02-30\nNew Year=01-01', ['Trip=2027-3-5', 'Mom=June 21', 'Birthday=02-30']],
+    [feedsField, 'https://a.example/feed\nexample.com/feed\n https://b.example/rss ', ['example.com/feed']],
+    [reposField, 'immich-app/immich\nhttps://github.com/a/b\nimmich', ['immich']],
+    [symbolsField, 'Bitcoin=BTC\nEUR/USD\nwhat is this', ['what is this']],
+    [bangsField, 'yt=https://a.example/?q=%s\nmaps=https://b.example/', ['maps=https://b.example/']],
+    [choresField, 'Water the plants=7\nFilter\nBoiler=400', ['Boiler=400']],
+    [frameUrlField, 'grafana.example.com', ['grafana.example.com']],
+    [searchUrlField, 'https://search.example.com/?q=', ['https://search.example.com/?q=']],
+    [tagField, 'two words', ['two words']],
+  ];
+  for (const [f, typed, dropped] of cases) {
+    assert.deepEqual(f.unusable!(typed), dropped, f.key);
+    assert.deepEqual(f.unusable!(''), [], f.key);
+    // What was saved once can always be saved again.
+    const kept = f.check(typed);
+    if (kept) assert.deepEqual([f.unusable!(kept), pastMost(f, kept), f.check(kept)], [[], [], kept], f.key);
+  }
+  // One too many: which one, and it is what saving would leave out.
+  const nine = Array.from({ length: 9 }, (_, i) => `Day ${i + 1}=2027-01-0${i + 1}`).join('\n');
+  assert.deepEqual(pastMost(eventsField, nine), ['Day 9=2027-01-09']);
+  assert.ok(!eventsField.check(nine)!.includes('Day 9'));
+  for (const f of [feedsField, reposField, zonesField, symbolsField, choresField, bangsField]) assert.ok(f.most, f.key);
+});
+
+test('a saved board keeps a widget’s cleaned text settings, and one it does not know only where that is asked for', () => {
+  const v = validateBoard({ widgets: [{ id: 'rss-1', type: 'rss', size: 'm', config: { feeds: 'https://a.example/feed\njunk', limit: '6', evil: 'x' } }, { id: 'clocks-1', type: 'clocks', size: 's', config: { zones: 'Nowhere/Land' } }] }, false);
   assert.ok('board' in v);
   assert.deepEqual(v.board.widgets.find((w) => w.id === 'rss-1')?.config, { feeds: 'https://a.example/feed', limit: '6' });
   assert.equal(v.board.widgets.find((w) => w.id === 'clocks-1')?.config, undefined);
+  const newer = validateBoard({ widgets: [{ id: 'rss-1', type: 'rss', size: 'm', config: { limit: '6', later: 'x' } }] });
+  assert.ok('board' in newer);
+  assert.deepEqual(newer.board.widgets.find((w) => w.id === 'rss-1')?.config, { limit: '6', later: 'x' });
 });
 
 test('releases: the newest per project from GitHub, newest first; a project without releases says so', async () => {

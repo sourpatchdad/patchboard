@@ -1,11 +1,11 @@
-// The widget gallery, and the sheet a widget is added or edited in. Every
-// widget shows as it would on the board: live with this server's data, or
-// with made-up sample data, marked Sample, when its app isn't connected yet.
-// Pick one and the sheet shows it large at the width you choose, its options
-// beside it, and Add. A widget whose app isn't connected offers Connect first.
+// The widget gallery. Every widget shows as it would on the board: live with
+// this server's data, or with made-up sample data, marked Sample, when its app
+// isn't connected yet. Pick one and it shows at each size it is good at. Press
+// a size to add it, or drag it to its place on the board. Its settings open
+// beside it there (Editor.tsx).
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { type Board, spanOf, WIDGET_INFO, type Widget, type WidgetType } from '../../shared/board.ts';
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type Board, SPAN, spanOf, WIDGET_INFO, type Widget, type WidgetType, widgetInfo, widgetTitle } from '../../shared/board.ts';
 import { ALSO_READ, sourceOf, WIDGET_SOURCES } from '../../shared/feeds.ts';
 import { HA_WIDGETS } from '../../shared/ha.ts';
 import type { HomeAssistantData, Snapshot, SourceState } from '../../shared/types.ts';
@@ -13,11 +13,15 @@ import { ConnectOne, providersFor } from '../components/ConnectOne.tsx';
 import { Section } from '../components/ui.tsx';
 import { locale } from '../lib/region.ts';
 import { msg, t } from '../lib/i18n.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from '../components/Sheet.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 import { containerMap } from '../lib/services.ts';
 import { useNow, useStore, WithSources } from '../lib/store.tsx';
 import { KINDS, NEEDS_OWN, needsTerms, widgetReady } from './ready.ts';
-import { WidgetOptions } from './WidgetOptions.tsx';
+import type { Press } from '../lib/lift.ts';
+import { useLongPress } from '../lib/longpress.ts';
+import { Button } from '../components/Button.tsx';
+import { spanLabel } from './WidgetOptions.tsx';
 
 /** Draws one widget: Board's own renderer, handed in so this file doesn't import Board. */
 export type RenderWidget = (w: Widget, board: string, now: number) => ReactNode;
@@ -50,6 +54,8 @@ export const ALSO: Partial<Record<WidgetType, string>> = {
   managers: 'arr lidarr readarr prowlarr bazarr music books subtitles indexers',
   documents: 'paperless scans paper',
   git: 'gitea forgejo code repositories',
+  pictures: 'photos photo frame slideshow immich album family',
+  backups: 'backrest restic borg healthchecks cron nightly',
   monitoring: 'netdata prometheus alertmanager grafana alarms',
 };
 
@@ -83,7 +89,7 @@ export function NeedsApp({ w }: { w: Widget }) {
   // One of its apps runs here already: name it, and Connect goes straight to it.
   const here = list.find((i) => running.has(sourceOf(i.id)));
   return (
-    <Section title={w.config?.title || WIDGET_INFO[w.type].name} className="needs-app">
+    <Section title={widgetTitle(w) || widgetInfo(w.type).name} className="needs-app">
       <p className="settings-note">
         {here ? t('{name} is running here.', { name: here.name }) : list.length > 3 ? t('Connect an app to fill this in.') : t('Shows once {apps} is connected.', { apps: appsFor(reads, snap) })} <ConnectOne sources={here ? [sourceOf(here.id)] : reads} label={t('Connect')} />
       </p>
@@ -176,11 +182,13 @@ function PreviewBody({ w, columns, colWidth, onScreen, render, thumb, borrowed }
   const inner = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const [tall, setTall] = useState(0);
+  const [high, setHigh] = useState(0);
   useLayoutEffect(() => {
     const ro = new ResizeObserver(() => {
       const s = stage.current;
       const pad = s ? parseFloat(getComputedStyle(s).paddingLeft) + parseFloat(getComputedStyle(s).paddingRight) : 0;
       setRoom(s ? s.clientWidth - pad : 0);
+      setHigh(s ? s.clientHeight : 0);
       setTall(inner.current?.offsetHeight ?? 0);
     });
     if (stage.current) ro.observe(stage.current);
@@ -191,8 +199,11 @@ function PreviewBody({ w, columns, colWidth, onScreen, render, thumb, borrowed }
   // A narrow window shows fewer columns than the board has: a wide widget spans what's there.
   const span = Math.min(spanOf(w, columns), onScreen);
   const width = Math.round(span * colWidth + (span - 1) * GAP_PX);
-  const scale = room ? Math.min(1, room / width) : 1;
-  const shown = { ...w, config };
+  // A picture shows the whole card: a tall one is drawn smaller, never cut through.
+  const scale = Math.min(1, room ? room / width : 1, thumb && high && tall ? high / tall : 1);
+  // A list is as recognizable by its first rows, and larger for being short.
+  const rows = widgetInfo(w.type).options.limit;
+  const shown = { ...w, config: thumb && rows && !config?.limit ? { ...config, limit: String(Math.max(rows[1], Math.min(4, rows[0]))) } : config };
   const card = w.type !== 'apps' && w.type !== 'json';
   // Nothing drawn: say what it would show instead of an empty frame.
   const empty = tall < 8;
@@ -211,95 +222,89 @@ function PreviewBody({ w, columns, colWidth, onScreen, render, thumb, borrowed }
   );
 }
 
-/**
- * A widget large, with its options beside it: where one is added from the
- * gallery and where one on the board is edited. The preview follows every
- * change, so what you see is what lands on the board.
- */
-export function WidgetSheet({
-  w,
-  mode,
-  boardName,
-  columns,
-  colWidth,
-  onScreen,
-  samples,
-  render,
-  fitShows,
-  onWidget,
-  onPrimary,
-  onCancel,
-  onBack,
-}: {
-  w: Widget;
-  mode: 'add' | 'edit' | 'quick';
-  boardName: string;
-  columns: number;
-  colWidth: number;
-  /** Columns this screen shows: fewer than the board has on a narrow window. */
-  onScreen: number;
-  samples: Record<string, SourceState>;
-  render: RenderWidget;
-  fitShows?: number;
-  onWidget: (w: Widget) => void;
-  onPrimary: () => void;
-  onCancel: () => void;
-  onBack?: () => void;
-}) {
-  const { snap } = useStore();
-  const modal = useModal<HTMLDivElement>(onCancel);
-  const info = WIDGET_INFO[w.type];
-  const ready = widgetReady(snap)[w.type] !== false;
-  const needsPick = w.type === 'container' && !w.config?.container;
-  const sources = widgetReads(w.type);
-  const waiting = waitsForApp(w.type, snap);
-  // Saving would drop an entry that can't be used, so the sheet stays open on it instead.
-  const wrong = info.options.fields?.some((f) => f.unusable?.(w.config?.[f.key] ?? '').length);
-  const primary = () => (wrong ? modal.current?.querySelector<HTMLElement>('textarea[aria-invalid]')?.focus() : onPrimary());
+/** A picture that can be taken straight to the board: a mouse drags it, a finger holds it first. */
+type Carry = (w: Widget, at: Press) => void;
+function useDragOut(w: Widget, onCarry?: Carry) {
+  const from = useRef<{ x: number; y: number } | null>(null);
+  if (!onCarry) return {};
+  return {
+    onPointerDown: (e: ReactPointerEvent) => {
+      // The button under a picture is only pressed.
+      from.current = e.pointerType !== 'touch' && e.button === 0 && !(e.target as Element).closest('.size-add') ? { x: e.clientX, y: e.clientY } : null;
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      if (!from.current || !(e.buttons & 1) || Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) < 5) return;
+      from.current = null;
+      onCarry(w, { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId, pointerType: e.pointerType });
+    },
+    onDragStart: (e: { preventDefault: () => void }) => e.preventDefault(),
+  };
+}
+
+/** One size of a widget: its picture, and the button that adds it. */
+function Size({ w, name, only, disabled, columns, colWidth, onScreen, samples, render, onAdd, onCarry }: { w: Widget; name: string; /** The only size there is: nothing to tell apart. */ only: boolean; disabled: boolean; columns: number; colWidth: number; onScreen: number; samples: Record<string, SourceState>; render: RenderWidget; onAdd: (w: Widget) => void; onCarry?: Carry }) {
+  const span = Math.min(spanOf(w, columns), onScreen);
+  const label = spanLabel(spanOf(w, columns), columns);
+  const drag = useDragOut(w, disabled ? undefined : onCarry);
   return (
-    <div className="palette-backdrop" onClick={onCancel}>
-      <div className="palette drawer widget-sheet" ref={modal} role="dialog" aria-label={mode === 'add' ? t('Add {name}', { name: info.name }) : t('Edit {name}', { name: w.config?.title || info.name })} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{w.config?.title || info.name}</h2>
-          {onBack ? (
-            <button type="button" className="text-button" onClick={onBack}>
-              {t('All widgets')}
-            </button>
-          ) : (
-            <button type="button" className="text-button" onClick={onCancel}>
-              {t('Cancel')}
-            </button>
-          )}
-        </header>
-        <div className="ws-split">
-          <Preview w={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} />
-          <div className="ws-side">
-            <p className="settings-note">{info.about}</p>
-            {waiting && <p className="ws-needs">{providersFor(sources, snap).list.length > 3 ? t('Connect an app and this shows your own.') : t('Needs {name}. Connect it and this shows your own.', { name: appsFor(sources, snap) })}</p>}
-            <WidgetOptions
-              w={w}
-              columns={columns}
-              fitShows={fitShows}
-              where={mode !== 'add'}
-              onChange={(config) => onWidget({ ...w, config })}
-              onSpan={(span) => onWidget({ ...w, span })}
-              onColumn={(column) => onWidget({ ...w, column })}
-            />
-          </div>
-        </div>
-        <footer className="ws-foot">
-          {waiting && <ConnectOne sources={sources} className="button board-save" label={t('Connect')} />}
-          <button type="button" className={waiting ? 'button button-quiet' : 'button board-save'} disabled={(mode === 'add' && !ready) || needsPick} onClick={primary}>
-            {mode === 'add' ? t('Add to {board}', { board: boardName }) : mode === 'quick' ? t('Save') : t('Done')}
-          </button>
-        </footer>
-      </div>
-    </div>
+    <li className="size-card" data-size={w.size} data-carry="" style={{ gridColumn: `span ${span}` }} {...drag}>
+      <Preview w={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} />
+      <Button className="size-add" disabled={disabled} onClick={() => onAdd(w)} aria-label={only ? t('Add {name}', { name }) : t('Add {name}, {size}', { name, size: spanOf(w, columns) >= columns ? t('Full width') : t('{n} of {total} columns wide', { n: spanOf(w, columns), total: columns }) })}>
+        {only ? t('Add') : spanOf(w, columns) >= columns ? t('Add at full width') : t('Add at width {n}', { n: label })}
+      </Button>
+    </li>
   );
 }
 
+/** A widget at each size it is good at. */
+function Sizes({ type, make, columns, colWidth, onScreen, samples, render, onAdd, onCarry, onBack, onClose, carrying }: { type: WidgetType; make: (size: Widget['size']) => Widget; columns: number; colWidth: number; onScreen: number; samples: Record<string, SourceState>; render: RenderWidget; onAdd: (w: Widget) => void; onCarry?: Carry; onBack: () => void; onClose: () => void; carrying: boolean }) {
+  const { snap } = useStore();
+  const info = WIDGET_INFO[type];
+  const ready = widgetReady(snap)[type] !== false;
+  const waiting = waitsForApp(type, snap);
+  const sizes = sizesOf(type, columns, onScreen);
+  const ways = sizes.map((size) => make(size));
+  const list = useRef<HTMLUListElement>(null);
+  const [el, setEl] = useState<HTMLUListElement | null>(null);
+  const take = useCallback((card: Element, at: Press) => {
+    const w = ways.find((x) => x.size === (card as HTMLElement).dataset.size);
+    if (w && ready) onCarry?.(w, at);
+  }, [ways.map((w) => w.id).join(), ready]);
+  useLongPress(el, '.size-card', take, !!onCarry && !carrying);
+  return (
+    <Sheet title={t(info.name)} name={t('Add {name}', { name: t(info.name) })} action={<span className="head-words"><Button kind="word" onClick={onBack}>{t('All widgets')}</Button><Button kind="word" onClick={onClose}>{t('Cancel')}</Button></span>} onClose={onClose} className="gallery sizes">
+      <p className="settings-note">{t(info.about)}</p>
+      {waiting && (
+        <p className="ws-needs">
+          {providersFor(widgetReads(type), snap).list.length > 3 ? t('Connect an app and this shows your own.') : t('Needs {name}. Connect it and this shows your own.', { name: appsFor(widgetReads(type), snap) })} <ConnectOne sources={widgetReads(type)} label={t('Connect')} />
+        </p>
+      )}
+      <div className="gallery-scroll">
+        <ul className="size-grid" ref={(node) => ((list.current = node), setEl(node))} style={{ gridTemplateColumns: `repeat(${onScreen}, minmax(0, 1fr))` }}>
+          {ways.map((w) => (
+            <Size key={w.size} w={w} name={t(info.name)} only={ways.length === 1} disabled={!ready} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} onAdd={onAdd} onCarry={onCarry} />
+          ))}
+        </ul>
+        {onCarry && ready && <p className="settings-note">{matchMedia('(hover: none)').matches ? t('Hold a picture to put it where you want it.') : t('Drag a picture to put it where you want it.')}</p>}
+      </div>
+    </Sheet>
+  );
+}
+
+/** The sizes that differ on this screen, narrowest first. */
+function sizesOf(type: WidgetType, columns: number, onScreen: number): Widget['size'][] {
+  const seen = new Set<number>();
+  const info = WIDGET_INFO[type];
+  // Where two come out alike, the widget's own usual size speaks for both.
+  const all = [info.size, ...info.sizes.filter((s) => s !== info.size)].filter((size) => {
+    const n = Math.min(spanOf({ id: '', type, size }, columns), onScreen);
+    return !seen.has(n) && !!seen.add(n);
+  });
+  return all.sort((a, b) => SPAN[a] - SPAN[b]);
+}
+
 /** A gallery card: the widget at its usual width, drawn once it scrolls into view. */
-function Card({ type, columns, colWidth, onScreen, samples, render, taken, onOpen }: { type: WidgetType; columns: number; colWidth: number; /** Columns this screen shows: fewer than the board has on a narrow window. */ onScreen: number; samples: Record<string, SourceState>; render: RenderWidget; taken: boolean; onOpen: () => void }) {
+function Card({ type, columns, colWidth, onScreen, samples, render, taken, onOpen, onCarry }: { type: WidgetType; columns: number; colWidth: number; /** Columns this screen shows: fewer than the board has on a narrow window. */ onScreen: number; samples: Record<string, SourceState>; render: RenderWidget; taken: boolean; onOpen: () => void; onCarry?: Carry }) {
   const { snap } = useStore();
   const ref = useRef<HTMLLIElement>(null);
   const [seen, setSeen] = useState(false);
@@ -312,10 +317,11 @@ function Card({ type, columns, colWidth, onScreen, samples, render, taken, onOpe
   const ready = widgetReady(snap)[type] !== false;
   const w: Widget = { id: 'gallery', type, size: info.size };
   const tag = taken ? t('On this board') : waitsForApp(type, snap) ? t('Not connected') : '';
-  const sub = info.about;
+  const sub = t(info.about);
+  const drag = useDragOut(w, taken || !ready ? undefined : onCarry);
   return (
     <li ref={ref} className={`gallery-card ${ready ? '' : 'is-waiting'}`}>
-      <button type="button" disabled={taken} onClick={onOpen} aria-label={[info.name, tag, sub].filter(Boolean).join('. ')}>
+      <button type="button" disabled={taken} onClick={onOpen} {...drag} aria-label={[t(info.name), tag, sub].filter(Boolean).join('. ')}>
         <span className="gallery-thumb" aria-hidden>
           {seen && <Preview w={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} thumb />}
         </span>
@@ -329,14 +335,14 @@ function Card({ type, columns, colWidth, onScreen, samples, render, taken, onOpe
 }
 
 /**
- * Every widget, as a picture of itself. Pick one to see it large with its
- * options; Add puts it on the board.
+ * Every widget, as a picture of itself. Pick one to see it at each size.
+ * `onCarry`: a picture is on its way to the board by hand; `carrying` while it
+ * is, when this keeps out of sight but stays, since a finger's touch belongs to it.
  */
-export function WidgetGallery({ board, boardName, columns, colWidth, onScreen, initialFind = '', render, onClose, onAdd }: { board: Board; boardName: string; columns: number; colWidth: number; /** Columns this screen shows: fewer than the board has on a narrow window. */ onScreen: number; initialFind?: string; render: RenderWidget; onClose: () => void; onAdd: (w: Widget) => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
+export function WidgetGallery({ board, columns, colWidth, onScreen, initialFind = '', render, carrying, onClose, onAdd, onCarry }: { board: Board; columns: number; colWidth: number; /** Columns this screen shows: fewer than the board has on a narrow window. */ onScreen: number; initialFind?: string; render: RenderWidget; carrying: boolean; onClose: () => void; onAdd: (w: Widget) => void; onCarry?: Carry }) {
   const [find, setFind] = useState(initialFind);
   const [kind, setKind] = useState('');
-  const [open, setOpen] = useState<Widget | null>(null);
+  const [open, setOpen] = useState<WidgetType | null>(null);
   const all = Object.keys(WIDGET_INFO) as WidgetType[];
   const samples = useSamples(all);
   const { snap } = useStore();
@@ -345,83 +351,63 @@ export function WidgetGallery({ board, boardName, columns, colWidth, onScreen, i
   const taken = (w: WidgetType) => !WIDGET_INFO[w].multiple && present.has(w);
   const matches = (w: WidgetType) => {
     const f = find.trim().toLowerCase();
-    return !f || `${WIDGET_INFO[w].name} ${WIDGET_INFO[w].about} ${needsTerms(w)} ${ALSO[w] ?? ''}`.toLowerCase().includes(f);
+    return !f || `${t(WIDGET_INFO[w].name)} ${WIDGET_INFO[w].name} ${t(WIDGET_INFO[w].about)} ${WIDGET_INFO[w].about} ${needsTerms(w)} ${ALSO[w] ?? ''}`.toLowerCase().includes(f);
   };
-  // Ready first, then the ones waiting on an app; what's already on the board last.
-  const rank = (w: WidgetType) => (taken(w) ? 2 : ready[w] === false ? 1 : 0);
+  // Showing this server's own data first, then the ones waiting on an app; what's already on the board last.
+  const rank = (w: WidgetType) => (taken(w) ? 3 : ready[w] === false ? 2 : waitsForApp(w, snap) ? 1 : 0);
   const shown = all.filter((w) => matches(w) && (!kind || kindOf(w) === kind));
-  const id = (base: string) => {
-    let n = 1;
-    while (board.widgets.some((w) => w.id === `${base}-${n}`)) n++;
-    return `${base}-${n}`;
+  const make = (type: WidgetType, size: Widget['size'] = WIDGET_INFO[type].size): Widget => {
+    let id: string = type;
+    if (WIDGET_INFO[type].multiple) for (let n = 1; board.widgets.some((w) => w.id === id) || id === type; n++) id = `${type === 'json' ? 'api' : type}-${n}`;
+    return { id, type, size };
   };
-  const pick = (w: WidgetType) => {
-    const fresh: Widget = { id: WIDGET_INFO[w].multiple ? id(w) : w, type: w, size: WIDGET_INFO[w].size };
-    // API numbers has its own editor, with a test against the address.
-    if (w === 'json') onAdd(fresh);
-    else setOpen(fresh);
+  const pick = (type: WidgetType) => {
+    // One size and ready to go: nothing to choose, so it goes on the board.
+    if (sizesOf(type, columns, onScreen).length === 1 && ready[type] !== false && !waitsForApp(type, snap)) onAdd(make(type));
+    else setOpen(type);
   };
 
   if (open)
     return (
-      <WidgetSheet
-        w={open}
-        mode="add"
-        boardName={boardName}
+      <Sizes
+        type={open}
+        make={(size) => make(open, size)}
         columns={columns}
         colWidth={colWidth}
         onScreen={onScreen}
         samples={samples}
         render={render}
-        onWidget={setOpen}
-        onPrimary={() => onAdd(open)}
-        onCancel={onClose}
+        carrying={carrying}
+        onAdd={onAdd}
+        onCarry={onCarry}
+        onClose={onClose}
         onBack={() => setOpen(null)}
       />
     );
 
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer gallery" ref={modal} role="dialog" aria-label={t('Add widget')} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <h2>{t('Add widget')}</h2>
-          <button type="button" className="text-button" onClick={onClose}>
-            {t('Close')}
-          </button>
-        </header>
-        <div className="gallery-tools">
-          <input className="field palette-input" type="search" placeholder={t('Search widgets: plex, disks, cameras')} aria-label={t('Search widgets')} value={find} onChange={(e) => setFind(e.target.value)} autoFocus />
-          <span className="seg" role="group" aria-label={t('Kind')}>
-            {['', ...KINDS.map(([k]) => k)].map((k) => (
-              <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                {k ? t(k) : t('All')}
-              </button>
-            ))}
-          </span>
-        </div>
-        <div className="gallery-scroll">
-          {shown.length === 0 && <p className="settings-note">{t('No widget matches "{find}".', { find: find.trim() })}</p>}
-          {(kind ? [kind] : [...KINDS.map(([k]) => k), msg('Other')]).map((k) => {
-            const list = shown.filter((w) => kindOf(w) === k).sort((a, b) => rank(a) - rank(b));
-            if (!list.length) return null;
-            return (
-              <section key={k} className="gallery-kind" aria-label={t(k)}>
-                {!kind && <h3>{t(k)}</h3>}
-                <ul className="gallery-grid">
-                  {list.map((w) => (
-                    <Card key={w} type={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} taken={taken(w)} onOpen={() => pick(w)} />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
+    <Sheet title={t('Add widget')} onClose={onClose} className="gallery">
+      <div className="gallery-tools">
+        <input className="field palette-input" type="search" placeholder={t('Search widgets: plex, disks, cameras')} aria-label={t('Search widgets')} value={find} onChange={(e) => setFind(e.target.value)} autoFocus />
+        <Segmented label={t('Kind')} options={['', ...KINDS.map(([k]) => k)].map((k) => [k, k ? t(k) : t('All')] as const)} value={kind} onChange={setKind} />
       </div>
-    </div>
+      <div className="gallery-scroll">
+        {shown.length === 0 && <p className="settings-note">{t('No widget matches "{find}".', { find: find.trim() })}</p>}
+        {(kind ? [kind] : [...KINDS.map(([k]) => k), msg('Other')]).map((k) => {
+          const list = shown.filter((w) => kindOf(w) === k).sort((a, b) => rank(a) - rank(b));
+          if (!list.length) return null;
+          return (
+            <section key={k} className="gallery-kind" aria-label={t(k)}>
+              {!kind && <h3>{t(k)}</h3>}
+              <ul className="gallery-grid">
+                {list.map((w) => (
+                  <Card key={w} type={w} columns={columns} colWidth={colWidth} onScreen={onScreen} samples={samples} render={render} taken={taken(w)} onOpen={() => pick(w)} onCarry={onCarry && ((_, at) => onCarry(make(w), at))} />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </Sheet>
   );
-}
-
-/** Samples for one sheet opened on its own (editing a widget on the board). */
-export function useSheetSamples(w: WidgetType | null): Record<string, SourceState> {
-  return useSamples(w ? [w] : []);
 }

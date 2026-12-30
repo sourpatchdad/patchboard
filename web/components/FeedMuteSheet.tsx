@@ -2,11 +2,12 @@
 // now, each with Mute, and what is muted already, each with Unmute. Mutes are
 // kept on the server, so every screen showing the feed leaves the same out.
 
-import { useEffect, useState } from 'react';
+import { sendOr } from '../lib/send.ts';
+import { useEffect, useRef, useState } from 'react';
 import { feedMuted, feedShape } from '../../shared/feed.ts';
 import type { FeedMute } from '../../shared/types.ts';
 import { t, tn } from '../lib/i18n.ts';
-import { useModal } from '../lib/modal.ts';
+import { Sheet } from './Sheet.tsx';
 import type { FeedLine } from '../views/Monitor.tsx';
 
 const MESSAGES = 4;
@@ -38,86 +39,74 @@ function groups(lines: FeedLine[], mutes: FeedMute[]): Group[] {
 }
 
 export function FeedMuteSheet({ lines, mutes, onClose }: { lines: FeedLine[]; mutes: FeedMute[]; onClose: () => void }) {
-  const modal = useModal<HTMLDivElement>(onClose);
+  const modal = useRef<HTMLElement>(null);
   const [failed, setFailed] = useState(false);
   // A mute takes away the row its button was in: keep focus in the sheet, so Escape and Tab still work.
   useEffect(() => {
     const d = modal.current;
     if (d && !d.contains(document.activeElement)) d.focus({ preventScroll: true });
   }, [mutes, modal]);
-  const send = async (body: { who: string; shape?: string; sample?: string; mute: boolean }) => {
+  const mute = async (body: { who: string; shape?: string; sample?: string; mute: boolean }) => {
     setFailed(false);
-    const res = await fetch('/api/monitor/mutes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(body) }).catch(() => null);
-    if (!res?.ok) setFailed(true);
+    if (await sendOr('/api/monitor/mutes', { body })) setFailed(true);
   };
   const live = groups(lines, mutes);
   const title = t('Quiet the feed');
 
   return (
-    <div className="palette-backdrop" onClick={onClose}>
-      <div className="palette drawer feed-mutes" ref={modal} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <header className="drawer-head">
-          <div>
-            <h2>{title}</h2>
-            <p className="settings-note">{t('A muted line stays off this feed on every screen. Home and alerts still show it.')}</p>
-          </div>
-          <button type="button" className="text-button" onClick={onClose}>
-            {t('Close')}
-          </button>
-        </header>
-        <div className="feed-mutes-body">
-          {failed && (
-            <p className="warn-text" role="alert">
-              {t("That didn't save. Try again.")}
-            </p>
-          )}
-          {mutes.length > 0 && (
-            <section aria-label={t('Muted')}>
-              <h3>{t('Muted')}</h3>
-              <ul className="feed-mute-list">
-                {mutes.map((m) => (
-                  <li key={`${m.who}|${m.shape ?? ''}`}>
-                    <span className="feed-mute-who">{m.who}</span>
-                    <span className="feed-mute-text">{m.shape ? (m.sample ?? m.shape.slice(m.who.length + 1)) : t('everything')}</span>
-                    <button type="button" className="text-button" aria-label={m.shape ? t('Unmute this message from {who}', { who: m.who }) : t('Unmute {who}', { who: m.who })} onClick={() => void send({ who: m.who, shape: m.shape, mute: false })}>
-                      {t('Unmute')}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <section aria-label={t('In the feed')}>
-            <h3>{t('In the feed')}</h3>
-            {live.length === 0 ? (
-              <p className="settings-note">{t('Nothing else is in the feed right now.')}</p>
-            ) : (
-              live.map((g) => (
-                <div key={g.who} className="feed-mute-group">
-                  <div className="feed-mute-row feed-mute-head">
-                    <span className="feed-mute-who">{g.who}</span>
-                    <span className="feed-mute-count">{tn(g.count, '{n} line', '{n} lines')}</span>
-                    <button type="button" className="text-button" aria-label={t('Mute everything from {who}', { who: g.who })} onClick={() => void send({ who: g.who, mute: true })}>
-                      {t('Mute all')}
-                    </button>
-                  </div>
-                  <ul className="feed-mute-list">
-                    {g.messages.map((m) => (
-                      <li key={m.shape}>
-                        <span className="feed-mute-text">{m.text}</span>
-                        <span className="feed-mute-count">{m.count > 1 ? `×${m.count}` : ''}</span>
-                        <button type="button" className="text-button" aria-label={t('Mute this message from {who}', { who: g.who })} onClick={() => void send({ who: g.who, shape: m.shape, sample: m.text, mute: true })}>
-                          {t('Mute')}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))
-            )}
+    <Sheet title={title} note={<p className="settings-note">{t('A muted line stays off this feed on every screen. Home and alerts still show it.')}</p>} ref={modal} onClose={onClose} className="feed-mutes">
+      <div className="feed-mutes-body">
+        {failed && (
+          <p className="warn-text" role="alert">
+            {t("That didn't save. Try again.")}
+          </p>
+        )}
+        {mutes.length > 0 && (
+          <section aria-label={t('Muted')}>
+            <h3>{t('Muted')}</h3>
+            <ul className="feed-mute-list">
+              {mutes.map((m) => (
+                <li key={`${m.who}|${m.shape ?? ''}`}>
+                  <span className="feed-mute-who">{m.who}</span>
+                  <span className="feed-mute-text">{m.shape ? (m.sample ?? m.shape.slice(m.who.length + 1)) : t('everything')}</span>
+                  <button type="button" className="text-button" aria-label={m.shape ? t('Unmute this message from {who}', { who: m.who }) : t('Unmute {who}', { who: m.who })} onClick={() => void mute({ who: m.who, shape: m.shape, mute: false })}>
+                    {t('Unmute')}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
-        </div>
+        )}
+        <section aria-label={t('In the feed')}>
+          <h3>{t('In the feed')}</h3>
+          {live.length === 0 ? (
+            <p className="settings-note">{t('Nothing else is in the feed right now.')}</p>
+          ) : (
+            live.map((g) => (
+              <div key={g.who} className="feed-mute-group">
+                <div className="feed-mute-row feed-mute-head">
+                  <span className="feed-mute-who">{g.who}</span>
+                  <span className="feed-mute-count">{tn(g.count, '{n} line', '{n} lines')}</span>
+                  <button type="button" className="text-button" aria-label={t('Mute everything from {who}', { who: g.who })} onClick={() => void mute({ who: g.who, mute: true })}>
+                    {t('Mute all')}
+                  </button>
+                </div>
+                <ul className="feed-mute-list">
+                  {g.messages.map((m) => (
+                    <li key={m.shape}>
+                      <span className="feed-mute-text">{m.text}</span>
+                      <span className="feed-mute-count">{m.count > 1 ? `×${m.count}` : ''}</span>
+                      <button type="button" className="text-button" aria-label={t('Mute this message from {who}', { who: g.who })} onClick={() => void mute({ who: g.who, shape: m.shape, sample: m.text, mute: true })}>
+                        {t('Mute')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+        </section>
       </div>
-    </div>
+    </Sheet>
   );
 }

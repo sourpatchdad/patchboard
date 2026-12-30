@@ -1,6 +1,6 @@
 {
   "name": "patchboard",
-  "version": "1.36.0-rc.3",
+  "version": "2.0.0-rc.1",
   "private": true,
   "description": "A self-hosted homelab dashboard and start page that tells you what's broken: it reads Docker, finds your apps and puts the fix one click away.",
   "license": "AGPL-3.0-only",
@@ -61,20 +61,20 @@
     "@fontsource/dm-mono": "^5.3.1",
     "@fontsource/dm-serif-display": "^5.3.1",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.2",
     "@types/ws": "^8.18.2",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "concurrently": "^10.1.0",
     "cross-env": "^10.1.0",
-    "dompurify": "^3.5.1",
-    "marked": "^18.4.1",
-    "playwright-core": "^1.66.0",
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.4",
+    "playwright-core": "^1.66.1",
     "qrcode-generator": "^2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router-dom": "^7.18.7",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "react-router-dom": "^7.18.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   }
 }

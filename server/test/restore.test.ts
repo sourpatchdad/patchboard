@@ -109,7 +109,7 @@ test('the preview counts what the file brings, and says when notes and threshold
   const p = previewSetup(r.plan, none);
   assert.deepEqual(
     { ...p },
-    { exportedAt: '2026-12-21T21:14:00.000Z', name: 'Shed', boards: 2, widgets: 3, apps: 4, groups: 2, pages: Object.keys(r.plan.pages).length, notes: null, thresholds: null, missingSecrets: 0, missingIcons: 0 },
+    { exportedAt: '2026-12-21T21:14:00.000Z', name: 'Shed', boards: 2, widgets: 3, apps: 4, groups: 2, pages: Object.keys(r.plan.pages).length, notes: null, thresholds: null, menu: null, missingSecrets: 0, missingIcons: 0 },
   );
   const withNotes = readSetup(JSON.stringify({ ...file, notes: {}, thresholds: { POOL_WARN_PCT: '75' } }), { demo: false });
   assert.ok('plan' in withNotes);
@@ -143,4 +143,64 @@ test('setup file names carry the time, so two from one day differ', () => {
   const b = setupFileName(new Date(2026, 11, 21, 21, 14));
   assert.equal(a, 'patchboard-setup-2026-12-21-0905');
   assert.equal(b, 'patchboard-setup-2026-12-21-2114');
+});
+
+test('a setup file carries what this version does not know, and says so', () => {
+  const home = { version: 1, widgets: [{ id: 'attention', type: 'attention', size: 'm' }, { id: 'new-1', type: 'fromthefuture', size: 'm', config: { deep: [1] } }] };
+  const extra = { version: 1, name: 'Garage', later: true, widgets: [{ id: 'new-1', type: 'fromthefuture', size: 'm' }] };
+  const odd = { version: 9, name: 'Attic', rows: [] };
+  kvSet('board', home);
+  kvSet('boards', [{ id: 'garage', board: extra }, { id: 'attic', board: odd }]);
+  const file = JSON.stringify({ ...exportSetup(), macros: [1], 'bad <b>': 2 });
+  kvSet('board', null);
+  kvSet('boards', null);
+  const r = readSetup(file, { demo: false });
+  assert.ok('plan' in r, JSON.stringify(r));
+  const p = previewSetup(r.plan, none);
+  assert.equal(p.unknownWidgets, 2);
+  assert.equal(p.unreadBoards, 1);
+  assert.deepEqual(p.unknownParts, ['macros', 'bad b']);
+  applySetup(r.plan);
+  assert.deepEqual(kvGet('board'), home);
+  assert.deepEqual(kvGet('boards'), [{ id: 'garage', board: extra }, { id: 'attic', board: odd }]);
+
+  // Home that can't be read travels too, and doesn't come back as the default.
+  kvSet('board', odd);
+  const again = readSetup(JSON.stringify(exportSetup()), { demo: false });
+  assert.ok('plan' in again, JSON.stringify(again));
+  kvSet('board', null);
+  applySetup(again.plan);
+  assert.deepEqual(kvGet('board'), odd);
+
+  // A board this version can read after all joins the others.
+  const readable = readSetup(JSON.stringify({ patchboard: 'setup', unreadBoards: [{ id: 'attic', board: extra }] }), { demo: false });
+  assert.ok('plan' in readable);
+  assert.deepEqual(readable.plan.boards, [{ id: 'attic', board: extra }]);
+  assert.ok('error' in readSetup(JSON.stringify({ patchboard: 'setup', boards: [{ id: 'attic', board: extra }], unreadBoards: [{ id: 'attic', board: odd }] }), { demo: false }));
+  kvSet('board', null);
+  kvSet('boards', null);
+});
+
+test('a setup file brings back every layout a board and the apps have, and a file from before them still opens', () => {
+  const widgets = [{ id: 'attention', type: 'attention', size: 'm' }, { id: 'apps', type: 'apps', size: 'w', span: 2, config: { style: 'tiles', groups: 'Media', across: '4' } }];
+  const board = { version: 1, columns: 4, fit: true, look: { theme: 'forest' }, widgets, phone: ['apps', 'attention'], narrow: { 2: [{ id: 'apps', span: 2 }, { id: 'attention', column: 1 }], 3: [{ id: 'attention' }] } };
+  const apps = { groups: ['Media'], apps: { Media: ['Made up'] }, added: [{ name: 'Made up', group: 'Media', href: 'http://made-up.lan', check: true }], phone: { groups: ['Media'], apps: { Media: ['Made up'] } } };
+  kvSet('board', board);
+  kvSet('boards', [{ id: 'media', board: { ...board, name: 'Media' } }]);
+  kvSet('app-order', apps);
+  const file = JSON.stringify(exportSetup());
+  for (const k of ['board', 'boards', 'app-order']) kvSet(k, null);
+  const r = readSetup(file, { demo: false });
+  assert.ok('plan' in r, JSON.stringify(r));
+  applySetup(r.plan);
+  assert.deepEqual(kvGet('board'), board);
+  assert.deepEqual(kvGet('boards'), [{ id: 'media', board: { ...board, name: 'Media' } }]);
+  assert.deepEqual(kvGet('app-order'), apps);
+
+  // As 1.30 wrote it: no version, no notes, no layouts of their own.
+  const old = readSetup(JSON.stringify({ patchboard: 'setup', exportedAt: '2026-10-01T08:00:00.000Z', board: { version: 1, widgets: [{ id: 'attention', type: 'attention', size: 'm' }] }, boards: [], apps: null, pages: {}, brand: { name: 'Old' } }), { demo: false });
+  assert.ok('plan' in old, JSON.stringify(old));
+  applySetup(old.plan);
+  assert.deepEqual(kvGet('board'), { version: 1, widgets: [{ id: 'attention', type: 'attention', size: 'm' }] });
+  for (const k of ['board', 'boards', 'app-order']) kvSet(k, null);
 });

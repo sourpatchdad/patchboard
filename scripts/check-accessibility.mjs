@@ -2,11 +2,15 @@
 // This complements, rather than replaces, a spoken screen-reader walkthrough.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { reachCases } from './reach-cases.mjs';
 import { startServer } from './start-server.ts';
 
 const server = await startServer({ vars: { DEMO: '1' } });
 const base = server.base;
 let browser;
+// These cases approve, arrange and choose, so they get a server of their own.
+let other;
+const second = async () => (other = await startServer({ vars: { DEMO: '1' } }));
 try {
   for (const options of [{ channel: 'chrome' }, { executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' }, {}]) {
     try { browser = await chromium.launch(options); break; } catch {}
@@ -54,24 +58,30 @@ try {
     await page.emulateMedia({ forcedColors: 'active', colorScheme });
     await page.goto(base + '/');
     // The card's own bars; the plain ones a phone draws are hidden at this width.
-    await page.locator('.header-board-vitals .vw > .meter').first().waitFor();
+    await page.locator('.hs-line > .meter').first().waitFor();
+    // An app in trouble keeps its light: a border, since a background goes.
+    // The apps are drawn a moment after the header.
+    const led = page.locator('.jack:is([data-state="down"], [data-state="warn"]) .jack-led');
+    await led.first().waitFor();
+    const lights = await led.evaluateAll((l) => l.map((e) => parseFloat(getComputedStyle(e).borderTopWidth)));
+    assert(lights.length > 0 && lights.every((w) => w >= 2), `${colorScheme}: an app in trouble keeps its light`);
     // Playback bars arrive with the first live snapshot, after the header.
     await page.locator('.playback .meter > span').first().waitFor();
     assert(await page.evaluate(() => matchMedia('(forced-colors: active)').matches));
     const graphics = await page.evaluate(() => {
       const style = (selector) => getComputedStyle(document.querySelector(selector));
       return {
-        fill: style('.header-board-vitals .vw > .meter > span').backgroundColor,
-        track: style('.header-board-vitals .vw > .meter').backgroundColor,
-        parts: [...document.querySelectorAll('.header-board-vitals .split > span')].map((el) => getComputedStyle(el).backgroundColor),
+        fill: style('.hs-line > .meter > span').backgroundColor,
+        track: style('.hs-line > .meter').backgroundColor,
+        parts: [...document.querySelectorAll('.hs-line .split > span')].map((el) => getComputedStyle(el).backgroundColor),
         playback: [...document.querySelectorAll('.playback .meter > span')].map((el) => ({ fill: getComputedStyle(el).backgroundColor, track: getComputedStyle(el.parentElement).backgroundColor })),
-        cards: ['.masthead-status', '.header-board-vitals > .section', '.header-context'].map((selector) => ({ width: style(selector).outlineWidth, type: style(selector).outlineStyle })),
+        cards: ['.masthead-status'].map((selector) => ({ width: style(selector).outlineWidth, type: style(selector).outlineStyle })),
       };
     });
     assert.notEqual(graphics.fill, graphics.track, `${colorScheme}: usage fill differs from its track`);
     assert(graphics.playback.length > 0 && graphics.playback.every((bar) => bar.fill !== bar.track), `${colorScheme}: playback progress remains visible`);
     assert(new Set(graphics.parts).size >= 2, `${colorScheme}: memory segments remain distinct`);
-    assert(graphics.cards.every((card) => parseFloat(card.width) >= 1 && card.type === 'solid'), `${colorScheme}: header cards retain boundaries`);
+    assert(graphics.cards.every((card) => parseFloat(card.width) >= 1 && card.type === 'solid'), `${colorScheme}: trouble's box keeps its edge`);
     await checkTree(`Home in forced ${colorScheme} colors`);
     // Dialog names and focus must also survive high contrast and narrow reflow.
     await page.setViewportSize({ width: 320, height: 720 });
@@ -124,10 +134,12 @@ try {
     assert.deepEqual(found, [], `${path} on a touch phone`);
   }
   await phone.close();
+  assert.deepEqual(await reachCases(browser, (await second()).base), [], 'focus, zoom, tabs, phone tabs and high contrast');
   assert.deepEqual(await setup(), before, 'accessibility checks preserve saved setup');
   assert.deepEqual(errors, [], 'no browser errors');
-  console.log('Accessible names, meter values, landmarks, 320/960px reflow, high-contrast graphics, narrow help, and phone tap targets and placeholders passed.');
+  console.log('Accessible names, meter values, landmarks, 320/960px reflow, high-contrast graphics, narrow help, phone tap targets and placeholders, focus, zoom and tabs passed.');
 } finally {
   await browser?.close();
   await server.stop();
+  await other?.stop();
 }

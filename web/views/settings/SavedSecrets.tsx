@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
+import { sendOr } from '../../lib/send.ts';
 import { getJson } from '../../lib/get-json.ts';
 import { useStore } from '../../lib/store.tsx';
 import { agoLong } from '../../lib/format.ts';
 import { t as tr, tx } from '../../lib/i18n.ts';
 import { HoldButton } from '../../components/Hold.tsx';
 import { Section } from '../../components/ui.tsx';
-import { ACTION } from './action.ts';
 import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 /**
@@ -32,15 +32,15 @@ export function SavedSecrets() {
   const add = async () => {
     setErr('');
     const n = name.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_');
-    const res = await fetch(`/api/secrets/${n}`, { method: 'PUT', headers: ACTION, body: JSON.stringify({ value }) }).catch(() => null);
-    if (!res?.ok) return setErr(((await res?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? tr("Can't reach Patchboard. Try again."));
+    const failed = await sendOr(`/api/secrets/${n}`, { method: 'PUT', body: { value } });
+    if (failed) return setErr(failed);
     setName('');
     setValue('');
     await load();
   };
   const remove = async (n: string) => {
-    const res = await fetch(`/api/secrets/${n}`, { method: 'DELETE', headers: ACTION }).catch(() => null);
-    if (!res?.ok) setLoadErr(((await res?.json().catch(() => ({}))) as { error?: string } | undefined)?.error ?? tr("Can't reach Patchboard. Try again."));
+    const failed = await sendOr(`/api/secrets/${n}`, { method: 'DELETE' });
+    if (failed) setLoadErr(failed);
     else await load();
   };
   if (!list)

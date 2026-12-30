@@ -2,18 +2,24 @@
 // and pushed to every open browser over SSE. The browser never talks to an
 // integration directly, so no key ever leaves the server.
 
+import { CrashLog } from './crashes.ts';
+import { purposes } from '../shared/stopped.ts';
+import { ignoredNow, noteMeant } from './meant.ts';
+import { noteWatched } from './watched.ts';
 import { withIcon } from './appicon.ts';
 import { firstRunPending } from './firstrun.ts';
 import { boardList } from './boards.ts';
 import { readFileSync } from 'node:fs';
-import { emptyTrack, settle, type Track } from './transitions.ts';
+import { emptyTrack, LOOP_DETAIL, settle, type Track } from './transitions.ts';
 import type { Adapter } from './adapters/adapter.ts';
 import type { Alert, CarData, ChangeEvent, ChecksData, Container, DeviceView, DockerData, FeedMute, ServerEvent, Snapshot, SourceId, SourceState, StatsData, SystemData, TruenasData } from '../shared/types.ts';
 import { carKey, type MinerData, minerKey, TIRES } from '../shared/types.ts';
 import { type Held, IGNORED_ALERTS, judge } from './alerts.ts';
+import { notice, type Notice } from './noticed.ts';
 import { dockerCli } from './cli.ts';
 import { checkSelfImage, composeMounted, selfCheckStatus, whoAmI } from './updater.ts';
 import { anyNotifier, dropSent, notifyAlerts, send, sentIds } from './notify.ts';
+import { dockerBlind } from './blind.ts';
 import { composeDigest, digestDue, digestSettings, gatherDigest } from './digest.ts';
 import { getCatalog, setCatalogContainers } from './catalog.ts';
 import { config } from './config.ts';
@@ -34,6 +40,8 @@ export const FEED_MUTES = 'feed-mutes';
 
 /** kv: the warnings that are up, so a restart doesn't take a source's silence for a recovery. */
 const HELD_ALERTS = 'held-alerts';
+/** kv: when each alert was first noticed (noticed.ts). An older version leaves it alone. */
+export const NOTICED = 'alert-seen';
 /** How stale the saved confirmation times may get. */
 const HELD_SAVE_MS = 5 * 60_000;
 /** How long the first start after an older version takes to see what is still wrong: a check needs two misses, Autobrr three minutes. */
@@ -76,12 +84,20 @@ void whoAmI().then((n) => (selfContainer = n));
 /** The longest an unchanged source goes without being sent again. */
 const QUIET_MS = 60_000;
 
+/** Which containers are stopped on purpose, for every open page. */
+const stoppedOnPurpose = () => ({ ignored: ignoredNow(), ignoredAlways: kvGet<string[]>('ignored-always') ?? [], parked: kvGet<string[]>('parked') ?? [] });
+
 export class Hub {
+  /** Containers that died by themselves, from Docker's events, and whether those are coming. */
+  private crashes = new CrashLog();
+  private hearing = false;
   private sources: Partial<Record<SourceId, SourceState>> = {};
   private alerts: Alert[] = [];
   /** What is up now, and when each was last confirmed. */
   private held: Held[] = kvGet<Held[]>(HELD_ALERTS) ?? [];
   private heldSaved = { ids: '', at: 0 };
+  /** When each alert was first noticed. Null until the first look, on a server that never kept it. */
+  private noticed: Record<string, Notice> | null = kvGet<Record<string, Notice>>(NOTICED) ?? null;
   /** Coming from a version that kept no such list: what it sent has no source to ask until every one has answered. */
   private sorting = kvGet(HELD_ALERTS) == null;
   private readonly sortUntil = Date.now() + SORT_MS;
@@ -166,14 +182,19 @@ export class Hub {
     // the next 10-second poll. Bursts (a compose up) collapse into one poll.
     if (!config.demo) {
       let t: NodeJS.Timeout | undefined;
-      watchContainerEvents(() => {
-        clearTimeout(t);
-        t = setTimeout(() => void this.pollNow('docker'), 400);
-      });
+      watchContainerEvents(
+        (e) => {
+          this.crashes.hear(e);
+          clearTimeout(t);
+          t = setTimeout(() => void this.pollNow('docker'), 400);
+        },
+        (open) => (this.hearing = open),
+      );
     }
     const H = 3_600_000;
     const housekeeping = () => {
-      prune(30 * 24 * H);
+      // The first of the 30 days is shown whole, and so is what came just before it.
+      prune(32 * 24 * H);
       pruneAudit();
       pruneSamples('ctr.', 2 * 24 * H);
       pruneSamples('svc.', 8 * 24 * H);
@@ -277,12 +298,13 @@ export class Hub {
 
   /** Current containers, for routes that need them (detail pages, runbook lookup). */
   /** What the weekly summary says about right now: the rest comes from history. */
-  digestNow(): { name: string; running: number; alerts: Alert[]; pendingUpdates: string[] } {
+  digestNow(): { name: string; running: number; alerts: Alert[]; pendingUpdates: string[]; blind: string | null } {
     return {
       name: kvGet<{ name?: string }>('brand')?.name || 'Patchboard',
       running: this.containers().filter((c) => c.state === 'running').length,
       alerts: this.alerts,
       pendingUpdates: Object.keys(pendingUpdates()),
+      blind: dockerBlind(this.sources.docker),
     };
   }
 
@@ -329,6 +351,7 @@ export class Hub {
           if (this.lastCatalog) this.emit({ type: 'catalog', catalog: getCatalog() });
           this.lastCatalog = cat;
         }
+        noteWatched(data as DockerData);
         this.trackContainers((data as DockerData).containers);
       }
     } catch (err) {
@@ -360,7 +383,14 @@ export class Hub {
     if (kvGet('tracking-since') === undefined) kvSet('tracking-since', Math.min(firstEventAt() ?? Date.now(), Date.now()));
     // Brief stops (an update, a restart) settle into one event; see transitions.ts.
     const prev = kvGet<Track>('container-track') ?? { ...emptyTrack(), states: kvGet<Track['states']>('container-states') ?? {} };
-    const { track, events } = settle(prev, containers, Date.now());
+    const { track, events } = settle(
+      prev,
+      containers,
+      Date.now(),
+      this.crashes.take(),
+      (c) => !c.host && this.hearing,
+      (name) => Date.now() - (lastEventAt(name, 'container.action') ?? 0) < 2 * 60_000,
+    );
     for (const e of events) {
       // Restarted or updated from Patchboard: the command already says so.
       // (Stops and starts are recorded: the health history needs them.
@@ -383,6 +413,10 @@ export class Hub {
     this.emit({ type: 'pages', pages });
   }
 
+  emitMenu(menu: import('../shared/menu.ts').Menu): void {
+    this.emit({ type: 'menu', menu });
+  }
+
   emitBrand(brand: import('../shared/types.ts').Brand): void {
     this.emit({ type: 'brand', brand: withIcon(brand) });
   }
@@ -395,6 +429,13 @@ export class Hub {
   /** A household device's view changed: the events route passes it to that device only. */
   emitHousehold(id: string, view: DeviceView): void {
     this.emit({ type: 'household', id, ...view });
+  }
+
+  /** What household devices may be told changed: everything goes out again, and each open one gets it as it now should. */
+  resend(): void {
+    this.emit({ type: 'sources', sources: this.sources });
+    this.emit({ type: 'feedMutes', mutes: kvGet<FeedMute[]>(FEED_MUTES) ?? [] });
+    this.refreshAlerts(true);
   }
 
   /** The Monitor feed's mutes changed: every screen leaves the same lines out. */
@@ -417,13 +458,19 @@ export class Hub {
   /** `force` sends the alerts even when unchanged, so an Ignore shows at once in every open tab. */
   refreshAlerts(force = false): void {
     const now = Date.now();
-    const { alerts: next, held, retired, fine } = judge(this.sources, getCatalog(), pendingUpdates(), now, this.held);
+    const { alerts: listed, held, retired, fine } = judge(this.sources, getCatalog(), pendingUpdates(), now, this.held);
+    // The first look since times are kept: what was up already was noticed before now. So was a demo's invented trouble.
+    const known = !config.demo && this.noticed ? undefined : new Set((config.demo ? listed : this.held.map((h) => h.alert)).map((a) => a.id));
+    const { alerts: next, notices, changed: news } = notice(listed, this.noticed ?? {}, now, known);
+    if (news || !this.noticed) kvSet(NOTICED, notices);
+    this.noticed = notices;
     this.held = held;
     this.fine = new Set(fine);
+    if (this.sources.docker?.ok) noteMeant(this.containers(), purposes(getCatalog(), ignoredNow(), kvGet<string[]>('parked') ?? []), now);
     if (retired.length) dropSent(retired);
     if (force || JSON.stringify(next) !== JSON.stringify(this.alerts)) {
       this.alerts = next;
-      this.emit({ type: 'alerts', alerts: next, ignored: kvGet<string[]>('ignored') ?? [], ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [] });
+      this.emit({ type: 'alerts', alerts: next, ...stoppedOnPurpose(), ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [] });
     }
     this.tell();
     // Not until the older version's are sorted out, or a restart halfway would lose track of them.
@@ -458,13 +505,14 @@ export class Hub {
       updates: pendingUpdates(),
       held: [...heldContainers()],
       readOnly: config.readOnly,
-      ignored: kvGet<string[]>('ignored') ?? [],
+      ...stoppedOnPurpose(),
       ignoredAlerts: kvGet<string[]>(IGNORED_ALERTS) ?? [],
       feedMutes: kvGet<FeedMute[]>(FEED_MUTES) ?? [],
       poolHistory: kvGet<string>(POOL_HISTORY) ?? null,
       self: { version: APP_VERSION, container: config.demo ? 'patchboard' : selfContainer, ...(config.demo ? { check: { at: Date.now(), state: 'current' as const } } : selfCheckStatus() ? { check: selfCheckStatus() } : {}) },
       limits: { poolWarnPct: config.poolWarnPct, poolCritPct: config.poolCritPct, diskWarnC: config.diskWarnC, diskCritC: config.diskCritC, ssdWarnC: config.ssdWarnC, ssdCritC: config.ssdCritC, tireLowPsi: config.tireLowPsi, tireSpreadPsi: config.tireSpreadPsi, syncQuietDays: config.syncQuietDays, syncDeviceDays: config.syncDeviceDays },
       pages: kvGet('pages') ?? {},
+      menu: kvGet('menu') ?? {},
       brand: withIcon(kvGet('brand') ?? {}),
       boards: boardList(),
       firstRun: firstRunPending() && !config.readOnly && !config.demo,
@@ -533,6 +581,17 @@ export function seedDemoHistory(): void {
   recordEvent('container.started', 'nextcloud', 'Up', t - 12 * D + 2 * H);
   recordEvent('container.unhealthy', 'frigate', 'Up (unhealthy)', t - 6 * D);
   recordEvent('container.recovered', 'frigate', undefined, t - 6 * D + 20 * 60_000);
+  // An hour of crashing, a night Patchboard itself was off, and two days switched off: one whole day of it at any hour.
+  recordEvent('container.stopped', 'frigate', LOOP_DETAIL, t - 13 * D);
+  recordEvent('container.started', 'frigate', 'Up', t - 13 * D + H);
+  recordEvent('container.action', 'tautulli', 'stop', t - 8 * D - 5000);
+  recordEvent('container.stopped', 'tautulli', 'Exited (0)', t - 8 * D);
+  recordEvent('container.action', 'tautulli', 'start', t - 6 * D - 5000);
+  recordEvent('container.started', 'tautulli', 'Up', t - 6 * D);
+  kvSet('meant-spans', { tautulli: [[t - 8 * D, t - 6 * D]] });
+  kvSet('watched', { '': { at: t, gaps: [[t - 20 * D, t - 20 * D + 9 * H]] } });
+  // Two minutes of waiting for it to come back, then an alert.
+  kvSet(NOTICED, { 'ctr-down-immich-server': { at: t - 2 * H + 2 * 60_000 } });
   kvSet('tracking-since', t - 24 * D);
   kvSet('image-updates', {
     // Found after the update it already had (1.5 hours ago), so the two agree.

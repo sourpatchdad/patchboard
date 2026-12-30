@@ -7,6 +7,7 @@
 // wall tablet, in a dashboard card or on an e-ink reader. Too narrow to read,
 // it gives way to `fallback`.
 
+import { sendOrThrow, SLOW_MS } from '../lib/send.ts';
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { artViews } from '../../shared/car-art.ts';
 import { type CarPicture, type CarView } from '../../shared/car-pictures.ts';
@@ -952,13 +953,7 @@ function PartPanel({ sheet, pick, onClose, onDetail }: { sheet: CarSheet; pick: 
     setBusy(cmd);
     setSaid(null);
     try {
-      const res = await fetch(`/api/car/${encodeURIComponent(sheet.vin)}/command/${cmd}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-patchboard': 'action' },
-        body: JSON.stringify(percent != null ? { percent } : {}),
-      });
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      await sendOrThrow(`/api/car/${encodeURIComponent(sheet.vin)}/command/${cmd}`, { body: percent != null ? { percent } : {}, act: true, ms: SLOW_MS });
       setSaid({ ok: true, text: tr('Done') });
     } catch (err) {
       setSaid({ ok: false, text: (err as Error).message });

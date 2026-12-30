@@ -530,7 +530,7 @@ function demoSpeed(): SpeedData {
     const at = now - (23 - i) * 60 * MINUTE - 7 * MINUTE;
     const slow = i === 17;
     const wobble = ((i * 53) % 37) - 18;
-    return { at, down: slow ? 212.4 : Math.round((918 + wobble * 3) * 10) / 10, up: Math.round((41 + (wobble % 5)) * 10) / 10, ping: Math.round((11 + (i % 4) * 0.7) * 10) / 10, jitter: 1.2, loss: 0, healthy: true, server: 'Frontier, Dallas', isp: 'Spectrum' };
+    return { at, down: slow ? 212.4 : Math.round((918 + wobble * 3) * 10) / 10, up: Math.round((41 + (wobble % 5)) * 10) / 10, ping: Math.round((11 + (i % 4) * 0.7) * 10) / 10, jitter: 1.2, loss: 0, healthy: true, server: 'Example Fiber, Riverside', isp: 'Spectrum' };
   });
   return { latest: runs[runs.length - 1], runs };
 }
@@ -786,7 +786,7 @@ const HA_DEMO: HaEntity[] = [
   { id: 'cover.bedroom_curtains', name: 'Bedroom curtains', state: 'closed', deviceClass: 'curtain', changedAt: Date.now() - 9 * H, attrs: { position: 0 } },
   { id: 'climate.thermostat', name: 'Thermostat', state: 'cool', changedAt: Date.now() - 2 * H, attrs: { current: 72, target: 73, min: 50, max: 90, step: 1, action: 'idle' } },
   { id: 'person.sam', name: 'Sam', state: 'home', changedAt: Date.now() - 7 * H },
-  { id: 'person.alex', name: 'Alex', state: 'home', changedAt: Date.now() - 3 * H },
+  { id: 'person.kit', name: 'Kit', state: 'home', changedAt: Date.now() - 3 * H },
   { id: 'person.jo', name: 'Jo', state: 'School', changedAt: Date.now() - 5 * H },
   { id: 'person.riley', name: 'Riley', state: 'not_home', changedAt: Date.now() - 40 * 60_000 },
   { id: 'todo.shopping_list', name: 'Shopping list', state: '5', changedAt: Date.now() - 30 * 60_000 },
@@ -929,7 +929,7 @@ function demoCarBase(): Car {
   return (
       {
         vin: 'DEMO',
-        name: 'sudo ./drive',
+        name: 'Juniper',
         battery: Math.min(90, 72 + Math.floor((Date.now() / 600_000) % 18)),
         rangeMi: 231,
         charging: 'Charging',
@@ -1178,7 +1178,7 @@ export function demoAdapters(): Adapter[] {
       load: [jitter(1.6, 0.4), 1.4, 1.2],
       cores: 12,
       uptimeSec: 19 * 86400 + 4 * 3600,
-      pool: { path: '/mnt/sourpatchnas', usedPct: 87.2, usedBytes: 34.9e12, totalBytes: 40e12 },
+      pool: { path: '/mnt/tank', usedPct: 87.2, usedBytes: 34.9e12, totalBytes: 40e12 },
       mem: demoMem(),
     })),
     demo<StatsData>('stats', 'Container stats', 15 * SECOND, () => demoStats(demoContainers())),
@@ -1286,8 +1286,8 @@ export function demoAdapters(): Adapter[] {
     demo<ArrData>('lidarr', 'Lidarr', 2 * MINUTE, () => ({ upcoming: [], queueTotal: 3, problems: [], health: [] })),
     demo<MinerData>('bitaxe', 'BitAxe', 30 * SECOND, () => ({
       miners: [
-        { url: 'http://192.168.1.50', name: 'bitaxe-gamma', model: 'Gamma', version: 'v2.6.1', ok: true, hashGh: 1210 + Math.round((Math.random() - 0.5) * 60), tempC: 58.4, vrTempC: 49, powerW: 17.8, fanPct: 64, bestDiff: '4.29G', accepted: 18_402, rejected: 12, uptimeSec: 9 * 86_400 },
-        { url: 'http://192.168.1.51', name: 'nerdqaxe', model: 'NerdQAxe++', version: 'v1.0.30', ok: true, hashGh: 4720 + Math.round((Math.random() - 0.5) * 140), tempC: 66.1, vrTempC: 61, powerW: 76.5, fanPct: 88, bestDiff: '12.7G', accepted: 51_337, rejected: 41, uptimeSec: 3 * 86_400 },
+        { url: 'http://192.168.1.50', name: 'miner-1', model: 'Gamma', version: 'v2.6.1', ok: true, hashGh: 1210 + Math.round((Math.random() - 0.5) * 60), tempC: 58.4, vrTempC: 49, powerW: 17.8, fanPct: 64, bestDiff: '4.29G', accepted: 18_402, rejected: 12, uptimeSec: 9 * 86_400 },
+        { url: 'http://192.168.1.51', name: 'miner-2', model: 'NerdQAxe++', version: 'v1.0.30', ok: true, hashGh: 4720 + Math.round((Math.random() - 0.5) * 140), tempC: 66.1, vrTempC: 61, powerW: 76.5, fanPct: 88, bestDiff: '12.7G', accepted: 51_337, rejected: 41, uptimeSec: 3 * 86_400 },
       ],
     })),
     demo<GiteaData>('gitea', 'Gitea', 2 * MINUTE, () => ({ unread: 2, repos: 37, webUrl: 'http://git.local' })),
@@ -1369,7 +1369,7 @@ export function demoAdapters(): Adapter[] {
       envs: [
         { id: 1, name: 'local', up: true, running: 28, stopped: 2, unhealthy: 0, stacks: 9, docker: '27.3.1' },
         { id: 2, name: 'beelink', up: true, running: 11, stopped: 0, unhealthy: 0, stacks: 4, docker: '27.3.1' },
-        { id: 3, name: 'raspberrypi', up: true, running: 5, stopped: 1, unhealthy: 0, stacks: 2, docker: '26.1.4' },
+        { id: 3, name: 'pi', up: true, running: 5, stopped: 1, unhealthy: 0, stacks: 2, docker: '26.1.4' },
       ],
     })),
     demo<NasSystem>('synology', 'Synology', 2 * MINUTE, () => {
@@ -1400,7 +1400,7 @@ export function demoAdapters(): Adapter[] {
       return {
         hosts: [
           { url: 'http://beelink.local:61208', ok: true, name: 'beelink', os: 'Ubuntu 24.04', cpuPct: wave(14, 6, 30_000), cores: 8, load: 1.2, memPct: 58, memUsed: 9.3 * G, memTotal: 16 * G, disks: [{ mount: '/', used: 0.31 * T, size: 0.5 * T, pct: 62 }], rx: wave(2.4e6, 1.5e6, 20_000), tx: wave(0.6e6, 0.3e6, 25_000), tempC: 52, uptime: '18 days, 4:12:09' },
-          { url: 'http://pi.local:61208', ok: true, name: 'raspberrypi', os: 'Debian 12', cpuPct: wave(6, 3, 26_000), cores: 4, load: 0.3, memPct: 41, memUsed: 1.6 * G, memTotal: 4 * G, disks: [{ mount: '/', used: 0.019 * T, size: 0.064 * T, pct: 30 }], rx: wave(0.2e6, 0.1e6, 18_000), tx: wave(0.05e6, 0.02e6, 21_000), tempC: 48, uptime: '41 days, 2:01:55' },
+          { url: 'http://pi.local:61208', ok: true, name: 'pi', os: 'Debian 12', cpuPct: wave(6, 3, 26_000), cores: 4, load: 0.3, memPct: 41, memUsed: 1.6 * G, memTotal: 4 * G, disks: [{ mount: '/', used: 0.019 * T, size: 0.064 * T, pct: 30 }], rx: wave(0.2e6, 0.1e6, 18_000), tx: wave(0.05e6, 0.02e6, 21_000), tempC: 48, uptime: '41 days, 2:01:55' },
           { url: 'http://backup.local:61208', ok: true, name: 'backup-box', os: 'Debian 12', cpuPct: wave(3, 2, 33_000), cores: 4, load: 0.1, memPct: 22, memUsed: 1.8 * G, memTotal: 8 * G, disks: [{ mount: '/mnt/backup', used: 3.5 * T, size: 4 * T, pct: 88 }, { mount: '/', used: 0.04 * T, size: 0.25 * T, pct: 16 }], rx: 0.1e6, tx: 0.02e6, tempC: 39, uptime: '9 days, 22:40:01' },
         ],
       };
@@ -1411,7 +1411,7 @@ export function demoAdapters(): Adapter[] {
     demo<ReadMeABookData>('readmeabook', 'ReadMeABook', 60 * SECOND, () => {
       const H = 3600_000;
       const now = Date.now();
-      const asked = [{ id: 'w1', title: 'The Lighthouse Ledger', author: 'Mara Quill', by: 'jamie', status: 'awaiting_approval', at: now - 3 * H }];
+      const asked = [{ id: 'w1', title: 'The Lighthouse Ledger', author: 'Mara Quill', by: 'riley', status: 'awaiting_approval', at: now - 3 * H }];
       const waitingList = asked.filter((b) => !demoBooksApproved.has(b.id));
       const approved = asked.filter((b) => demoBooksApproved.has(b.id)).map((b) => ({ ...b, status: 'searching' }));
       const activeList = [...approved, { id: 'a1', title: 'Salt and Static', author: 'Oren Vale', by: 'sam', status: 'downloading', at: now - 0.4 * H, progress: 62 }];
@@ -1425,7 +1425,7 @@ export function demoAdapters(): Adapter[] {
         waitingList,
         activeList,
         failedList: [{ id: 'f1', title: 'A Field Guide to Small Moons', author: 'Ines Okafor', by: 'sam', status: 'failed', at: now - 26 * H, error: 'Grab failed: the indexer returned HTTP 429' }],
-        arrived: [{ id: 'c1', title: 'Northbound Quiet', author: 'Theo Marsh', by: 'jamie', status: 'available', at: now - 20 * H }],
+        arrived: [{ id: 'c1', title: 'Northbound Quiet', author: 'Theo Marsh', by: 'riley', status: 'available', at: now - 20 * H }],
         health: 'healthy',
         issues: [],
       };
@@ -1521,7 +1521,7 @@ export function demoAdapters(): Adapter[] {
     demo<UptimeKumaData>('healthchecks', 'Healthchecks', 60 * SECOND, () => ({
       link: 'https://healthchecks.io',
       monitors: [
-        { id: 'hc-backup', name: 'Nightly backup', group: 'jobs', status: 'up', beats: [] },
+        { id: 'hc-backup', name: 'Nightly backup', group: 'jobs', status: 'up', last: Date.now() - 9 * H, beats: [] },
         { id: 'hc-certs', name: 'Certificate renewal', group: 'jobs', status: 'up', beats: [] },
         { id: 'hc-photos', name: 'Photo sync', group: 'jobs', status: 'pending', beats: [] },
       ],

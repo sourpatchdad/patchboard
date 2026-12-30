@@ -2,18 +2,23 @@
 // everything approved and on the way, and asking for something new.
 // Lists come straight from the app while the page is open.
 
-import { useCallback, useEffect, useState } from 'react';
-import { ConnectOne } from '../components/ConnectOne.tsx';
+import { Button } from '../components/Button.tsx';
+import { focusLost, pageHeading } from '../lib/focus.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import type { AskItem, RequestList, SeerrData, SeerrRequest } from '../../shared/types.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Empty, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong } from '../lib/format.ts';
 import { msg, t as tr } from '../lib/i18n.ts';
-import { ACTION, call, useList } from '../lib/live-list.ts';
+import { LoadFailed } from '../components/LoadFailed.tsx';
+import { ask as askServer, call, useList } from '../lib/live-list.ts';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { Result, SaidHere, withGone, type Said } from '../components/Result.tsx';
 
 type View = 'waiting' | 'coming' | 'ask';
 const VIEWS: [View, string][] = [
@@ -54,47 +59,31 @@ export function Requests() {
   const seerr = snap.sources.overseerr;
   if (!seerr)
     return (
-      <div className="page requests-page">
-        <div className="page-head">
-          <h1 className="page-title">{tr('Requests')}</h1>
-        </div>
-        <Empty>
-          {tr('Seerr is not set up.')} <ConnectOne sources={PAGE_SOURCES['/requests']} />
-        </Empty>
-      </div>
+      <NotSetUp className="requests-page" title={tr('Requests')} sources={PAGE_SOURCES['/requests']}>
+        {tr('Seerr is not set up.')}
+      </NotSetUp>
     );
   const counts = (seerr.data as SeerrData | null) ?? { pending: 0, processing: 0 };
   const badge: Partial<Record<View, number>> = { waiting: seen.waiting ?? counts.pending, coming: seen.coming ?? counts.processing };
 
   return (
     <div className="page requests-page">
-      <div className="page-head">
-        <h1 className="page-title">{tr('Requests')}</h1>
-      </div>
+      <PageHead title={tr('Requests')} />
+      <Behind sources={['overseerr']} />
 
       <div className="page-toolbar">
-        <div className="seg lib-views" role="group" aria-label={tr('Show')}>
-          {VIEWS.filter(([v]) => !(ro && v === 'ask')).map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-              {tr(label)}
-              {!!badge[v] && <span className="dlp-count">{badge[v]}</span>}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="lib-views"
+          label={tr('Show')}
+          options={VIEWS.filter(([v]) => !(ro && v === 'ask')).map(([v, words]) => [v, <>{tr(words)}{!!badge[v] && <span className="dlp-count">{badge[v]}</span>}</>] as const)}
+          value={view}
+          onChange={setView}
+        />
       </div>
 
-      {said && (
-        <p className="req-done" role="status">
-          {said}
-        </p>
-      )}
-      {err && (
-        <p className="crit-text" role="alert">
-          {err}
-        </p>
-      )}
+      <Result done={said} failed={err} />
 
-      {view === 'waiting' && <Waiting ro={ro} onSaid={setSaid} onErr={setErr} onTotal={onTotal} />}
+      {view === 'waiting' && <Waiting ro={ro} onSaid={setSaid} onTotal={onTotal} />}
       {view === 'coming' && <Coming onTotal={onTotal} />}
       {view === 'ask' && !ro && <Ask onSaid={setSaid} />}
     </div>
@@ -123,7 +112,7 @@ function Meta({ r }: { r: SeerrRequest }) {
       <span>{r.kind === 'tv' ? tr('TV show') : tr('Film')}</span>
       {r.seasons && <span>{seasons(r.seasons)}</span>}
       {r.is4k && <span>4K</span>}
-      <span>{tr('{who}, {when}', { who: r.by, when: agoLong(r.at) })}</span>
+      <span>{r.by ? tr('{who}, {when}', { who: r.by, when: agoLong(r.at) }) : agoLong(r.at)}</span>
     </div>
   );
 }
@@ -141,24 +130,47 @@ function Total({ list, label }: { list: RequestList; label: string }) {
 
 type OnTotal = (v: View, n: number) => void;
 
-function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: string) => void; onErr: (s: string) => void; onTotal: OnTotal }) {
+function Waiting({ ro, onSaid, onTotal }: { ro: boolean; onSaid: (s: string) => void; onTotal: OnTotal }) {
   const { data, err, reload } = useList<RequestList>('/api/requests/waiting');
   const total = data?.total;
   useEffect(() => {
     if (total !== undefined) onTotal('waiting', total);
   }, [total, onTotal]);
   const [busy, setBusy] = useState<number | null>(null);
+  const [failed, setFailed] = useState<Said | null>(null);
+  // What became of the last one, said in the place it left.
+  const [gone, setGone] = useState<{ index: number; id: number; text: string } | null>(null);
+  // The row leaves with its buttons: on to the one that takes its place, or the page's heading.
+  const list = useRef<HTMLUListElement>(null);
+  const left = useRef(-1);
+  useEffect(() => {
+    const at = left.current;
+    if (at < 0) return;
+    left.current = -1;
+    const row = (i: number) => list.current?.children[i]?.querySelector('button:not(:disabled)');
+    focusLost(() => row(at + 1), () => row(at - 1), pageHeading);
+  }, [data]);
+  // The last one takes the whole list with it.
+  const acted = useRef(false);
+  useEffect(() => () => {
+    if (acted.current) focusLost(pageHeading);
+  }, []);
 
   async function act(r: SeerrRequest, action: 'approve' | 'decline') {
     setBusy(r.id);
+    const at = data?.items.indexOf(r) ?? -1;
     onSaid('');
-    onErr('');
+    setFailed(null);
     try {
-      await call(`/api/requests/${r.id}/${action}`, { method: 'POST', headers: ACTION });
-      onSaid(action === 'approve' ? tr('Approved {title}. It’s on the way.', { title: r.title }) : tr('Declined {title}.', { title: r.title }));
+      await askServer(`/api/requests/${r.id}/${action}`);
+      left.current = at;
+      acted.current = true;
+      const text = action === 'approve' ? tr('Approved {title}. It’s on the way.', { title: r.title }) : tr('Declined {title}.', { title: r.title });
+      onSaid(text);
+      setGone({ index: at, id: r.id, text });
       reload();
     } catch (e) {
-      onErr((e as Error).message);
+      setFailed({ at: String(r.id), failed: (e as Error).message });
     } finally {
       setBusy(null);
     }
@@ -167,14 +179,14 @@ function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: stri
   return (
     <>
       {data && data.total > data.items.length && <Total list={data} label={tr('{n} waiting', { n: data.total })} />}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
         <Empty>{tr('Nothing waiting for approval.')}</Empty>
       ) : (
-        <ul className="lib-list">
-          {data.items.map((r) => (
+        <ul ref={list} className="lib-list lib-two">
+          {withGone(data.items.filter((r) => r.id !== gone?.id).map((r) => (
             <Row
               key={r.id}
               art={r.art}
@@ -182,9 +194,9 @@ function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: stri
               actions={
                 !ro && (
                   <>
-                    <button type="button" className="button" disabled={busy === r.id} aria-label={tr('Approve {title}', { title: r.title })} onClick={() => void act(r, 'approve')}>
+                    <Button kind="word" busy={busy === r.id} aria-label={tr('Approve {title}', { title: r.title })} onClick={() => void act(r, 'approve')}>
                       {tr('Approve')}
-                    </button>
+                    </Button>
                     <HoldButton className="text-button" danger disabled={busy === r.id} label={tr('Decline {title}', { title: r.title })} hint={tr('Hold to decline')} onConfirm={() => void act(r, 'decline')}>
                       {tr('Decline')}
                     </HoldButton>
@@ -194,8 +206,9 @@ function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: stri
             >
               <Title r={r} />
               <Meta r={r} />
+              <SaidHere said={failed} at={String(r.id)} />
             </Row>
-          ))}
+          )), gone && { index: gone.index, row: <li key="gone" className="lib-gone"><p className="req-done said-here">{gone.text}</p></li> })}
         </ul>
       )}
     </>
@@ -203,7 +216,7 @@ function Waiting({ ro, onSaid, onErr, onTotal }: { ro: boolean; onSaid: (s: stri
 }
 
 function Coming({ onTotal }: { onTotal: OnTotal }) {
-  const { data, err } = useList<RequestList>('/api/requests/coming');
+  const { data, err, reload } = useList<RequestList>('/api/requests/coming');
   const total = data?.total;
   useEffect(() => {
     if (total !== undefined) onTotal('coming', total);
@@ -211,13 +224,13 @@ function Coming({ onTotal }: { onTotal: OnTotal }) {
   return (
     <>
       {data && data.total > data.items.length && <Total list={data} label={tr('{n} on the way', { n: data.total })} />}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <LoadFailed text={err} retry={reload} />}
       {!data ? (
         !err && <div className="dlp-loading" aria-busy="true" />
       ) : data.items.length === 0 ? (
         <Empty>{tr('Nothing on the way.')}</Empty>
       ) : (
-        <ul className="lib-list">
+        <ul className="lib-list lib-two">
           {data.items.map((r) => (
             <Row key={r.id} art={r.art} title={r.title}>
               <Title r={r} />
@@ -266,7 +279,7 @@ function Ask({ onSaid }: { onSaid: (s: string) => void }) {
     setErr('');
     onSaid('');
     try {
-      await call('/api/requests/ask', { method: 'POST', headers: ACTION, body: JSON.stringify({ kind: f.kind, key: f.key }) });
+      await askServer('/api/requests/ask', { kind: f.kind, key: f.key });
       setAsked((s) => new Set(s).add(id(f)));
       onSaid(tr('Requested {title}.', { title: f.title }));
     } catch (e) {
@@ -280,9 +293,9 @@ function Ask({ onSaid }: { onSaid: (s: string) => void }) {
     <>
       <form className="dlp-add lib-find" onSubmit={(e) => void find(e)}>
         <input className="field" type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={tr('Film or show name')} aria-label={tr('Film or show name')} autoComplete="off" />
-        <button type="submit" className="button" disabled={busy === 'find' || !term.trim()}>
+        <Button kind="plain" type="submit" busy={busy === 'find'} disabled={!term.trim()}>
           {busy === 'find' ? tr('Finding') : tr('Find')}
-        </button>
+        </Button>
       </form>
       {err && (
         <p className="crit-text" role="alert">
@@ -293,7 +306,7 @@ function Ask({ onSaid }: { onSaid: (s: string) => void }) {
         (found.length === 0 ? (
           <Empty>{tr('Nothing by that name.')}</Empty>
         ) : (
-          <ul className="lib-list">
+          <ul className="lib-list lib-two">
             {found.map((f) => {
               const done = asked.has(id(f));
               const open = f.state === 'new' || f.state === 'partial';
@@ -304,11 +317,11 @@ function Ask({ onSaid }: { onSaid: (s: string) => void }) {
                   title={f.title}
                   actions={
                     done ? (
-                      <span className="lib-have">{tr('Requested')}</span>
+                      <span className="lib-have said-here">{tr('Requested')}</span>
                     ) : open ? (
-                      <button type="button" className="button button-quiet" disabled={!!busy} onClick={() => void ask(f)}>
+                      <Button busy={!!busy} onClick={() => void ask(f)}>
                         {f.state === 'partial' ? tr('Request the rest') : tr('Request')}
-                      </button>
+                      </Button>
                     ) : (
                       <span className="lib-have">{tr(STATE[f.state])}</span>
                     )

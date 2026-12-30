@@ -2,21 +2,25 @@
 // library with Scan. Streams are the ones Home's Right now shows, so the two
 // always agree; libraries are read from the servers while the page is open.
 
+import { Button } from '../components/Button.tsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ConnectOne } from '../components/ConnectOne.tsx';
 import { PAGE_SOURCES } from '../../shared/feeds.ts';
 import type { LibraryDetail, MediaLibraries, MediaLibrary, Stream } from '../../shared/types.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { Ago, Empty, Episode, Meter, Poster, PosterRow as Row } from '../components/ui.tsx';
 import { agoLong, eta } from '../lib/format.ts';
 import { msg, tn, t as tr } from '../lib/i18n.ts';
-import { ACTION, call, useList } from '../lib/live-list.ts';
+import { LoadFailed } from '../components/LoadFailed.tsx';
+import { ask, useList } from '../lib/live-list.ts';
 import { itemHref, type MediaServer, streamProps, useMediaServers } from '../lib/media.ts';
 import { StreamRow } from '../components/StreamRow.tsx';
 import { useStore } from '../lib/store.tsx';
 import { useUrlChoice } from '../lib/url.ts';
-import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { PageSkeleton, Unanswered } from '../components/PageSkeleton.tsx';
+import { answered, Behind, NotSetUp, PageHead } from '../components/PageHead.tsx';
+import { Segmented } from '../components/Segmented.tsx';
+import { Result, SaidHere, type Said } from '../components/Result.tsx';
 
 type View = 'watching' | 'libraries';
 const VIEWS: [View, string][] = [
@@ -25,6 +29,8 @@ const VIEWS: [View, string][] = [
 ];
 // The Media page's server ids: Plex reports through Tautulli.
 const SERVER_ID: Record<string, 'plex' | 'jellyfin' | 'emby'> = { tautulli: 'plex', jellyfin: 'jellyfin', emby: 'emby' };
+
+const ANSWER = Object.keys(SERVER_ID);
 
 export function Media() {
   const { snap } = useStore();
@@ -42,44 +48,29 @@ export function Media() {
   if (!snap) return <PageSkeleton className="media-page" title={tr('Media')} />;
   if (!configured)
     return (
-      <div className="page media-page">
-        <div className="page-head">
-          <h1 className="page-title">{tr('Media')}</h1>
-        </div>
-        <Empty>
-          {tr('Plex, Jellyfin and Emby are not set up.')} <ConnectOne sources={PAGE_SOURCES['/media']} />
-        </Empty>
-      </div>
+      <NotSetUp className="media-page" title={tr('Media')} sources={PAGE_SOURCES['/media']}>
+        {tr('Plex, Jellyfin and Emby are not set up.')}
+      </NotSetUp>
     );
+  if (!answered(snap, ANSWER)) return <Unanswered className="media-page" title={tr('Media')} sources={ANSWER} />;
   const streams = servers.flatMap((server) => server.data.streams.map((s) => ({ s, server })));
 
   return (
     <div className="page media-page">
-      <div className="page-head">
-        <h1 className="page-title">{tr('Media')}</h1>
-      </div>
+      <PageHead title={tr('Media')} />
+      <Behind sources={ANSWER} />
       <div className="page-toolbar">
-        <div className="seg lib-views" role="group" aria-label={tr('Show')}>
-          {VIEWS.map(([v, label]) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
-              {tr(label)}
-              {v === 'watching' && streams.length > 0 && <span className="dlp-count">{streams.length}</span>}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className="lib-views"
+          label={tr('Show')}
+          options={VIEWS.map(([v, words]) => [v, <>{tr(words)}{v === 'watching' && streams.length > 0 && <span className="dlp-count">{streams.length}</span>}</>] as const)}
+          value={view}
+          onChange={setView}
+        />
       </div>
-      {said && (
-        <p className="req-done" role="status">
-          {said}
-        </p>
-      )}
-      {err && (
-        <p className="crit-text" role="alert">
-          {err}
-        </p>
-      )}
+      <Result done={said} failed={err} />
       {view === 'watching' && <Watching streams={streams} many={servers.length > 1} ro={ro} onSaid={setSaid} onErr={setErr} />}
-      {view === 'libraries' && <Libraries ro={ro} onSaid={setSaid} onErr={setErr} />}
+      {view === 'libraries' && <Libraries ro={ro} onSaid={setSaid} />}
     </div>
   );
 }
@@ -93,7 +84,7 @@ function Watching({ streams, many, ro, onSaid, onErr }: { streams: { s: Stream; 
     onSaid('');
     onErr('');
     try {
-      await call(`/api/media/${SERVER_ID[server.id]}/stop/${encodeURIComponent(s.session!)}`, { method: 'POST', headers: ACTION });
+      await ask(`/api/media/${SERVER_ID[server.id]}/stop/${encodeURIComponent(s.session!)}`);
       onSaid(tr('Stopped {title} for {user}.', { title: s.title, user: s.user }));
     } catch (e) {
       onErr((e as Error).message);
@@ -103,7 +94,7 @@ function Watching({ streams, many, ro, onSaid, onErr }: { streams: { s: Stream; 
   }
 
   return (
-    <ul className="lib-list">
+    <ul className="lib-list lib-two">
       {streams.map(({ s, server }) => (
         <Row
           key={`${server.id}:${s.session ?? s.user + s.title}`}
@@ -123,7 +114,7 @@ function Watching({ streams, many, ro, onSaid, onErr }: { streams: { s: Stream; 
             {s.subtitle && <span className="lib-year"> {s.subtitle}</span>}
           </span>
           <div className="dlp-meta">
-            <span>{s.user}</span>
+            {s.user && <span>{s.user}</span>}
             {s.device && <span>{s.device}</span>}
             {many && <span>{server.label}</span>}
             <span>{s.transcode ? tr('Transcoding') : tr('Direct play')}</span>
@@ -153,10 +144,10 @@ const SOURCE: Record<MediaLibrary['server'], string> = { plex: 'tautulli', jelly
 
 /** One library opened: how much it holds, where it reads from, and what came in last. */
 function LibraryPanel({ library: l }: { library: MediaLibrary }) {
-  const { data, err } = useList<LibraryDetail>(`/api/media/${l.server}/library/${encodeURIComponent(l.id)}`);
+  const { data, err, reload } = useList<LibraryDetail>(`/api/media/${l.server}/library/${encodeURIComponent(l.id)}`);
   const { servers } = useMediaServers();
   const server = servers.find((s) => s.id === SOURCE[l.server]);
-  if (err) return <p className="crit-text lib-panel">{err}</p>;
+  if (err) return <div className="lib-panel"><LoadFailed text={err} retry={reload} /></div>;
   if (!data) return <div className="dlp-loading lib-panel" aria-busy="true" />;
   return (
     <div className="lib-panel media-lib">
@@ -205,9 +196,12 @@ function LibraryPanel({ library: l }: { library: MediaLibrary }) {
   );
 }
 
-function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => void; onErr: (s: string) => void }) {
+function Libraries({ ro, onSaid }: { ro: boolean; onSaid: (s: string) => void }) {
   const { data, err, reload } = useList<MediaLibraries>('/api/media/libraries');
   const [opened, setOpened] = useState('');
+  const [failed, setFailed] = useState<Said | null>(null);
+  // The scan just asked for, until the server lists it: its row says so at once.
+  const [asked, setAsked] = useState('');
   const scanning = data?.servers.some((s) => s.libraries.some((l) => l.scanning));
   // While a scan runs, look again every few seconds to see it finish.
   useEffect(() => {
@@ -215,20 +209,23 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
     const t = setTimeout(reload, 4000);
     return () => clearTimeout(t);
   }, [scanning, data, reload]);
+  useEffect(() => setAsked(''), [data]);
 
   async function scan(l: MediaLibrary) {
+    const key = `${l.server}:${l.id}`;
     onSaid('');
-    onErr('');
+    setFailed(null);
     try {
-      await call(`/api/media/${l.server}/scan/${encodeURIComponent(l.id)}`, { method: 'POST', headers: ACTION });
+      await ask(`/api/media/${l.server}/scan/${encodeURIComponent(l.id)}`);
       onSaid(tr('Scanning {name}.', { name: l.name }));
+      setAsked(key);
       setTimeout(reload, 800);
     } catch (e) {
-      onErr((e as Error).message);
+      setFailed({ at: key, failed: (e as Error).message });
     }
   }
 
-  if (err) return <p className="crit-text">{err}</p>;
+  if (err) return <LoadFailed text={err} retry={reload} />;
   if (!data) return <div className="dlp-loading" aria-busy="true" />;
   return (
     <>
@@ -253,7 +250,7 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
                     <span className="media-lib-name">{l.name}</span>
                     <span className="media-lib-meta">
                       {l.count != null && <span>{tr(KIND_COUNT[l.kind], { n: l.count.toLocaleString() })}</span>}
-                      {l.scanning ? <span className="media-scanning">{tr('Scanning')}</span> : l.scannedAt ? <span>{tr('scanned {when}', { when: agoLong(l.scannedAt) })}</span> : null}
+                      {l.scanning || asked === key ? <span className="media-scanning said-here">{tr('Scanning')}</span> : l.scannedAt ? <span>{tr('scanned {when}', { when: agoLong(l.scannedAt) })}</span> : null}
                     </span>
                   </span>
                 );
@@ -270,11 +267,12 @@ function Libraries({ ro, onSaid, onErr }: { ro: boolean; onSaid: (s: string) => 
                     <div className="media-lib-open">{text}</div>
                   )}
                   {!ro && l.canScan && (
-                    <button type="button" className="text-button media-lib-scan" disabled={l.scanning} onClick={() => void scan(l)}>
+                    <Button kind="word" className="media-lib-scan" disabled={l.scanning || asked === key} onClick={() => void scan(l)}>
                       {tr('Scan')}
                       <span className="sr-only"> {l.name}</span>
-                    </button>
+                    </Button>
                   )}
+                  <SaidHere said={failed} at={key} />
                   {opened === key && (
                     <div className="lib-below">
                       <LibraryPanel library={l} />

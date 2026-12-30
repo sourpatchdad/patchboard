@@ -3,10 +3,12 @@
 // same answers as MCP tools at /api/v1/mcp. Nothing here changes anything,
 // and nothing here reveals an integration's address or key.
 
+import { isMeant, loopingIn, purposes, standing, tally } from '../shared/stopped.ts';
 import { Hono } from 'hono';
-import { NUMBERS, WIDGET_INFO, type Widget } from '../shared/board.ts';
+import { NUMBERS, type Widget, widgetInfo, widgetTitle } from '../shared/board.ts';
 import type { Reading } from '../shared/reading.ts';
 import type { Alert, Container, NutData, Snapshot, StatsData, SystemData } from '../shared/types.ts';
+import { dockerBlind } from './blind.ts';
 import { boardList, getBoard } from './boards.ts';
 
 export interface ApiDeps {
@@ -18,21 +20,25 @@ const iso = (t?: number | null) => (t ? new Date(t).toISOString() : undefined);
 const LEVEL = { critical: 'critical', warn: 'warning', info: 'note' } as const;
 
 function alertOut(a: Alert) {
-  return { level: LEVEL[a.level], title: a.title, detail: a.detail, since: iso(a.since), lastRead: iso(a.stale), source: a.source, link: a.href };
+  return { level: LEVEL[a.level], title: a.title, detail: a.detail, since: iso(a.since), noticed: iso(a.seen), lastRead: iso(a.stale), source: a.source, link: a.href };
 }
 
 function containersOf(snap: Snapshot): Container[] {
   return (snap.sources.docker?.data as { containers?: Container[] } | null)?.containers ?? [];
 }
 
+const meantIn = (snap: Snapshot) => purposes(snap.catalog, snap.ignored, snap.parked, loopingIn(snap.alerts));
+
 function containerOut(snap: Snapshot, c: Container) {
   const s = (snap.sources.stats?.data as StatsData | null)?.containers[c.name];
+  const how = standing(c, meantIn(snap));
   return {
     name: c.name,
     stack: c.project ?? null,
     state: c.state,
     health: c.health,
     status: c.status,
+    ...(isMeant(how) ? { meant: how } : {}),
     image: c.image,
     updateAvailable: !!snap.updates[c.name] || !!c.staleImage,
     ...(s ? { cpuPct: Math.round(s.cpu * 10) / 10, memoryBytes: s.memBytes } : {}),
@@ -44,11 +50,15 @@ export function status(snap: Snapshot) {
   const ctrs = containersOf(snap);
   const running = ctrs.filter((c) => c.state === 'running').length;
   const level = alerts.some((a) => a.level === 'critical') ? 'critical' : alerts.length ? 'warning' : 'ok';
+  const blind = dockerBlind(snap.sources.docker, snap.generatedAt);
+  const needs = alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'thing needs' : 'things need'} you.` : '';
   return {
     status: level,
-    summary: alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'thing needs' : 'things need'} you.` : `All quiet. ${running} containers running.`,
+    summary: [needs, blind].filter(Boolean).join(' ') || `All quiet. ${running} containers running.`,
+    // What it can't read right now: the containers below are from the last time it could.
+    ...(blind ? { blind: ['docker'] } : {}),
     problems: alerts.map(alertOut),
-    containers: { running, total: ctrs.length },
+    containers: { running, total: ctrs.length, meant: tally(ctrs, meantIn(snap)).meant },
     version: snap.self?.version,
     at: iso(snap.generatedAt),
   };
@@ -76,17 +86,17 @@ export function boards() {
   return boardList().map((b) => ({
     id: b.id,
     name: b.name,
-    widgets: (getBoard(b.id)?.board.widgets ?? []).map((w) => ({ id: w.id, type: w.type, name: w.config?.title || WIDGET_INFO[w.type].name, hasNumber: !!NUMBERS[w.type] || w.type === 'markets' })),
+    widgets: (getBoard(b.id)?.board.widgets ?? []).map((w) => ({ id: w.id, type: w.type, name: widgetTitle(w) || widgetInfo(w.type).name, hasNumber: !!NUMBERS[w.type] || w.type === 'markets' })),
   }));
 }
 
 async function widget(deps: ApiDeps, board: string, id: string, unit: 'f' | 'c') {
   const w = getBoard(board)?.board.widgets.find((x) => x.id === id);
   if (!w) return { error: `No widget ${id} on board ${board}` };
-  if (!NUMBERS[w.type] && w.type !== 'markets') return { error: `${WIDGET_INFO[w.type].name} has no number to read` };
+  if (!NUMBERS[w.type] && w.type !== 'markets') return { error: `${widgetInfo(w.type).name} has no number to read` };
   const r = await deps.reading(w, unit);
   if (!r) return { error: r === null ? 'Nothing to show yet' : 'Still loading' };
-  return { name: w.config?.title || WIDGET_INFO[w.type].name, value: r.value, detail: r.sub, tone: r.tone ?? null };
+  return { name: widgetTitle(w) || widgetInfo(w.type).name, value: r.value, detail: r.sub, tone: r.tone ?? null };
 }
 
 function findContainers(snap: Snapshot, q: { query?: string; stack?: string; problems?: boolean }) {
@@ -94,7 +104,7 @@ function findContainers(snap: Snapshot, q: { query?: string; stack?: string; pro
   return containersOf(snap)
     .filter((c) => !t || c.name.includes(t) || c.image.toLowerCase().includes(t))
     .filter((c) => !q.stack || c.project === q.stack)
-    .filter((c) => !q.problems || c.state !== 'running' || c.health === 'unhealthy')
+    .filter((c) => !q.problems || !['running', 'ignored', 'parked', 'scheduled'].includes(standing(c, meantIn(snap))) || c.health === 'unhealthy')
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((c) => containerOut(snap, c));
 }
@@ -110,7 +120,7 @@ const TOOLS = [
       properties: {
         query: { type: 'string', description: 'Part of a container or image name' },
         stack: { type: 'string', description: 'A compose project name' },
-        problems_only: { type: 'boolean', description: 'Only containers that are stopped or unhealthy' },
+        problems_only: { type: 'boolean', description: 'Only containers that are stopped or unhealthy, leaving out those stopped on purpose' },
       },
     },
   },

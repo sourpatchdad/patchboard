@@ -4,8 +4,9 @@
 // A group header counts only what needs attention, so a quiet group shows
 // no count.
 
+import type { CSSProperties } from 'react';
 import { integrationOf, isConnected } from '../lib/connect.ts';
-import { t } from '../lib/i18n.ts';
+import { t, tn } from '../lib/i18n.ts';
 import { Roving } from './Roving.tsx';
 import { Link } from 'react-router-dom';
 import type { Service } from '../../shared/types.ts';
@@ -29,6 +30,7 @@ export function AppTiles({
   sort = 'catalog',
   legend = false,
   groups,
+  across,
   onEdit,
 }: {
   filter?: string;
@@ -37,6 +39,8 @@ export function AppTiles({
   legend?: boolean;
   /** Only these app groups (a board's own choice); every group when absent. */
   groups?: string[];
+  /** At most this many tiles side by side, on a screen wide enough for them. */
+  across?: number;
   /** Apps page: each tile can open its own sheet. */
   onEdit?: (s: Service, group: string) => void;
 }) {
@@ -50,7 +54,7 @@ export function AppTiles({
   const match = (s: Service) => !q || s.name.toLowerCase().includes(q) || (s.container ?? '').includes(q);
 
   return (
-    <div className={`tiles tiles-${size}`}>
+    <div className={`tiles tiles-${size}${across ? ' tiles-across' : ''}`} style={across ? ({ '--across': across } as CSSProperties) : undefined}>
       {(phone ? phoneCatalog(snap.catalog) : snap.catalog).groups.filter((g) => !groups || groups.includes(g.name)).map((g) => {
         const pairs = g.services.filter(match).map((s) => ({ s, st: appStat(s, snap, containers, numberText(nums[s.name])) }));
         if (!pairs.length) return null;
@@ -64,7 +68,7 @@ export function AppTiles({
           <section className="tile-group" key={g.name} aria-label={g.name}>
             <header className="tile-group-head">
               <h2>{g.name}</h2>
-              {trouble > 0 && <span className="tile-group-trouble">{trouble} {trouble === 1 ? 'needs' : 'need'} attention</span>}
+              {trouble > 0 && <span className="tile-group-trouble">{tn(trouble, '{n} needs you', '{n} need you')}</span>}
             </header>
             {/* One Tab stop per group; arrow keys move between its apps. */}
             <Roving as="ul" className="tile-grid">
@@ -85,13 +89,13 @@ export function TileLegend() {
   return (
     <p className="tile-legend">
       <span className="lg-line-warn">
-        <i className="lg-dot lg-warn" /> needs a look
+        <i className="lg-dot lg-warn" /> {t('needs you')}
       </span>
       <span className="lg-line-crit">
-        <i className="lg-dot lg-crit" /> down
+        <i className="lg-dot lg-crit" /> {t('down')}
       </span>
       <span className="lg-line-update">
-        <b className="tile-update">↑</b> newer image available
+        <b className="tile-update">↑</b> {t('newer image available')}
       </span>
     </p>
   );
@@ -108,12 +112,12 @@ function Tile({ s, stat, onEdit }: { s: Service; stat: ReturnType<typeof appStat
       <span className="tile-name">
         {s.name}
         {stat.update && (
-          <span className="tile-update" title="A newer image is available" aria-label="update available">
+          <span className="tile-update" title={t('A newer image is available')} aria-label={t('Update available')}>
             ↑
           </span>
         )}
       </span>
-      <span className="tile-stat">{stat.text}</span>
+      <span className="tile-stat" title={stat.text}>{stat.text}</span>
     </>
   );
   const main =
@@ -149,7 +153,7 @@ function Tile({ s, stat, onEdit }: { s: Service; stat: ReturnType<typeof appStat
         </button>
       )}
       {s.container && s.href && (
-        <Link className="tile-more" to={`/c/${s.container}`} aria-label={`${s.name} details`} title="Container details">
+        <Link className="tile-more" to={`/c/${s.container}`} aria-label={t('{name} details', { name: s.name })} title={t('Container details')}>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M6 3.5 10.5 8 6 12.5" />
           </svg>

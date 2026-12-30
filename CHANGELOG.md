@@ -1,11 +1,240 @@
 # Changelog
 
-## Unreleased
+## 2.0.0-rc.1 (2026-12-29)
+
+A pre-release of 2.0.0, for testing. Most installs should stay on 1.35.0. To
+try it, set the image to `ghcr.io/sourpatchdad/patchboard:2.0.0-rc.1`.
+
+**First, stop Patchboard and copy its data folder.**
+[Upgrading to 2.0](https://github.com/sourpatchdad/patchboard/blob/main/docs/UPGRADING.md)
+has the steps, and the way back.
+
+### New
+
+- **Back up everything in one file, and restore it in Settings.** Boards, apps,
+  connections, keys, sign-in, devices, icons and history, locked with a
+  passphrase. A restore checks the whole file first and keeps what was there.
+- **Import from Homepage brings tabs, columns and order.** Each tab becomes a
+  board. Before anything is saved, a report names what comes over, what stays
+  behind and why. Nothing you have is replaced.
+- **Put the menu in your order, and hide pages.** In Settings, Look. It changes
+  on every device; a phone keeps its own order of tabs. Jump to and links still open a
+  hidden page.
+- **A Pictures widget shows photos.** Your own or Immich's: favorites, an
+  album, or this day in other years. Patchboard makes yours smaller and leaves
+  out where they were taken. A full backup carries them.
+- **A Backups widget says how each backup went.** It reads your scripts' logs,
+  Backrest's plans and Healthchecks' backup jobs, and puts the failed and late
+  ones first, with why.
+- **Choose how many apps stand in a row.** An Apps widget shown as tiles has
+  the setting. A narrow card or a phone shows as many as fit.
+
+### Better
+
+- **Release notes are easier to read.** Text is full strength with more room around it. Versions and image tags read like the words around them, and a command to run has its own line with Copy.
+- **All of a Markets widget's coins arrive in one request.** CoinGecko limits how
+  often a home may ask, so a list of coins could run into it. A coin it
+  doesn't know still says so on its own line.
+- **Settings is one list.** It stays beside the page on a wide screen, and on a
+  phone each row opens its own page. Sign out is at the end of it. Every old
+  link still opens the right section.
+- **A stopped container's page says what happened, on one screen.** When it stopped,
+  its exit code, its last log lines and when Patchboard noticed, with Start beside it.
+  Your runbook comes next, and nothing moves as the page loads.
+- **A container's page shows its last 30 days.** Each day has a mark, and each stop,
+  restart and update its time and how long it lasted. Time nobody watched says so.
+- **Start answers where you pressed it.** On Home, Stacks, Logs and a container's own
+  page, the line says when the container is running again, and it keeps its place.
+- **Logs can show only the problems.** One box leaves out every line that is not a
+  warning or an error.
+- **Sign-in stands alone.** The page no longer shows menus that lead nowhere until you
+  are signed in.
+- **Patchboard remembers when it first noticed each problem.** The time lasts over a
+  restart, and starts again only once the problem has been gone for five minutes. The
+  API gives it as `noticed`.
+- **A day Patchboard was off no longer counts as a healthy one.** The health squares
+  leave it empty, or half full when only part of it was watched. A day an app was
+  stopped on purpose looks different too.
+- **Household devices see other apps' problems, not Patchboard's own log.** The
+  Monitor's feed there leaves out the lines Patchboard itself writes.
+- **Needs attention names two more setup problems.** A proxy Patchboard doesn't
+  know, and a PATCHBOARD_SECRET_KEY it can't use. Notes about the server's setup,
+  and Tracearr's about people, stay off household devices.
+- **Arranging a board follows your hand.** The card you hold stays under the pointer, an
+  open slot shows where it lands, and the others glide aside. Escape puts it back.
+- **Arrange has undo and redo.** Every move, resize, edit and removal is one step, with
+  buttons in the bar or Ctrl+Z and Ctrl+Shift+Z.
+- **Holding a card on a touch screen picks it up.** Arrange opens with that card in hand,
+  so one press moves it.
+- **Everything that changes a board is in one line above it.** Add widget and
+  Arrange stand beside the tabs, with a plus for a new board. A menu holds the
+  header, the look and saved versions.
+- **A card has a handle at its top edge.** With a mouse, take a card by it and drag,
+  without opening Arrange first.
+- **App names use the whole card.** Cards no longer keep room for buttons that show only
+  under the mouse, so a name wraps between words. Stacks shows a container's full name.
+- **A small phone arranges a list of names.** The whole board fits in one short list.
+  Cards is one press away.
+- **Home is simpler to look at.** Cards have no outlines, the header stands on
+  the page, and a box appears only for trouble.
+- **Home's header is calmer and lines up.** Status, server, time and weather share the
+  same lines, and a weather alert no longer changes the height. Server and the weather
+  each show that they open a page.
+- **App icons stand by themselves, larger and whole.** Trouble shows beside an app's
+  name instead of on top of its icon.
+- **An upright tablet keeps more on screen.** Fit takes up empty space first,
+  keeps three rows in every list and the bars for what's playing, then lets the
+  page scroll a little.
+- **A list Fit shortened says how many it holds back.** Show 5 more opens it in
+  place, and nothing beside it moves. Rows come back where there is room, and a
+  board that nearly fits keeps its lists short.
+- **Playback bars wear quieter colors.** Each service keeps one of its own, and none
+  looks like a warning any more. Settings, Look can turn them all gray.
+- **The top bar says when the connection is lost, on every screen.** The word Live
+  is gone. Phones and tablets, which never showed it,
+  now say Reconnecting or Offline.
+- **Rows, cards and buttons keep the same distances everywhere.** Spaces, corners
+  and short motions now come from one small scale, so pages line up with each other.
+- **The menu stands still while a page loads.** It starts with the pages it had last
+  time. On a phone, a tab used to change from Upcoming to Reading under your thumb.
+- **A phone on its side shows the board.** The header there keeps what needs you and the
+  temperature, and the rest steps aside. Turn the phone upright and it is all back.
+- **Every control takes a whole fingertip on a touch screen.** Small words, dots
+  and buttons look the same and answer in the space round them. Compact no
+  longer shrinks that space. A few rows and fields grew by some pixels.
+- **Leaving with unsaved changes asks in Patchboard's own words.** Keep editing
+  or Leave without saving, in your language, in place of the browser's own box.
+  Escape keeps your changes.
+- **Pinch to zoom works on every page.** Two fingers make anything larger, on a phone,
+  tablet or wall. One finger still swipes.
+- **Phone tabs have arrows on a touch screen.** Changing the order no longer needs
+  a drag.
+- **Home opens faster the first time.** A browser now downloads only its own
+  language. The six translations together were half of the download.
+- **Always ignore a container.** Ignore still ends when it runs again; Always
+  doesn't. It's on the alert and the container's page, and Settings, Alerts
+  lists every container you ignored.
+- **Going back a version keeps what a newer one saved.** Widgets it
+  doesn't know stay on the board as a plain card, with their settings. A
+  board it can't read keeps its tab and isn't changed.
+- **A setup file says what this version can't use.** The preview counts
+  widgets and boards from a newer Patchboard, which are kept, and names any part
+  of the file it leaves out.
+- **The demo shows one made-up household throughout.** Its server, car, miners
+  and people now have the same names on every page.
+- **Every page starts the same way.** Its name, a line that says how things
+  are, then its controls. The way back is one link with the name of where it goes.
+- **A page says which app stopped answering.** It names the app and when it last
+  answered, and keeps what it had. Before, the page looked current.
+- **Search, Approve and Remove answer in the row you pressed.** The words used to
+  show at the top, out of sight in a long list. The rows under it stay put.
+- **Server marks the part that needs you.** Storage, Backups and Machine show it
+  on their tab, and a failed backup is there by name.
+- **Upcoming, Weather and Downloads wait before they say nothing is set up.** On a
+  slow connection they said so for a moment, with everything connected.
+- **Release notes no longer push a container's page down.** Their line is there from
+  the start, and says so when an image has none.
+- **A container you update stays in the list of updates.** Its row says Updated where
+  the button was. It used to vanish the moment it finished.
+- **The rest of the widgets follow the same pattern.** Downloads, requests,
+  books, feeds, shades, chores and rooms share one row, one meter and the same
+  words for the same thing. Buttons are easier to hit on a phone.
+- **A widget with several apps says which one isn't answering.** The
+  Downloads widget and others used to leave a silent app out, as if it had
+  nothing to show.
+- **Server and app widgets read the same way.** The name leads, one number or
+  word sits at the right, and trouble comes first with its reason under it. One
+  text size, one meter, bigger main numbers.
+- **A widget whose app is down stays on the board.** It used to vanish until
+  the app first answered. Now it says which app it waits for, or why it can't
+  reach it.
+- **A household device says what works, in words the house uses.** "Photos aren't
+  working" instead of a container's name, and otherwise what works now. New devices start
+  this way; for others, pick Problems shown in Settings, Devices.
+- **Household devices show what's playing, not who's watching.** Tablets
+  and family phones leave out who watches, listens and asks for titles, and whose
+  phone is whose. To show them again: Settings, Devices.
+- **Unsaved changes to a board survive a reload.** Close the tab or let your phone
+  drop the app: the board offers them back, undo steps included. If it was saved
+  again since, it says so and you keep both.
+- **Each board keeps its last 20 saves.** Arrange, More, Saved versions says when each
+  was and what changed. Look at one on the board, then use it or go back.
+- **Undo says what it takes back.** "Undo: Moved Weather", and the same for Redo.
+- **A widget's settings change the card itself.** They open beside it on a wide
+  screen and as a sheet on a phone. Point at a card and press Edit: no need to
+  arrange the board first.
+- **Drag a widget from Add widget onto the board.** It opens a space where it will land.
+  Pressing it still adds it, and each size now has its own picture to pick from.
+- **A board can have its own look, header included.** Arrange, More, Look sets its
+  colors, headings, density, playback bars and header, and whether the day or the
+  server comes first. What you leave alone follows each screen's own setting.
+- **Clocks finds places by city or country.** Type Dallas or Japan and pick one. Name
+  each, drag them into order, or take one out. Your lines of zones still work, under
+  Edit as text.
+- **Markets knows the top 100 coins by ticker.** Type `HYPE` or `SHIB`. When
+  a stock or fund has the same ticker, that still shows the stock: `CAKE` is
+  Cheesecake Factory, and `CAKE-COIN` is the coin.
+- **Containers say how they are in your language.** "Up 6 days" was always
+  English, and so were most of a container's page and the Monitor's feed. What you
+  muted there stays muted.
+- **Library, Requests and Media use a wide screen.** Titles stand two abreast, so there
+  is half the scrolling. Ad blocking has a line for each query, in columns.
+- **An app that never answered no longer reads as "nothing".** Media, Upcoming,
+  Downloads and Weather say which app can't be reached, in place of "Nobody is
+  watching", "Nothing scheduled" or a page that kept loading.
+- **Names and states are no longer cut on Apps, Logs and Stacks.** A long one takes a
+  second line. On a phone, app tiles line up with the page and the buttons in
+  Requests and Library stand beside the poster.
 
 ### Fixed
 
 - **Markets prices XNO as the Nano coin.** `XNO` used to fall through to a
   stock lookup, which has no such ticker, so the line never showed a price.
+- **Home no longer redraws all the time while something plays.** Playback bars laid the
+  page out 60 times a second. They move once a second now, which saves a phone's battery.
+- **A container's page opens when Patchboard can't read its last update.** One failed
+  request used to replace the page, with its log and its Start and Stop buttons.
+- **A tap on an update's release notes no longer presses Hold.** On a touch screen,
+  Hold at this version and Dismiss also answered just above the line under them.
+- **A log that couldn't be read says so.** Logs and a container's page said it had
+  written nothing yet. Try again is beside the line.
+- **Downloads doesn't call a client empty when it couldn't be read.** The line for each
+  client says what went wrong.
+- **Lists that didn't load have Try again.** Library, Requests, Media, Downloads and Ad
+  blocking used to stay on the error. Ad blocking keeps the lines it had.
+- **Logs waits for the containers before it says there are none.** An Apps page with no
+  apps says so too, and offers to add one.
+- **A phone shows what each item in Library's queue is doing.** Downloading and Queued
+  were left out there.
+- **Row buttons in Library and Ad blocking are quiet words everywhere.** On a wide screen
+  they stand near the titles again.
+- **Server's parts fit a phone in every language.** Storage, Backups and Machine take the width their words need, so none is cut in German or Spanish.
+- **What you change while a board is saving is kept.** On a slow line, anything
+  changed after Save was gone when the save ended. Now the board stays open with it.
+- **Save names an entry it can't use.** A countdown, feed, project, ticker or web
+  address typed wrong used to vanish when the board was saved. Now Save waits
+  while its field says which one and why.
+- **A small upright tablet no longer rearranges the wide layout.** Saving a two-column
+  board there also set the column of every card on your computer.
+- **Jump to can arrange the board you are on.** Add widget and Arrange did nothing
+  there, and Arrange then opened by itself at the next reload.
+- **Digits line up.** In a figure such as 113d 3h, some digits sat a hair higher than the ones beside them.
+- **Code looks the same everywhere.** Commands and settings named in a sentence used the browser's own font in Settings and a few other places. They now use Patchboard's, at the size of the words beside them.
+- **Links in release notes and runbooks open in a new tab.** Following one
+  used to leave Patchboard. Now it stays open where you were.
+- **Stacks and Jump to show whole words on a phone.** Sort choices, the reason a
+  container stopped and long results were cut. Editing an app shows the whole
+  icon name, and Edit apps the whole name of each link.
+- **Search stays on a phone while Patchboard reconnects.** The word
+  Reconnecting pushed it off the screen on a household device. Choices in
+  Settings, Devices aren't cut on a computer either.
+- **Your language reaches the whole app.** Widgets and their options, Edit
+  apps, Jump to, Help, What's new and pull to refresh still said much in
+  English whatever language you picked. Jump to finds things in both.
+- **A shopping list says when something wasn't added.** The reason vanished as the list loaded again, and what you typed went with it. Both stay now.
+- **Save stays in reach while you arrange a board on a phone.** A failed save's reason, or a long language, pushed the button off the edge. The reason now has its own line.
+- **Home no longer keeps changing its lists when an alert wraps.** On some window sizes the scrollbar came and went, the header changed height with it, and lists grew and shrank without end.
+- **A list of updates no longer breaks when a waiting one starts.** The page showed an error instead of the update's progress. The update itself went on.
 - **A Home that didn't load no longer turns into the default.** Saving
   the default there replaced your own. Now any board that doesn't load says
   so and tries again, and you can't change it until it does.
@@ -18,6 +247,99 @@
 - **Security fixes for the web server Patchboard is built on.** If a
   sign-in proxy lets some paths through, check yours against the two rules
   in [the install guide](https://github.com/sourpatchdad/patchboard/blob/main/docs/INSTALL.md#changing-an-install-you-already-run).
+- **A wall board no longer ends a few pixels too tall.** Which part
+  of the layout measured first decided it. The board now tightens one more step
+  instead.
+- **One broken widget no longer takes the whole page with it.** Its card says
+  it hit an error and offers Try again. A wall screen tries again by itself
+  every minute.
+- **Two people can change one board without losing either version.** If
+  someone else saved meanwhile, Patchboard asks: save yours, use theirs, or keep
+  yours as a new board. Edit apps asks too.
+- **Pulling down no longer throws away unsaved changes.** On a phone or tablet the
+  page now stays put while you arrange a board, edit apps or write a note.
+- **A change that fails always says why.** A cut line, a proxy's error page or a
+  server that doesn't answer used to leave some buttons stuck. Now the reason
+  shows, the button works again and what you typed stays.
+- **A container you stopped on purpose is gray everywhere.** Every page says
+  ignored, stopped by you or finished. The health strip and a monitor watching
+  it stay quiet. The API adds `meant`, and `problems_only` leaves these out.
+- **Panels and the API say when Docker is out of reach.** They give the time it was
+  last seen, in place of "All quiet", and so does the weekly summary. The API's
+  status adds `blind` while that lasts.
+- **Audiobookshelf listeners show by name.** Someone on an app that Audiobookshelf
+  doesn't count as online was "Someone". This needs an admin's API key.
+- **Black and white app icons show on every theme.** One that would vanish against its
+  background is drawn in the opposite shade. Colored icons stay as they are.
+- **A signed-in browser always asks before becoming a household device.** It asks
+  wherever the household link was opened from. A new tablet still joins at once.
+- **A page that lost the server says so.** After a minute without an answer, every
+  page says it's reconnecting and what time its readings are from, in place of
+  "All quiet". Known trouble stays on screen.
+- **A crash loop is one alert that stays until it's over.** "photos keeps
+  restarting, 11 times in 5 minutes", with Stop and Logs. One message when it
+  begins, one after five minutes of running. Ignore holds through it.
+- **A container started outside Patchboard counts as running again.** After a stop
+  from Patchboard, a later crash used to stay a quiet note.
+- **A download's speed no longer nudges the board.** On some widths its line wrapped
+  and unwrapped as the number changed, and every card under it moved.
+- **The keyboard no longer gets lost.** After Remove, Undo, Approve, Add to Home,
+  or All widgets in Add widget, focus went to the top of the page. It now
+  goes to what comes next.
+- **High contrast shows where you are.** App icons had no focus ring, and a chosen
+  button, theme or color looked like the others.
+- **A saved board no longer asks about unsaved changes.** It did when you opened
+  Arrange from Settings, Devices and then saved or discarded, and kept you on the board.
+- **More errors are read aloud.** 23 error messages showed on screen without a word
+  to a screen reader.
+- **Arranging on a tablet leaves the wide layout alone.** A screen with room for fewer
+  columns now keeps its own order, sides and widths, and shows them exactly as you
+  saved them. Lists also keep their length while you arrange.
+- **Markets recognizes Nano (XNO).** `XNO` now shows the coin's price. Before,
+  Markets looked for a stock with that ticker and found none. Thanks to
+  [@dhyabi2](https://github.com/dhyabi2) for their first Patchboard
+  contribution in [#48](https://github.com/sourpatchdad/patchboard/pull/48).
+- **A widget row says everything it has.** A long value no longer squeezes the
+  name, and words that don't fit go on a line of their own instead of ending
+  in dots. Trouble on an app tile does the same.
+- **Long names stay whole in more widgets.** Markets, This week and long widget
+  titles take another line on a phone, and Inbox puts a subject under its
+  sender. Weather says when it is waiting or can't be reached.
+- **An app in trouble shows its whole name on a phone.** Names stand under their
+  row of icons, so two in trouble side by side no longer cut each other short.
+- **The open board's tab is in view on a phone.** With several boards it could
+  sit past the edge of the row.
+- **Widgets read right in other languages.** Decimals follow your region, movie
+  releases and episode runs are translated, and Sun and moon fits a phone.
+  Calendar says 19:00, not 19, on a 24-hour clock.
+- **Settings says when a list didn't load.** Devices showed an empty page and
+  Connections lost its Set up buttons. Both now say so, with Try again.
+- **Set your town works with All connections open.** That link, and Connect in
+  Jump to, did nothing there.
+- **A setting shows what was saved when its answer gets lost.** On Devices, the
+  switch could go back while the server had kept the change.
+- **Signing out clears more of this browser.** What you last opened from Jump to
+  and the angle of each car stayed behind.
+- **Leaving a connection's form asks before it drops what you typed.** Another section,
+  another connection or Escape used to take a typed key away without a word.
+- **A UPS says 2 hours, not 1 h 60 m.** Minutes that rounded up to 60 didn't
+  become an hour. The CPU map's words now follow your language too.
+
+### Behind the scenes
+
+- **Every page can be compared with itself, pixel by pixel.** A change meant to show nothing now has to prove it. Sizes, spaces and colors written by hand are counted, and the counts can only fall.
+- **An older release can get a fix after the next is out.** It is built and checked
+  on a branch of its own and never touches the `dev` or `edge` images.
+
+### Community contributions
+
+Welcome to our newest contributor.
+
+- [@dhyabi2](https://github.com/dhyabi2) made their first contribution in
+  [#48](https://github.com/sourpatchdad/patchboard/pull/48), fixing the Nano
+  (XNO) price in Markets. Their fix prompted us to add the top 100 coins.
+
+Thanks for helping make Patchboard better.
 
 ## 1.36.0-rc.3 (2026-12-25)
 
@@ -326,7 +648,9 @@ raising false alarms, and these notes now read in a minute.
 
 - **Syncthing devices can sync on their own schedule.** Set how many
   days each device may go quiet before it warns, in Settings, Alerts,
-  Sync. [More](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md) (#33)
+  Sync. Thanks to [@leberblock](https://github.com/leberblock) for the idea
+  ([#33](https://github.com/sourpatchdad/patchboard/issues/33)).
+  [More](https://github.com/sourpatchdad/patchboard/blob/main/docs/CONFIGURATION.md)
 - **What's new reads in a minute.** Each release opens with a sentence,
   then short lines grouped under New, Better and Fixed.
 - **Unread counts sit in a small gray pill.** On a phone it sits beside
@@ -913,7 +1237,9 @@ controls, and an e-ink look drawn for paper.
   that is down right now shows in Needs attention; one that failed earlier
   and recovered only shows a lower uptime. It needs only the page's address,
   public or private link. Tested against a SiteWatcher built from its main
-  branch and against its public demo. Thanks to NikKurkov (#24).
+  branch and against its public demo. Thanks to
+  [@NikKurkov](https://github.com/NikKurkov), who maintains SiteWatcher, for
+  asking ([#24](https://github.com/sourpatchdad/patchboard/issues/24)).
 
 ## 1.27.0 (2026-12-06)
 
@@ -923,7 +1249,8 @@ controls, and an e-ink look drawn for paper.
   hard drives. TrueNAS, Unraid and Synology report which drives are SSDs;
   on QNAP, "SSD" or "NVMe" in the model name decides. A drive of unknown
   kind keeps the hard drive limits. Unraid needs API 4.8 or later to tell
-  them apart. Thanks to leberblock for the idea (#25).
+  them apart. Thanks to [@leberblock](https://github.com/leberblock) for the
+  idea ([#25](https://github.com/sourpatchdad/patchboard/issues/25)).
 
 ## 1.26.0 (2026-12-04)
 
@@ -992,8 +1319,8 @@ controls, and an e-ink look drawn for paper.
 - **Cleanup:** removed styles for 14 class names nothing uses any more and
   four functions nothing calls. Nothing on screen changes.
 
-The first two came from [fir3drag0n's fork](https://github.com/fir3drag0n/patchboard),
-written again here.
+The first two came from [@fir3drag0n](https://github.com/fir3drag0n)'s
+[fork](https://github.com/fir3drag0n/patchboard), written again here.
 
 ## 1.22.2 (2026-12-03)
 
@@ -1027,6 +1354,8 @@ written again here.
   Paperless-ngx 3.0 retired, so the connection failed with "HTTP 406: Invalid
   version in "Accept" header". It no longer names a version, which works on
   Paperless-ngx 2 and 3 alike. Tested against 2.13, 2.20 and 3.5.
+  Thanks to [@leberblock](https://github.com/leberblock) for the
+  report ([#21](https://github.com/sourpatchdad/patchboard/issues/21)).
 - **Live checks for contributors:** `node scripts/check-live.mjs paperless`
   starts real Paperless-ngx releases in throwaway containers and runs the
   adapter against them. CONTRIBUTING.md explains how to cover another app.
@@ -1323,7 +1652,8 @@ weekly summary tells you how the server did.
   icon.
 
 Ignore, Mailcow, the Server tabs, pull to refresh and both fixes come from
-fir3drag0n's fork. Thank you.
+[@fir3drag0n](https://github.com/fir3drag0n)'s
+[fork](https://github.com/fir3drag0n/patchboard). Thank you.
 
 ## 1.17.0 (2026-11-18)
 
@@ -1528,7 +1858,8 @@ fir3drag0n's fork. Thank you.
   a board of media stats holds only media. In Arrange board, remove the card
   like any widget, or use Tools when it sits in the header. That board's
   status line still counts problems and leads to Home's list. Home always
-  keeps it. Asked for by @smoofus in #16.
+  keeps it. Asked for by [@smoofus](https://github.com/smoofus) in
+  [#16](https://github.com/sourpatchdad/patchboard/issues/16).
 - **The UPS beside the server:** with NUT connected, the Server header shows
   the UPS charge, or "On battery, 23 min left" when the power is out.
 - **Wall boards stay on the wall:** Home's tabs leave out boards set For a
@@ -1548,7 +1879,7 @@ fir3drag0n's fork. Thank you.
     fewer words, and with E-ink on, Look leaves out Theme and Accent.
   - **Alerts:** the why behind an alert folds away on a phone; tap a line
     without a link to read it. A long title wraps beside its light instead
-    of under it, and a low-tire alert reads "sudo ./drive's tires are low"
+    of under it, and a low-tire alert reads "The car's tires are low"
     with "All four at 36 psi" behind the tap.
   - **Pull to refresh:** the page follows your finger down, with the ring in
     the gap, instead of the ring drawing over the alerts.

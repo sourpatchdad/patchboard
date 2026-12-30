@@ -112,7 +112,10 @@ connect with one press, most others with one pasted key.
   curl -fsSL https://raw.githubusercontent.com/sourpatchdad/patchboard/main/examples/unraid/patchboard.xml \
     -o /boot/config/plugins/dockerMan/templates-user/my-Patchboard.xml
   ```
-- **Coming from Homepage:** Settings imports its `services.yaml`.
+- **Coming from Homepage:** Settings imports its files: apps, links, and a
+  board for each tab. It says what came and what didn't before it saves.
+- **Backups:** Settings makes one file of everything, keys included, locked with
+  a passphrase, and restores it here or on a new server.
 
 Good to know:
 
@@ -155,7 +158,7 @@ Good to know:
 
 | | |
 |---|---|
-| **Home** | The board: 60 widgets, from Right now and Downloads to cameras, the car and any JSON API. |
+| **Home** | The board: 62 widgets, from Right now and Downloads to cameras, the car and any JSON API. |
 | **Server** | Pools, disks, temperatures, backups, CPU by hour, and when the pool fills at this rate. |
 | **Stacks** | Every container by compose project, problems first. |
 | **Reading** | A Miniflux reader with search, filters and keyboard navigation. |
@@ -183,6 +186,7 @@ Press `Ctrl K` or `/` to jump to any app, page, container or article.
 - [CONFIGURATION.md](docs/CONFIGURATION.md): settings, the catalog file, mounts, themes.
 - [INSTALL.md](docs/INSTALL.md): the standard and hardened installs, versions, and changing one.
 - [BACKUP.md](docs/BACKUP.md): backing up, restoring, and what the setup file leaves out.
+- [UPGRADING.md](docs/UPGRADING.md): from 1.x to 2.0, and going back.
 - [SECURITY.md](SECURITY.md): what it can do and how to narrow it.
 - [examples/](examples/): the plain compose file and a hardened one.
 - [RELEASING.md](docs/RELEASING.md): branches, tags, images and how a release ships.
@@ -217,6 +221,22 @@ Wikimedia Commons under the licenses credited in `server/demo.ts`.
    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=sourpatchdad/patchboard&type=timeline&logscale&legend=bottom-right" />
  </picture>
 </a>
+
+## Contributors
+
+Thank you to everyone who helps make Patchboard better.
+
+<!-- generated:contributors -->
+**Code contributions**
+
+[@dhyabi2](https://github.com/dhyabi2)
+
+**Ideas, feedback and bug reports**
+
+[@fir3drag0n](https://github.com/fir3drag0n) · [@leberblock](https://github.com/leberblock) · [@NikKurkov](https://github.com/NikKurkov) · [@smoofus](https://github.com/smoofus)
+<!-- /generated -->
+
+[View all code contributors →](https://github.com/sourpatchdad/patchboard/graphs/contributors)
 
 ## License
 

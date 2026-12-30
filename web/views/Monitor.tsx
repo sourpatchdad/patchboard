@@ -4,6 +4,9 @@
 // temperatures; and one feed of container events and the warning and error
 // lines from every container's log. Terminal-styled whatever the theme.
 
+import { useStaleText } from '../components/Stale.tsx';
+import { isMeant } from '../../shared/stopped.ts';
+import { containerDid, fleet, fleetText, standingOf, statusLine } from '../lib/services.ts';
 import { readingTime, useChartTip } from '../components/ChartTip.tsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
@@ -15,7 +18,7 @@ import { alertAge, alertTitle, needsYou } from '../lib/attention.ts';
 import { useFollowOpens, useNightDim } from '../lib/household.ts';
 import { WallPages } from '../components/WallPages.tsx';
 import { EINK_MS, einkOn, useEink } from '../lib/eink.ts';
-import { t as tr, tn } from '../lib/i18n.ts';
+import { msg, t as tr, tc, tn } from '../lib/i18n.ts';
 import { pct, size, speed, temp } from '../lib/format.ts';
 import { useLimits, useNow, useSource, useStore } from '../lib/store.tsx';
 import { locale } from '../lib/region.ts';
@@ -28,18 +31,21 @@ export interface FeedLine {
   at: number;
   level: 'warn' | 'error' | 'event';
   who: string;
+  /** In English: a mute is remembered by it. */
   text: string;
+  /** The same, in this browser's language. */
+  said?: string;
   /** The same message again: how many times, shown once. */
   count?: number;
 }
 
 const EVENT_WORDS: Record<ChangeEvent['kind'], string> = {
-  'container.stopped': 'stopped',
-  'container.started': 'started',
-  'container.restarted': 'restarted',
-  'container.unhealthy': 'failing its health check',
-  'container.recovered': 'recovered',
-  'container.action': 'changed',
+  'container.stopped': msg('stopped'),
+  'container.started': msg('started'),
+  'container.restarted': msg('restarted'),
+  'container.unhealthy': msg('failing its health check'),
+  'container.recovered': msg('recovered'),
+  'container.action': msg('changed'),
 };
 
 const POINTS = 90;
@@ -60,7 +66,7 @@ export function Monitor() {
   const problems = useProblemFeed();
   const [muting, setMuting] = useState(false);
 
-  useEffect(() => setPageName('Monitor'), []);
+  useEffect(() => setPageName(tc('Monitor', 'page')), []);
   useFollowOpens();
   useNightDim();
   // The Monitor's color: set per household device in Settings, or ?tint= in the address.
@@ -85,6 +91,7 @@ export function Monitor() {
         level: c.kind === 'container.stopped' || c.kind === 'container.unhealthy' ? 'warn' : 'event',
         who: c.subject,
         text: c.detail ? `${EVENT_WORDS[c.kind]}: ${c.detail}` : EVENT_WORDS[c.kind],
+        said: c.detail ? `${containerDid(EVENT_WORDS[c.kind])}: ${c.detail}` : containerDid(EVENT_WORDS[c.kind]),
       })),
     [snap?.changes],
   );
@@ -93,12 +100,14 @@ export function Monitor() {
   const mutes = snap?.feedMutes;
   const feed = useMemo(() => heard.filter((l) => !feedMuted(mutes, l.who, l.text)), [heard, mutes]);
 
+  const stale = useStaleText();
+
   // Sign-in and the connecting state live in the regular page frame.
   if (auth && !snap) return <Navigate to="/" replace />;
-  if (!snap) return <div className="monitor monitor-wait">connecting</div>;
+  if (!snap) return <div className="monitor monitor-wait">{tr('connecting')}</div>;
 
   const containers = (snap.sources.docker?.data as { containers: Container[] } | null)?.containers ?? [];
-  const running = containers.filter((c) => c.state === 'running').length;
+  const { running, of, meant } = fleet(containers);
   const trouble = needsYou(snap.alerts);
   const stats = (snap.sources.stats?.data as StatsData | null)?.containers ?? {};
   // As many as the column has room for; the rest stay off screen.
@@ -118,50 +127,50 @@ export function Monitor() {
   const netOut = net ? net.tx : (txLine[txLine.length - 1]?.[1] ?? null);
 
   return (
-    <div className={`monitor tint-${tint}`}>
+    <main className={`monitor tint-${tint}`}>
       <h1 className="sr-only">{tr('Monitor')}</h1>
       <WallPages />
       <header className="mon-status">
-        <Link to="/" className="mon-host" title="Back to Home">
+        <Link to="/" className="mon-host" title={tr('Back to Home')}>
           {host.toLowerCase()}
         </Link>
         <span className="mon-dim">{nas?.version ? nas.version.replace(/^TrueNAS-/, 'truenas ').toLowerCase() : ''}</span>
         {sys && <span className="mon-dim">{tr('up')} {ticking(sys.uptimeSec + Math.max(0, (now - (sysState.state?.updatedAt ?? now)) / 1000))}</span>}
         {sys && <span className="mon-dim">{tr('load')} {sys.load.map((l) => l.toFixed(2)).join(' ')}</span>}
-        <span className={`mon-state ${trouble.some((a) => a.level === 'critical') ? 'is-crit' : trouble.length ? 'is-warn' : ''}`} role="status">
-          {trouble.length ? tn(trouble.length, '{n} needs you', '{n} need you') : tr('all quiet')}
+        <span className={`mon-state ${trouble.some((a) => a.level === 'critical') ? 'is-crit' : trouble.length || stale ? 'is-warn' : ''} ${stale ? 'is-old' : ''}`} role="status">
+          {stale ?? (snap.household?.trouble === 'none' ? '' : trouble.length ? (snap.household?.trouble === 'here' ? `${trouble.length} ${tr('not working')}` : tn(trouble.length, '{n} needs you', '{n} need you')) : tr('all quiet'))}
         </span>
         <time className="mon-clock">{time}</time>
       </header>
 
-      <section className="mon-charts" aria-label="Live">
+      <section className="mon-charts" aria-label={tr('Live')}>
         <Tile k="cpu" label={tr('cpu')} value={sys ? pct(sys.cpuPct) : '--'}>
-          <LiveChart lines={[{ points: cpuLine }]} max={100} format={pct} label="CPU, live" />
+          <LiveChart lines={[{ points: cpuLine }]} max={100} format={pct} label={tr('CPU, live')} />
         </Tile>
         <Tile k="mem" label={tr('memory')} value={mem ? size(memUsed) : '--'} note={mem ? tr('of {total}, {arc} zfs cache', { total: size(mem.total), arc: size(mem.arc) }) : undefined}>
-          <LiveChart lines={[{ points: memLine }]} max={mem?.total} format={size} label="Memory in use, live" />
+          <LiveChart lines={[{ points: memLine }]} max={mem?.total} format={size} label={tr('Memory in use, live')} />
         </Tile>
         <Tile k="net" label={tr('network')} value={netIn != null ? speed(netIn) : '--'} note={netOut != null ? tr('in, {out} out', { out: speed(netOut) }) : undefined}>
-          <LiveChart lines={[{ points: rxLine }, { points: txLine, quiet: true }]} max={netMax} format={speed} label="Network in and out, live" />
+          <LiveChart lines={[{ points: rxLine }, { points: txLine, quiet: true }]} max={netMax} format={speed} label={tr('Network in and out, live')} />
         </Tile>
         <Tile k="pool" label={pool ? tr('pool {name}', { name: pool.name.toLowerCase() }) : tr('pool')} value={pool ? `${Math.round(pool.usedPct)}%` : '--'} tone={poolLevel} note={pool ? tr('{free} free of {size}', { free: size(pool.freeBytes), size: size(pool.sizeBytes) }) : undefined}>
           {pool && (
-            <div className={`mon-gauge ${poolLevel}`} role="img" aria-label={`${Math.round(pool.usedPct)}% used`}>
+            <div className={`mon-gauge ${poolLevel}`} role="img" aria-label={tr('{pct}% used', { pct: Math.round(pool.usedPct) })}>
               <i style={{ width: `${Math.min(100, pool.usedPct)}%` }} />
               <b style={{ left: `${limits.poolWarnPct}%` }} />
               <b style={{ left: `${limits.poolCritPct}%` }} />
             </div>
           )}
-          {pool && (poolHistory['pool.used']?.length ?? 0) > 2 && <LiveChart lines={[{ points: poolHistory['pool.used']!, quiet: true }]} format={size} label="Pool used, last 30 days" thin />}
+          {pool && (poolHistory['pool.used']?.length ?? 0) > 2 && <LiveChart lines={[{ points: poolHistory['pool.used']!, quiet: true }]} format={size} label={tr('Pool used, last 30 days')} thin />}
         </Tile>
       </section>
 
-      <section className="mon-col" aria-label="Load, the week and disks">
+      <section className="mon-col" aria-label={tr('Load, the week and disks')}>
         {sys && (
           <div className="mon-waffles">
             <div className="k-cpu">
               <p className="mon-label">{tr('cpu now')}</p>
-              <Waffle parts={[{ pct: sys.cpuPct, tone: 'is-hot' }]} label={`CPU ${pct(sys.cpuPct)}`} />
+              <Waffle parts={[{ pct: sys.cpuPct, tone: 'is-hot' }]} label={tr('CPU {pct}', { pct: pct(sys.cpuPct) })} />
             </div>
             {mem && (
               <div className="k-mem">
@@ -171,7 +180,7 @@ export function Monitor() {
                     { pct: (memUsed / mem.total) * 100, tone: 'is-hot' },
                     { pct: (mem.arc / mem.total) * 100, tone: 'is-up' },
                   ]}
-                  label={`Memory: ${size(memUsed)} in use, ${size(mem.arc)} ZFS cache, ${size(Math.max(0, mem.available))} free`}
+                  label={tr('Memory: {used} in use, {arc} ZFS cache, {free} free', { used: size(memUsed), arc: size(mem.arc), free: size(Math.max(0, mem.available)) })}
                 />
               </div>
             )}
@@ -179,7 +188,7 @@ export function Monitor() {
         )}
         <div className="mon-block mon-week k-cpu">
           <p className="mon-label">{tr('cpu by hour, 7 days')}</p>
-          <HourHeatmap series={week.cpu} label="CPU by hour over the last seven days" />
+          <HourHeatmap series={week.cpu} label={tr('CPU by hour over the last seven days')} />
         </div>
         {nas && nas.disks.length > 0 && (
           <div className="mon-block">
@@ -220,7 +229,7 @@ export function Monitor() {
         )}
       </section>
 
-      <section className="mon-col" aria-label="Backups, cloud sync and the fleet">
+      <section className="mon-col" aria-label={tr('Backups, cloud sync and the fleet')}>
         {backups && (
           <div className="mon-block">
             <p className="mon-label">{tr('backups, 14 nights')}</p>
@@ -247,13 +256,13 @@ export function Monitor() {
         <div className="mon-block">
           <p className="mon-label">
             {tr('fleet')} <span className="mon-num">{running}</span>
-            <span className="mon-dim">/{containers.length} {tr('running')}</span>
+            <span className="mon-dim" title={meant ? tr('{n} stopped on purpose', { n: meant }) : undefined}>/{of} {tr('running')}</span>
           </p>
           <Fleet containers={containers} updates={snap.updates} />
         </div>
         {trouble.length > 0 && (
           <Fill grow={false}>
-            <p className="mon-label">{tr('needs you')} {trouble.length}</p>
+            <p className="mon-label">{snap.household?.trouble === 'here' ? tr('not working') : tr('needs you')} {trouble.length}</p>
             <ul className="mon-list">
               {trouble.map((a) => (
                 <li key={a.id} className={a.level === 'critical' ? 'is-crit' : 'is-warn'}>
@@ -276,7 +285,7 @@ export function Monitor() {
         )}
       </section>
 
-      <section className="mon-feed" aria-label="Events and log problems">
+      <section className="mon-feed" aria-label={tr('Events and log problems')}>
         <div className="mon-feed-head">
           <p className="mon-label">{tr('feed')}</p>
           {!snap.readOnly && (
@@ -293,7 +302,7 @@ export function Monitor() {
               <span className="mon-who">{l.who}</span>
               <span className="mon-text">
                 <span className="mon-lvl">{l.level === 'error' ? 'err ' : l.level === 'warn' ? 'warn ' : ''}</span>
-                {l.text}
+                {l.said ?? l.text}
               </span>
               <span className="mon-count">{l.count && l.count > 1 ? `×${l.count}` : ''}</span>
             </li>
@@ -303,7 +312,7 @@ export function Monitor() {
           </li>
         </ol>
       </section>
-    </div>
+    </main>
   );
 }
 
@@ -437,10 +446,12 @@ function LiveChart({ lines, max, label, thin, format }: { lines: { points: Serie
 function Fleet({ containers, updates }: { containers: Container[]; updates: Record<string, unknown> }) {
   const sorted = [...containers].sort((a, b) => (a.project ?? '~').localeCompare(b.project ?? '~') || a.name.localeCompare(b.name));
   return (
-    <div className="mon-fleet" role="img" aria-label={`${containers.length} containers: ${containers.filter((c) => c.state === 'running').length} running`}>
+    <div className="mon-fleet" role="img" aria-label={tr('{n} containers: {state}', { n: containers.length, state: fleetText(containers) })}>
       {sorted.map((c) => {
-        const state = c.health === 'unhealthy' || c.state === 'restarting' || c.state === 'dead' ? 'is-crit' : c.state === 'running' ? 'is-up' : 'is-off';
-        return <i key={c.name} className={`${state} ${updates[c.name] ? 'has-update' : ''}`} title={`${c.name}: ${c.health ?? c.state}${updates[c.name] ? ', update waiting' : ''}`} />;
+        const how = standingOf(c);
+        // Gray only when nobody needs to look: running and fine, or stopped on purpose.
+        const state = c.health === 'unhealthy' || how === 'down' ? 'is-crit' : how === 'running' ? 'is-up' : 'is-off';
+        return <i key={c.name} className={`${state} ${updates[c.name] ? 'has-update' : ''}`} title={`${c.name}: ${isMeant(how) ? statusLine(c).toLowerCase() : (c.health ?? c.state)}${updates[c.name] ? `, ${tr('update waiting')}` : ''}`} />;
       })}
     </div>
   );
@@ -458,7 +469,7 @@ function BackupWaffle({ runs }: { runs: BackupRun[] }) {
       {labels.map((label) => (
         <li key={label}>
           <span className="mon-clip">{label.toLowerCase()}</span>
-          <span className="mon-squares" role="img" aria-label={`${label}: ${nights.filter((r) => r.items.some((i) => i.label === label && !i.ok)).length} failures in ${nights.length} nights`}>
+          <span className="mon-squares" role="img" aria-label={tr('{name}: {n} failures in {nights} nights', { name: label, n: nights.filter((r) => r.items.some((i) => i.label === label && !i.ok)).length, nights: nights.length })}>
             {nights.map((r) => {
               const it = r.items.find((i) => i.label === label);
               return <i key={r.startedAt} className={!it ? 'is-none' : it.ok ? 'is-up' : 'is-crit'} />;

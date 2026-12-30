@@ -38,9 +38,18 @@ export function useTabStrips(key: string): void {
     // Pages fill in after the route changes: look now, and again once they have.
     const timers = [0, 300, 1200].map((ms) => window.setTimeout(pass, ms));
     window.addEventListener('resize', pass, { signal: done.signal });
+    // On a slow line a tab's count, or a whole tab, comes later than that.
+    let soon = 0;
+    const changed = new MutationObserver(() => {
+      soon ||= window.setTimeout(() => ((soon = 0), pass()), 250);
+    });
+    const main = document.getElementById('main-content');
+    if (main) changed.observe(main, { childList: true, subtree: true });
     return () => {
       done.abort();
       timers.forEach((t) => window.clearTimeout(t));
+      changed.disconnect();
+      window.clearTimeout(soon);
     };
   }, [key]);
 }

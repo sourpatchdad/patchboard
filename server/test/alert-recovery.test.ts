@@ -909,7 +909,9 @@ test('started again elsewhere, a container stopped from here no longer keeps its
   assert.deepEqual([ids(r), r.told], [['kuma-1'], []]);
   const checks = { services: { Web: { name: 'Web', target: 't', ok: false, fails: 5 } } };
   assert.deepEqual(ids(s.step({ docker: null, checks })), ['check-Web'], 'nor its check');
+  assert.deepEqual(kvGet('parked'), [], 'seen running, so that stop is over');
   // The socket proxy itself, stopped from here: Docker is gone before it can say so.
+  kvSet('parked', ['plex']);
   recordEvent('container.action', 'plex', 'stop', s.now);
   const p = new Story();
   p.now = s.now;

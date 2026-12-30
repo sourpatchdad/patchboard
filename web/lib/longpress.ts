@@ -3,6 +3,7 @@
 // buttons; this is for touch only.
 
 import { useEffect } from 'react';
+import type { Press } from './lift.ts';
 
 const HOLD_MS = 500;
 const SLOP_PX = 9;
@@ -12,7 +13,7 @@ const SLOP_PX = 9;
  * Controls that already mean something when held (hold-to-remove, text
  * fields, sliders, video) are left alone.
  */
-export function useLongPress(el: HTMLElement | null, within: string, onHold: () => void, on = true): void {
+export function useLongPress(el: HTMLElement | null, within: string, onHold: (card: Element, at: Press) => void, on = true): void {
   useEffect(() => {
     if (!el || !on) return;
     // The stylesheet keeps the browser from selecting the text under a held
@@ -37,7 +38,7 @@ export function useLongPress(el: HTMLElement | null, within: string, onHold: () 
         timer = 0;
         fired = Date.now();
         navigator.vibrate?.(8);
-        onHold();
+        onHold(at.closest(within)!, { clientX: x, clientY: y, pointerId: e.pointerId, pointerType: e.pointerType });
       }, HOLD_MS);
     };
     const move = (e: PointerEvent) => {

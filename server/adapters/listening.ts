@@ -12,8 +12,8 @@ import { keepSocket, wsUrl } from './live.ts';
 type AbsSession = { id?: string; userId?: string; libraryItemId?: string; displayTitle?: string; displayAuthor?: string; currentTime?: number; duration?: number; updatedAt?: number; user?: { username?: string } };
 
 /** Sessions touched in the last ten minutes count as listening. */
-export function fromAudiobookshelf(r: { usersOnline?: { id?: string; username?: string }[]; openSessions?: AbsSession[] }, now = Date.now()): Stream[] {
-  const names = new Map((r.usersOnline ?? []).map((u) => [u.id, u.username]));
+export function fromAudiobookshelf(r: { usersOnline?: { id?: string; username?: string }[]; openSessions?: AbsSession[] }, now = Date.now(), known: ReadonlyMap<string | undefined, string | undefined> = new Map()): Stream[] {
+  const names = new Map([...known, ...(r.usersOnline ?? []).map((u) => [u.id, u.username] as const)]);
   return (r.openSessions ?? [])
     .filter((s) => !s.updatedAt || now - s.updatedAt < 10 * 60_000)
     .map((s) => ({
@@ -28,6 +28,37 @@ export function fromAudiobookshelf(r: { usersOnline?: { id?: string; username?: 
       state: 'playing' as const,
       transcode: false,
     }));
+}
+
+type AbsOnline = Parameters<typeof fromAudiobookshelf>[0];
+
+/**
+ * The names behind listeners Audiobookshelf gives only an id for: someone on
+ * an app that keeps no line open to it isn't in its list of who is online.
+ * The full list is asked for only when such an id turns up, and again after
+ * an hour, or after ten minutes for an id it didn't have. It carries each
+ * person's token and settings: the id and the name are all that's kept.
+ */
+export function absNames(ask: () => Promise<{ users?: { id?: unknown; username?: unknown }[] }>, clock: () => number = Date.now) {
+  let names = new Map<string | undefined, string | undefined>();
+  let good = -Infinity;
+  let asked = -Infinity;
+  return async (r: AbsOnline): Promise<ReadonlyMap<string | undefined, string | undefined>> => {
+    const online = new Set((r.usersOnline ?? []).map((u) => u.id));
+    const nameless = (r.openSessions ?? []).filter((s) => s.userId && !s.user?.username && !online.has(s.userId));
+    const now = clock();
+    if (nameless.length && now - asked >= 10 * 60_000 && (now - good >= 60 * 60_000 || nameless.some((s) => !names.has(s.userId)))) {
+      asked = now;
+      try {
+        const { users } = await ask();
+        names = new Map((users ?? []).flatMap((u) => (typeof u.id === 'string' && typeof u.username === 'string' ? [[u.id, u.username] as const] : [])));
+        good = now;
+      } catch {
+        // A key that may not read the list: "Someone" stays.
+      }
+    }
+    return names;
+  };
 }
 
 /** Library item ids: UUIDs now, li_… in older libraries. */
@@ -74,6 +105,7 @@ export function audiobookshelfAdapter(): Adapter<ListeningData> {
     const [me, items] = await Promise.all([getJson<{ mediaProgress?: AbsProgress[] }>(`${url}/api/me`, { headers }), getJson<{ libraryItems?: AbsItem[] }>(`${url}/api/me/items-in-progress`, { headers })]);
     return absInProgress(me, items);
   });
+  const names = absNames(() => getJson(`${url}/api/users`, { headers }));
   let listening = false;
   /** When the line last spoke (signed in, a ping, news). Polling slows only while it does. */
   let heard = 0;
@@ -110,7 +142,7 @@ export function audiobookshelfAdapter(): Adapter<ListeningData> {
     },
     async fetch() {
       const [online, inProgress] = await Promise.all([getJson<Parameters<typeof fromAudiobookshelf>[0]>(`${url}/api/users/online`, { headers }), progress()]);
-      const streams = fromAudiobookshelf(online);
+      const streams = fromAudiobookshelf(online, Date.now(), await names(online));
       listening = streams.length > 0;
       return { streams, ...(inProgress ? { inProgress } : {}) };
     },

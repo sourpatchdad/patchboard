@@ -120,7 +120,7 @@ board, set a pinned thermostat, move pinned shades, keep a pinned to-do list
 and mark chores done. Locks, garage doors and alarms stay read-only to it,
 as to everyone. From the logs it gets only the Monitor feed: warning and
 error lines, masked like every log line, at most twelve a minute from each
-container. The server refuses every other change from it, and refuses the
+container, and none that Patchboard itself wrote. The server refuses every other change from it, and refuses the
 reads meant for you: logs, container pages, settings, keys, the activity
 log and the full list of Home Assistant entities. A route added later stays closed to it until it's allowed
 by name.
@@ -128,7 +128,11 @@ by name.
 The link is the credential, and it signs the device in even when sign-in is
 on, so send it only to the device it's for. A browser that's signed in asks
 before it becomes a household device, so a link someone sends you can't
-switch yours. A household device never receives your inbox.
+switch yours. A household device never receives your inbox. It gets what is
+playing and what was asked for without who is watching, listening or asking,
+and how many devices Tailscale and Syncthing see without their names. The server
+leaves those out before it sends anything; Settings, Devices has a switch
+that shows them on every household device.
 
 Patchboard stores the hash of a device's link (SHA-256) and keeps the link's
 token in an HttpOnly, SameSite=Lax cookie for 400 days. Settings, Devices

@@ -3,10 +3,11 @@
 // for everyone; language, clock, units and region are this browser's, taken
 // from the browser itself and shown so they can be changed.
 
+import { sendOr, SLOW_MS } from '../lib/send.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CatalogAudit } from '../../shared/types.ts';
 import { setAppearance, useAppearance } from '../lib/appearance.ts';
-import { adoptAll, readLayout, saveLayout } from '../lib/adopt.ts';
+import { adoptAll, changeLayout, readLayout } from '../lib/adopt.ts';
 import { LANGUAGES, lang, t as tr, tn } from '../lib/i18n.ts';
 import { useModal } from '../lib/modal.ts';
 import { locale, REGIONS } from '../lib/region.ts';
@@ -14,9 +15,10 @@ import { useStore } from '../lib/store.tsx';
 import { setupFinisher } from '../lib/finish-setup.ts';
 import { uploadAppIcon } from './AppIcon.tsx';
 import { Icon } from './ui.tsx';
-import { Busy } from './Busy.tsx';
+import { Button } from './Button.tsx';
+import { Segmented } from './Segmented.tsx';
+import { RestoreSheet } from './FullBackup.tsx';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 export interface Place {
   name: string;
@@ -25,11 +27,7 @@ export interface Place {
   lon: number;
 }
 
-const post = async (url: string, method: string, body: unknown): Promise<string | null> => {
-  const res = await fetch(url, { method, headers: ACTION, body: JSON.stringify(body) }).catch(() => null);
-  if (!res) return tr("Can't reach Patchboard.");
-  return res.ok ? null : (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-};
+const post = (url: string, method: string, body: unknown): Promise<string | null> => sendOr(url, { method: method as 'POST' | 'PUT', body });
 
 /** The town search: type, pick one. Settings, Weather uses it too. */
 export function PlacePicker({ place, onPlace }: { place: Place | null; onPlace: (p: Place | null) => void }) {
@@ -62,7 +60,7 @@ export function PlacePicker({ place, onPlace }: { place: Place | null; onPlace: 
     <div className="fr-place">
       <input className="field" type="search" value={q} placeholder={tr('Town or city')} aria-label={tr('Where is it?')} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
       {found.length > 0 && (
-        <ul className="fr-places" role="listbox" aria-label={tr('Places')}>
+        <ul className="fr-places" aria-label={tr('Places')}>
           {found.map((p) => (
             <li key={`${p.lat},${p.lon}`}>
               <button type="button" onClick={() => (onPlace(p), setQ(''), setFound([]))}>
@@ -73,7 +71,7 @@ export function PlacePicker({ place, onPlace }: { place: Place | null; onPlace: 
           ))}
         </ul>
       )}
-      {err && <p className="crit-text">{err}</p>}
+      {err && <p className="crit-text" role="alert">{err}</p>}
     </div>
   );
 }
@@ -102,6 +100,7 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ field: string; text: string } | null>(null);
   const restore = useRef<HTMLInputElement>(null);
+  const [backup, setBackup] = useState<File | null>(null);
 
   const loadAuth = () =>
     fetch('/api/auth/settings')
@@ -161,9 +160,10 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
       if (e) return fail('place', e);
     }
     if (chosen.length && !snap?.demo) {
-      const existing = await readLayout().catch(() => 'failed' as const);
-      if (existing === 'failed') return fail('apps', tr("Can't reach Patchboard. Try again."));
-      const e = await saveLayout(adoptAll(chosen, existing));
+      const e = await changeLayout(async () => {
+        const now = await readLayout().catch(() => null);
+        return now ? { layout: adoptAll(chosen, now.layout), rev: now.rev } : { error: tr("Can't reach Patchboard. Try again.") };
+      });
       if (e) return fail('apps', e);
     }
     const done = await complete();
@@ -196,6 +196,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     input.value = '';
     if (!file || busy) return;
     setErr(null);
+    // A full backup brings its own sign-in, name and place: the sheet for it takes over.
+    if ((await file.slice(0, 17).text().catch(() => '')) === 'PATCHBOARD BACKUP') return setBackup(file);
     // The same choice as Open Patchboard, before anything is replaced.
     const stop = await unready();
     if (stop) return setErr(stop);
@@ -203,9 +205,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
     const fail = (field: string, text: string) => (setErr({ field, text }), setBusy(false));
     const body = await file.text().catch(() => null);
     if (body === null) return fail('restore', tr("Patchboard couldn't read that file."));
-    const res = await fetch('/api/setup', { method: 'PUT', headers: { 'X-Patchboard': 'action', 'Content-Type': 'text/plain' }, body }).catch(() => null);
-    if (!res) return fail('restore', tr("Can't reach Patchboard."));
-    if (!res.ok) return fail('restore', (((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`));
+    const failed = await sendOr('/api/setup', { method: 'PUT', body, ms: SLOW_MS });
+    if (failed) return fail('restore', failed);
     const done = await complete();
     if (done) return fail(done.field, done.text);
     location.reload();
@@ -282,20 +283,8 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
                   ))}
                 </select>
               </label>
-              <div className="seg" role="group" aria-label={tr('Time format')}>
-                {([[false, '12-hour'], [true, '24-hour']] as const).map(([v, l]) => (
-                  <button key={l} type="button" aria-pressed={a.clock24 === v} onClick={() => setAppearance({ clock24: v })}>
-                    {tr(l)}
-                  </button>
-                ))}
-              </div>
-              <div className="seg" role="group" aria-label={tr('Temperature units')}>
-                {([['f', '°F'], ['c', '°C']] as const).map(([v, l]) => (
-                  <button key={v} type="button" aria-pressed={a.temp === v} onClick={() => setAppearance({ temp: v })}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Segmented label={tr('Time format')} options={[[false, tr('12-hour')], [true, tr('24-hour')]]} value={a.clock24} onChange={(clock24) => setAppearance({ clock24 })} />
+              <Segmented label={tr('Temperature units')} options={[['f', '°F'], ['c', '°C']]} value={a.temp} onChange={(temp) => setAppearance({ temp })} />
             </div>
           )}
 
@@ -364,17 +353,18 @@ export function FirstRun({ onDone }: { onDone: () => void }) {
 
           <div className="fr-actions">
             <button type="button" className="text-button" onClick={() => restore.current?.click()} disabled={!!snap?.demo || busy}>
-              {tr('Restore a setup file')}
+              {tr('Restore a backup or setup file')}
             </button>
-            <input ref={restore} type="file" accept="application/json,.json,.yaml,.yml" hidden onChange={(e) => void restoreFile(e.currentTarget)} />
-            <button type="submit" className="button board-save" aria-disabled={busy || undefined}>
-              <Busy on={!!(busy)} word={tr('Setting up...')}>{tr('Open Patchboard')}</Busy>
-            </button>
+            <input ref={restore} type="file" hidden onChange={(e) => void restoreFile(e.currentTarget)} />
+            <Button kind="solid" type="submit" busy={busy} working={tr('Setting up...')}>
+              {tr('Open Patchboard')}
+            </Button>
           </div>
           {note('restore')}
           {note('done')}
         </form>
       </div>
+      {backup && <RestoreSheet info={{ password: auth?.mode === 'password' }} first={backup} onClose={() => setBackup(null)} />}
     </div>
   );
 }

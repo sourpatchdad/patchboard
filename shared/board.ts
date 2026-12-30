@@ -5,8 +5,9 @@
 // Runtime code is fine here: no Node or DOM use.
 
 import { HA_WIDGETS, parseEntities } from './ha.ts';
-import { bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, reposField, searchUrlField, symbolsField, tagField, type WidgetField, zonesField } from './fields.ts';
+import { acrossField, albumField, bangsField, camerasField, choresField, engineField, eventsField, feedsField, frameHeightField, frameUrlField, groupsField, picturesEveryField, picturesField, picturesFromField, reposField, searchUrlField, symbolsField, tagField, type WidgetField, whichChecksField, zonesField } from './fields.ts';
 import { validateJsonConfig } from './jsonwidget.ts';
+import { KEEP_ERROR, KEEP_MAX, sizeOf, unknownFields } from './keep.ts';
 
 export type WidgetType =
   | 'apps'
@@ -68,7 +69,9 @@ export type WidgetType =
   | 'people'
   | 'chores'
   | 'rooms'
-  | 'miners';
+  | 'miners'
+  | 'pictures'
+  | 'backups';
 
 /** Width on a 12-column grid: a quarter, a third, a half, two thirds, the full row. */
 export type WidgetSize = 's' | 'm' | 'l' | 'w' | 'xl';
@@ -111,7 +114,15 @@ export interface Board {
    * there. Wider screens keep `widgets` as placed, so neither undoes the other.
    */
   phone?: string[];
+  /**
+   * The arrangement on a screen with room for fewer columns than the board has (a tablet, a small
+   * window), by how many fit, from the first time someone arranges there. The board stays as placed.
+   */
+  narrow?: Record<string, Spot[]>;
 }
+
+/** A card's place with fewer columns: the list is their order, `span` its width there if it has its own. */
+export interface Spot { id: string; column?: number; span?: number }
 
 /**
  * The cards in the order a phone shows them: its own order once it has one,
@@ -132,23 +143,58 @@ export function phoneOrder(b: { widgets: Widget[]; phone?: string[] }): Widget[]
   return out;
 }
 
-/** A board's colors. A field left out keeps the screen's own. */
+/** What a board's own header shows, in the words each screen's setting uses. */
+export interface BoardHeader {
+  status?: 'hidden' | 'small' | 'medium' | 'large';
+  server?: 'hidden' | 'card';
+  clock?: 'hidden' | 'small' | 'medium' | 'large';
+  weather?: 'hidden' | 'current' | 'summary' | 'hourly';
+}
+
+/** How a board looks. A field left out keeps the screen's own. */
 export interface BoardLook {
   /** A built-in theme's id. */
   theme?: string;
   scheme?: 'dark' | 'light';
   /** A preset accent's id, or a color as #rrggbb. */
   accent?: string;
+  /** The typeface of headings, as Settings, Look names it. */
+  heading?: string;
+  density?: 'compact' | 'comfortable' | 'large';
+  /** Playback bars. */
+  play?: 'color' | 'gray';
+  header?: BoardHeader;
+  /** The time and weather come first in the header, before the server's state. */
+  lead?: 'day';
+}
+
+const LOOK_KEYS = new Set(['theme', 'scheme', 'accent', 'heading', 'density', 'play', 'header', 'lead']);
+const SIZES_SHOWN = ['hidden', 'small', 'medium', 'large'];
+const HEADER: Record<keyof BoardHeader, string[]> = { status: SIZES_SHOWN, server: ['hidden', 'card'], clock: SIZES_SHOWN, weather: ['hidden', 'current', 'summary', 'hourly'] };
+const HEADER_KEYS = new Set(Object.keys(HEADER));
+
+function cleanHeader(raw: unknown, keep: boolean): BoardHeader | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const out: Record<string, unknown> = keep ? { ...unknownFields(r, HEADER_KEYS) } : {};
+  for (const [k, ok] of Object.entries(HEADER)) if (ok.includes(r[k] as string)) out[k] = r[k];
+  return Object.keys(out).length ? (out as BoardHeader) : undefined;
 }
 
 /** A board look from untrusted input, or nothing when it sets nothing. */
-export function cleanBoardLook(raw: unknown): BoardLook | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
+export function cleanBoardLook(raw: unknown, keep = true): BoardLook | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
-  const look: BoardLook = {};
+  const look: BoardLook = keep ? { ...unknownFields(r, LOOK_KEYS) } : {};
   if (typeof r.theme === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(r.theme)) look.theme = r.theme;
   if (r.scheme === 'dark' || r.scheme === 'light') look.scheme = r.scheme;
   if (typeof r.accent === 'string' && /^([a-z][a-z0-9-]{0,23}|#[0-9a-f]{6})$/i.test(r.accent)) look.accent = r.accent.toLowerCase();
+  if (typeof r.heading === 'string' && /^[a-z][a-z0-9-]{0,23}$/.test(r.heading)) look.heading = r.heading;
+  if (r.density === 'compact' || r.density === 'comfortable' || r.density === 'large') look.density = r.density;
+  if (r.play === 'color' || r.play === 'gray') look.play = r.play;
+  const header = cleanHeader(r.header, keep);
+  if (header) look.header = header;
+  if (r.lead === 'day') look.lead = 'day';
   return Object.keys(look).length ? look : undefined;
 }
 
@@ -205,6 +251,13 @@ export const MIN_COLUMN_PX = 320;
 export function spanOf(w: Widget, cols: number): number {
   const raw = w.span ?? Math.round((SPAN[w.size] / 12) * cols);
   return Math.min(cols, Math.max(1, raw));
+}
+
+/** The widths, in columns, a widget is good at, and the one it has now. */
+export function widthsOf(w: Widget, cols: number): number[] {
+  const good = widgetInfo(w.type).sizes.map((size) => spanOf({ ...w, size, span: undefined }, cols));
+  const [from, to] = [Math.min(...good), Math.max(...good)];
+  return Array.from({ length: cols }, (_, i) => i + 1).filter((n) => (n >= from && n <= to) || n === spanOf(w, cols));
 }
 
 export const SPAN: Record<WidgetSize, number> = { s: 3, m: 4, l: 6, w: 8, xl: 12 };
@@ -287,6 +340,7 @@ export const NUMBERS: Partial<Record<WidgetType, [string, string][]>> = {
     ['repos', 'Repositories'],
   ],
   monitoring: [['firing', 'Alerts firing']],
+  backups: [['trouble', 'Failed or late']],
   halist: [['open', 'Items on the list']],
   climate: [
     ['current', 'Temperature inside'],
@@ -366,7 +420,7 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
         ['tiles', 'Tiles with a live number'],
       ],
       names: true,
-      fields: [groupsField],
+      fields: [groupsField, acrossField],
     },
   },
   weather: {
@@ -454,6 +508,8 @@ export const WIDGET_INFO: Record<WidgetType, Info> = {
   countdown: { name: 'Countdown', about: 'Days until the dates you name: a trip, a birthday, the holidays. A date without a year comes around every year.', size: 's', sizes: ANY, removable: true, multiple: true, options: { fields: [eventsField] } },
   frame: { name: 'Web page', about: 'Any web page in a frame: a Grafana panel, a camera page, an app that has no integration. The site has to allow being shown inside another page.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { fields: [frameUrlField, frameHeightField] } },
   rss: { name: 'RSS feeds', about: 'The newest posts from any RSS or Atom feeds you list, no reader app needed. Patchboard fetches them every 15 minutes.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 2, 30], fields: [feedsField] } },
+  pictures: { name: 'Pictures', about: "Your own pictures or Immich's, one at a time. Press one for the next. Anyone who can open this board sees them.", size: 'm', sizes: ANY, removable: true, multiple: true, options: { fields: [picturesFromField, albumField, picturesField, picturesEveryField, frameHeightField] } },
+  backups: { name: 'Backups', about: "The last run of each backup, the ones that failed or are late first: the backup scripts' logs, Backrest's plans and Healthchecks' backup jobs.", size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 2, 40], fields: [whichChecksField] } },
   releases: { name: 'Releases', about: "The newest release of the GitHub projects you follow, such as the apps you run, checked every hour.", size: 'm', sizes: ANY, removable: true, multiple: true, options: { limit: [8, 1, 20], fields: [reposField] } },
   cameras: { name: 'Cameras', about: "Frigate: each camera's newest frame, refreshed every 5 seconds while on screen (tap one to watch it live), and what the cameras that detect saw today. Anyone who can open this board sees the pictures.", size: 'w', sizes: ANY, removable: true, multiple: true, options: { limit: [6, 1, 20], styles: [['', 'Frames and today'], ['big', 'Large frames']], fields: [camerasField] } },
   watched: { name: 'Watched', about: 'What was played lately on Plex, Jellyfin and Emby, newest first, with who watched and when. Each opens in its app.', size: 'm', sizes: ANY, removable: true, multiple: false, options: { limit: [8, 2, 15] } },
@@ -502,28 +558,82 @@ const EVERYTHING: Board = {
   ],
 };
 
+/** The cards in the order a screen with room for `cols` columns shows them, when the board has more. */
+export const narrowOrder = (b: Pick<Board, 'widgets' | 'narrow'>, cols: number): Widget[] => phoneOrder({ widgets: b.widgets, phone: b.narrow?.[cols]?.map((s) => s.id) });
+
 /** A new board with nothing on it but Needs attention, which lives in the header. */
 export const EMPTY_BOARD: Board = { version: 1, columns: 3, widgets: [{ id: 'attention', type: 'attention', size: 'm' }] };
 
 const ID = /^[a-z0-9-]{1,40}$/;
 const CONTAINER = /^[\w.-]{1,128}(@[a-z0-9][a-z0-9-]{0,29})?$/;
 
-/** A clean board from untrusted input, or an error message. */
-export function validateBoard(input: unknown): { board: Board } | { error: string } {
+const BOARD_KEYS = new Set(['version', 'name', 'columns', 'fit', 'wall', 'look', 'widgets', 'phone', 'narrow']);
+const WIDGET_KEYS = new Set(['id', 'type', 'size', 'span', 'column', 'config']);
+/** Every setting any widget here takes. One that isn't for this widget is dropped, as before; one no widget knows is a newer version's. */
+const CONFIG_KEYS = new Set(['container', 'json', 'entities', 'title', 'limit', 'style', 'days', 'names', 'view', 'number', ...Object.values(WIDGET_INFO).flatMap((i) => (i.options.fields ?? []).map((f) => f.key))]);
+const TYPE = /^[a-zA-Z0-9-]{1,40}$/;
+
+/** Arrangements for fewer columns, with only the cards the board still has and places that exist. */
+function cleanNarrow(raw: unknown, ids: Set<string>): Record<string, Spot[]> | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const out: Record<string, Spot[]> = {};
+  for (let cols = 1; cols <= 5; cols++) {
+    const list = (raw as Record<string, unknown>)[cols];
+    if (!Array.isArray(list)) continue;
+    const had = new Set<string>();
+    const fits = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= cols;
+    const spots: Spot[] = [];
+    for (const x of list as Partial<Spot>[]) {
+      if (typeof x?.id !== 'string' || !ids.has(x.id) || had.has(x.id)) continue;
+      had.add(x.id);
+      spots.push({ id: x.id, ...(fits(x.column) ? { column: x.column } : {}), ...(fits(x.span) ? { span: x.span } : {}) });
+    }
+    if (spots.length) out[cols] = spots;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** False for a widget a newer Patchboard added. Its card says so, and its settings are only kept. */
+export const knownWidget = (type: string): type is WidgetType => Object.hasOwn(WIDGET_INFO, type);
+
+const UNKNOWN: Info = { name: 'Unknown widget', about: 'This widget needs a newer Patchboard.', size: 'm', sizes: ANY, removable: true, multiple: true, options: { title: false } };
+
+/** What a widget is and takes, a newer version's included. Anything that reads a saved board asks here, not WIDGET_INFO. */
+export const widgetInfo = (type: string): Info => (knownWidget(type) ? WIDGET_INFO[type] : UNKNOWN);
+
+/** The title someone gave a widget, if any. A newer version's widget has none this one can read. */
+export const widgetTitle = (w: Widget): string | undefined => (knownWidget(w.type) ? w.config?.title || undefined : undefined);
+
+/**
+ * A clean board from untrusted input, or an error message. What a newer
+ * Patchboard saved stays on it (shared/keep.ts). With `keep` false that is
+ * left out: this version can't tell whether it holds a key, so a household
+ * device doesn't get it.
+ */
+export function validateBoard(input: unknown, keep = true): { board: Board } | { error: string } {
   const raw = input as { widgets?: unknown; columns?: unknown } | null;
   if (!raw || !Array.isArray(raw.widgets)) return { error: 'Expected { widgets: [...] }' };
   if (raw.widgets.length > 40) return { error: 'At most 40 widgets' };
+  if (sizeOf(raw) === Infinity) return { error: KEEP_ERROR };
   const seen = new Set<string>();
   const widgets: Widget[] = [];
+  let kept = 0;
+  const extra = (x: unknown, known: ReadonlySet<string>): Record<string, unknown> => {
+    if (!keep || !x || typeof x !== 'object' || Array.isArray(x)) return {};
+    const more = unknownFields(x, known);
+    kept += sizeOf(more);
+    return more;
+  };
   for (const w of raw.widgets as Partial<Widget>[]) {
     if (!w || typeof w !== 'object') return { error: 'Each widget must be an object' };
-    const info = WIDGET_INFO[w.type as WidgetType];
-    if (!info) return { error: `Unknown widget type ${String(w.type)}` };
+    if (typeof w.type !== 'string' || !TYPE.test(w.type) || w.type in {}) return { error: `Unknown widget type ${String(w.type).slice(0, 40)}` };
+    const info = widgetInfo(w.type);
     if (typeof w.id !== 'string' || !ID.test(w.id) || seen.has(w.id)) return { error: `Bad or duplicate widget id ${String(w.id)}` };
     if (!info.multiple && widgets.some((x) => x.type === w.type)) return { error: `Only one ${info.name} widget` };
     seen.add(w.id);
     const size = info.sizes.includes(w.size as WidgetSize) ? (w.size as WidgetSize) : info.size;
     let config: Record<string, string> | undefined;
+    const more = extra(w, WIDGET_KEYS);
     if (w.type === 'container') {
       const name = (w.config as Record<string, unknown> | undefined)?.container;
       if (typeof name !== 'string' || !CONTAINER.test(name)) return { error: 'A container widget needs a container name' };
@@ -536,28 +646,41 @@ export function validateBoard(input: unknown): { board: Board } | { error: strin
       } catch {
         return { error: 'An API numbers widget needs its settings' };
       }
-      const v = validateJsonConfig(parsed);
+      const v = validateJsonConfig(parsed, keep);
       if ('error' in v) return { error: v.error };
       config = { json: JSON.stringify(v.config) };
+      const plain = validateJsonConfig(parsed, false);
+      if ('config' in plain) kept += config.json.length - JSON.stringify(plain.config).length;
     }
     if (HA_WIDGETS[w.type as WidgetType]) {
       const ids = parseEntities((w.config as Record<string, unknown> | undefined)?.entities as string | undefined, w.type as WidgetType);
       if (ids.length) config = { entities: ids.join(',') };
     }
-    const common = commonOptions(info, w.config, w.type as WidgetType);
-    if (Object.keys(common).length) config = { ...(config ?? {}), ...common };
+    if (!knownWidget(w.type)) {
+      // Its settings as they came, whatever they are.
+      if (keep && w.config !== undefined) {
+        config = w.config;
+        kept += JSON.stringify(w.config).length;
+      }
+    } else {
+      const common = { ...extra(w.config, CONFIG_KEYS), ...commonOptions(info, w.config, w.type) } as Record<string, string>;
+      if (Object.keys(common).length) config = { ...(config ?? {}), ...common };
+    }
     const span = Number.isInteger(w.span) && (w.span as number) >= 1 && (w.span as number) <= 6 ? (w.span as number) : undefined;
     const column = Number.isInteger(w.column) && (w.column as number) >= 1 && (w.column as number) <= 6 ? w.column : undefined;
-    widgets.push({ ...(column ? { column } : {}), id: w.id, type: w.type as WidgetType, size, ...(span ? { span } : {}), ...(config ? { config } : {}) });
+    widgets.push({ ...more, ...(column ? { column } : {}), id: w.id, type: w.type as WidgetType, size, ...(span ? { span } : {}), ...(config ? { config } : {}) });
   }
   const columns = Number.isInteger(raw.columns) && (raw.columns as number) >= 2 && (raw.columns as number) <= 6 ? (raw.columns as number) : undefined;
   const name = cleanBoardName((raw as { name?: unknown }).name);
   const fit = (raw as { fit?: unknown }).fit === true;
   const wall = (raw as { wall?: unknown }).wall === true;
-  const look = cleanBoardLook((raw as { look?: unknown }).look);
+  const look = cleanBoardLook((raw as { look?: unknown }).look, keep);
+  const more = extra(raw, BOARD_KEYS);
+  if (kept + (look ? sizeOf(unknownFields(look, LOOK_KEYS)) + sizeOf(unknownFields(look.header ?? {}, HEADER_KEYS)) : 0) > KEEP_MAX) return { error: KEEP_ERROR };
   const rawPhone = (raw as { phone?: unknown }).phone;
   const phone = Array.isArray(rawPhone) ? [...new Set(rawPhone.filter((x): x is string => typeof x === 'string' && seen.has(x)))] : [];
-  return { board: { version: 1, ...(name ? { name } : {}), ...(columns ? { columns } : {}), ...(fit ? { fit } : {}), ...(wall ? { wall } : {}), ...(look ? { look } : {}), widgets, ...(phone.length ? { phone } : {}) } };
+  const narrow = cleanNarrow((raw as { narrow?: unknown }).narrow, seen);
+  return { board: { ...more, version: 1, ...(name ? { name } : {}), ...(columns ? { columns } : {}), ...(fit ? { fit } : {}), ...(wall ? { wall } : {}), ...(look ? { look } : {}), widgets, ...(phone.length ? { phone } : {}), ...(narrow ? { narrow } : {}) } };
 }
 
 /** The shared settings, kept only when they make sense for this widget. */

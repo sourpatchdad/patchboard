@@ -2,7 +2,7 @@
 // its integration is on. The add drawer offers only ready widgets, and a
 // starting layout drops the ones that would land empty.
 
-import { type Board, WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
+import { type Board, type WidgetType, widgetInfo, knownWidget } from '../../shared/board.ts';
 import { anyOn, sourceOf, WIDGET_SOURCES } from '../../shared/feeds.ts';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
 import type { HomeAssistantData, Snapshot } from '../../shared/types.ts';
@@ -31,9 +31,9 @@ export function needsTerms(w: WidgetType): string {
 
 /** Gallery sections, so 60 widgets read as five short rows. A test holds every widget to one of them. */
 export const KINDS: [string, WidgetType[]][] = [
-  [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'linkding', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets', 'frame']],
+  [msg('Everyday'), ['attention', 'apps', 'calendar', 'inbox', 'feeds', 'rss', 'notes', 'chores', 'bookmarks', 'linkding', 'search', 'clocks', 'weather', 'sky', 'countdown', 'markets', 'pictures', 'frame']],
   [msg('Media'), ['now', 'upcoming', 'recent', 'nextup', 'watched', 'leaving', 'listening', 'requests', 'downloads', 'managers', 'books', 'photos']],
-  [msg('Server'), ['vitals', 'storage', 'drives', 'container', 'changes', 'uptime', 'monitoring', 'proxmox', 'dockerhosts', 'hosts', 'power', 'sync', 'releases', 'json']],
+  [msg('Server'), ['vitals', 'storage', 'drives', 'container', 'changes', 'uptime', 'monitoring', 'proxmox', 'dockerhosts', 'hosts', 'power', 'sync', 'backups', 'releases', 'json']],
   [msg('Files and work'), ['documents', 'nextcloud', 'git']],
   [msg('House and network'), ['homeassistant', 'halist', 'climate', 'shades', 'people', 'rooms', 'cameras', 'car', 'printer', 'wake', 'network', 'dns', 'speed', 'miners']],
 ];
@@ -41,11 +41,11 @@ export const KINDS: [string, WidgetType[]][] = [
 /** The widgets a layout would drop here, by name, for a note beside it. */
 export function leftOut(board: Board, snap: Snapshot | null | undefined): string[] {
   const ready = widgetReady(snap);
-  return board.widgets.filter((w) => ready[w.type] === false).map((w) => WIDGET_INFO[w.type].name);
+  return board.widgets.filter((w) => ready[w.type] === false).map((w) => widgetInfo(w.type).name);
 }
 
 /** A starting layout with the widgets that would land empty taken out. */
 export function forThisServer(board: Board, snap: Snapshot | null | undefined): Board {
   const ready = widgetReady(snap);
-  return { ...structuredClone(board), widgets: board.widgets.filter((w) => ready[w.type] !== false && WIDGET_INFO[w.type]) };
+  return { ...structuredClone(board), widgets: board.widgets.filter((w) => ready[w.type] !== false && knownWidget(w.type)) };
 }

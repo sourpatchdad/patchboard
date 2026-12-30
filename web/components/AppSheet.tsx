@@ -4,6 +4,8 @@
 // so nobody has to remember that Sonarr's tile, its key and its widgets live
 // in three different screens.
 
+import { focusLost } from '../lib/focus.ts';
+import { changeBoard } from '../lib/boards.ts';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HOME_ID, type Board, WIDGET_INFO, type WidgetType } from '../../shared/board.ts';
@@ -16,9 +18,8 @@ import { t, tx } from '../lib/i18n.ts';
 import { useSource, useStore } from '../lib/store.tsx';
 import { IntegrationForm, type SetupResult } from './IntegrationSetup.tsx';
 import { Brief } from './ui.tsx';
-import { Busy } from './Busy.tsx';
+import { Button } from './Button.tsx';
 
-const ACTION = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
 
 export const PAGE_NAMES: Record<string, string> = {
   '/downloads': 'Downloads',
@@ -149,15 +150,18 @@ export function ShowsUpIn(subject: Subject) {
     if (!home) return;
     setAdding(w);
     setErr('');
-    const ids = new Set(home.widgets.map((x) => x.id));
-    let id: string = w;
-    for (let n = 2; ids.has(id); n++) id = `${w}-${n}`;
-    const board = { ...home, widgets: [...home.widgets, { id, type: w, size: WIDGET_INFO[w].size }] };
-    const res = await fetch(`/api/boards/${HOME_ID}`, { method: 'PUT', headers: ACTION, body: JSON.stringify(board) });
-    const body = (await res.json().catch(() => ({}))) as { board?: Board; error?: string };
+    // Onto Home as it is now, which may have changed since this sheet opened.
+    const r = await changeBoard(HOME_ID, (now) => {
+      if (!WIDGET_INFO[w].multiple && now.widgets.some((x) => x.type === w)) return null;
+      const ids = new Set(now.widgets.map((x) => x.id));
+      let id: string = w;
+      for (let n = 2; ids.has(id); n++) id = `${w}-${n}`;
+      return { ...now, widgets: [...now.widgets, { id, type: w, size: WIDGET_INFO[w].size }] };
+    });
     setAdding(null);
-    if (!res.ok) return setErr(body.error ?? `HTTP ${res.status}`);
-    setHome(body.board ?? board);
+    if ('error' in r) return setErr(r.error);
+    setHome(r.board);
+    focusLost(() => document.getElementById(`app-feeds-${w}`));
   };
 
   return (
@@ -168,13 +172,13 @@ export function ShowsUpIn(subject: Subject) {
           <li key={w}>
             <span>{t(WIDGET_INFO[w].name)}</span>
             {onHome(w) ? (
-              <span className="app-feeds-state">{t('On Home')}</span>
+              <span className="app-feeds-state" id={`app-feeds-${w}`}>{t('On Home')}</span>
             ) : (
               on &&
               !snap.readOnly && (
-                <button type="button" className="text-button" disabled={!home || adding !== null} onClick={() => void add(w)}>
-                  <Busy on={!!(adding === w)} word={t('Adding...')}>{t('Add to Home')}</Busy>
-                </button>
+                <Button kind="word" disabled={!home || (adding !== null && adding !== w)} busy={adding === w} working={t('Adding...')} onClick={() => void add(w)}>
+                  {t('Add to Home')}
+                </Button>
               )
             )}
           </li>

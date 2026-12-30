@@ -1,13 +1,17 @@
 // Lists the Library and Requests pages read straight from an app while
 // they're open, rather than from the snapshot.
 
+import { sendOrThrow, SLOW_MS } from './send.ts';
+import { t } from './i18n.ts';
 import { useCallback, useEffect, useState } from 'react';
 
-export const ACTION = { 'X-Patchboard': 'action', 'Content-Type': 'application/json' };
+/** Ask an app to do something, through this server. What it answers, or why not, thrown. */
+export const ask = <T = unknown>(url: string, body: unknown = {}): Promise<T> => sendOrThrow<T>(url, { body, act: true, ms: SLOW_MS });
 
 /** Fetch JSON, or throw the server's own words. */
-export async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+export async function call<T>(url: string): Promise<T> {
+  // The browser's own words for this are "Failed to fetch".
+  const res = await fetch(url).catch(() => Promise.reject(new Error(t("Can't reach Patchboard."))));
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
   return body;

@@ -2,7 +2,7 @@
 // the bookmarks. Edit apps changes all of it in place: order, groups, names,
 // what's hidden, icons, and apps added without touching services.yaml.
 
-import { t } from '../lib/i18n.ts';
+import { t, tx } from '../lib/i18n.ts';
 import { HoldButton } from '../components/Hold.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,11 +10,12 @@ import { AlsoConnected, ServiceSheet } from '../components/ServiceSheet.tsx';
 import type { Catalog, CatalogAudit, Service } from '../../shared/types.ts';
 import { AppForm, applyAppEdit, type Draft, draftFrom, draftProblem, EditApps, layoutOf } from '../components/AppEditor.tsx';
 import { AddAppPicker } from '../components/AddAppPicker.tsx';
+import { VersionClash } from '../components/VersionClash.tsx';
 import type { JsonWidgetConfig } from '../../shared/jsonwidget.ts';
 import { AppTiles, TILE_SORTS, type TileSort } from '../components/AppTiles.tsx';
 import { Icon, Section } from '../components/ui.tsx';
 import { LoadFailed } from '../components/LoadFailed.tsx';
-import { readApps } from '../lib/adopt.ts';
+import { changeLayout, mergeApp, type OneApp, readApps, saveLayout } from '../lib/adopt.ts';
 import { useJson } from '../lib/api.ts';
 import { containerMap } from '../lib/services.ts';
 import { useStore } from '../lib/store.tsx';
@@ -24,8 +25,10 @@ import { useLongPress } from '../lib/longpress.ts';
 import { useUrlChoice } from '../lib/url.ts';
 import { useLeaveGuard } from '../lib/leave.ts';
 import { breakable } from '../lib/format.ts';
-import { Busy } from '../components/Busy.tsx';
+import { Button } from '../components/Button.tsx';
+import { PageHead } from '../components/PageHead.tsx';
 import { PageSkeleton } from '../components/PageSkeleton.tsx';
+import { Segmented } from '../components/Segmented.tsx';
 
 export function Apps() {
   const { snap } = useStore();
@@ -41,9 +44,14 @@ export function Apps() {
   useLongPress(pageEl, '.tiles .tile', holdToEdit, !draft && !!snap && !snap.readOnly);
   /** The apps as the server had them when editing began. Saving goes by these, not by a list on screen that may be older. */
   const [from, setFrom] = useState<Catalog | null>(null);
+  /** The saved version the draft began from, and the save that met a newer one. */
+  const baseRev = useRef<string | undefined>(undefined);
+  /** The newer version a refused Start over named. Only its second hold uses it: a Save still asks. */
+  const heldRev = useRef<string | undefined>(undefined);
+  const [clash, setClash] = useState<{ rev: string; matchWide: boolean } | null>(null);
   /** The draft as editing began, to tell whether anything changed. */
   const [began, setBegan] = useState('');
-  useLeaveGuard(!!draft && JSON.stringify(draft) !== began, 'Leave without saving your changes to the apps?');
+  useLeaveGuard(!!draft && JSON.stringify(draft) !== began, t("Your changes to the apps aren't saved."));
   const [params, setParams] = useSearchParams();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -74,17 +82,35 @@ export function Apps() {
     const now = g?.services.find((s) => s.name === app.name);
     if (g && now) setSheet({ app: now, group: g.name, isNew, connect, stat: got.stats[now.name] });
   };
+  /** Someone else's version of this app that the sheet has said it would replace. */
+  const over = useRef('');
   /** The sheet's Done: this one app's change, applied to the saved layout and saved. */
   const saveSheet = async (app: Service, group: string, stat: JsonWidgetConfig | null) => {
     if (!snap || !sheet) return;
     setSheetErr('');
-    const got = await readApps().catch(() => null);
-    if (!got) return setSheetErr(cantLoad);
-    const next = applyAppEdit(draftFrom(got.catalog, got.stats), sheet, app, group, stat);
-    const problem = draftProblem(next);
-    if (problem) return setSheetErr(problem);
-    const res = await fetch('/api/app-order', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' }, body: JSON.stringify(layoutOf(next, got.catalog.renamed, got.catalog.phoneOrder)) });
-    if (!res.ok) return setSheetErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+    const err = await changeLayout(async () => {
+      const got = await readApps().catch(() => null);
+      if (!got) return { error: cantLoad };
+      // Someone else may have changed this app since it opened here: theirs stays wherever this edit didn't touch it.
+      const g = got.catalog.groups.find((x) => x.services.some((s) => s.name === sheet.app.name));
+      const theirs = g && { app: g.services.find((s) => s.name === sheet.app.name)!, group: g.name, stat: got.stats[sheet.app.name] };
+      if (!sheet.isNew && !theirs) return { error: t('{name} was renamed or removed on another device. Close this and look again.', { name: sheet.app.name }) };
+      let edit: OneApp = { app, group, stat: stat ?? undefined };
+      if (theirs && !sheet.isNew) {
+        const both = mergeApp({ app: sheet.app, group: sheet.group, stat: sheet.stat }, edit, theirs);
+        const now = JSON.stringify(theirs);
+        if (both.clash && over.current !== now) {
+          over.current = now;
+          return { error: t('{name} was also changed on another device. Press Done again to save yours over it.', { name: sheet.app.name }) };
+        }
+        edit = both.merged;
+      }
+      const from = theirs && !sheet.isNew ? { ...sheet, app: theirs.app, group: theirs.group } : sheet;
+      const next = applyAppEdit(draftFrom(got.catalog, got.stats), from, edit.app, edit.group, edit.stat ?? null);
+      const problem = draftProblem(next);
+      return problem ? { error: problem } : { layout: layoutOf(next, got.catalog.renamed, got.catalog.phoneOrder), rev: got.rev };
+    });
+    if (err) return setSheetErr(err);
     setSheet(null);
   };
   const [openForm, setOpenForm] = useState<{ app: Service; group: string; isNew: boolean; connect?: boolean } | null>(null);
@@ -101,6 +127,8 @@ export function Apps() {
     const start = draftFrom(phone ? phoneCatalog(got.catalog) : got.catalog, got.stats);
     setBegan(JSON.stringify(start));
     setFrom(got.catalog);
+    baseRev.current = got.rev;
+    heldRev.current = undefined;
     // A form waiting to open shows the app as it is now.
     setOpenForm((f) => {
       if (!f || f.isNew) return f;
@@ -170,7 +198,7 @@ export function Apps() {
     for (const k of ['arrange', 'edit', 'adopt', 'connect']) next.delete(k);
     setParams(next, { replace: true });
   }, [params, !!snap, !!audit.data]);
-  if (!snap) return <PageSkeleton className="apps-page" title="Apps" />;
+  if (!snap) return <PageSkeleton className="apps-page" title={t('Apps')} />;
 
   /**
    * The layout to save. A phone saves its order apart: the groups and apps go
@@ -183,23 +211,28 @@ export function Apps() {
     const kept = keepWideOrder(d.groups, was);
     return layoutOf({ ...d, groups: kept.groups }, was.renamed, matchWide ? undefined : kept.phone);
   };
-  const save = async (reset: boolean, matchWide = false) => {
+  const save = async (reset: boolean, matchWide = false): Promise<string | null> => {
     setError('');
     if (!reset && draft) {
       const problem = draftProblem(draft);
-      if (problem) return setError(problem);
+      if (problem) return setError(problem), problem;
     }
     setSaving(true);
-    const res = await fetch('/api/app-order', {
-      method: reset ? 'DELETE' : 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-      body: reset || !draft ? undefined : JSON.stringify(layoutToSave(draft, matchWide)),
-    });
+    const r = await saveLayout(reset || !draft ? null : layoutToSave(draft, matchWide), (reset ? heldRev.current : undefined) ?? baseRev.current);
     setSaving(false);
-    if (!res.ok) {
-      setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
-      return;
+    let err = r;
+    if (r && typeof r === 'object') {
+      // Starting over takes a second hold. A draft asks which version to keep.
+      if (reset) heldRev.current = r.clash;
+      else setClash({ rev: r.clash, matchWide });
+      err = reset ? t('Your apps also changed on another device. Hold again to go ahead anyway.') : t('Not saved yet: your apps also changed on another device.');
     }
+    if (typeof err === 'string') return setError(err), err;
+    stopEditing();
+    return null;
+  };
+  const stopEditing = () => {
+    setClash(null);
     setDraft(null);
     setOpenForm(null);
     setSort('catalog');
@@ -207,64 +240,70 @@ export function Apps() {
   const match = (name: string) => name.toLowerCase().includes(q.toLowerCase());
   const extra = (audit.data?.discovered ?? []).filter((d) => match(d.name) || match(d.container));
   const dock = snap.catalog.dock.filter((b) => match(b.name));
+  const none = !snap.catalog.dock.length && !snap.catalog.groups.some((g) => g.services.length);
 
   return (
     <div className="page apps-page" ref={setPageEl}>
-      <div className="page-head">
-        <h1 className="page-title">Apps</h1>
-        {!draft && <input className="field" type="search" placeholder="Filter apps" aria-label="Filter apps" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!matchMedia('(pointer: coarse)').matches} />}
-      </div>
+      <PageHead title={t('Apps')}>
+        {!draft && !snap.readOnly && !none && (
+          <>
+            <Button aria-label={t('Add an app')} onClick={() => setAdding(true)}>
+              {t('Add')}
+            </Button>
+            <Button aria-label={t('Edit apps')} onClick={() => void startEditing()}>
+              {t('Edit')}
+            </Button>
+          </>
+        )}
+      </PageHead>
       {draft ? (
         <div className="arrange-bar" role="toolbar" aria-label={t('Edit apps')} tabIndex={-1}>
-          <p>Drag apps and groups to rearrange; the ⋯ menu edits, hides or moves an app.</p>
+          <p>{t('Drag apps and groups to rearrange. The ⋯ menu edits, hides or moves an app.')}</p>
           <span className="arrange-actions">
-            {error && <span className="crit-text">{error}</span>}
+            {error && <span className="crit-text" role="alert">{error}</span>}
             {snap.catalog.ordered && (
-              <HoldButton className="text-button" danger hint="Hold to start over: order, groups, hidden apps and added apps all go" onConfirm={() => void save(true)}>
-                Start over
+              <HoldButton className="text-button" danger hint={t('Hold to start over: order, groups, hidden apps and added apps all go')} onConfirm={() => void save(true)}>
+                {t('Start over')}
               </HoldButton>
             )}
             {phone && snap.catalog.phoneOrder && (
-              <button type="button" className="text-button" disabled={saving} onClick={() => void save(false, true)}>
+              <Button kind="word" busy={saving} onClick={() => void save(false, true)}>
                 {t('Match the wide layout')}
-              </button>
+              </Button>
             )}
-            <button type="button" className="button button-quiet" onClick={() => (setDraft(null), setOpenForm(null))}>
-              Cancel
-            </button>
-            <button type="button" className="button board-save" disabled={saving} onClick={() => void save(false)}>
-              <Busy on={!!(saving)} word={'Saving...'}>Save</Busy>
-            </button>
+            <Button onClick={() => (setDraft(null), setOpenForm(null))}>
+              {t('Cancel')}
+            </Button>
+            <Button kind="solid" busy={saving} working={t('Saving...')} onClick={() => void save(false)}>
+              {t('Save')}
+            </Button>
           </span>
         </div>
+      ) : none ? (
+        <p className="empty">
+          {t('No apps yet.')} {!snap.readOnly && <Button kind="word" onClick={() => setAdding(true)}>{t('Add an app')}</Button>}
+        </p>
       ) : (
         <div className="page-toolbar">
-          <div className="seg sort-seg" role="group" aria-label="Sort apps">
-            {(
-              [
-                ['catalog', 'Your order'],
-                ['status', 'Problems first'],
-                ['name', 'A to Z'],
-              ] as [TileSort, string][]
-            ).map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={sort === v} onClick={() => setSort(v)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {!snap.readOnly && (
-            <div className="apps-actions">
-              <button type="button" className="button button-quiet" aria-label={t('Add an app')} onClick={() => setAdding(true)}>
-                {phone ? t('Add') : t('Add an app')}
-              </button>
-              <button type="button" className="button button-quiet" aria-label={t('Edit apps')} onClick={() => void startEditing()}>
-                {phone ? t('Edit') : t('Edit apps')}
-              </button>
-            </div>
-          )}
+          <Segmented<TileSort> className="sort-seg" label={t('Sort apps')} options={[['catalog', t('Your order')], ['status', t('Problems first')], ['name', t('A to Z')]]} value={sort} onChange={setSort} />
+          <input className="field" type="search" placeholder={t('Filter apps')} aria-label={t('Filter apps')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus={!matchMedia('(pointer: coarse)').matches} />
         </div>
       )}
       {again && !draft && <LoadFailed text={cantLoad} retry={() => (again === 'edit' ? startEditing() : openSheet(again.app, again.group, again.isNew, again.connect))} />}
+      {clash && (
+        <VersionClash
+          title={t('Your apps were also changed on another device')}
+          onMine={() => {
+            baseRev.current = clash.rev;
+            return save(false, clash.matchWide);
+          }}
+          onTheirs={() => {
+            setError('');
+            stopEditing();
+          }}
+          onClose={() => setClash(null)}
+        />
+      )}
       {draft ? (
         <EditApps
           draft={draft}
@@ -277,35 +316,9 @@ export function Apps() {
         <>
           <AppTiles filter={q} size="large" sort={sort} legend onEdit={snap.readOnly ? undefined : (s, g) => void openSheet(s, g, false)} />
           {q.trim() && !snap.catalog.groups.some((g) => g.services.some((s) => match(s.name))) && !dock.length && !extra.length && (
-            <p className="empty">No apps match “{q.trim()}”.</p>
+            <p className="empty">{t('No apps match “{text}”.', { text: q.trim() })}</p>
           )}
         </>
-      )}
-
-      {!draft && extra.length > 0 && (
-        <Section title="Running here, not listed yet" count={String(extra.length)}>
-          {!snap.readOnly && (
-            <p className="settings-note">
-              <button type="button" className="text-button" onClick={() => void startEditing()}>
-                {t('Edit apps')}
-              </button>{' '}
-              to add any of these in one click.
-            </p>
-          )}
-          <ul className="tile-grid discovered">
-            {extra.map((d) => (
-              <li className="tile" data-tone="none" key={d.container}>
-                <Link className="tile-main" to={`/c/${d.container}`}>
-                  <span className="tile-icon">
-                    <Icon name={d.name} icon={d.icon} size={24} />
-                  </span>
-                  <span className="tile-name">{d.name}</span>
-                  <span className="tile-stat mono">{d.container}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Section>
       )}
 
       {!draft && <AlsoConnected snap={snap} onOpen={(id) => setService({ id, connect: false })} />}
@@ -355,6 +368,36 @@ export function Apps() {
                   <span className="tile-name">{b.name}</span>
                   <span className="tile-stat mono">{breakable(new URL(b.href, location.href).hostname.replace(/^www\./, ''))}</span>
                 </a>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {/* Last, since it is found after the page has drawn: nothing above it moves when it arrives. */}
+      {!draft && extra.length > 0 && (
+        <Section title="Running here, not listed yet" count={String(extra.length)}>
+          {!snap.readOnly && (
+            <p className="settings-note">
+              {tx('{edit} to add any of these in one click.', {
+                edit: (
+                  <Button kind="word" onClick={() => void startEditing()}>
+                    {t('Edit apps')}
+                  </Button>
+                ),
+              })}
+            </p>
+          )}
+          <ul className="tile-grid discovered">
+            {extra.map((d) => (
+              <li className="tile" data-tone="none" key={d.container}>
+                <Link className="tile-main" to={`/c/${d.container}`}>
+                  <span className="tile-icon">
+                    <Icon name={d.name} icon={d.icon} size={24} />
+                  </span>
+                  <span className="tile-name">{d.name}</span>
+                  <span className="tile-stat mono">{d.container}</span>
+                </Link>
               </li>
             ))}
           </ul>

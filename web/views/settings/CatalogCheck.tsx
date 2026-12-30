@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
+import { sendOrThrow } from '../../lib/send.ts';
 import { getJson } from '../../lib/get-json.ts';
 import { Link, useLocation } from 'react-router-dom';
 import type { CatalogAudit } from '../../../shared/types.ts';
 import { useStore } from '../../lib/store.tsx';
 import { t as tr, tn, tx } from '../../lib/i18n.ts';
-import { copyText } from '../../lib/copy.ts';
+import { CodeBlock } from '../../components/CodeBlock.tsx';
 import { HomepageImport } from '../../components/HomepageImport.tsx';
 import { LoadFailed } from '../../components/LoadFailed.tsx';
 
 /** Catalog vs. Docker: entries pointing at nothing, and apps not listed yet. */
 export function CatalogCheck() {
-  const [copied, setCopied] = useState(false);
   const readOnly = !!useStore().snap?.readOnly;
   const [adoptState, setAdoptState] = useState<'idle' | 'busy' | 'done'>('idle');
   const [adoptErr, setAdoptErr] = useState('');
@@ -21,9 +21,7 @@ export function CatalogCheck() {
     setAdoptState('busy');
     setAdoptErr('');
     try {
-      const res = await fetch('/api/catalog/adopt', { method: 'POST', headers: { 'x-patchboard': 'action' } });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      await sendOrThrow('/api/catalog/adopt');
       setAdoptState('done');
     } catch (e) {
       // Inline, as every other refusal is.
@@ -115,22 +113,7 @@ export function CatalogCheck() {
               ? tx("One running app isn't listed. Add it in one click from {link}, or paste this entry under a group's {services} in services.yaml.", discoveredParts)
               : tx("{n} running apps aren't listed. Add them in one click from {link}, or paste these entries under a group's {services} in services.yaml.", { ...discoveredParts, n: audit.discovered.length })}
           </p>
-          <div className="rb-body">
-            <pre>
-              <code>{audit.yaml}</code>
-              <button
-                type="button"
-                className="copy"
-                onClick={async () => {
-                  if (!(await copyText(audit.yaml ?? ''))) return;
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1600);
-                }}
-              >
-                {copied ? tr('Copied') : tr('Copy')}
-              </button>
-            </pre>
-          </div>
+          <CodeBlock text={audit.yaml ?? ''} />
         </>
       )}
     </section>

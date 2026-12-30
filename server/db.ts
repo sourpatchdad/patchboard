@@ -10,9 +10,8 @@ import { config } from './config.ts';
 
 mkdirSync(config.dataDir, { recursive: true });
 
-const db = new DatabaseSync(join(config.dataDir, 'patchboard.db'));
-db.exec(`
-  pragma journal_mode = wal;
+/** Every table there is. A restored database is made from this, never from the file somebody sent (server/backup.ts). */
+export const SCHEMA = `
   create table if not exists events (
     id integer primary key,
     at integer not null,
@@ -21,6 +20,7 @@ db.exec(`
     detail text
   );
   create index if not exists events_at on events(at);
+  create index if not exists events_subject on events(subject, at);
   create table if not exists kv (k text primary key, v text not null);
   create table if not exists audit (
     id integer primary key,
@@ -37,7 +37,26 @@ db.exec(`
     v real not null,
     primary key (key, at)
   ) without rowid;
-`);
+  create table if not exists board_versions (
+    id integer primary key,
+    board text not null,
+    at integer not null,
+    who text not null,
+    what text not null,
+    kept integer not null default 0,
+    data text not null
+  );
+  create index if not exists board_versions_board on board_versions(board, id);
+`;
+
+const db = new DatabaseSync(join(config.dataDir, 'patchboard.db'));
+db.exec('pragma journal_mode = wal');
+db.exec(SCHEMA);
+
+/** A whole copy as of this moment, in one file that mustn't exist yet. */
+export function copyDatabase(to: string): void {
+  db.prepare('vacuum into ?').run(to);
+}
 
 // Time series: one row per key per sample. Keys are short and flat:
 // "cpu", "mem.used", "pool.used", "ctr.cpu:plex", "ctr.mem:plex".
@@ -102,13 +121,15 @@ const recentEvents = db.prepare('select id, at, kind, subject, detail from event
 const lastEventFor = db.prepare('select at from events where subject = ? and kind = ? order by at desc limit 1');
 const STATE_KINDS = "('container.stopped', 'container.started', 'container.unhealthy', 'container.recovered')";
 // Ties at the same moment keep the order they were recorded in.
-const stateChangesFrom = db.prepare(`select at, kind, subject from events where at >= ? and kind in ${STATE_KINDS} order by at, id`);
+const stateChangesFrom = db.prepare(`select at, kind, subject, detail from events where at >= ? and kind in ${STATE_KINDS} order by at, id`);
 const lastStateChangeBefore = db.prepare(
-  `select at, kind, subject from (
-     select at, kind, subject, row_number() over (partition by subject order by at desc, id desc) as n
+  `select at, kind, subject, detail from (
+     select at, kind, subject, detail, row_number() over (partition by subject order by at desc, id desc) as n
      from events where at < ? and kind in ${STATE_KINDS}
    ) where n = 1`,
 );
+const eventsFor = db.prepare('select at, kind, subject, detail from events where subject = ? and at >= ? order by at, id');
+const lastStateFor = db.prepare(`select at, kind, subject, detail from events where subject = ? and at < ? and kind in ${STATE_KINDS} order by at desc, id desc limit 1`);
 const firstEvent = db.prepare('select min(at) as at from events');
 const pruneEvents = db.prepare('delete from events where at < ?');
 const getKv = db.prepare('select v from kv where k = ?');
@@ -134,8 +155,8 @@ export function listChanges(sinceMs: number, limit = 30): ChangeEvent[] {
   return rows.filter((e) => !twin(e)).slice(0, limit);
 }
 
-type StateChange = { at: number; kind: string; subject: string };
-const asChange = (r: Record<string, unknown>): StateChange => ({ at: Number(r.at), kind: String(r.kind), subject: String(r.subject) });
+type StateChange = { at: number; kind: string; subject: string; detail?: string };
+const asChange = (r: Record<string, unknown>): StateChange => ({ at: Number(r.at), kind: String(r.kind), subject: String(r.subject), ...(r.detail == null ? {} : { detail: String(r.detail) }) });
 
 /**
  * Containers' state changes for the uptime grids: every one from `at` on,
@@ -144,6 +165,12 @@ const asChange = (r: Record<string, unknown>): StateChange => ({ at: Number(r.at
  */
 export function stateChangesSince(at: number): { from: StateChange[]; lastBefore: StateChange[] } {
   return { from: stateChangesFrom.all(at).map(asChange), lastBefore: lastStateChangeBefore.all(at).map(asChange) };
+}
+
+/** Everything recorded about one container from `at` on, in order, and its last state change before that. */
+export function changesFor(subject: string, at: number): { from: StateChange[]; before?: StateChange } {
+  const prior = lastStateFor.get(subject, at);
+  return { from: eventsFor.all(subject, at).map(asChange), ...(prior ? { before: asChange(prior) } : {}) };
 }
 
 export function lastEventAt(subject: string, kind: ChangeEvent['kind']): number | undefined {
@@ -171,16 +198,19 @@ export function kvSet(key: string, value: unknown): void {
 
 /**
  * Run `fn` as one write: every change it makes lands together, or, when it
- * throws, none of them does. Not nested: `fn` doesn't call this again.
+ * throws, none of them does. Inside another one it is a part of it: the
+ * outer one decides whether anything lands, and a part that throws takes back
+ * only its own changes.
  */
 export function transaction<T>(fn: () => T): T {
-  db.exec('begin immediate');
+  const inside = db.isTransaction;
+  db.exec(inside ? 'savepoint part' : 'begin immediate');
   try {
     const out = fn();
-    db.exec('commit');
+    db.exec(inside ? 'release part' : 'commit');
     return out;
   } catch (err) {
-    db.exec('rollback');
+    db.exec(inside ? 'rollback to part; release part' : 'rollback');
     throw err;
   }
 }
@@ -208,3 +238,32 @@ export function listAudit(limit = 200): { id: number; at: number; who: string; a
 export function pruneAudit(): void {
   pruneAuditStmt.run(Date.now() - 180 * 86_400_000);
 }
+
+// Each board as it was saved, newest last (server/versions.ts). `data` is the
+// board as stored, or null for Home's default. `kept` rows are outside the cap.
+export interface VersionRow {
+  id: number;
+  at: number;
+  who: string;
+  what: unknown;
+  kept: boolean;
+}
+
+const insertVersion = db.prepare('insert into board_versions (board, at, who, what, kept, data) values (?, ?, ?, ?, ?, ?)');
+const updateVersion = db.prepare('update board_versions set at = ?, what = ?, data = ? where id = ?');
+const selectVersions = db.prepare('select id, at, who, what, kept from board_versions where board = ? order by id desc');
+const selectVersion = db.prepare('select id, at, who, what, kept, data from board_versions where board = ? and id = ?');
+const lastVersionStmt = db.prepare('select id, at, who, what, kept, data from board_versions where board = ? order by id desc limit 1');
+const capVersions = db.prepare('delete from board_versions where board = ? and kept = 0 and id not in (select id from board_versions where board = ? and kept = 0 order by id desc limit ?)');
+const clearVersionsStmt = db.prepare('delete from board_versions where board = ?');
+
+const asVersion = (r: Record<string, unknown>): VersionRow => ({ id: Number(r.id), at: Number(r.at), who: String(r.who), what: JSON.parse(String(r.what)), kept: Number(r.kept) === 1 });
+const withData = (r: Record<string, unknown> | undefined): (VersionRow & { data: unknown }) | null => (r ? { ...asVersion(r), data: JSON.parse(String(r.data)) } : null);
+
+export const addVersion = (board: string, v: { at: number; who: string; what: unknown; kept?: boolean; data: unknown }): void => void insertVersion.run(board, v.at, v.who.slice(0, 200), JSON.stringify(v.what), v.kept ? 1 : 0, JSON.stringify(v.data));
+export const replaceVersion = (id: number, v: { at: number; what: unknown; data: unknown }): void => void updateVersion.run(v.at, JSON.stringify(v.what), JSON.stringify(v.data), id);
+export const listVersions = (board: string): VersionRow[] => selectVersions.all(board).map(asVersion);
+export const getVersion = (board: string, id: number) => withData(selectVersion.get(board, id));
+export const lastVersion = (board: string) => withData(lastVersionStmt.get(board));
+export const trimVersions = (board: string, keep: number): void => void capVersions.run(board, board, keep);
+export const clearVersions = (board: string): void => void clearVersionsStmt.run(board);

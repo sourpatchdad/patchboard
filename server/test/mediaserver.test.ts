@@ -19,7 +19,7 @@ const server = createServer((req, res) => {
     case '/Users':
       return json([
         { Id: 'u0', Name: 'kid', Policy: { IsAdministrator: false } },
-        { Id: UID, Name: 'Nathan', Policy: { IsAdministrator: true } },
+        { Id: UID, Name: 'Sam', Policy: { IsAdministrator: true } },
       ]);
     case '/Sessions':
       return json([

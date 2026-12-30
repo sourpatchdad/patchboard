@@ -6,6 +6,7 @@
 |---|---|---|
 | `dev` | Where work lands. Features and fixes go here first. | `dev`, and `dev-<sha>` per commit |
 | `main` | The beta: what the next release will be, running on the maintainer's own server before it ships. | `edge`, and `edge-<sha>` per commit |
+| `release/1.2` | Made only when 1.2 needs a fix after `main` has moved on to 1.3. It starts at the newest 1.2 tag. | None of its own |
 | `v1.2.0` | A tag on `main`: one released version, never moved or deleted. | `1.2.0`, `1.2`, `1`, `latest`, and the same with `-slim` (`latest-slim`) |
 | `v1.2.0-rc.1` | A pre-release tag, for a change that needs testing on real installs first. | `1.2.0-rc.1` and `1.2.0-rc.1-slim` only |
 | GitHub Release | The page for a tag, with that version's CHANGELOG section. The release workflow writes it. | |
@@ -50,8 +51,8 @@ a tag that can't be pulled. Docker Hub has releases only, and nothing there is p
 - `1.2.0`: exactly that build, for rollbacks and reproducible setups.
 - `1.2.0-rc.1`: a pre-release, for trying 1.2.0 before it is out. No other
   tag ever points at one.
-- `edge`: the beta. Every change on `main`, run for about a week on a real
-  server before it's tagged. It updates often, and a change can land here
+- `edge`: the beta. Every change on `main`, run on a real server for two
+  days to two weeks before it's tagged. It updates often, and a change can land here
   before it's polished.
 - `dev`: work in progress. It can break.
 
@@ -63,10 +64,21 @@ have no slim build.
 
 ## Releases come in batches
 
-Changes land on `main` and run as `edge` for about a week. A release then
-tags what has been running, every five to seven days, with the week's
-changes grouped in one set of notes. Every release reaches `latest` after
-running on a real server.
+Changes land on `main` and run as `edge`. A release then tags what has been
+running, with its changes grouped in one set of notes. Every release reaches
+`latest` after running on a real server, for as long as its riskiest change
+asks:
+
+| What changed | Time on `edge` |
+|---|---|
+| Documents, the site, styles and translations | 2 days |
+| Pages, widgets and integrations | 4 days |
+| Anything that saves, sign-in, devices, the server, containers and updates | 7 days |
+| A new major version | 14 days |
+
+When it isn't clear which applies, it is the longer one. A fix made while a
+release is on `edge` starts the time over at the fix's own row, and never ends
+it sooner than it would have ended.
 
 Each `edge` and `dev` image carries the commit it was built from, so its
 version reads `1.13.0+edge.4f2c1a9` and Settings shows "1.13.0, edge
@@ -97,9 +109,48 @@ this, and CI runs it:
   headline, 40 for the line. The headline says the change in plain words
   ("Syncthing devices can sync on their own schedule."), and the sentence
   says what it means for you.
+- **`### Community contributions` comes last**, when the release has work
+  or an idea from someone outside the project. See below.
 - **Leave the walkthrough to the docs.** Settings, variable names and edge
   cases go in docs/ or the in-app text; link there instead. Name a variable
   only when you have to set one.
+
+### Crediting contributors
+
+Everyone who helped with a release is named in its notes, so they are named in
+What's new and on the GitHub Release too. That covers code, docs, translations,
+an idea that led to a change, and a bug report clear enough to act on. A
+question, a thank-you or an automated account isn't a contribution.
+
+- **Their commit stays theirs.** Merge a pull request with a merge commit.
+  Never copy the change into a commit of your own, squash it or rebase it.
+  GitHub counts someone as a contributor from the commits on `main`.
+- **The line about their change thanks them**, with links to their GitHub
+  profile and then the pull request. Write both links out in full. GitHub turns a
+  bare `@name` or `#48` into a link in some places, and What's new never does.
+- **Community contributions names each person once**, with the same two links
+  and what they did. A first contribution says so, under a line of welcome.
+  Someone who has contributed before is thanked for this one, and is not
+  welcomed again.
+- **Credit people for their own work only.** When their change led to more
+  work here, say who did which.
+- **A bug report or an idea is thanked the same way**, with a link to the
+  issue in place of the pull request. Read the issue again first, and credit
+  what the person asked for or found. When the idea is from someone's fork, and
+  written again here, link the word fork.
+
+`npm run docs` makes the README's Contributors section from these links. A pull
+request puts someone under code contributions, and an issue under ideas,
+feedback and bug reports. Each person is there once, in alphabetical order.
+
+To list who has commits in a release, see whether someone was here before it,
+and list the issues other people opened:
+
+```sh
+git shortlog -sne v1.35.0..HEAD
+git shortlog -sne v1.35.0
+gh issue list -R sourpatchdad/patchboard --state all --search "-author:sourpatchdad"
+```
 
 ## Cutting a release
 
@@ -109,7 +160,8 @@ this, and CI runs it:
    (1.2.0), and a change that breaks a setup bumps the major.
 3. On `dev`, set `version` in `package.json` and rename `## Unreleased` in
    CHANGELOG.md to `## 1.2.0 (date)`. Update the root and package version
-   in `package-lock.json` too.
+   in `package-lock.json` too. Check that everyone who helped since the last
+   release is credited (above), and open each contributor link.
 4. Run `npm run typecheck`, `npm test`, `npm run docs:check`,
    `npm run build`, and `npm run screenshots` when the change shows on screen.
    Run `npm run test:ui` for Home, Fit or board keyboard changes,
@@ -231,12 +283,25 @@ tags people follow.
    automatic updater, would put the old version on the new version's data.
 3. Fix it on `dev` and ship a patch release the usual way.
 
+## A fix after the next version is on main
+
+While `main` still holds the release, a fix goes to `main` and is tagged there.
+Once `main` has moved on to 1.3, a fix for 1.2:
+
+1. Start `release/1.2` at the newest 1.2 tag, and commit the fix, the version
+   and its CHANGELOG section there. CI runs on it and publishes no image.
+2. When CI has passed, tag it `v1.2.1`. The release workflow takes a fix from
+   its own release branch and nothing else from there: 1.3.0 comes from `main`.
+   `latest`, `1` and `1.2` move only when nothing newer has them.
+3. Merge the branch into `dev`, so 1.3 has the fix too.
+
 ## Before a release candidate goes out
 
 The checks can't stand in for these. Do them on the `edge` image of the
 commit you mean to tag, or its `dev` image for a pre-release, and write down
 what you saw:
 
+- What's new: the links to contributors and pull requests open the right pages
 - a real TrueNAS: pull it, open it, turn on a password, restart it
 - the installed iPhone app: open it, sign out, sign in
 - VoiceOver on the first-run sheet and the restore preview

@@ -155,3 +155,178 @@ test('a household device sees the car and its drawings but never commands it', (
   assert.equal(allows('GET', '/api/car-art/model3-2017/side.webp'), true);
   for (const cmd of ['unlock', 'frunk', 'trunk', 'charge-stop', 'sentry-off', 'limit']) assert.equal(allows('POST', `/api/car/VIN/command/${cmd}`), false, cmd);
 });
+
+test("a newer version's settings go to no household device, and a board that can't be read refuses a save", async () => {
+  const { registerLayout, registerLayoutSettings } = await import('../routes/layout.ts');
+  const { kvGet, kvSet } = await import('../db.ts');
+  const hub = { emitBoards() {}, emitCatalog() {}, pollNow: async () => {} } as unknown as Parameters<typeof registerLayout>[1]['hub'];
+  const app = new Hono();
+  app.use('/api/*', h.householdGuard());
+  registerLayout(app, { hub });
+  registerLayoutSettings(app, { hub });
+  app.get('/join/:token', (c) => (h.joinHousehold(c, c.req.param('token')) ? c.redirect('/') : c.text('no', 404)));
+  const made = h.addHouseholdDevice('Hall');
+  assert.ok('token' in made);
+  const cookie = ((await app.request(`/join/${made.token}`)).headers.get('set-cookie') ?? '').split(';')[0];
+
+  kvSet('board', { version: 1, extra: 'KEEP-ME', widgets: [{ id: 'new-1', type: 'fromthefuture', size: 'm', config: { key: 'KEEP-ME' } }] });
+  kvSet('app-order', { groups: [], apps: {}, extra: 'KEEP-ME' });
+  for (const path of ['/api/boards/home', '/api/app-order']) {
+    assert.match(await (await app.request(path)).text(), /KEEP-ME/, path);
+    const theirs = await app.request(path, { headers: { cookie } });
+    assert.equal(theirs.status, 200);
+    assert.doesNotMatch(await theirs.text(), /KEEP-ME/, path);
+  }
+  const act = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  const plain = JSON.stringify({ groups: ['Media'], apps: {} });
+  assert.equal((await app.request('/api/app-order', { method: 'PUT', headers: act, body: plain })).status, 200);
+  assert.deepEqual(kvGet('app-order'), { groups: ['Media'], apps: {}, extra: 'KEEP-ME' }, 'a save that never saw it keeps it');
+  const odd = { groups: 'no', next: 1 };
+  kvSet('app-order', odd);
+  assert.equal((await app.request('/api/app-order', { method: 'PUT', headers: act, body: plain })).status, 409);
+  assert.deepEqual(kvGet('app-order'), odd);
+
+  const broken = { version: 9, rows: [] };
+  kvSet('board', broken);
+  assert.equal((await app.request('/api/boards/home')).status, 409);
+  const board = JSON.stringify({ widgets: [{ id: 'storage', type: 'storage', size: 'm' }] });
+  assert.equal((await app.request('/api/boards/home', { method: 'PUT', headers: act, body: board })).status, 409);
+  assert.equal((await app.request('/api/boards/home', { method: 'DELETE', headers: act })).status, 409);
+  assert.deepEqual(kvGet('board'), broken);
+  assert.equal((await app.request('/api/boards/home?unreadable=1', { method: 'DELETE', headers: act })).status, 200);
+  assert.equal(kvGet('board') ?? null, null);
+  kvSet('app-order', null);
+});
+
+test('a save names the version it began from, and one saved since is never replaced', async () => {
+  const { registerLayout } = await import('../routes/layout.ts');
+  const { kvGet, kvSet } = await import('../db.ts');
+  const app = new Hono();
+  registerLayout(app, { hub: { emitBoards() {}, pollNow: async () => {} } as unknown as Parameters<typeof registerLayout>[1]['hub'] });
+  const act = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  const named = (name: string) => JSON.stringify({ version: 1, name, widgets: [{ id: 'attention', type: 'attention', size: 'm' }] });
+  const put = (id: string, name: string, base?: string) => app.request(`/api/boards/${id}${base === undefined ? '' : `?base=${base}`}`, { method: 'PUT', headers: act, body: named(name) });
+  type Answer = { board: { name?: string }; rev: string; clash?: boolean; gone?: boolean };
+  const read = async (id: string) => (await (await app.request(`/api/boards/${id}`)).json()) as Answer;
+  const answer = async (r: Response | Promise<Response>) => (await (await r).json()) as Answer;
+
+  kvSet('board', null);
+  kvSet('boards', [{ id: 'media', board: JSON.parse(named('Media')) }]);
+  for (const id of ['home', 'media']) {
+    const { rev } = await read(id);
+    const first = await put(id, 'First', rev);
+    assert.equal(first.status, 200);
+    const now = await answer(first);
+    assert.notEqual(now.rev, rev);
+    const second = await put(id, 'Second', rev);
+    assert.equal(second.status, 409);
+    const theirs = await answer(second);
+    assert.equal(theirs.clash, true);
+    assert.equal(theirs.board.name, 'First');
+    assert.equal(theirs.rev, now.rev);
+    assert.equal((await read(id)).board.name, 'First', 'nothing was written');
+    assert.equal((await put(id, 'First', rev)).status, 200, 'the same save sent twice counts as saved');
+    assert.equal((await put(id, 'Second', theirs.rev)).status, 200, 'saving over theirs on purpose');
+    assert.equal((await put(id, 'Third')).status, 200, 'without a base it saves as before');
+    const stale = await app.request(`/api/boards/${id}?base=${rev}`, { method: 'DELETE', headers: act });
+    assert.equal(stale.status, 409);
+    assert.equal((await read(id)).board.name, 'Third');
+    assert.equal((await app.request(`/api/boards/${id}?base=${(await read(id)).rev}`, { method: 'DELETE', headers: act })).status, 200);
+  }
+  const gone = await put('media', 'Mine', 'abc');
+  assert.equal(gone.status, 409);
+  assert.equal((await answer(gone)).gone, true);
+  assert.equal((await put('media', 'Mine')).status, 404);
+  assert.deepEqual(kvGet('boards'), []);
+  kvSet('boards', null);
+});
+
+test('the app layout is never saved over a newer one, and is unchanged when that is refused', async () => {
+  const { registerLayoutSettings } = await import('../routes/layout.ts');
+  const { kvGet, kvSet } = await import('../db.ts');
+  const app = new Hono();
+  registerLayoutSettings(app, { hub: { emitCatalog() {} } as unknown as Parameters<typeof registerLayoutSettings>[1]['hub'] });
+  const act = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  const rev = async () => (await app.request('/api/app-order')).headers.get('x-patchboard-rev')!;
+  const put = (group: string, base?: string) => app.request(`/api/app-order${base === undefined ? '' : `?base=${base}`}`, { method: 'PUT', headers: act, body: JSON.stringify({ groups: [group], apps: {} }) });
+  kvSet('app-order', null);
+  const began = await rev();
+  assert.equal((await put('First', began)).status, 200);
+  const second = await put('Second', began);
+  assert.equal(second.status, 409);
+  const now = ((await second.json()) as { rev: string }).rev;
+  assert.equal(now, await rev());
+  assert.deepEqual(kvGet('app-order'), { groups: ['First'], apps: {} });
+  assert.equal((await put('First', began)).status, 200, 'the same save sent twice counts as saved');
+  assert.equal((await app.request(`/api/app-order?base=${began}`, { method: 'DELETE', headers: act })).status, 409);
+  assert.equal((await put('Second', now)).status, 200);
+  assert.equal((await put('Third')).status, 200, 'without a base it saves as before');
+  assert.equal((await app.request(`/api/app-order?base=${await rev()}`, { method: 'DELETE', headers: act })).status, 200);
+  assert.equal(kvGet('app-order') ?? null, null);
+});
+
+test('a corrected key is a change, even when everything else is as saved', async () => {
+  const { registerLayout, registerLayoutSettings } = await import('../routes/layout.ts');
+  const { getSecret } = await import('../secrets.ts');
+  const { kvSet } = await import('../db.ts');
+  const app = new Hono();
+  const deps = { hub: { emitBoards() {}, emitCatalog() {}, pollNow: async () => {} } } as unknown as Parameters<typeof registerLayout>[1];
+  registerLayout(app, deps);
+  registerLayoutSettings(app, deps);
+  const act = { 'Content-Type': 'application/json', 'X-Patchboard': 'action' };
+  const json = (key: string) => ({ url: 'http://nas.example/api', headers: { 'X-Api-Key': key }, fields: [{ label: 'A', path: 'a', format: 'number' }], interval: 60 });
+  kvSet('board', null);
+  kvSet('app-order', null);
+  for (const [path, body, name] of [
+    ['/api/boards/home', (k: string) => ({ version: 1, widgets: [{ id: 'n1', type: 'json', size: 'm', config: { json: JSON.stringify(json(k)) } }] }), 'W_HOME_N1_X_API_KEY'],
+    ['/api/app-order', (k: string) => ({ groups: ['A'], apps: {}, stats: { Plex: json(k) } }), 'W_APPS_PLEX_X_API_KEY'],
+  ] as const) {
+    const put = (key: string, base: string) => app.request(`${path}?base=${base}`, { method: 'PUT', headers: act, body: JSON.stringify(body(key)) });
+    const first = await app.request(path, { method: 'PUT', headers: act, body: JSON.stringify(body('wrong')) });
+    assert.equal(first.status, 200, await first.text());
+    assert.equal(getSecret(name), 'wrong');
+    assert.equal((await put('wrong', 'old')).status, 200, 'the same save again');
+    const right = await put('right', 'old');
+    assert.equal(right.status, 409, 'asked about, never answered as saved');
+    assert.equal(getSecret(name), 'wrong');
+    assert.equal((await put('right', ((await right.json()) as { rev: string }).rev)).status, 200);
+    assert.equal(getSecret(name), 'right');
+  }
+  kvSet('board', null);
+  kvSet('app-order', null);
+});
+
+test('a board added again after a lost answer is one board, a changed one is its own, and a copy brings its notes', async (t) => {
+  const { registerLayout } = await import('../routes/layout.ts');
+  const { addBoard } = await import('../../web/lib/boards.ts');
+  const { kvGet, kvSet } = await import('../db.ts');
+  const app = new Hono();
+  registerLayout(app, { hub: { emitBoards() {}, pollNow: async () => {} } as unknown as Parameters<typeof registerLayout>[1]['hub'] });
+  kvSet('boards', null);
+  kvSet('board-notes', { n1: { text: 'Bins on Tuesday', at: 1 } });
+  let lose: 'cut' | 'proxy' | null = 'cut';
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const r = await app.request(url, init);
+    if (lose === 'cut') throw new TypeError('network');
+    return lose === 'proxy' ? new Response('<h1>Gateway timeout</h1>', { status: 504 }) : r;
+  });
+  const board = { version: 1, widgets: [{ id: 'n1', type: 'notes', size: 'm' }] } as unknown as Parameters<typeof addBoard>[1];
+  const tried = { current: null };
+  assert.ok('error' in (await addBoard('Media', board, tried, 'home')));
+  lose = 'proxy';
+  assert.ok('error' in (await addBoard('Media', board, tried, 'home')));
+  lose = null;
+  const made = await addBoard('Media', board, tried, 'home');
+  assert.deepEqual(made, { id: 'media' });
+  assert.equal((kvGet('boards') as unknown[]).length, 1);
+  assert.deepEqual((kvGet('board-notes') as Record<string, { text: string }>)['media.n1'].text, 'Bins on Tuesday');
+
+  lose = 'cut';
+  await addBoard('Hall', board, tried);
+  lose = null;
+  const later = await addBoard('Hall', { ...board, columns: 2 } as typeof board, tried);
+  assert.ok('id' in later);
+  assert.equal((kvGet('boards') as { id: string; board: { columns?: number } }[]).find((b) => b.id === later.id)!.board.columns, 2, 'what was changed since is on the board that opens');
+  kvSet('boards', null);
+  kvSet('board-notes', null);
+});

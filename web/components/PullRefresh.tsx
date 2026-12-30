@@ -4,6 +4,8 @@
 // go past the line and the page reloads, which also picks up a new version.
 
 import { useEffect, useState } from 'react';
+import { t } from '../lib/i18n.ts';
+import { unsaved } from '../lib/leave.ts';
 
 /** Slide the page under the top bar; the ring sits in the gap. */
 function drag(px: number, settle = false): void {
@@ -41,14 +43,16 @@ export function PullRefresh() {
     let active = false;
     let dist = 0;
     const start = (e: TouchEvent) => {
-      if (window.scrollY > 0 || e.touches.length !== 1 || document.documentElement.classList.contains('is-locked') || insideScrolled(e.target)) return;
+      // Unsaved work: the page stays where it is, since a reload would lose it.
+      if (unsaved() || window.scrollY > 0 || e.touches.length !== 1 || (window.visualViewport?.scale ?? 1) > 1.01 || document.documentElement.classList.contains('is-locked') || insideScrolled(e.target)) return;
       startY = e.touches[0].clientY;
       active = true;
       dist = 0;
     };
     const move = (e: TouchEvent) => {
       if (!active) return;
-      if (window.scrollY > 0) {
+      // A second finger: they are zooming.
+      if (window.scrollY > 0 || e.touches.length > 1) {
         active = false;
         setPull(0);
         drag(0);
@@ -87,7 +91,7 @@ export function PullRefresh() {
   if (!pull && !going) return null;
   const p = going ? 1 : Math.min(1, pull / LINE);
   return (
-    <div className="ptr" style={{ transform: `translate(-50%, ${(going ? LINE : pull) / 2}px)` }} role="status" aria-label={going ? 'Refreshing' : p >= 1 ? 'Release to refresh' : 'Pull to refresh'}>
+    <div className="ptr" style={{ transform: `translate(-50%, ${(going ? LINE : pull) / 2}px)` }} role="status" aria-label={going ? t('Refreshing') : p >= 1 ? t('Release to refresh') : t('Pull to refresh')}>
       <span className={`ptr-ring ${p >= 1 ? 'is-ready' : ''} ${going ? 'is-going' : ''}`} style={{ ['--p' as string]: p }} />
     </div>
   );

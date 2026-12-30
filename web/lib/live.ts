@@ -46,6 +46,8 @@ export interface LiveDeps {
   /** The proxy in front wants a sign-in. It is asked again later. */
   onProxy(): void;
   onMessage(data: string): void;
+  /** Any word on the line, pings included. */
+  onHeard?(): void;
   now(): number;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(t: unknown): void;
@@ -146,6 +148,7 @@ export function startLive(d: LiveDeps): Live {
       if (line !== l) return;
       tries = 0;
       heard = d.now();
+      d.onHeard?.();
       d.onMessage(m.data as string);
     };
     l.addEventListener('ping', () => {
@@ -153,6 +156,7 @@ export function startLive(d: LiveDeps): Live {
       if (line !== l) return;
       tries = 0;
       heard = d.now();
+      d.onHeard?.();
     });
     l.addEventListener('renew', () => {
       if (line !== l || next || stopped) return;

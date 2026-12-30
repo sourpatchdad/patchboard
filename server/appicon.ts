@@ -28,7 +28,7 @@ export function withIcon(brand: Brand): Brand {
 }
 
 /** A PNG's width and height, from its header, or null for anything else. */
-function pngSize(b: Buffer): [number, number] | null {
+export function pngSize(b: Buffer): [number, number] | null {
   if (b.length < 24 || !b.subarray(0, 8).equals(PNG) || b.toString('latin1', 12, 16) !== 'IHDR') return null;
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 }

@@ -19,3 +19,20 @@ test('changelog: grouped bold lines pass; ungrouped, unbolded, long or misgroupe
   assert.match(checkChangelog(`## Unreleased\n\n### New\n\n- Plain start.\n${tail}`).join(), /without a bold headline/);
   assert.match(checkChangelog(`## Unreleased\n\n### Changes\n\n- **A.** B.\n${tail}`).join(), /isn't a group/);
 });
+
+test('changelog: a contributor is named with a link to their profile and their pull request, last', () => {
+  const person = '[@someone](https://github.com/someone)';
+  const pull = '[#7](https://github.com/sourpatchdad/patchboard/pull/7)';
+  const notes = (line: string, after = '') => `## Unreleased\n\n### Community contributions\n\nWelcome to our newest contributor.\n\n- ${line}\n\nThanks.\n${after}${tail}`;
+  assert.deepEqual(checkChangelog(notes(`${person} made their first contribution in ${pull}, fixing a price.`)), []);
+  assert.match(checkChangelog(notes(`@someone made their first contribution in ${pull}.`)).join(), /needs a link/);
+  assert.match(checkChangelog(notes(`${person} made their first contribution in #7.`)).join(), /needs a link/);
+  assert.match(checkChangelog(notes(`[@someone](https://github.com/someone-else) sent ${pull}.`)).join(), /needs a link/);
+  assert.deepEqual(checkChangelog(notes(`${person} reported the bug in ${pull.replace('/pull/', '/issues/')}.`)), []);
+  const fixed = (line: string) => checkChangelog(`## Unreleased\n\n### Fixed\n\n- **A.** ${line}\n${tail}`);
+  assert.deepEqual(fixed(`Thanks to ${person} for the report (${pull.replace('/pull/', '/issues/')}).`), []);
+  assert.deepEqual(fixed('Set `@media` or write to someone@example.org.'), []);
+  assert.match(fixed('Thanks to @someone (#7).').join(), /needs a link/);
+  assert.match(fixed(`Thanks to ${person} for the idea.`).join(), /needs a link/);
+  assert.match(checkChangelog(notes(`${person} sent ${pull}.`, '\n### Fixed\n\n- **A.** B.\n')).join(), /goes last/);
+});

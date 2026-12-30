@@ -6,6 +6,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { optionWords } from './widget-words.mjs';
 
 const files = [];
 const walk = (dir) => {
@@ -16,7 +17,7 @@ const walk = (dir) => {
   }
 };
 walk('web');
-files.push('shared/almanac.ts', 'shared/reading.ts', 'shared/ups.ts');
+files.push('shared/almanac.ts', 'shared/house.ts', 'shared/reading.ts', 'shared/ups.ts');
 
 const keys = new Set();
 const str = String.raw`(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")`;
@@ -58,9 +59,12 @@ for (const m of (setup.match(/export const THRESHOLDS[^=]*= \[([\s\S]*?)\n\];/)?
   if (/[a-z]{2}/.test(pick(m, 1))) keys.add(pick(m, 1));
 }
 // The problem titles the server writes, which a browser says in its own language.
-for (const m of readFileSync('server/alerts.ts', 'utf8').matchAll(new RegExp(String.raw`\bsay\(` + str, 'g'))) keys.add(pick(m, 1));
+for (const m of (readFileSync('server/alerts.ts', 'utf8') + readFileSync('server/house-alerts.ts', 'utf8')).matchAll(new RegExp(String.raw`\bsay\(` + str, 'g'))) keys.add(pick(m, 1));
 // Every widget's name in shared/board.ts, which boards and pickers show translated.
 for (const m of (readFileSync('shared/board.ts', 'utf8').match(/export const WIDGET_INFO[^=]*= \{([\s\S]*?)\n\};/)?.[1] ?? '').matchAll(new RegExp(String.raw`^(?:  \w+: \{ |    )name:\s*` + str, 'gm'))) keys.add(pick(m, 1));
+// A widget's options, read as the editor reads them, so a new one can't be missed:
+// its looks, the numbers it can show alone, and each field's label, hint and choices.
+for (const k of optionWords()) keys.add(k);
 // A widget's views, named in shared/board.ts.
 for (const m of (readFileSync('shared/board.ts', 'utf8').match(/export function viewsOf[\s\S]*?\n}/)?.[0] ?? '').matchAll(/\['[\w]*', '([^']+)'\]/g)) keys.add(m[1]);
 // The starting layouts under Start over and in New board.

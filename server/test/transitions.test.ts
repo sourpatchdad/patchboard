@@ -36,11 +36,13 @@ test('a stop that lasts two minutes is reported, dated from when it began', () =
   assert.deepEqual(r.events.map((e) => e.kind), ['container.started']);
 });
 
-test('a restart loop is reported at once', () => {
+test('a restart loop is reported without the grace, once Docker has waited ten seconds to start it', () => {
   const { track } = settle(emptyTrack(), [ctr('unpackerr', 'running')], T);
-  const r = settle(track, [ctr('unpackerr', 'restarting')], T + 5_000);
+  const first = settle(track, [ctr('unpackerr', 'restarting')], T + 5_000);
+  assert.deepEqual(first.events, []);
+  const r = settle(first.track, [ctr('unpackerr', 'restarting')], T + 15_000);
   assert.deepEqual(r.events.map((e) => e.kind), ['container.stopped']);
-  assert.ok(!settling(r.track, 'unpackerr', T + 6_000));
+  assert.ok(!settling(r.track, 'unpackerr', T + 16_000));
 });
 
 test('compose recreate (gone, then Created, then running) is one line, never "started"', () => {

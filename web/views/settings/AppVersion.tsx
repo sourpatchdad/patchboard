@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { send } from '../../lib/send.ts';
 import type { SelfCheck, SelfRelease } from '../../../shared/types.ts';
 import { compareVersions, isVersionTag } from '../../../shared/version.ts';
 import { useJson } from '../../lib/api.ts';
@@ -9,7 +10,7 @@ import { agoLong } from '../../lib/format.ts';
 import { t as tr } from '../../lib/i18n.ts';
 import { SelfUpdate } from '../../components/Updater.tsx';
 import { VersionLine } from '../../components/WhatsNew.tsx';
-import { Busy } from '../../components/Busy.tsx';
+import { Button } from '../../components/Button.tsx';
 
 /** Patchboard's version, whether a newer image is out, and updating it from here. */
 export function AppVersion() {
@@ -17,6 +18,7 @@ export function AppVersion() {
   const now = useNow(60_000);
   const [check, setCheck] = useState<SelfCheck | undefined>();
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   const { data } = useJson<{ releases: SelfRelease[] }>('/api/self/releases');
   const me = snap?.self;
   if (!me) return null;
@@ -35,9 +37,10 @@ export function AppVersion() {
         : tr('Not checked yet.');
   const checkNow = async () => {
     setBusy(true);
-    const res = await fetch('/api/self/check', { method: 'POST', headers: { 'X-Patchboard': 'action' } }).catch(() => null);
-    const body = res?.ok ? ((await res.json()) as { check?: SelfCheck }) : null;
-    if (body?.check) setCheck(body.check);
+    setErr('');
+    const sent = await send<{ check?: SelfCheck }>('/api/self/check', { act: true, ms: 60_000 });
+    if (!sent.ok) setErr(sent.error);
+    else if (sent.data.check) setCheck(sent.data.check);
     setBusy(false);
   };
   return (
@@ -46,10 +49,11 @@ export function AppVersion() {
       <VersionLine />
       <span className={newer ? 'warn-text' : undefined}>{status}</span>
       {!ro && (
-        <button type="button" className="text-button" aria-disabled={busy || undefined} onClick={() => !busy && void checkNow()}>
-          <Busy on={!!(busy)} word={tr('Checking...')}>{tr('Check now')}</Busy>
-        </button>
+        <Button kind="word" busy={busy} working={tr('Checking...')} onClick={() => void checkNow()}>
+          {tr('Check now')}
+        </Button>
       )}
+      {err && <span className="crit-text" role="alert">{err}</span>}
       {/* Update shows when there is one, or when Patchboard can't tell; never beside "Up to date". */}
       {!ro && me.container && snap.features?.includes('updates') && (newer || c?.state !== 'current') && <SelfUpdate name={me.container} waiting={newer} />}
       <span className="app-help">

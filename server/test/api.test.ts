@@ -37,9 +37,12 @@ test('status leads with what needs you; containers carry their load and updates'
   const s = status(snap);
   assert.equal(s.status, 'critical');
   assert.equal(s.problems[0].title, 'sonarr is not running');
-  assert.deepEqual(s.containers, { running: 1, total: 2 });
+  assert.deepEqual(s.containers, { running: 1, total: 2, meant: 0 });
   const list = (await (await api.request('/containers?problems=1')).json()) as { name: string }[];
   assert.deepEqual(list.map((c) => c.name), ['sonarr']);
+  // Stopped on purpose isn't a problem, and says why.
+  const quiet = { ...snap, ignored: ['sonarr'] } as typeof snap;
+  assert.deepEqual(status(quiet).containers, { running: 1, total: 2, meant: 1 });
   const plex = (await (await api.request('/containers/plex')).json()) as Record<string, unknown>;
   assert.equal(plex.cpuPct, 12.3);
   assert.equal(plex.updateAvailable, true);
@@ -59,4 +62,12 @@ test('MCP: initialize, list tools, call one; notifications get no answer', async
   const bad = (await (await mcp({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'restart_everything' } })).json()) as { error: { code: number } };
   assert.equal(bad.error.code, -32602);
   assert.equal((await api.request('/mcp')).status, 405);
+});
+
+test('the boards list answers with a widget from a newer Patchboard on it', async () => {
+  kvSet('board', { version: 1, widgets: [{ id: 'new-1', type: 'fromthefuture', size: 'm', config: { title: { en: 'A' } } }] });
+  const res = await api.request('/boards');
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /"type":"fromthefuture","name":"Unknown widget","hasNumber":false/);
+  kvSet('board', null);
 });

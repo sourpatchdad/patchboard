@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
-import { setParked } from './services.ts';
+import { startAge } from './age.ts';
+import { setMeant } from './services.ts';
 import { useAppearance } from './appearance.ts';
 import { EINK_MS, einkOn, setEink, useEink } from './eink.ts';
 import { readSession, startLive } from './live.ts';
@@ -10,6 +11,10 @@ interface Store {
   live: boolean;
   /** The live connection was refused or lost, as against not opened yet. */
   dropped: boolean;
+  /** When the server was last heard, once that is a minute ago; null while what's shown is current. */
+  asOf: number | null;
+  /** It was old at some point since this page opened. */
+  wasOld: boolean;
   failed: boolean;
   /** A proxy in front of Patchboard asked to sign in again. */
   proxySignIn: boolean;
@@ -17,7 +22,7 @@ interface Store {
   auth: 'password' | 'forward' | 'oidc' | 'removed' | null;
 }
 
-const Ctx = createContext<Store>({ snap: null, live: false, dropped: false, failed: false, proxySignIn: false, auth: null });
+const Ctx = createContext<Store>({ snap: null, live: false, dropped: false, asOf: null, wasOld: false, failed: false, proxySignIn: false, auth: null });
 
 function apply(prev: Snapshot, e: ServerEvent): Snapshot {
   switch (e.type) {
@@ -26,7 +31,7 @@ function apply(prev: Snapshot, e: ServerEvent): Snapshot {
     case 'sources':
       return { ...prev, sources: e.sources };
     case 'alerts':
-      return { ...prev, alerts: e.alerts, ...(e.ignored ? { ignored: e.ignored } : {}), ...(e.ignoredAlerts ? { ignoredAlerts: e.ignoredAlerts } : {}) };
+      return { ...prev, alerts: e.alerts, ...(e.ignored ? { ignored: e.ignored, ignoredAlways: e.ignoredAlways, parked: e.parked } : {}), ...(e.ignoredAlerts ? { ignoredAlerts: e.ignoredAlerts } : {}) };
     case 'changes':
       return { ...prev, changes: e.changes };
     case 'updates':
@@ -37,6 +42,8 @@ function apply(prev: Snapshot, e: ServerEvent): Snapshot {
       return { ...prev, feedMutes: e.mutes };
     case 'pages':
       return { ...prev, pages: e.pages };
+    case 'menu':
+      return { ...prev, menu: e.menu };
     case 'brand':
       return { ...prev, brand: e.brand };
     case 'boards':
@@ -55,12 +62,24 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [live, setLive] = useState(false);
   const [dropped, setDropped] = useState(false);
+  const [asOf, setAsOf] = useState<number | null>(null);
+  const [wasOld, setWasOld] = useState(false);
   const [failed, setFailed] = useState(false);
   const [proxySignIn, setProxySignIn] = useState(false);
   const [auth, setAuth] = useState<Store['auth']>(null);
 
   useEffect(() => {
     let closed = false;
+    const age = startAge({
+      now: () => Date.now(),
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
+      visible: () => document.visibilityState === 'visible',
+      onOld: (at) => {
+        setAsOf(at);
+        if (at !== null) setWasOld(true);
+      },
+    });
     // The live line is open: a snapshot that failed is asked for again every
     // few seconds. While the line is down, opening it again loads one.
     let lineOpen = false;
@@ -97,7 +116,8 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
         if (s.demoStarted && demoStarted && s.demoStarted !== demoStarted) return location.reload();
         demoStarted = s.demoStarted ?? demoStarted;
         if (!closed) {
-          setParked(s.alerts);
+          age.loaded();
+          setMeant(s);
           setSnap(s);
           setFailed(false);
           setProxySignIn(false);
@@ -114,7 +134,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     const take = (events: ServerEvent[]) =>
       setSnap((prev) => {
         const next = prev ? events.reduce(apply, prev) : prev;
-        if (next) setParked(next.alerts);
+        if (next) setMeant(next);
         return next;
       });
     // An e-ink screen flashes on every redraw: what changes is gathered and
@@ -142,8 +162,10 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
         setDropped(false);
         void load();
       },
+      onHeard: () => age.heard(),
       onDown: () => {
         lineOpen = false;
+        age.lost();
         // Held for an e-ink screen: older than the snapshot the next line loads, so dropped.
         held = [];
         clearTimeout(again);
@@ -174,7 +196,9 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     // Back online, or back to the front of a tablet that slept: check now.
     const nudge = () => live.nudge();
     const shown = () => {
-      if (document.visibilityState === 'visible') live.nudge();
+      if (document.visibilityState !== 'visible') return;
+      age.shown();
+      live.nudge();
     };
     window.addEventListener('online', nudge);
     document.addEventListener('visibilitychange', shown);
@@ -185,6 +209,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       clearTimeout(again);
       clearInterval(flush);
       live.stop();
+      age.stop();
       window.removeEventListener('online', nudge);
       document.removeEventListener('visibilitychange', shown);
     };
@@ -195,7 +220,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
   const screen = snap?.household?.screen;
   useEffect(() => setEink(!!screen || look.eink, screen === 'eink-color' || (!screen && look.eink && look.einkColor)), [screen, look.eink, look.einkColor]);
 
-  return <Ctx.Provider value={{ snap, live, dropped, failed, proxySignIn, auth }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ snap, live, dropped, asOf, wasOld, failed, proxySignIn, auth }}>{children}</Ctx.Provider>;
 }
 
 /**

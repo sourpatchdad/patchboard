@@ -3,23 +3,28 @@
 
 import type { Hono } from 'hono';
 import type { RouteDeps } from './deps.ts';
-import { householdOf } from '../household.ts';
+import { householdNames, householdOf, troubleOf } from '../household.ts';
+import { householdEvent, householdSnapshot, meetNames } from '../viewers.ts';
 import { config } from '../config.ts';
+import { sentIds } from '../notify.ts';
 import { streamSSE } from 'hono/streaming';
 import { headOnly, openLine, untilClosed } from './util.ts';
 
 export function registerLive(app: Hono, { hub }: RouteDeps): void {
+  // Who is watching or asking is noted as it arrives, so the words that carry
+  // a name can go to a household device without it.
+  hub.subscribe((e) => {
+    if (e.type === 'source') meetNames(e.state);
+    if (e.type === 'sources') for (const s of Object.values(e.sources)) meetNames(s);
+  });
+
   // A household device gets the same picture with every control turned off,
   // except the lights and scenes it may still switch.
-  // What a household device never receives: the inbox is yours, not the family's.
-  const HOUSEHOLD_HIDDEN = new Set<string>(['fastmail']);
-  const withoutHidden = <T extends Record<string, unknown>>(sources: T): T => Object.fromEntries(Object.entries(sources).filter(([id]) => !HOUSEHOLD_HIDDEN.has(id))) as T;
-
   app.get('/api/snapshot', (c) => {
     const device = householdOf(c);
     const snap = hub.snapshot();
     return c.json(
-      device ? { ...snap, sources: withoutHidden(snap.sources), readOnly: true, household: { ...device, lights: !config.readOnly } } : snap,
+      device ? { ...householdSnapshot(snap, { names: householdNames(), trouble: device.trouble, sent: sentIds }), readOnly: true, household: { ...device, lights: !config.readOnly } } : snap,
     );
   });
 
@@ -32,10 +37,8 @@ export function registerLive(app: Hono, { hub }: RouteDeps): void {
       // A household device's own view changes reach that device and no one else.
       const device = householdOf(c);
       const unsubscribe = hub.subscribe((e) => {
-        if (e.type === 'household' && e.id !== device?.id) return;
-        if (device && e.type === 'source' && HOUSEHOLD_HIDDEN.has(e.state.id)) return;
-        const sent = device && e.type === 'sources' ? { ...e, sources: withoutHidden(e.sources) } : e;
-        void stream.writeSSE({ data: JSON.stringify(sent) });
+        const sent = device ? householdEvent(e, device.id, { names: householdNames(), trouble: troubleOf(device.id), sent: sentIds }, () => hub.snapshot()) : e.type === 'household' ? null : e;
+        if (sent) void stream.writeSSE({ data: JSON.stringify(sent) });
       });
       // A ping every 25 s keeps proxies from closing an idle line, and lets
       // the page tell a quiet line from a dead one (web/lib/live.ts). Named,

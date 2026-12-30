@@ -3,6 +3,7 @@
 // server (saving a board) and in the browser (the settings drawer).
 
 import { parseBangs } from './bangs.ts';
+import { PICTURE_NAME, PICTURES_COUNT } from './pictures.ts';
 
 export interface WidgetField {
   key: string;
@@ -18,12 +19,29 @@ export interface WidgetField {
    * Frigate's cameras) instead of typing names. Stored one per line, like
    * `multiline`; nothing ticked means all of them.
    */
-  pick?: 'groups' | 'cameras';
+  pick?: 'groups' | 'cameras' | 'pictures' | 'album';
+  /** Only asked when the widget's other settings give it something to do. */
+  when?: (config: Record<string, string>) => boolean;
   /** The cleaned value, or null when it isn't usable. Empty input clears the setting. */
   check: (raw: string) => string | null;
   /** The entries `check` would drop, as typed. The form names them, and a widget isn't saved while it has one. */
   unusable?: (raw: string) => string[];
+  /** As many entries as it keeps, where there can be too many. */
+  most?: number;
+  /** What stands between entries: a new line or a comma, unless it says otherwise. */
+  split?: RegExp;
 }
+
+/** Every entry typed, however many there are. */
+export const entriesOf = (raw: string, split = /[\n,]+/): string[] => raw.split(split).map((l) => l.trim()).filter(Boolean);
+
+/** Entries past the most a field keeps. */
+export const pastMost = (f: Pick<WidgetField, 'most' | 'split'>, raw: string): string[] => (f.most ? entriesOf(raw, f.split).slice(f.most) : []);
+
+/** For a field with one value: that value, when it can't be used. */
+const whole = (f: WidgetField, raw: string): string[] => (raw.trim() && f.check(raw) === null ? [raw.trim()] : []);
+/** For a field with a list: each entry that would be dropped. */
+const each = (f: WidgetField, raw: string): string[] => entriesOf(raw, f.split).filter((l) => f.check(l) === null);
 
 const lines = (raw: string, max: number) =>
   raw
@@ -59,6 +77,14 @@ export const groupsField: WidgetField = {
   },
 };
 
+/** Apps as tiles: at most this many side by side. A narrow card or screen shows as many as it has room for. */
+export const acrossField: WidgetField = {
+  key: 'across',
+  label: 'Apps in a row',
+  choices: [['', 'As many as fit'], ...['2', '3', '4', '5', '6', '7', '8'].map((n): [string, string] => [n, n])],
+  check: (raw) => (/^[2-8]$/.test(raw) ? raw : null),
+};
+
 /** Linkding: one tag, as Linkding spells it, with or without its #. Blank shows the latest. */
 export const tagField: WidgetField = {
   key: 'tag',
@@ -69,6 +95,7 @@ export const tagField: WidgetField = {
     const tag = raw.trim().replace(/^#+/, '');
     return /^[^\s,#!]{1,64}$/.test(tag) ? tag : null;
   },
+  unusable: (raw) => whole(tagField, raw),
 };
 
 /** Feed addresses: http or https, ten at most. */
@@ -82,6 +109,8 @@ export const feedsField: WidgetField = {
     const ok = lines(raw, 10).filter((u) => /^https?:\/\/[^\s]{3,500}$/i.test(u));
     return ok.length ? ok.join('\n') : null;
   },
+  most: 10,
+  unusable: (raw) => each(feedsField, raw),
 };
 
 /** Whether this browser or server can tell the time there. Asking for the time in any other zone throws. */
@@ -121,6 +150,7 @@ export const zonesField: WidgetField = {
     return ok.length ? ok.map((p) => p.line).join('\n') : null;
   },
   unusable: (raw) => clockPlaces(raw).filter((p) => !p.zone).map((p) => p.line),
+  most: 8,
 };
 
 /** GitHub repositories as owner/name, or their web address; twenty at most. */
@@ -136,6 +166,8 @@ export const reposField: WidgetField = {
       .filter((r) => /^[\w.-]{1,39}\/[\w.-]{1,100}$/.test(r));
     return ok.length ? [...new Set(ok)].join('\n') : null;
   },
+  most: 20,
+  unusable: (raw) => each(reposField, raw),
 };
 
 export const ENGINES: Record<string, { name: string; url: string }> = {
@@ -160,6 +192,7 @@ export const searchUrlField: WidgetField = {
   hint: 'For Another site: an https address with %s where your words go.',
   placeholder: 'https://search.example.com/?q=%s',
   check: (raw) => (/^https:\/\/[^\s]{3,300}$/i.test(raw.trim()) && raw.includes('%s') ? raw.trim() : null),
+  unusable: (raw) => whole(searchUrlField, raw),
 };
 
 /** Your own search shortcuts: "yt=https://...%s", one per line. */
@@ -173,6 +206,9 @@ export const bangsField: WidgetField = {
     const ok = parseBangs(raw);
     return ok.length ? ok.map((b) => `${b.key}=${b.url}`).join('\n') : null;
   },
+  most: 20,
+  split: /\n+/,
+  unusable: (raw) => each(bangsField, raw),
 };
 
 /** Where a search goes. */
@@ -182,14 +218,14 @@ export function searchUrl(cfg: Record<string, string> | undefined, words: string
 }
 
 /**
- * Markets: one per line, with an optional label. Coins (BTC, bitcoin) come
- * from CoinGecko, a pair of currencies (EUR/USD) from the European Central
- * Bank, and anything else (AAPL, ^GSPC, VTI) from Yahoo Finance.
+ * Markets: one per line, with an optional label. Coins (BTC, bitcoin,
+ * CAKE-COIN) come from CoinGecko, a pair of currencies (EUR/USD) from the
+ * European Central Bank, and anything else (AAPL, ^GSPC, VTI) from Yahoo Finance.
  */
 export const symbolsField: WidgetField = {
   key: 'symbols',
   label: 'What to follow',
-  hint: 'One per line: a coin (BTC), a stock or fund (AAPL, VTI), an index (^GSPC) or two currencies (EUR/USD). Write S&P 500=^GSPC to name it.',
+  hint: 'One per line: a top 100 coin (BTC), a stock or fund (AAPL, VTI), an index (^GSPC) or two currencies (EUR/USD). If a stock has the same ticker as a coin, add -COIN for the coin: CAKE-COIN. Write S&P 500=^GSPC to name it.',
   placeholder: 'Bitcoin=BTC',
   multiline: true,
   check: (raw) => {
@@ -208,6 +244,9 @@ export const symbolsField: WidgetField = {
       .filter((l): l is string => !!l);
     return ok.length ? [...new Set(ok)].join('\n') : null;
   },
+  most: 12,
+  split: /\n+/,
+  unusable: (raw) => each(symbolsField, raw),
 };
 
 /** Chores: one per line, a name and how often in days. The name alone just counts the days since. */
@@ -236,6 +275,10 @@ export const choresField: WidgetField = {
     const list = parseChores(raw);
     return list.length ? list.map((c) => (c.every ? `${c.name}=${c.every}` : c.name)).join('\n') : null;
   },
+  most: 20,
+  split: /\n+/,
+  // A name always counts; a number of days nobody could mean would be left off it.
+  unusable: (raw) => entriesOf(raw, choresField.split).filter((l) => /=\s*-?\d+$/.test(l) && !parseChores(l)[0]?.every),
 };
 
 /** Countdowns: Name=2026-12-25 for a day, or Name=12-25 for the same day every year. */
@@ -264,6 +307,9 @@ export const eventsField: WidgetField = {
       .filter((l): l is string => !!l);
     return ok.length ? ok.join('\n') : null;
   },
+  most: 8,
+  split: /\n+/,
+  unusable: (raw) => each(eventsField, raw),
 };
 
 /** A page a Web page widget may show: http or https, with no name and password in it. */
@@ -284,6 +330,7 @@ export const frameUrlField: WidgetField = {
   hint: 'The page to show, starting with https:// or http://. Your own apps usually allow it; many public sites refuse to be shown inside another page.',
   placeholder: 'https://grafana.example.com/d/home?kiosk',
   check: frameUrl,
+  unusable: (raw) => whole(frameUrlField, raw),
 };
 
 export const FRAME_HEIGHTS = ['short', 'medium', 'tall'] as const;
@@ -297,6 +344,67 @@ export const frameHeightField: WidgetField = {
     ['tall', 'Tall'],
   ],
   check: (raw) => ((FRAME_HEIGHTS as readonly string[]).includes(raw) ? raw : null),
+};
+
+/** The Pictures widget: whose, and for Immich, which. Nothing set: the person's own. */
+export const picturesFromField: WidgetField = {
+  key: 'from',
+  label: 'Show',
+  choices: [
+    ['', 'Your pictures'],
+    ['favorites', 'Immich favorites'],
+    ['thisday', 'Immich, this day in other years'],
+    ['album', 'An Immich album'],
+    ['library', 'Anything in Immich'],
+  ],
+  check: (raw) => (['favorites', 'thisday', 'album', 'library'].includes(raw) ? raw : null),
+};
+
+export const albumField: WidgetField = {
+  key: 'album',
+  label: 'Album',
+  pick: 'album',
+  when: (c) => c.from === 'album',
+  check: (raw) => (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw.trim()) ? raw.trim().toLowerCase() : null),
+};
+
+/** The ones ticked, by file. None ticked: all of them, later ones too. */
+export const picturesField: WidgetField = {
+  key: 'pictures',
+  label: 'Pictures',
+  hint: 'Tick the ones to show. None ticked shows them all.',
+  multiline: true,
+  pick: 'pictures',
+  when: (c) => !c.from,
+  check: (raw) => {
+    const ok = [...new Set(lines(raw, PICTURES_COUNT).filter((f) => PICTURE_NAME.test(f)))];
+    return ok.length ? ok.join('\n') : null;
+  },
+};
+
+/** Minutes each stays up. `press`: until someone presses it. */
+export const picturesEveryField: WidgetField = {
+  key: 'every',
+  label: 'Next picture',
+  choices: [
+    ['', 'Every 5 minutes'],
+    ['1', 'Every minute'],
+    ['60', 'Every hour'],
+    ['1440', 'Every day'],
+    ['press', 'Only when pressed'],
+  ],
+  check: (raw) => (['1', '60', '1440', 'press'].includes(raw) ? raw : null),
+};
+
+/** Backups: Healthchecks watches any job, so only the ones that say they are backups count unless told otherwise. */
+export const whichChecksField: WidgetField = {
+  key: 'checks',
+  label: 'From Healthchecks',
+  choices: [
+    ['', 'Checks with backup in their name or tags'],
+    ['all', 'Every check'],
+  ],
+  check: (raw) => (raw === 'all' ? raw : null),
 };
 
 /** Where the boards' Web page widgets load from: the only sites the page lets itself frame. */

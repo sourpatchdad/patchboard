@@ -1,6 +1,7 @@
 // Settings, Look: the name in the header and the tab.
 // Shared by every device, unlike the rest of the Look tab.
 
+import { sendOr } from '../lib/send.ts';
 import { useState } from 'react';
 import { useStore } from '../lib/store.tsx';
 import { Section } from './ui.tsx';
@@ -17,12 +18,8 @@ export function NameForm() {
 
   const save = async (next: { name?: string }) => {
     setErr('');
-    const res = await fetch('/api/brand', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-      body: JSON.stringify({ name: brand.name ?? '', ...next }),
-    });
-    if (!res.ok) return setErr(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+    const failed = await sendOr('/api/brand', { method: 'PUT', body: { name: brand.name ?? '', ...next } });
+    if (failed) return setErr(failed);
     setName(null);
   };
 
@@ -48,14 +45,14 @@ export function NameForm() {
           {tr('Save')}
         </button>
       )}
-      {err && <span className="crit-text">{err}</span>}
+      {err && <span className="crit-text" role="alert">{err}</span>}
     </form>
   );
 }
 
 export function BrandName({ children }: { children?: React.ReactNode }) {
   return (
-    <Section title="Name" count={tr('every device')} className="span-all">
+    <Section title="Name" count={tr('on every device')} className="span-all">
       <NameForm />
       {children}
     </Section>

@@ -2,13 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    # release/1.36 and the like: a fix to a release after main has moved on to the next.
+    branches: [main, dev, 'release/**']
   pull_request:
 
 permissions:
   contents: read
 
-# A newer push to a pull request stops the older run. Every commit on main and dev is checked to the end.
+# A newer push to a pull request stops the older run. Every commit on main, dev and a release branch is checked to the end.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.ref_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -56,6 +57,12 @@ jobs:
       - run: node scripts/check-home.mjs
       - run: node scripts/check-settings.mjs
       - run: node scripts/check-accessibility.mjs
+      - run: node scripts/check-touch.mjs
+      - run: node scripts/check-lists.mjs
+      - run: node scripts/check-trouble.mjs
+      - run: node scripts/check-pages.mjs
+      - run: node scripts/check-arrange.mjs
+      - run: node scripts/check-editor.mjs
       - run: node scripts/check-contrast.mjs
       - run: node scripts/check-zoom.mjs
       - run: node scripts/check-text-zoom.mjs
@@ -196,10 +203,11 @@ jobs:
           jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null
 
   # A push to dev or main that passed becomes that branch's image. The one
-  # job here that may write packages, and a pull request never runs it.
+  # job here that may write packages, and a pull request never runs it. A
+  # release branch publishes nothing here: only its tag does.
   edge:
     needs: checks
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev') }}
     permissions:
       contents: read
       packages: write

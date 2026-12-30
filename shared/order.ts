@@ -6,6 +6,7 @@
 // lands in its catalog group, after the arranged ones, so nothing disappears.
 
 import { type JsonWidgetConfig, validateJsonConfig } from './jsonwidget.ts';
+import { KEEP_ERROR, KEEP_MAX, sizeOf, unknownFields } from './keep.ts';
 import type { Bookmark, Catalog, Service } from './types.ts';
 
 /** An app created in the UI rather than in services.yaml or labels. */
@@ -157,11 +158,45 @@ export function adoptYaml(cat: Catalog, prev: AppOrder | null | undefined): AppO
   return { ...p, groups, apps, added, ...(links.length ? { addedLinks: links } : {}) };
 }
 
-/** A clean layout from untrusted input, or an error message. */
-export function validateOrder(input: unknown): { order: AppOrder } | { error: string } {
+const ORDER_KEYS = new Set(['groups', 'apps', 'renamed', 'hidden', 'icons', 'added', 'addedLinks', 'stats', 'phone']);
+const APP_KEYS = new Set(['name', 'group', 'label', 'href', 'icon', 'container', 'description', 'expectStopped', 'check']);
+const LINK_KEYS = new Set(['name', 'href', 'icon', 'source']);
+const PHONE_KEYS = new Set(['groups', 'apps']);
+
+/**
+ * A layout about to be saved, with what a newer Patchboard put in the one it
+ * replaces. A page builds the layout from the apps it shows, so it can't send
+ * back fields it was never given.
+ */
+export function carryUnknown(next: AppOrder, prev: AppOrder | null | undefined): AppOrder {
+  if (!prev) return next;
+  const by = <T extends { name: string }>(list: T[] | undefined, was: T[] | undefined, known: ReadonlySet<string>): T[] | undefined => {
+    const old = new Map((was ?? []).map((x) => [x.name, x]));
+    const names = new Set((list ?? []).map((x) => x.name));
+    const gone = (was ?? []).filter((x) => !names.has(x.name));
+    const fresh = (list ?? []).filter((x) => !old.has(x.name));
+    // One name went and one came, with the same container or link: renamed.
+    const key = (x: T & { container?: string; href?: string }) => x.container ?? x.href;
+    if (gone.length === 1 && fresh.length === 1 && key(gone[0]) && key(gone[0]) === key(fresh[0])) old.set(fresh[0].name, gone[0]);
+    return list?.map((x) => (old.has(x.name) ? { ...unknownFields(old.get(x.name)!, known), ...x } : x));
+  };
+  const added = by(next.added, prev.added, APP_KEYS);
+  const addedLinks = by(next.addedLinks, prev.addedLinks, LINK_KEYS);
+  return {
+    ...unknownFields(prev, ORDER_KEYS),
+    ...next,
+    ...(added ? { added } : {}),
+    ...(addedLinks ? { addedLinks } : {}),
+    ...(next.phone && prev.phone ? { phone: { ...unknownFields(prev.phone, PHONE_KEYS), ...next.phone } } : {}),
+  };
+}
+
+/** A clean layout from untrusted input, or an error message. What a newer Patchboard saved stays in it (shared/keep.ts) unless `keep` is false, as for a household device. */
+export function validateOrder(input: unknown, keep = true): { order: AppOrder } | { error: string } {
   const raw = input as Record<string, unknown> | null;
   const isMap = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
   if (!raw || !Array.isArray(raw.groups) || !isMap(raw.apps)) return { error: 'Expected { groups: [...], apps: { group: [...] } }' };
+  if (sizeOf(raw) === Infinity) return { error: KEEP_ERROR };
   if (raw.groups.length > 100 || !raw.groups.every(isName)) return { error: 'Bad group list' };
   const entries = Object.entries(raw.apps);
   if (entries.length > 100) return { error: 'Too many groups' };
@@ -170,7 +205,14 @@ export function validateOrder(input: unknown): { order: AppOrder } | { error: st
     if (!isName(g) || !Array.isArray(list) || list.length > 300 || !list.every(isName)) return { error: `Bad app list for ${g.slice(0, 40)}` };
     apps[g] = [...new Set(list)];
   }
-  const order: AppOrder = { groups: [...new Set((raw.groups as string[]).map((g) => g.trim()))], apps };
+  let kept = 0;
+  const extra = (x: object, known: ReadonlySet<string>): Record<string, unknown> => {
+    if (!keep) return {};
+    const more = unknownFields(x, known);
+    kept += sizeOf(more);
+    return more;
+  };
+  const order: AppOrder = { ...extra(raw, ORDER_KEYS), groups: [...new Set((raw.groups as string[]).map((g) => g.trim()))], apps };
 
   if (raw.renamed !== undefined) {
     if (!isMap(raw.renamed)) return { error: 'Bad renamed map' };
@@ -203,6 +245,7 @@ export function validateOrder(input: unknown): { order: AppOrder } | { error: st
       if (a.label != null && a.label !== '' && !isName(a.label)) return { error: `${a.name}: bad short name` };
       if (a.check != null && typeof a.check !== 'boolean' && !isUrl(a.check)) return { error: `${a.name}: the check must be on, off or an http(s) address` };
       added.push({
+        ...extra(a, APP_KEYS),
         name: a.name.trim(),
         group: a.group.trim(),
         ...(a.label ? { label: (a.label as string).trim() } : {}),
@@ -222,7 +265,7 @@ export function validateOrder(input: unknown): { order: AppOrder } | { error: st
     for (const b of raw.addedLinks as Record<string, unknown>[]) {
       if (!isMap(b) || !isName(b.name) || !isUrl(b.href)) return { error: 'Each link needs a name and an http(s) address' };
       if (b.icon != null && b.icon !== '' && !(typeof b.icon === 'string' && ICON.test(b.icon))) return { error: `${b.name}: bad icon` };
-      links.push({ name: (b.name as string).trim(), href: b.href as string, ...(b.icon ? { icon: b.icon as string } : {}) });
+      links.push({ ...extra(b, LINK_KEYS), name: (b.name as string).trim(), href: b.href as string, ...(b.icon ? { icon: b.icon as string } : {}) });
     }
     if (links.length) order.addedLinks = links;
   }
@@ -236,20 +279,22 @@ export function validateOrder(input: unknown): { order: AppOrder } | { error: st
       if (!isName(g) || !Array.isArray(list) || list.length > 300 || !list.every(isName)) return { error: 'Bad phone order' };
       own[g] = [...new Set(list as string[])];
     }
-    order.phone = { groups: [...new Set(p.groups as string[])], apps: own };
+    order.phone = { ...extra(p, PHONE_KEYS), groups: [...new Set(p.groups as string[])], apps: own };
   }
   if (raw.stats !== undefined) {
     if (!isMap(raw.stats) || Object.keys(raw.stats).length > 200) return { error: 'Bad live numbers' };
     const stats: Record<string, JsonWidgetConfig> = {};
     for (const [name, cfg] of Object.entries(raw.stats)) {
       if (!isName(name)) return { error: 'Bad live number' };
-      const v = validateJsonConfig(cfg);
+      const v = validateJsonConfig(cfg, keep);
       if ('error' in v) return { error: `${name}: ${v.error}` };
       stats[name] = { ...v.config, fields: v.config.fields.slice(0, 1) };
+      const plain = validateJsonConfig(cfg, false);
+      if ('config' in plain) kept += JSON.stringify(v.config).length - JSON.stringify(plain.config).length;
     }
     if (Object.keys(stats).length) order.stats = stats;
   }
-  return { order };
+  return kept > KEEP_MAX ? { error: KEEP_ERROR } : { order };
 }
 
 /** The catalog arranged: groups in order, renamed, apps placed, hidden ones set aside. */
@@ -263,8 +308,9 @@ export function applyOrder(cat: Catalog, order: AppOrder | null | undefined): Ca
   const addedNames = new Set((order.added ?? []).map((a) => a.name));
   const base: Catalog['groups'] = cat.groups.map((g) => ({ ...g, services: g.services.filter((s) => !addedNames.has(s.name)) }));
   for (const a of order.added ?? []) {
-    const { group, ...rest } = a;
-    const svc: Service = { ...rest, source: 'ui' };
+    const { name, group, label, href, icon: own, container, description, expectStopped, check } = a;
+    // Named one by one: a newer version's fields stay in the saved layout and go to no screen.
+    const svc: Service = { name, ...(label ? { label } : {}), ...(href ? { href } : {}), ...(own ? { icon: own } : {}), ...(container ? { container } : {}), ...(description ? { description } : {}), ...(expectStopped ? { expectStopped } : {}), ...(check != null ? { check } : {}), source: 'ui' };
     let g = base.find((x) => x.name === group);
     if (!g) base.push((g = { name: group, services: [] }));
     g.services.push(svc);
@@ -303,7 +349,7 @@ export function applyOrder(cat: Catalog, order: AppOrder | null | undefined): Ca
   }
   const groups = [...out].filter(([, services]) => services.length > 0).map(([name, services]) => ({ name, services }));
   const linkNames = new Set((order.addedLinks ?? []).map((b) => b.name));
-  const allDock: Bookmark[] = [...cat.dock.filter((b) => !linkNames.has(b.name)), ...(order.addedLinks ?? []).map((b) => ({ ...b, source: 'ui' as const }))];
+  const allDock: Bookmark[] = [...cat.dock.filter((b) => !linkNames.has(b.name)), ...(order.addedLinks ?? []).map((b) => ({ name: b.name, href: b.href, ...(b.icon ? { icon: b.icon } : {}), source: 'ui' as const }))];
   const dock: Bookmark[] = allDock.filter((b) => !hidden.has(b.name)).map(icon);
   const hiddenDock = allDock.filter((b) => hidden.has(b.name)).map(icon);
   return {
@@ -316,7 +362,7 @@ export function applyOrder(cat: Catalog, order: AppOrder | null | undefined): Ca
     hiddenDock,
     iconOverrides: order.icons,
     statApps: order.stats ? Object.keys(order.stats) : undefined,
-    phoneOrder: order.phone,
+    phoneOrder: order.phone && { groups: order.phone.groups, apps: order.phone.apps },
   };
 }
 

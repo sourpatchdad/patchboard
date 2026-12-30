@@ -5,7 +5,7 @@
 //   - the page scrolling sideways;
 //   - a box that scrolls further than what's in it (an invisible tap area or
 //     hint stretching it, as a stream's card once did);
-//   - text cut off without an ellipsis;
+//   - text cut off without an ellipsis, or a word broken in the middle;
 //   - anything opened that leaves the screen;
 //   - on touch, a control that answers less than 44px around its middle, or
 //     one another control's tap area covers;
@@ -36,6 +36,29 @@ const PAGES = [
   '/settings?tab=connections', '/settings?tab=connections&part=access', '/settings?tab=connections&part=apps',
   '/settings?tab=connections&part=backup', '/settings?tab=activity',
 ];
+/** Runs in the page. An update's buttons move along their line with its words
+    ("found 9 minutes ago"), and the line under it has to answer below each of
+    them: pressed 12px above its middle, at 40 lengths. */
+function noticeSweep() {
+  const notice = document.querySelector('.update-notice');
+  const line = document.querySelector('.update-notes summary');
+  if (!notice || !line) return ['no update with release notes to press'];
+  line.scrollIntoView({ block: 'center' });
+  const [words, was] = [notice.firstChild, notice.firstChild.data];
+  const bad = new Set();
+  for (let n = 0; n < 40; n++) {
+    words.data = was + ' x'.repeat(n);
+    const r = line.getBoundingClientRect();
+    for (const b of notice.querySelectorAll('a, button')) {
+      const q = b.getBoundingClientRect();
+      const x = q.left + q.width / 2;
+      if (x < r.right && !line.contains(document.elementFromPoint(x, r.top + r.height / 2 - 12))) bad.add(`"${b.textContent}" answers for the release notes under it`);
+      if (!b.contains(document.elementFromPoint(x, q.top + q.height / 2 + 11))) bad.add(`"${b.textContent}" loses its lower edge`);
+    }
+  }
+  words.data = was;
+  return [...bad];
+}
 const touch = { isMobile: true, hasTouch: true };
 const SIZES = [
   { name: 'desktop', viewport: { width: 1440, height: 900 } },
@@ -126,6 +149,21 @@ function inspect({ scope, touch }) {
     // Text for screen readers only is meant to be clipped to a pixel.
     if (el.clientWidth <= 1 || el.closest('.sr-only, .visually-hidden')) continue;
     if (el.scrollWidth > el.clientWidth + 2) bad.push(`${name(el)} cuts its text off`);
+  }
+
+  // A word broken in the middle: text wraps between words, and its box makes room for the longest.
+  const range = document.createRange();
+  for (const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); walk.nextNode(); ) {
+    const node = walk.currentNode;
+    const el = node.parentElement;
+    // Addresses, commands and log lines may break anywhere.
+    if (!node.data.trim() || !shown(el) || el.closest('.sr-only, .visually-hidden, pre, code, textarea, [role=log]')) continue;
+    for (const word of node.data.matchAll(/\p{L}{4,}/gu)) {
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0.5).map((r) => Math.round(r.top)));
+      if (lines.size > 1) bad.push(`${name(el)} breaks the word ${word[0]}`);
+    }
   }
 
   // Icons cut in half by the edge of a box that clips or scrolls sideways.
@@ -296,6 +334,11 @@ try {
         await settle(900);
         note(where, await check({ scope: null, touch: isTouch }));
         measured++;
+        if (isTouch && !live && path === '/c/sonarr') {
+          // The notes come after the notice.
+          await page.waitForSelector('.update-notes summary', { timeout: 10_000 }).catch(() => {});
+          note(where, await page.evaluate(noticeSweep));
+        }
 
         // Everything a button opens, one at a time, then closed again.
         const openers = await page.evaluate((skip) => {

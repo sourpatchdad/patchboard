@@ -3,6 +3,7 @@
 // shows as "Saved" with a blank field to replace it. Anything set in the
 // environment shows as locked, because the environment wins.
 
+import { sendOrThrow, SLOW_MS } from '../lib/send.ts';
 import { PlacePicker } from './FirstRun.tsx';
 import { HoldButton } from './Hold.tsx';
 import { useEffect, useRef, useState } from 'react';
@@ -14,7 +15,7 @@ import { sourceOf } from '../../shared/feeds.ts';
 import type { Snapshot } from '../../shared/types.ts';
 import { integrationOf } from '../lib/connect.ts';
 import { useStore } from '../lib/store.tsx';
-import { Busy } from './Busy.tsx';
+import { Button } from './Button.tsx';
 
 /**
  * Where this service already runs, from the app on Apps that stands for it:
@@ -41,16 +42,7 @@ export type SetupResult = { ok: boolean; text: string; done?: boolean };
 /** Long enough to read the check and the summary under it. */
 const DONE_PAUSE = 1400;
 
-async function call(url: string, method: string, body?: unknown): Promise<Record<string, unknown>> {
-  const res = await fetch(url, {
-    method,
-    headers: { 'Content-Type': 'application/json', 'X-Patchboard': 'action' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error((json.error as string) ?? `HTTP ${res.status}`);
-  return json;
-}
+const call = (url: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<Record<string, unknown>> => sendOrThrow(url, { method, body, act: method === 'POST', ms: SLOW_MS });
 
 export function IntegrationForm({
   integration,
@@ -59,6 +51,7 @@ export function IntegrationForm({
   readOnly,
   onSaved,
   onClose,
+  onTyped,
   result,
   setResult,
 }: {
@@ -69,6 +62,8 @@ export function IntegrationForm({
   onSaved: (all: SetupIntegration[]) => void;
   /** focus: false when you were busy elsewhere as it folded, so focus stays where you are. */
   onClose: (opts?: { focus: boolean }) => void;
+  /** Whether anything typed here isn't saved. */
+  onTyped?: (typed: boolean) => void;
   /** Kept by the list, so the message survives the row moving when it turns on. */
   result: SetupResult | null;
   setResult: (r: SetupResult | null) => void;
@@ -88,6 +83,14 @@ export function IntegrationForm({
       return next;
     });
   }, [setup]);
+  const typed = setup.fields.some((f) => {
+    const now = values[f.name] ?? '';
+    return !f.locked && now !== (f.kind === 'secret' ? '' : (f.value ?? '')) && !(f.name === urlField && now === found?.url);
+  });
+  useEffect(() => {
+    onTyped?.(typed);
+    return () => onTyped?.(false);
+  }, [typed]);
   const [busy, setBusy] = useState<'test' | 'save' | 'remove' | 'find' | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   // Saved and connected: leave the check up for a beat, then fold the form
@@ -166,7 +169,9 @@ export function IntegrationForm({
     try {
       const r = await call(`/api/setup/integrations/${integration.id}`, 'PUT', { values: payload() });
       onSaved(r.integrations as SetupIntegration[]);
-      setValues((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => setup.fields.find((f) => f.name === k)?.kind !== 'secret')));
+      // As the server keeps it: an address loses its last slash, and a secret never comes back.
+      const now = (r.integrations as SetupIntegration[]).find((x) => x.id === integration.id)?.fields ?? setup.fields;
+      setValues(Object.fromEntries(now.filter((f) => !f.locked && f.kind !== 'secret').map((f) => [f.name, f.value ?? ''])));
       const check = r.check as { ok: boolean; text: string } | undefined;
       setResult(
         !check
@@ -212,9 +217,9 @@ export function IntegrationForm({
     >
       {canFind && (
         <div className="setup-auto">
-          <button type="button" className="button board-save" disabled={!!busy} onClick={() => void connectForMe()}>
-            <Busy on={!!(busy === 'find')} word={tr('Connecting...')}>{tr('Connect {name} for me', { name: found!.name })}</Busy>
-          </button>
+          <Button kind="solid" disabled={!!busy && busy !== 'find'} busy={busy === 'find'} working={tr('Connecting...')} onClick={() => void connectForMe()}>
+            {tr('Connect {name} for me', { name: found!.name })}
+          </Button>
           <small>{tr('Reads its API key from its own settings through Docker. The key stays on this server. Or fill in the key below.')}</small>
         </div>
       )}
@@ -288,13 +293,13 @@ export function IntegrationForm({
       {integration.where && <p className="settings-note">{integration.where}</p>}
       {demo && <p className="settings-note">{tr('Demo mode: Test checks the fields are filled in. Nothing connects or saves.')}</p>}
       <div className="setup-actions">
-        <button type="button" className="button button-quiet setup-test" disabled={readOnly} aria-disabled={!!busy || undefined} onClick={() => !busy && void test()}>
-          <Busy on={!!(busy === 'test')} word={tr('Testing...')}>{tr('Test connection')}</Busy>
-        </button>
+        <Button kind="quiet" className="setup-test" disabled={readOnly || (!!busy && busy !== 'test')} busy={busy === 'test'} working={tr('Testing...')} onClick={() => void test()}>
+          {tr('Test connection')}
+        </Button>
         {editable && (
-          <button type="submit" className="button board-save" disabled={disabled} aria-disabled={!!busy || undefined}>
-            <Busy on={!!(busy === 'save')} word={tr('Saving...')}>{tr('Save')}</Busy>
-          </button>
+          <Button kind="solid" type="submit" disabled={disabled || (!!busy && busy !== 'save')} busy={busy === 'save'} working={tr('Saving...')}>
+            {tr('Save')}
+          </Button>
         )}
         <button type="button" className="text-button" onClick={() => onClose()}>
           {tr('Cancel')}

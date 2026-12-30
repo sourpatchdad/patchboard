@@ -1,13 +1,14 @@
 import { useContext } from 'react';
+import { inkFor, readInk } from '../lib/ink.ts';
 import { WidgetCtx } from '../board/widget-context.ts';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { SourceState } from '../../shared/types.ts';
 import { INTEGRATIONS } from '../../shared/integrations.ts';
 import { ago, agoLong } from '../lib/format.ts';
 import { useStore } from '../lib/store.tsx';
 import { iconUrl } from '../lib/services.ts';
-import { t } from '../lib/i18n.ts';
+import { msg, t } from '../lib/i18n.ts';
 
 export function Section(props: {
   title: string;
@@ -15,6 +16,8 @@ export function Section(props: {
   action?: { label: string; to?: string; href?: string; onClick?: () => void };
   source?: SourceState;
   className?: string;
+  /** The page is already called this: the heading is there for a screen reader, and only the count shows. */
+  named?: boolean;
   /** An anchor, so a link elsewhere can land on this section. */
   id?: string;
   children: ReactNode;
@@ -23,7 +26,7 @@ export function Section(props: {
   // Inside a Home widget, the widget's own name (if someone renamed it) wins.
   const widget = useContext(WidgetCtx);
   const title = widget?.title || t(props.title);
-  const { live, dropped, failed } = useStore();
+  const { live, dropped, failed, snap } = useStore();
   // On the board every widget wears a light: its integration's health, or,
   // for one built from several, whether Patchboard itself is live.
   const led: { state: LedState; label: string } | null = source
@@ -34,13 +37,13 @@ export function Section(props: {
       : null;
   return (
     <section className={`section ${className ?? ''}`} id={id}>
-      <header className="section-head">
+      <header className={props.named && count == null ? 'sr-only' : 'section-head'}>
         {/* A light only when it says something: a healthy widget wears none. */}
         {led && led.state !== 'ok' && <Led state={led.state} label={led.label} />}
-        <h2>{title}</h2>
+        <h2 className={props.named ? 'sr-only' : undefined}>{title}</h2>
         {count != null && <span className="section-count">{count}</span>}
         {source && !source.ok && source.error && (
-          <span className="section-stale">{source.updatedAt ? `Stale, last updated ${ago(source.updatedAt)}` : 'Not reachable'}</span>
+          <span className="section-stale">{source.updatedAt ? t('Last answered {ago}', { ago: agoLong(source.updatedAt) }) : t('Not reachable')}</span>
         )}
         {action &&
           (action.onClick ? (
@@ -60,8 +63,13 @@ export function Section(props: {
       {/* What broke, in words a phone can read, and the way to fix it. */}
       {source && !source.ok && source.error && (
         <p className="section-error">
-          {INTEGRATIONS.find((i) => i.id === source.id)?.name ?? source.label}: {source.error.replace(/\.$/, '')}.{' '}
-          <Link to={`/settings?tab=connections&setup=${encodeURIComponent(source.id)}`}>Check the connection</Link>
+          {INTEGRATIONS.find((i) => i.id === source.id)?.name ?? source.label}: {source.error.replace(/\.$/, '')}.
+          {!snap?.readOnly && (
+            <>
+              {' '}
+              <Link to={`/settings?tab=connections&setup=${encodeURIComponent(source.id)}`}>{t('Check the connection')}</Link>
+            </>
+          )}
         </p>
       )}
       {children}
@@ -71,14 +79,14 @@ export function Section(props: {
 
 export type LedState = 'ok' | 'warn' | 'crit' | 'idle';
 
-const LED_WORDS: Record<LedState, string> = { ok: 'live', warn: 'stale', crit: 'not reachable', idle: 'idle' };
+const LED_WORDS: Record<LedState, string> = { ok: msg('live'), warn: msg('stale'), crit: msg('not reachable'), idle: msg('idle') };
 
 /**
  * A light in a patch-panel socket: a quiet glow while live, amber when
  * stale, red when down, dark when idle. The one status mark across Patchboard.
  */
 export function Led({ state, label }: { state: LedState; label?: string }) {
-  return label ? <span className="led" data-state={state} role="img" aria-label={`${label}: ${LED_WORDS[state]}`} /> : <span className="led" data-state={state} aria-hidden />;
+  return label ? <span className="led" data-state={state} role="img" aria-label={`${label}: ${t(LED_WORDS[state])}`} /> : <span className="led" data-state={state} aria-hidden />;
 }
 
 /** Mono is the label layer: identifiers like container names get it. */
@@ -87,9 +95,19 @@ export function Ident({ children }: { children: ReactNode }) {
 }
 
 /** "S02E06 Dead Reckoning": the episode code in mono, the title in the body face. */
+const RELEASES = new Set([msg('Digital release'), msg('Physical release'), msg('In cinemas')]);
+
+/** The line under a title in the reader's language: a movie's kind of release, or a run of episodes. */
+export function episodeText(text?: string): string | undefined {
+  if (text && RELEASES.has(text)) return t(text);
+  const run = /^(S\d+E\d+) to (S\d+E\d+)$/.exec(text ?? '');
+  return run ? t('{from} to {to}', { from: run[1], to: run[2] }) : text;
+}
+
 export function Episode({ text }: { text?: string }) {
-  const m = /^(S\d+E\d+)\s*(.*)$/.exec(text ?? '');
-  if (!m) return <>{text}</>;
+  const said = episodeText(text);
+  const m = /^(S\d+E\d+)\s*(.*)$/.exec(said ?? '');
+  if (!m) return <>{said}</>;
   return (
     <>
       <code className="ep">{m[1]}</code>
@@ -112,6 +130,15 @@ export function WithSubject({ title, subject }: { title: string; subject?: strin
   );
 }
 
+/** An image or a path on a narrow screen: a new line starts after a slash or a colon before a word is broken. */
+export const breakable = (text: string): ReactNode =>
+  text.match(/[^/:]*[/:]|[^/:]+$/g)?.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }
@@ -119,6 +146,7 @@ export function Empty({ children }: { children: ReactNode }) {
 /** Service icon with a monogram fallback when the CDN has nothing. */
 export function Icon({ name, icon, size = 22 }: { name: string; icon?: string; size?: number }) {
   const [broken, setBroken] = useState(false);
+  const [, read] = useState('');
   // No icon set: ask for one by the name itself; the server knows thousands, by alias too.
   const byName = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const src = iconUrl(icon ?? (byName.length > 1 ? `${byName}.png` : undefined));
@@ -137,6 +165,9 @@ export function Icon({ name, icon, size = 22 }: { name: string; icon?: string; s
       width={size}
       height={size}
       loading="lazy"
+      // Black or white artwork that would vanish on the card is drawn in the other shade (lib/ink.ts).
+      data-ink={inkFor(src)}
+      onLoad={(e) => read(`${src} ${readInk(e.currentTarget, src)}`)}
       onError={() => setBroken(true)}
     />
   );
@@ -242,3 +273,10 @@ export function Arrow({ to }: { to: 'up' | 'down' | 'left' | 'right' }) {
     </svg>
   );
 }
+
+/** Six dots: hold here to move. */
+export const Grip = () => (
+  <svg viewBox="0 0 12 18" width="12" height="18" aria-hidden fill="currentColor">
+    {[3, 9, 15].map((y) => [3, 9].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.35" />))}
+  </svg>
+);

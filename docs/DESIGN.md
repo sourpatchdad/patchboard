@@ -34,29 +34,46 @@ one click.
   same rule: a healthy day is ink, and only a bad day takes color. The
   header, the tab title, Needs attention and Jump to count trouble from
   one list, so they always agree.
-- **Playback identity.** Playback rows and previews use service colors:
-  Plex gold, Jellyfin purple, Emby green, Audiobookshelf amber, Navidrome
-  cyan and Tracearr blue. This is a narrow exception to healthy-neutral
-  color. App icons keep their own colors by default too, because you
+- **Playback identity.** Playback rows and previews give each service a
+  muted color of its own: Plex teal, Jellyfin purple, Emby green,
+  Audiobookshelf olive, Navidrome cyan and Tracearr blue. None is close to
+  amber or red, which mean trouble, and Settings, Look can make them gray.
+  This is a narrow exception to healthy-neutral color. App icons keep their own colors by default too, because you
   recognize Plex or Sonarr by its mark; Settings, Look turns them gray.
   Paused and buffering states keep explicit text. Previews show artwork, never imply live video, and omit progress the service does not
   report. Hover, Enter (or Down) and a tap reach the same details; Tab
   always moves on. A playing bar moves every second; a paused one holds.
 - **Everything links somewhere.** A row, number or poster that leads
   nowhere doesn't belong on screen.
-- **Compact header.** Status, server graphs, and time above weather form
-  three matching cards with aligned edges. Time and weather share one
-  card, set like a phone's lock screen: the time and the temperature on one
-  line at its two edges in the same face, the date and the sky under them,
-  then today's low to high with a dot for now (the Weather page's bar). The
-  whole card opens Weather; weather has no box of its own. Quiet status stays on one
-  desktop line. Full graphs are the default, with on/off controls in
-  Settings, Home and from Edit header beside Arrange board, which opens
+- **Compact header.** Home's header is one surface in three regions: how
+  things are, the server, the day. They can't be moved like cards, so they
+  stand on the page itself, with a short line between them. One box appears,
+  for trouble, holding each problem with its action. Every region has the same
+  two lines on the same baselines, and each reading ends on one rule: CPU's
+  last day, what memory goes to, how full a pool or a battery is. The lines
+  and bars are the accent a shade quieter, and amber or red when a limit is
+  passed. Server and the weather each end in a small arrow, because each opens
+  a page. The clock opens nothing. A weather alert takes the line under the
+  sky, so the header keeps its height. Room is the header's own width: a wider
+  window widens the readings up to a limit, and fewer readings stand together.
+  A phone sets the regions one under the other and leaves the clock to the
+  phone. The top bar says when the connection is lost and nothing while it is
+  live. Quiet status stays on one
+  desktop line. All of it is on by default, with on/off controls in
+  Settings, Home and from Edit header in the board's menu, which opens
   them over the board with the header left in view. Sizes and
   forecasts are secondary controls. Header choices apply per device and
   leave saved boards alone. New boards leave out a duplicate Server card;
   saved widgets stay as they are. An unreachable integration leads with the
   connection problem, never a reassuring line that contradicts it.
+- **One toolbar for a board.** Everything that changes a board stands in one
+  line over it: the tabs with a plus after them, then Add widget, Arrange and
+  a menu for what is needed less often. On a phone the plus is in the menu.
+  No action appears twice, and the foot of the page has none. A wall board
+  has no such line, so its bar at the bottom holds them.
+- **Words stay whole.** A name wraps between words and gets the width its card
+  has. Buttons that show only under the mouse lie over the card's end and keep
+  no room. An action that is always there stands on the second line.
 - **List alignment.** Reading metadata and calendar rows keep consistent
   desktop baselines. When Reading and This week sit side by side at close
   heights, they can share a bottom edge if a small adjustment fits.
@@ -70,9 +87,11 @@ one click.
   in the horizontal row. Right now gives up its download rows first: each
   client's heading already has the count and the speed. Its stream rows
   keep their progress bars while another list has rows to spare, then fold
-  to a heading and one line of titles. When nothing makes it fit, Fit gives
-  every list its full length back: a page that scrolls anyway shouldn't
-  also be cut short.
+  to a heading and one line of titles. A shortened list loses two rows or
+  none and ends with "Show 5 more", which opens it in place: the page and
+  every card beside it stay where they are. Rows come back where a column has
+  room. A board that still runs up to a quarter of a screen over keeps its
+  short lists and scrolls a little; past that, every list shows whole.
 - **Wall boards own the screen.** On a wall board the navigation and the
   board's foot wait out of sight until a mouse move, a tap or a key (a
   household device drops them entirely). A fitted wall board ends at the
@@ -104,17 +123,25 @@ one click.
   stay out of the grid. Dragging assigns a starting column and relative
   vertical position, so neighboring columns stay put. A screen with fewer
   columns than the board lets cards flow, in order, into the shortest
-  column; Arrange still shows each pinned. Dotted editing outlines surround card content and leave the gutters clear.
-- **Surfaces and corners.** Cards sit one tonal step above the page with a
-  hairline edge and, in dark themes, a faint top light; only floating
-  layers (sheets, Jump to, previews) cast a shadow. Corners step down as
-  shapes nest: 14px cards and sheets, 10px tiles and icon wells, 8px
-  controls and rows, 6px chips. Selection is a soft accent wash; trouble
+  column; Arrange holds each on the side it was on, and changes the saved
+  column only of a card moved to the other side. A held card follows the pointer and its place waits as an
+  open slot. One drag, one resize, one option changed or one name typed is
+  one step to undo, and Undo names it. A draft is kept on the device as it
+  changes and offered back once the board is there again; it never replaces a
+  board saved since. A card's settings sit beside it and the card is the
+  preview: one panel for a new widget, an existing one and a quick edit,
+  and it never holds the keyboard. On touch the controls stand above each card, and lists
+  keep the length they had.
+- **Surfaces and corners.** A card on a board is a surface one tonal step
+  above the page, with no outline and no rule under its title. On a wall,
+  read from across a room, it keeps a hairline edge. Only floating layers
+  (sheets, Jump to, previews) cast a shadow. Corners step down as shapes
+  nest: 14px sheets, 10px cards and tiles, 8px controls and rows, 6px chips. Selection is a soft accent wash; trouble
   is a tinted outline plus its colored status line, never a side bar.
 - **Motion.** Hover and press take 120ms, things that appear 200ms, sheets
   280ms, all easing out. Buttons, tiles and app icons give
-  a little when pressed. A playing bar glides between its once-a-second
-  updates. Reduced motion turns all of it off.
+  a little when pressed. A playing bar moves once a second
+  and doesn't glide, which kept a phone busy. Reduced motion turns all of it off.
 - **Two control sizes.** Buttons and Settings choices are 36 pixels tall;
   sort and filter rows inside a list are 30. Every text action (Details,
   Pause, Search, Arrange board) is 14px. A link inside a sentence is
@@ -130,7 +157,8 @@ one click.
 - **One typeface.** Monospace is only for what gets copied or typed
   exactly: a log line, code, an image or a path, an address or key in a
   field, a key to press. Names (a container, a stack, a disk, a host) and
-  everything else a person reads (times, counts, labels, episodes, figures)
+  everything else a person reads (times, counts, labels, episodes, figures,
+  versions, image tags)
   are in the text face, with tabular figures so columns of numbers still
   line up. Figures are medium weight; their units are smaller and
   quieter. The wall Monitor page is the one exception: a terminal on
@@ -138,6 +166,8 @@ one click.
 - **A wall card grows into its room.** A card that shows one thing and was
   stretched to the bottom of the screen sizes its content by the room's
   height (container units), rather than floating it small in the middle.
+- **An app is its icon.** No tile or socket holds it. Trouble is a light and
+  the app's name in its color, under an icon left whole.
 - **No stripes.** Nothing is marked with a colored bar along a card's edge.
   Today on the calendar is its date in a filled circle; trouble is a tinted
   outline and its status line.
@@ -146,6 +176,13 @@ one click.
   focused, open or held, then takes its accent or its red. One action
   outside a list, and Set up on a connection that isn't, keep their color.
   Down a list, the only color at rest is trouble.
+- **A widget is rows, figures, or a shape of its own.** `components/Rows.tsx`
+  holds the parts: a row (the name, the rest of it quieter, one value or word
+  at the right, the reason under trouble), a meter, a figure, a note, and how
+  many more there are. A healthy row doesn't say it is healthy. A widget says
+  which app it waits for, which one isn't answering and how old its numbers
+  are, and keeps the last ones on screen. Posters, the weather, a thermostat
+  and people keep their own shapes, with the same words and sizes.
 - **Words:** plain, short, active. No em dashes. Name the thing.
 
 ## Architecture
@@ -190,6 +227,8 @@ The English is the key: `t('Today')` shows "Today" until a catalog in
 `web/i18n` says otherwise, so nothing goes blank while a translation is under
 way. `tn(n, one, many)` picks the form by the language's own plural rule.
 Section titles and their links go through `t()` in one place, `Section`.
+A browser downloads only its own language, before the page draws. If the file
+doesn't come, the page opens in English and changes over when it does.
 A sentence with a link or code in it uses `tx()`, which fills each `{name}`
 with an element wherever the language puts it. English kept in a list and
 translated where it shows is marked `msg()`, so the catalog check finds it.
@@ -200,7 +239,7 @@ and sends each one's template and values beside it (`say()` in
 
 To add a language, copy `web/i18n/fr.json` to the new code, translate each
 value, keep every `{value}` its English has, and add the code to `LANGUAGES`
-and the file to `CATALOGS` in `web/lib/i18n.ts`. `npm run i18n:check`
+and the file to `FILES` in `web/lib/i18n.ts`. `npm run i18n:check`
 lists any string the catalog is missing, any it no longer needs, and any `{value}` changed; CI runs it.
 
 ## Themes
