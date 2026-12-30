@@ -171,8 +171,21 @@ export async function reachCases(browser, base) {
       await clash.waitFor({ state: 'detached' });
     }),
     run('Requests', {}, async (page, say) => {
-      await page.goto(`${base}/requests`);
       const approve = page.getByRole('button', { name: /^Approve / });
+      // The next row takes the keyboard as the old one goes, whatever becomes of the new list. Nothing is approved for real yet.
+      const LATE = { slow: (r) => setTimeout(() => void r.continue().catch(() => {}), 4000), failing: (r) => r.fulfill({ status: 502, json: { error: 'No answer' } }) };
+      for (const [how, answer] of Object.entries(LATE)) {
+        await page.route('**/api/requests/*/approve', (r) => r.fulfill({ json: { ok: true } }));
+        await page.goto(`${base}/requests`);
+        await approve.first().waitFor();
+        await page.route('**/api/requests/waiting', answer);
+        await approve.first().focus();
+        await page.keyboard.press('Enter');
+        await page.locator('.lib-gone').waitFor();
+        await kept(page, say, `Approve with a ${how} list`);
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+      }
+      await page.goto(`${base}/requests`);
       await approve.first().waitFor();
       for (let left = await approve.count(); left > 0; left--) {
         await approve.first().focus();

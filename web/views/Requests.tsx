@@ -149,7 +149,8 @@ function Waiting({ ro, onSaid, onTotal }: { ro: boolean; onSaid: (s: string) => 
     left.current = -1;
     const row = (i: number) => list.current?.children[i]?.querySelector('button:not(:disabled)');
     focusLost(() => row(at + 1), () => row(at - 1), pageHeading);
-  }, [data]);
+    // As the row goes, not once the new list is in: that can take a while, or fail.
+  }, [gone]);
   // The last one takes the whole list with it.
   const acted = useRef(false);
   useEffect(() => () => {

@@ -200,6 +200,8 @@ has the steps, and the way back.
 - **Apps with a localhost address no longer count as broken.** From Patchboard's
   container, that address is Patchboard itself, so it isn't checked. First run,
   Edit apps and connections say so and ask for your server's address.
+- **The keyboard keeps its place after Approve in Requests.** It moves to the next
+  request at once, also when the list is slow to load or fails to.
 - **Home no longer redraws all the time while something plays.** Playback bars laid the
   page out 60 times a second. They move once a second now, which saves a phone's battery.
 - **A container's page opens when Patchboard can't read its last update.** One failed
